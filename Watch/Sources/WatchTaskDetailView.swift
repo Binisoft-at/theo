@@ -16,12 +16,53 @@ struct WatchTaskDetailView: View {
     @State private var doneCount = 0
     /// Bumped by every deadline pick, for the haptic.
     @State private var pickCount = 0
+    /// Asks first when the task has subtasks (they go with it).
+    @State private var confirmsDelete = false
+    /// Just deleted (with its subtasks): the page offers Undo instead of closing.
+    @State private var deleted: [TaskItem] = []
 
     private var store: TaskStore { TaskStore(context: context) }
     private var isPlannedToday: Bool { task.isPlanned(for: model.dayStart) }
     private var tomorrow: Date { DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart) }
 
     var body: some View {
+        if deleted.isEmpty {
+            details
+        } else {
+            deletedNote
+        }
+    }
+
+    private var subtaskCount: Int { max(0, store.layout(for: task.groupID).block(of: task).count - 1) }
+
+    /// After Delete: what went, with Undo (it's in Recently Deleted on iPhone and Mac anyway).
+    private var deletedNote: some View {
+        List {
+            Section {
+                Label {
+                    Text(deleted.count > 1 ? "Deleted with \(deleted.count - 1) subtasks" : "Deleted")
+                } icon: {
+                    Image(systemName: "trash")
+                        .foregroundStyle(.secondary)
+                }
+                .listRowBackground(Color.clear)
+                Button {
+                    Motion.animate { store.restore(deleted) }
+                    deleted = []
+                } label: {
+                    Label("Undo", systemImage: "arrow.uturn.backward")
+                }
+                Button("Done") { dismiss() }
+            }
+        }
+        .navigationTitle("Task")
+    }
+
+    private func deleteNow() {
+        deleted = store.delete([task])
+    }
+
+    private var details: some View {
         List {
             Section {
                 header
@@ -91,10 +132,12 @@ struct WatchTaskDetailView: View {
 
             Section {
                 Button(role: .destructive) {
-                    store.delete([task])
-                    dismiss()
+                    if subtaskCount > 0 { confirmsDelete = true } else { deleteNow() }
                 } label: {
                     Label("Delete", systemImage: "trash")
+                }
+                .confirmationDialog("Delete it with its \(subtaskCount) subtasks?", isPresented: $confirmsDelete) {
+                    Button("Delete All", role: .destructive) { deleteNow() }
                 }
             }
         }

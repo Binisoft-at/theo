@@ -530,7 +530,7 @@ struct ShortcutLegend: View {
         var list: [(keys: String, action: String)] = [
             ("⌘N", "New task"), ("⌥⌘N", "Subtask"), ("Return", "Edit line"), ("Esc", "Done editing"),
             ("Space", "Done"), ("⌫", "Delete"), ("⌘]  ⌘[", "In / out"), ("←  →", "Fold / unfold"),
-            ("⌥⌘1–3", "Priority"), ("⌥⌘M", "Matrix"), ("⌥⌘D  ⌥⌘L", "Today / Tomorrow"), ("⌥⌘F", "Focus"),
+            ("⌥⌘1–3", "Priority"), ("⌥⌘M", "Matrix"), ("⌥⌘J  ⌥⌘L", "Today / Tomorrow"), ("⌥⌘F", "Focus"),
             ("⌘F", "Search"),
         ]
         // The Quick Add shortcut, as chosen in Settings.

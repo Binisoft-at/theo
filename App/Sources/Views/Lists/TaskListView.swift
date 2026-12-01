@@ -194,6 +194,7 @@ struct TaskListView<Header: View>: View {
             presenting: groupPendingDelete
         ) { group in
             Button("Delete Group and Its Tasks", role: .destructive) {
+                app.leaveDeletedGroup(group.uuid)
                 app.store.deleteGroup(group, keepTasks: false)
                 let model = self.app
                 model.show("Deleted “\(group.displayName)”", symbol: "trash.fill") {
@@ -201,6 +202,7 @@ struct TaskListView<Header: View>: View {
                 }
             }
             Button("Delete Group, Keep Tasks") {
+                app.leaveDeletedGroup(group.uuid)
                 app.store.deleteGroup(group, keepTasks: true)
                 let model = self.app
                 // Undo brings the group back with its tasks and subgroups.
@@ -962,6 +964,9 @@ struct TaskListView<Header: View>: View {
             if !content.isFlipped { point.y = content.bounds.height - point.y }
             guard let hit = frames.byID.first(where: { $0.key.hasPrefix("t-") && $0.value.contains(point) }),
                   let uuid = UUID(uuidString: String(hit.key.dropFirst(2))) else { return false }
+            // The line being typed in keeps the text menu (spelling, Look Up, Writing Tools,
+            // Cut, Copy, Paste).
+            if let editing = focusedID, editing == hit.key || editing == "n-" + uuid.uuidString { return false }
             if !app.selectedRowIDs.contains(hit.key) { app.selectedRowIDs = [hit.key] }
             actionTaskID = uuid
             return true

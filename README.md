@@ -76,7 +76,7 @@
 
 - **Nothing slips overnight.** When something you planned stays open, Today shows "↪ 3 unfinished from earlier" at the top with **Bring Over**, and "2 due by today, not planned" with **Add** (both with Undo). Tap the hint itself to open Plan; × hides it until tomorrow (on that device). The header no longer says "All done" while earlier tasks wait: it reads "All planned done · 3 left from earlier".
 - **An honest header**: "3,5 PH left · 1 done · usually ~3 PH". "Usually" is your average over the last 7 days that had something done (it appears once there are two such days). When today holds about a third more than that, the line turns orange ("more than a usual day") and a tap opens Plan.
-- **Swipe left → Today** on any list (orange). On a task that's already on today the same button says **Tomorrow** (indigo). On the Mac: two fingers, or ⌥⌘D.
+- **Swipe left → Today** on any list (orange). On a task that's already on today the same button says **Tomorrow** (indigo). On the Mac: two fingers, or ⌥⌘J.
 - **Plan with all the tools**: touch and hold (iPhone) or right-click (Mac) any task in Plan for the full menu, including Quick Edit and Details. On iPhone a tap still plans or unplans; on the Mac a click shows the task in the details column, and its circle (or a double-click) plans it. Every plan and unplan has Undo. A planned task with subtasks shows once ("2 of 3 subtasks open · Σ 1,5 PH"); a subtask planned alone says "in: <parent>". Planning tomorrow offers "Still open today" with Add All; later days fold what's already planned into "Already planned earlier". An indigo sun marks today's plan, an indigo calendar check other days; the day strip shows "5 PH" and a red dot on days with something due.
 
 ### Capture
@@ -178,7 +178,7 @@
 - **Views**: Today (ranked or grouped, filter chips), Upcoming (day by day), Priority, Quick Entry, every group as its own page, Tags, History (per-day pages with a streak), Recently Deleted (30 days), and full-text search across everything.
 - **Tomorrow** moves a task onto tomorrow's plan. A small badge shows for how many days a task has been on the plan without getting done.
 - **Import from Notes**: paste a daily note and Theo turns its checklists into tasks and its headings into groups.
-- **Mac**: keyboard-first (⌘N, ⌘1–9, ⇧⌘O Overview, ⇧⌘A All Tasks, ⌘F, Space to complete, Return to edit, Esc to finish, ← / → to fold, ⌘[ / ⌘], ⌥⌘1–3 priority, ⌥⌘D Today, ⌥⌘L Tomorrow), ⌃⌥⌘N Quick Add panel from any app, a menu-bar list in Today's order with quick entry, a Dock menu and a Settings window.
+- **Mac**: keyboard-first (⌘N, ⌘1–9, ⇧⌘O Overview, ⇧⌘A All Tasks, ⌘F, Space to complete, Return to edit, Esc to finish, ← / → to fold, ⌘[ / ⌘], ⌥⌘1–3 priority, ⌥⌘J Today, ⌥⌘L Tomorrow), ⌃⌥⌘N Quick Add panel from any app, a menu-bar list in Today's order with quick entry, a Dock menu and a Settings window.
 - **Apple Watch**: Today on your wrist. Tap a task to check it off, swipe for Tomorrow (Today on tasks that aren't on today) / details / delete, add tasks by voice (understands the same `morgen 17 Uhr !! @group` shortcuts, counted from Theo's day), plus Upcoming, Priority and every group. Ongoing tasks show "✓ logged today". Change priority, deadline, group or position from the task's details. It syncs straight through iCloud, so it works without the phone nearby.
 - Light / Dark / System appearance, accent colors (Notes Yellow by default), Liquid Glass on iOS 26 and macOS 26.
 

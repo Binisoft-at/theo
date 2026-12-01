@@ -237,7 +237,7 @@ public enum TutorialCatalog {
             id: "swipe-today", since: 9, symbol: "sun.max.fill",
             title: "Today in one swipe",
             body: "On any list, swipe left on a task and tap Today to put it on today's plan. On a task that's already on today, the same spot says Tomorrow.",
-            macBody: "Swipe left with two fingers on a task and click Today, or select it and press ⌥⌘D. On a task that's already on today, the same spot says Tomorrow.",
+            macBody: "Swipe left with two fingers on a task and click Today, or select it and press ⌥⌘J. On a task that's already on today, the same spot says Tomorrow.",
             goal: .none
         ),
         TutorialStep(

@@ -271,7 +271,8 @@ struct TheoCommands: Commands {
             Button("Do Today") {
                 run { target in target.plan(target.selectedTasks, for: target.dayStart) }
             }
-            .keyboardShortcut("d", modifiers: [.command, .option])
+            // ⌥⌘J ("jetzt"): ⌥⌘D belongs to the Mac (it shows and hides the Dock).
+            .keyboardShortcut("j", modifiers: [.command, .option])
             Button("Plan for Tomorrow") {
                 run { target in target.deferToTomorrow(target.selectedTasks) }
             }

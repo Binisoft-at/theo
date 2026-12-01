@@ -452,8 +452,8 @@ struct GroupEditorView: View {
             Section {
                 Button(role: .destructive) {
                     dismiss()
+                    app.leaveDeletedGroup(existing.uuid)
                     app.store.deleteGroup(existing, keepTasks: true)
-                    if app.selection == .group(existing.uuid) { app.go(.today) }
                     let model = app
                     model.show("Group deleted · tasks moved to Quick Entry", symbol: "trash.fill") {
                         model.store.restoreGroup(existing)

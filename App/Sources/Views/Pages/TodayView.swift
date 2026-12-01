@@ -219,7 +219,8 @@ struct TodayView: View {
                     Label("Take the Tour", systemImage: "graduationcap")
                 }
             }
-            ShareLink(item: TextExport.markdown(title: DateText.pageTitle(dayStart), rows: rows)) {
+            ShareLink(item: LazyShareText { TextExport.markdown(title: DateText.pageTitle(dayStart), rows: rows) },
+                      preview: SharePreview(DateText.pageTitle(dayStart))) {
                 Label("Share as Text", systemImage: "square.and.arrow.up")
             }
             Button {

@@ -31,6 +31,7 @@ struct QuickEntryBar: View {
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
 
     @State private var text = ""
+    @State private var parseCache = ParseCache()
     @State private var disabled: QuickParser.Options = []
     @State private var priorityChoice: Priority?
     @State private var dueChoice: DueChoice = .fromText
@@ -113,9 +114,29 @@ struct QuickEntryBar: View {
     }
 
     /// The text read on the logical day, so "morgen" typed at 01:30 is the day after today's page.
+    /// Read once per change: every chip asks for it, many times per keystroke otherwise.
     private var parsed: ParsedEntry {
         let source = subtaskParent != nil ? (Composer.subtaskBody(text) ?? text) : text
-        return QuickParser.parse(source, groups: groupRefs, options: options, now: app.dayStart)
+        let refs = groupRefs
+        let key = ParseCache.Key(text: source, options: options.rawValue, day: app.dayStart,
+                                 groups: refs.map { $0.id.uuidString + $0.name + ($0.parentID?.uuidString ?? "") }.joined())
+        if parseCache.key == key, let entry = parseCache.entry { return entry }
+        let entry = QuickParser.parse(source, groups: refs, options: options, now: app.dayStart)
+        parseCache.key = key
+        parseCache.entry = entry
+        return entry
+    }
+
+    /// The last reading of the text (a reference, so filling it never redraws the view).
+    final class ParseCache {
+        struct Key: Equatable {
+            var text: String
+            var options: Int
+            var day: Date
+            var groups: String
+        }
+        var key: Key?
+        var entry: ParsedEntry?
     }
 
     /// What the chips show. A pasted list is read line by line when it's added, so its chips

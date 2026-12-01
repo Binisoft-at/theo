@@ -98,7 +98,7 @@ struct GroupPageView: View {
                         Label("Select Tasks", systemImage: "checklist")
                     }
                     #endif
-                    ShareLink(item: TextExport.markdown(title: name, rows: rows)) {
+                    ShareLink(item: LazyShareText { TextExport.markdown(title: name, rows: rows) }, preview: SharePreview(name)) {
                         Label("Share as Text", systemImage: "square.and.arrow.up")
                     }
                 } label: {

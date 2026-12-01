@@ -466,3 +466,15 @@ enum PageBuilder {
             || (task.group?.name.lowercased().contains(query) ?? false)
     }
 }
+
+/// Text to share that's only made when it's shared (the page's Share as Text): building it on
+/// every redraw cost Today and the group pages a full pass over their tasks per keystroke.
+struct LazyShareText: Transferable {
+    let make: @MainActor @Sendable () -> String
+
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation(exporting: { (item: LazyShareText) -> String in
+            await MainActor.run { item.make() }
+        })
+    }
+}

@@ -1,6 +1,9 @@
 import SwiftUI
 import SwiftData
 import TheoCore
+#if os(iOS)
+import UIKit
+#endif
 
 enum SidebarItem: Hashable {
     case today
@@ -242,6 +245,21 @@ final class AppModel {
         show("Couldn't save: \(message)", symbol: "exclamationmark.triangle.fill")
     }
 
+    /// A deleted group's page leaves the screen the same way from everywhere (the editor, the
+    /// sidebar, a section header): on the iPhone the Lists tab goes back to its list (no "Group
+    /// Not Found" left behind), elsewhere Today opens.
+    func leaveDeletedGroup(_ id: UUID) {
+        let onIt = selection == .group(id)
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            if onIt { selection = nil }
+            phonePath = NavigationPath()
+            return
+        }
+        #endif
+        if onIt { go(.today) }
+    }
+
     func go(_ item: SidebarItem) {
         detailPath = NavigationPath()
         searchText = ""
@@ -264,7 +282,7 @@ final class AppModel {
     var todayKey: Date { Calendar.current.startOfDay(for: dayStart) }
 
     func plan(_ tasks: [TaskItem], for day: Date?) {
-        // Nothing selected (⌥⌘D, ⌥⌘L): no "0 planned" message.
+        // Nothing selected (⌥⌘J, ⌥⌘L): no "0 planned" message.
         guard !tasks.isEmpty else { return }
         // The store plans whole blocks (subtasks too) and starts or ends each line's run of
         // plans, so Undo puts back both values for every line it can touch. Old ongoing logs

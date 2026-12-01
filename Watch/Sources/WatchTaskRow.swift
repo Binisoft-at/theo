@@ -78,8 +78,13 @@ struct WatchTaskRow: View {
                 Label("Details", systemImage: "ellipsis")
             }
             .tint(.gray)
+            // With subtasks the details page deletes it (it asks first and offers Undo).
             Button(role: .destructive) {
-                Motion.animate { _ = store.delete([task]) }
+                if store.layout(for: task.groupID).block(of: task).count > 1 {
+                    model.show(.task(task))
+                } else {
+                    Motion.animate { _ = store.delete([task]) }
+                }
             } label: {
                 Label("Delete", systemImage: "trash")
             }

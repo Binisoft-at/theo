@@ -51,7 +51,14 @@ struct MenuBarLabel: View {
 /// Last-resort safety net: if there is still no window shortly after launch, it sends itself the
 /// same "reopen" Apple event a click on the Dock icon sends.
 final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
+    /// Moves Theo into the new day also while its window is closed (the menu bar and the Quick
+    /// Add panel then show and plan for today, not yesterday).
+    private var dayTimer: Timer?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        dayTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
+            MainActor.assumeIsolated { AppModel.shared?.refreshDay() }
+        }
         // CloudKit's silent pushes: changes from the iPhone arrive within seconds instead of
         // whenever the Mac happens to check.
         NSApplication.shared.registerForRemoteNotifications()

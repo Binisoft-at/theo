@@ -14,7 +14,7 @@ struct WatchTodayView: View {
 
     var body: some View {
         let page = tasks.activeOnly(groups).filter { $0.isOnPage(of: model.dayStart) }
-        let sections = WatchPage.sections(page, groups: groups, dayStart: model.dayStart)
+        let sections = WatchPage.sections(page, all: tasks, groups: groups, dayStart: model.dayStart)
         let done = WatchPage.completed(page)
         // The ring counts the day's plan; something finished without a plan doesn't fill it.
         let plannedDone = done.filter { $0.isPlanned(for: model.dayStart) }.count

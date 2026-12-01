@@ -118,8 +118,14 @@ struct DayReviewView: View {
             document: savingRange.map { CSVDocument(text: ReviewExport.csv(range: $0, day: day, byDay: byDay, groups: groups)) },
             contentType: .commaSeparatedText,
             defaultFilename: savingRange.map { ReviewExport.fileName(range: $0, day: day) }
-        ) { _ in
+        ) { result in
             savingRange = nil
+            switch result {
+            case .success:
+                app.show("Saved")
+            case .failure(let error):
+                app.show("Couldn't save: \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill")
+            }
         }
     }
 

@@ -84,6 +84,8 @@ struct MenuBarView: View {
         .padding(16)
         .frame(width: 340)
         .onAppear {
+            // Theo may have slept overnight with its window closed.
+            app.refreshDay()
             ticked = []
             confirmation = nil
             focused = true
@@ -362,6 +364,7 @@ struct MenuBarView: View {
     private func add() {
         let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return }
+        app.refreshDay()
         let refs = groups.map { QuickParser.GroupRef(id: $0.uuid, name: $0.displayName, parentID: $0.parentUUID) }
         let entry = QuickParser.parse(raw, groups: refs, now: app.dayStart)
         guard !entry.title.isEmpty else { return }
