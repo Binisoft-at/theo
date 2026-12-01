@@ -70,11 +70,14 @@ public enum TheoExchange {
         public var estimate: Double
         public var sortOrder: Double
         public var indent: Int
+        /// The task's ID as Theo shows it ("SL-12", "T-57").
+        public var idLabel: String?
 
         public init(id: String, title: String, groupID: String?, isDone: Bool, completedAt: Date?,
-                    estimate: Double = 0, sortOrder: Double = 0, indent: Int = 0) {
+                    estimate: Double = 0, sortOrder: Double = 0, indent: Int = 0, idLabel: String? = nil) {
             self.id = id
             self.title = title
+            self.idLabel = idLabel
             self.groupID = groupID
             self.isDone = isDone
             self.completedAt = completedAt
@@ -144,7 +147,7 @@ public enum TheoExchange {
                 let counts = PowerHours.countsOwnEstimate(lines)
                 for (index, task) in lines.enumerated() {
                     let at = task.completedAt.map { ExchangeDate.string($0, timeZone: timeZone) }
-                    let title = task.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let title = factTitle(task, group: key.isEmpty ? nil : refTitle)
                     facts.append(ExchangeFact(id: "task-" + task.id, kind: ExchangeKind.taskDone.rawValue, ref: ref,
                                               refTitle: refTitle, title: title.isEmpty ? nil : title, at: at,
                                               origin: .app, thalia: thalia))
@@ -158,6 +161,16 @@ public enum TheoExchange {
             result[day] = ordered(facts)
         }
         return result
+    }
+
+    /// What Thalia shows for a task: its title, then the Theo group it belonged to and its ID
+    /// ("Rechnung schreiben (Arbeit/Kunden · SL-12)"), so the group is there with the task.
+    public static func factTitle(_ task: TaskRecord, group: String?) -> String {
+        let title = task.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let context = [group, task.idLabel].compactMap { $0?.isEmpty == false ? $0 : nil }
+        guard !context.isEmpty else { return title }
+        let suffix = "(" + context.joined(separator: " · ") + ")"
+        return title.isEmpty ? suffix : title + " " + suffix
     }
 
     /// The fixed order of a day's facts, the same on every device: by `at`, then `id`.

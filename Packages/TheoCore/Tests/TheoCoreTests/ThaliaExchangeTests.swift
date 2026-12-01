@@ -50,7 +50,8 @@ struct ThaliaExchangeTests {
         #expect(task.id == "task-6F1A2C")
         #expect(task.ref == "grp-91AB")
         #expect(task.refTitle == "Arbeit/Kunden")
-        #expect(task.title == "Rechnung schreiben")
+        // The Theo group comes with the title.
+        #expect(task.title == "Rechnung schreiben (Arbeit/Kunden)")
         #expect(task.origin == "app")
         #expect(task.at == "2026-11-22T18:04:00+01:00")
         #expect(task.thalia == ExchangeThaliaHint(category: "3.2", categoryTitle: "Kunden"))
@@ -70,6 +71,16 @@ struct ThaliaExchangeTests {
         #expect(at == "2026-07-01T10:15:30+02:00")
         let utc = TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-07-01", timeZone: TimeZone(identifier: "UTC")!)
         #expect(utc["2026-07-01"]?.first?.at == "2026-07-01T08:15:30Z")
+    }
+
+    @Test func theTitleCarriesTheGroupAndTheID() {
+        var task = done("I1", "Rechnung schreiben", group: "91AB", at: "2026-11-22T09:00:00+01:00")
+        task.idLabel = "KU-12"
+        #expect(TheoExchange.factTitle(task, group: "Arbeit/Kunden") == "Rechnung schreiben (Arbeit/Kunden · KU-12)")
+        task.idLabel = "T-57"
+        #expect(TheoExchange.factTitle(task, group: nil) == "Rechnung schreiben (T-57)")
+        task.idLabel = nil
+        #expect(TheoExchange.factTitle(task, group: nil) == "Rechnung schreiben")
     }
 
     // MARK: 2. The day in the device's time zone

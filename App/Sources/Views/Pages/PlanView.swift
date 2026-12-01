@@ -874,7 +874,10 @@ enum PlanBlocks {
                 value.blockEstimate = PowerHours.total([task] + below, where: { !$0.isDone })
                 style = value
             }
-            let parentTitle = parent.map { $0.trimmedTitle.isEmpty ? "New Task" : $0.trimmedTitle }
+            let parentTitle = parent.map { parent in
+                let title = parent.trimmedTitle.isEmpty ? "New Task" : parent.trimmedTitle
+                return parent.idLabel.map { $0 + " " + title } ?? title
+            }
             blocks.append(PlanBlock(task: task, style: style, parentTitle: parentTitle))
         }
         return blocks

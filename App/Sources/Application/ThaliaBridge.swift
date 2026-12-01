@@ -370,7 +370,7 @@ final class ThaliaExchange {
             guard let completed = task.completedAt, completed >= since else { return nil }
             return TheoExchange.TaskRecord(id: task.uuid.uuidString, title: task.title, groupID: task.group?.uuid.uuidString,
                                            isDone: true, completedAt: completed, estimate: task.estimate,
-                                           sortOrder: task.sortOrder, indent: task.indent)
+                                           sortOrder: task.sortOrder, indent: task.indent, idLabel: task.idLabel)
         }
         return (finished, groups)
     }

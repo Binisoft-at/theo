@@ -29,6 +29,8 @@ struct GroupEditorView: View {
     /// Thalia: the category this group's finished tasks and Power Hours count for there (kept in
     /// the group's synced extras, so every device delivers the same), and Thalia's catalog on this
     /// device to pick from.
+    /// The prefix of this group's task IDs ("SL" → SL-1, SL-2, …).
+    @State private var idPrefix = ""
     @State private var thaliaCategory: String?
     @State private var thaliaCategoryTitle: String?
     @State private var thaliaCatalog: ExchangeCatalog?
@@ -62,6 +64,7 @@ struct GroupEditorView: View {
                     colorSection
                     iconSection
                     parentSection
+                    idSection
                     thaliaSection
                     activeSection
                     traitsSection
@@ -223,6 +226,36 @@ struct GroupEditorView: View {
             }
         } footer: {
             Text("Put a group inside another one to make it a subgroup.")
+        }
+    }
+
+    // MARK: - Task IDs
+
+    private var suggestedPrefix: String {
+        let taken = Set(groups.filter { $0.uuid != existing?.uuid }.compactMap(\.idPrefix))
+        return TaskNumbers.defaultPrefix(for: name.isEmpty ? "Group" : name, taken: taken)
+    }
+
+    private var idSection: some View {
+        let prefix = TaskNumbers.cleanPrefix(idPrefix).isEmpty ? suggestedPrefix : TaskNumbers.cleanPrefix(idPrefix)
+        return Section {
+            LabeledContent {
+                TextField(suggestedPrefix, text: $idPrefix)
+                    .multilineTextAlignment(.trailing)
+                    .textFieldStyle(.plain)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.characters)
+                    #endif
+                    .autocorrectionDisabled()
+                    .onChange(of: idPrefix) { _, text in
+                        let clean = TaskNumbers.cleanPrefix(text)
+                        if clean != text { idPrefix = clean }
+                    }
+            } label: {
+                SheetRowLabel("ID prefix", symbol: "number", color: Tint.move)
+            }
+        } footer: {
+            Text("Tasks in this group are numbered \(prefix)-1, \(prefix)-2, … Every task also has an ID of its own (T-1, T-2, …), shown when it isn't in a group.")
         }
     }
 
@@ -477,6 +510,7 @@ struct GroupEditorView: View {
                 due = date
             }
             parentID = existing.parentUUID
+            idPrefix = existing.idPrefix ?? ""
             let category = existing.extras[TheoExchange.categoryKey]?.trimmingCharacters(in: .whitespaces)
             thaliaCategory = (category?.isEmpty ?? true) ? nil : category
             thaliaCategoryTitle = existing.extras[TheoExchange.categoryTitleKey]
@@ -506,6 +540,8 @@ struct GroupEditorView: View {
         group.notes = notes
         group.isActive = isActive
         group.ownTraits = currentTraits
+        let prefix = TaskNumbers.cleanPrefix(idPrefix)
+        group.idPrefix = prefix.isEmpty ? (existing?.idPrefix ?? suggestedPrefix) : prefix
         // "Keine" (`noCategory`) on a top-level group or under an unmapped one means just nothing.
         let category = thaliaCategory == TheoExchange.noCategory && inheritedThalia == nil ? nil : thaliaCategory
         group.setExtra(TheoExchange.categoryKey, category)

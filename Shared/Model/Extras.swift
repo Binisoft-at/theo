@@ -1,4 +1,5 @@
 import Foundation
+import TheoCore
 
 /// Small synced values that don't need a CloudKit field of their own: a JSON object of strings
 /// stored in `extrasRaw` on tasks and groups. A new attribute kept here syncs right away, with no
@@ -131,5 +132,50 @@ extension TaskGroup {
     var formerParent: UUID? {
         get { extras["formerParent"].flatMap(UUID.init(uuidString:)) }
         set { setExtra("formerParent", newValue?.uuidString) }
+    }
+}
+
+// MARK: - Task IDs (see `TaskNumbers`)
+
+extension TaskItem {
+    /// The Theo-wide number ("T-57"), handed out by the numbering pass on iPhone, iPad and Mac.
+    var number: Int? {
+        get { extras[TaskNumbers.numberKey].flatMap(Int.init) }
+        set { setExtra(TaskNumbers.numberKey, newValue.map(String.init)) }
+    }
+
+    /// The number within the group it was counted in ("SL-12").
+    var groupNumber: TaskNumbers.GroupNumber? {
+        get { extras[TaskNumbers.groupNumberKey].flatMap(TaskNumbers.GroupNumber.init(raw:)) }
+        set { setExtra(TaskNumbers.groupNumberKey, newValue?.raw) }
+    }
+
+    /// The ID to show: the group's ("SL-12") while the task is in that group and the group has a
+    /// prefix, else the Theo-wide one ("T-57"); nil until the numbering pass has run.
+    var idLabel: String? {
+        let values = extras
+        if let group, group.deletedAt == nil, let prefix = group.idPrefix,
+           let counted = values[TaskNumbers.groupNumberKey].flatMap(TaskNumbers.GroupNumber.init(raw:)),
+           counted.groupID == group.uuid.uuidString {
+            return TaskNumbers.label(prefix: prefix, number: counted.number)
+        }
+        return values[TaskNumbers.numberKey].flatMap(Int.init).map { TaskNumbers.label(prefix: TaskNumbers.mainPrefix, number: $0) }
+    }
+
+    /// Every ID the task answers to in search ("SL-12" and "T-57").
+    var idLabels: [String] {
+        var labels: [String] = []
+        if let label = idLabel { labels.append(label) }
+        if let number { labels.append(TaskNumbers.label(prefix: TaskNumbers.mainPrefix, number: number)) }
+        return labels
+    }
+}
+
+extension TaskGroup {
+    /// The prefix of its tasks' IDs ("SL"); set by the numbering pass from the name, changeable
+    /// in the group editor.
+    var idPrefix: String? {
+        get { extras[TaskNumbers.prefixKey].flatMap { $0.isEmpty ? nil : $0 } }
+        set { setExtra(TaskNumbers.prefixKey, newValue.map(TaskNumbers.cleanPrefix).flatMap { $0.isEmpty ? nil : $0 }) }
     }
 }

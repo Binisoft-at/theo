@@ -99,6 +99,15 @@ struct TaskRowView: View {
     @ViewBuilder
     private var titleLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
+            // The task's ID (SL-12, or T-57 without a group), small and quiet in front.
+            if let id = task.idLabel {
+                Text(id)
+                    .theoFont(.caption2, weight: .medium)
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                    .fixedSize()
+                    .accessibilityLabel("ID \(id)")
+            }
             if task.priority != .normal {
                 Text(task.priority.marks)
                     .theoFont(.body, weight: .heavy)

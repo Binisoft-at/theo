@@ -27,6 +27,8 @@ struct TheoApp: App {
         WidgetBridge.start(app: model)
         // Finished tasks and their Power Hours for Thalia (never the demo data, never on the watch).
         ThaliaBridge.start(app: model)
+        // Task IDs (T-57, SL-12), handed out on iPhone, iPad and Mac.
+        TaskNumbering.start(app: model)
     }
 
     var body: some Scene {

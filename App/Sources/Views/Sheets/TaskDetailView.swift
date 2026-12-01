@@ -139,6 +139,18 @@ struct TaskDetailView: View {
                 #if os(iOS)
                 .padding(.leading, Self.titleInset)
                 #endif
+            // Its IDs: the group's (SL-12) and Theo's own (T-57), selectable to copy.
+            if !task.idLabels.isEmpty {
+                Text(Array(NSOrderedSet(array: task.idLabels)).compactMap { $0 as? String }.joined(separator: " · "))
+                    .theoFont(.caption, weight: .medium)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    #if os(iOS)
+                    .padding(.leading, Self.titleInset)
+                    #endif
+                    .accessibilityLabel("ID " + task.idLabels.joined(separator: ", "))
+            }
         }
     }
 

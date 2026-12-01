@@ -158,7 +158,8 @@ enum PageBuilder {
             style.subtasksFolded = !children.isEmpty && options.collapsedTasks.contains(task.uuid)
             style.blockEstimate = children.isEmpty ? 0 : PowerHours.total([DisplayLine(task: task, indent: 0)] + children, where: { !$0.isDone })
             if let parent = line.hiddenParent {
-                style.parentTitle = parent.trimmedTitle.isEmpty ? "New Task" : parent.trimmedTitle
+                let title = parent.trimmedTitle.isEmpty ? "New Task" : parent.trimmedTitle
+                style.parentTitle = parent.idLabel.map { $0 + " " + title } ?? title
             }
             rows.append(.task(task, depth: depth, style: style))
             index = style.subtasksFolded ? end : index + 1
@@ -382,6 +383,11 @@ enum PageBuilder {
         if query.hasPrefix("#") {
             let tag = Tags.clean(query)
             return task.tags.contains { $0.hasPrefix(tag) }
+        }
+        // "sl-12", "T-57": the task with that ID (and still anything that has it in its text).
+        if let id = TaskNumbers.parseLabel(query),
+           task.idLabels.contains(TaskNumbers.label(prefix: id.prefix, number: id.number)) {
+            return true
         }
         return task.title.lowercased().contains(query)
             || task.notes.lowercased().contains(query)
