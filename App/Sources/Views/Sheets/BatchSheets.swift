@@ -164,7 +164,9 @@ struct DateSheet: View {
                             ForEach(QuickDate.allCases) { quick in
                                 let day = quick.date(from: app.dayStart)
                                 ChipButton(title: quick.title, symbol: quick.symbol, color: Tint.deadline, isOn: allDue(on: day)) {
-                                    apply(day, time: false)
+                                    // A quick day keeps a time the deadline has.
+                                    Motion.animate(Motion.list) { app.store.setDue(batch.tasks, day) }
+                                    dismiss()
                                 }
                             }
                         }
@@ -178,6 +180,17 @@ struct DateSheet: View {
                         .tint(Tint.deadline)
                     Toggle(isOn: $withTime.animation(Motion.resolved(Motion.list))) {
                         SheetRowLabel("Include Time", symbol: "clock", color: Tint.deadline)
+                    }
+                    .onChange(of: withTime) { _, on in
+                        // A time that can remind (the next full hour today, 9:00 on other days),
+                        // not the 0:00 or 4:00 the day starts with.
+                        guard on else { return }
+                        let suggested = DeadlineTime.suggested(for: Calendar.current.startOfDay(for: date), today: app.dayStart, now: Date())
+                        let time = Calendar.current.dateComponents([.hour, .minute], from: date)
+                        let hour = time.hour ?? 0
+                        if time.minute ?? 0 == 0 && (hour == 0 || hour == DayBoundary.current.startHour) {
+                            date = suggested
+                        }
                     }
                 }
                 if batch.tasks.contains(where: { $0.dueDate != nil }) {
@@ -230,7 +243,8 @@ struct DateSheet: View {
     }
 
     private func apply(_ date: Date, time: Bool) {
-        Motion.animate(Motion.list) { app.store.setDue(batch.tasks, date, hasTime: time) }
+        // A day picked without "Include Time" here means no time.
+        Motion.animate(Motion.list) { app.store.setDue(batch.tasks, date, hasTime: time, keepTime: false) }
         dismiss()
     }
 }

@@ -548,17 +548,21 @@ struct TaskDetailView: View {
         Binding(
             get: { task.dueDate != nil },
             set: { on in
+                // Like the quick buttons: off also ends a repeat (it has no day without a deadline).
                 Motion.animate(Motion.list) {
-                    task.dueDate = on ? Calendar.current.startOfDay(for: app.dayStart) : nil
-                    if !on { task.dueHasTime = false }
-                    task.touch()
+                    app.store.setDue([task], on ? Calendar.current.startOfDay(for: app.dayStart) : nil)
                 }
             }
         )
     }
 
     private var dueBinding: Binding<Date> {
-        Binding(get: { task.dueDate ?? Date() }, set: { task.dueDate = $0; task.touch() })
+        Binding(get: { task.dueDate ?? Date() }, set: { date in
+            // A day picked here is the new day a monthly repeat keeps, as with the quick buttons.
+            if let old = task.dueDate, !Calendar.current.isDate(old, inSameDayAs: date) { task.repeatAnchorDay = nil }
+            task.dueDate = task.dueHasTime ? date : Calendar.current.startOfDay(for: date)
+            task.touch()
+        })
     }
 
     /// Switching the time on while the deadline still sits at midnight (already past today)

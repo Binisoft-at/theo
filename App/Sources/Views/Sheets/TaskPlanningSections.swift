@@ -28,7 +28,8 @@ struct TaskPlanningSections: View {
     ]
 
     var body: some View {
-        if task.dueDate != nil {
+        // Also a repeat left without a deadline (older data) shows, so it can be switched off.
+        if task.dueDate != nil || task.recurrence != nil {
             repeatSection
         }
         estimateSection

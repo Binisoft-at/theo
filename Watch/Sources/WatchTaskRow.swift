@@ -225,6 +225,9 @@ struct WatchAddTaskRow: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
+    /// The task just added, with what was understood ("Work · due Fri"), Off Plan and Undo.
+    @State private var added: TaskItem?
+    @State private var addedText = ""
 
     var body: some View {
         TextFieldLink(prompt: Text("New task")) {
@@ -233,17 +236,55 @@ struct WatchAddTaskRow: View {
         } onSubmit: { text in
             add(text)
         }
+        if let added, added.modelContext != nil, added.deletedAt == nil {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(addedText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    if added.plannedDay != nil {
+                        Button("Off Plan") {
+                            Motion.animate { TaskStore(context: context).plan([added], for: nil) }
+                            self.added = nil
+                        }
+                    }
+                    Button("Undo", role: .destructive) {
+                        Motion.animate { TaskStore(context: context).purge([added]) }
+                        self.added = nil
+                    }
+                }
+                .font(.footnote)
+            }
+            .transition(.opacity)
+        }
     }
 
     private func add(_ text: String) {
         let refs = groups.map { QuickParser.GroupRef(id: $0.uuid, name: $0.displayName, parentID: $0.parentUUID) }
-        let entry = QuickParser.parse(text, groups: refs, now: DayBoundary.current.start(of: Date()))
+        let today = DayBoundary.current.start(of: Date())
+        let entry = QuickParser.parse(text, groups: refs, now: today)
         guard !entry.title.isEmpty else { return }
         let placement = NewTaskPlacement(rawValue: UserDefaults.standard.string(forKey: Prefs.newTaskPlacement) ?? "") ?? .bottom
-        Motion.animate {
-            let store = TaskStore(context: context)
+        let store = TaskStore(context: context)
+        let task: TaskItem = Motion.animate { () -> TaskItem in
             let task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
-            if let plansFor { store.plan([task], for: plansFor) }
+            // On Today: planned unless it's due on a later day (as on iPhone, Mac and with Siri).
+            if let plansFor, CaptureSummary.plansToday(due: task.dueDate, today: plansFor) { store.plan([task], for: plansFor) }
+            return task
+        }
+        let group = task.group.flatMap { $0.deletedAt == nil ? $0 : nil }
+        var summary = CaptureSummary.describe(
+            groupName: group?.displayName ?? String(localized: "Quick Entry"),
+            due: task.dueDate, dueHasTime: task.dueHasTime, today: today, priority: task.priority,
+            estimate: task.estimate, defaultEstimate: store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
+            recurrence: task.recurrence, ongoing: task.isOngoing)
+        if let plansFor, task.isPlanned(for: plansFor) { summary += " · on today" }
+        addedText = "Added: " + summary
+        added = task
+        let shown = task
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            if added === shown { added = nil }
         }
     }
 }

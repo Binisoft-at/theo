@@ -23,6 +23,7 @@ struct AddTaskIntent: AppIntent {
     @Parameter(title: "Task", requestValueDialog: IntentDialog("What's the task?"))
     var text: String
 
+    /// Also when it's due on a later day (otherwise it goes on today's plan unless it is).
     @Parameter(title: "Plan for Today", default: false)
     var planForToday: Bool
 
@@ -55,7 +56,8 @@ struct AddTaskIntent: AppIntent {
         let placement = NewTaskPlacement(rawValue: UserDefaults.standard.string(forKey: Prefs.newTaskPlacement) ?? "") ?? .bottom
         // The store gives a repeat without a date its first date (today), as everywhere else.
         let task = store.addTask(entry, defaultGroupID: nil, placement: placement)
-        if planForToday { store.plan([task], for: today) }
+        // As everywhere else: on today's plan unless it's due on a later day.
+        if planForToday || CaptureSummary.plansToday(due: task.dueDate, today: today) { store.plan([task], for: today) }
 
         #if os(iOS)
         // Siri may have started Theo in the background just for this, and iOS suspends it as

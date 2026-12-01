@@ -443,7 +443,7 @@ enum QuickAddCapture {
 
     /// The menu bar's rule: on today's plan unless the deadline is on a later day.
     static func plansToday(due: Date?, today: Date) -> Bool {
-        due.map { DateText.dayDelta($0, today: today) <= 0 } ?? true
+        CaptureSummary.plansToday(due: due, today: today)
     }
 }
 

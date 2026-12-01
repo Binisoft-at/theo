@@ -4,6 +4,12 @@ import Foundation
 /// "Work · due Friday · !! · 0,5 PH · ↻ Every Week · ∞". Defaults are left out (no priority,
 /// the estimate every new task gets anyway), so a plain task reads just "Work".
 public enum CaptureSummary {
+    /// Every way in (bottom bar on Today, menu bar, Quick Add panel, Siri, the watch): a new task
+    /// goes on today's plan unless its deadline is on a later day.
+    public static func plansToday(due: Date?, today: Date, calendar: Calendar = .current) -> Bool {
+        due.map { DateText.dayDelta($0, today: today, calendar: calendar) <= 0 } ?? true
+    }
+
     public static func describe(
         groupName: String?,
         due: Date?,

@@ -854,13 +854,24 @@ struct TaskStore {
         setPriority([task], next)
     }
 
-    func setDue(_ tasks: [TaskItem], _ date: Date?, hasTime: Bool = false) {
+    /// Sets the deadline. `keepTime`: a day without a time (the quick buttons: Tomorrow, Next
+    /// Week ...) keeps the time a deadline already has, and so its reminders. No deadline also
+    /// ends a repeat (it would have no day to repeat from, and nowhere to be seen or changed).
+    func setDue(_ tasks: [TaskItem], _ date: Date?, hasTime: Bool = false, keepTime: Bool = true) {
+        let calendar = Calendar.current
         for task in tasks {
-            let due = date.map { hasTime ? $0 : Calendar.current.startOfDay(for: $0) }
+            var due = date.map { hasTime ? $0 : calendar.startOfDay(for: $0) }
+            var timed = date == nil ? false : hasTime
+            if keepTime, !hasTime, let day = due, task.dueHasTime, let old = task.dueDate {
+                let time = calendar.dateComponents([.hour, .minute], from: old)
+                due = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: day) ?? day
+                timed = true
+            }
             // A deadline moved by hand is the new day a monthly repeat keeps.
             if task.dueDate != due { task.repeatAnchorDay = nil }
+            if due == nil, !task.recurrenceRaw.isEmpty { task.recurrenceRaw = "" }
             task.dueDate = due
-            task.dueHasTime = date == nil ? false : hasTime
+            task.dueHasTime = timed
             task.touch()
         }
         save()
