@@ -18,6 +18,15 @@ public struct ParsedEntry: Equatable, Sendable {
     public var ongoing: Bool
     /// A description typed after " // " ("Call bank // ask about the fee").
     public var notes: String
+    /// A reminder asked for in words next to a deadline ("erinnere mich 30 min vorher", "remind
+    /// me 1 hour before", "Erinnerung:", "mit Erinnerung"): minutes before the deadline, largest
+    /// first, in the unit `Reminders` stores; [0] = at the deadline. nil = none asked for. Only
+    /// set when the text has a deadline too; without a time in the text `due` is a whole day
+    /// (`dueHasTime` false) and the app picks the time.
+    public var reminderOffsets: [Int]?
+    /// The reminder words as typed, for the chip ("erinnere mich 1 Stunde vorher", "Remind me").
+    /// `Reminders.describe(offsets:)` says the offsets in the app's words ("1 h before").
+    public var reminderText: String?
 
     public init(
         title: String,
@@ -31,7 +40,9 @@ public struct ParsedEntry: Equatable, Sendable {
         estimate: Double? = nil,
         recurrence: Recurrence? = nil,
         ongoing: Bool = false,
-        notes: String = ""
+        notes: String = "",
+        reminderOffsets: [Int]? = nil,
+        reminderText: String? = nil
     ) {
         self.title = title
         self.priority = priority
@@ -45,10 +56,13 @@ public struct ParsedEntry: Equatable, Sendable {
         self.recurrence = recurrence
         self.ongoing = ongoing
         self.notes = notes
+        self.reminderOffsets = reminderOffsets
+        self.reminderText = reminderText
     }
 
     public var hasExtras: Bool {
         priority != .normal || due != nil || !tags.isEmpty || groupID != nil || estimate != nil || recurrence != nil || ongoing
+            || reminderOffsets != nil
     }
 }
 
@@ -56,15 +70,19 @@ public struct ParsedEntry: Equatable, Sendable {
 ///
 /// - `!`, `!!`, `!!!` or `p3`/`p2`/`p1` set the priority
 /// - `#tag` adds a tag
-/// - `@group` files the task into a group (prefix match, spaces ignored), `@Work/Admin` into the
-///   subgroup Admin inside Work
-/// - dates and times ("tomorrow 5pm", "morgen 9 Uhr", "bis Freitag", "am 15.12.", "oct 30")
-///   become the deadline (see `RelativeDate`; Apple's date detector catches the rest)
+/// - `@group` files the task into a group, `@Work/Admin` into the subgroup Admin inside Work;
+///   ranked like the suggestions while typing (`TokenCompletion.groups`), so the first
+///   suggestion is where it lands
+/// - dates and times ("tomorrow 5pm", "morgen 9 Uhr", "bis Freitag", "am 15.12.",
+///   "15. Dezember um 10 Uhr", "Dec 15 at 3pm", "morgen bis 17 Uhr", "tonight at 8") become the
+///   deadline (see `RelativeDate`; Apple's date detector catches the rest)
 /// - `📅 2026-11-04` or `due:2026-11-04` set an exact deadline (also understood by Import)
 /// - `0,5PH` / `(1PH)` set the estimate in Power Hours
 /// - `daily`, `weekly`, `every 3 days`, `täglich`, `jeden Montag`, `alle 2 Wochen` ... make it
 ///   repeat ("every Monday" also makes the next Monday the deadline)
 /// - `∞`, `laufend`, `ongoing` or `andauernd` make it an ongoing task
+/// - with a deadline, "remind me", "erinnere mich 30 min vorher", "Erinnerung:" ask for a
+///   reminder (see `ReminderText`)
 /// - everything after ` // ` is the task's description
 public enum QuickParser {
     public struct GroupRef: Sendable {
@@ -120,7 +138,9 @@ public enum QuickParser {
         public static let exactDates = Options(rawValue: 1 << 6)
         /// `∞`, `laufend`, `ongoing`, `andauernd`.
         public static let ongoing = Options(rawValue: 1 << 7)
-        public static let all: Options = [.dates, .priority, .tags, .group, .estimate, .recurrence, .exactDates, .ongoing]
+        /// "remind me", "erinnere mich 30 min vorher", "Erinnerung:" next to a deadline.
+        public static let reminders = Options(rawValue: 1 << 8)
+        public static let all: Options = [.dates, .priority, .tags, .group, .estimate, .recurrence, .exactDates, .ongoing, .reminders]
 
         /// Words (whole tokens) that make a task ongoing.
         public static let ongoingWords: Set<String> = ["∞", "laufend", "ongoing", "andauernd"]
@@ -176,9 +196,17 @@ public enum QuickParser {
         }
         // "every Monday": the first one is the deadline unless the text names another date.
         var repeatFirstDue: Date?
+        // "every morning at 6": the repeat took the morning, the 6 still means 06:00.
+        var repeatPart: RelativeDate.DayPart?
         if options.contains(.recurrence), let found = Recurrence.find(in: source, today: today, calendar: calendar) {
             entry.recurrence = found.recurrence
             repeatFirstDue = found.firstDue
+            let words = source[found.range].lowercased()
+            if words.contains("morning") || words.contains("morgen") {
+                repeatPart = .morning
+            } else if words.contains("evening") || words.contains("abend") {
+                repeatPart = .evening
+            }
             source.replaceSubrange(found.range, with: " ")
         }
 
@@ -210,11 +238,11 @@ public enum QuickParser {
         var title = kept.joined(separator: " ")
 
         if options.contains(.dates), entry.due == nil, !title.isEmpty {
-            if let match = RelativeDate.find(in: title, today: today, now: clock, calendar: calendar) {
-                // Our own reading wins; the detector would read "15.12" as a time.
-                var remaining = title
-                remaining.removeSubrange(match.range)
-                remaining = cleanupAfterDateRemoval(remaining, leading: false)
+            if let match = RelativeDate.find(in: title, today: today, now: clock, calendar: calendar, impliedPart: repeatPart) {
+                // Our own reading wins; the detector would read "15.12" as a time. Its range
+                // already has the connectors that went with the date ("bis Freitag", "on
+                // Friday"), so nothing else goes: "Log in tomorrow" stays "Log in".
+                let remaining = removing([match.range], from: title)
                 if !remaining.isEmpty {
                     var due = match.date
                     // "Standup jeden Montag 9 Uhr": the time belongs to the first Monday.
@@ -230,33 +258,38 @@ public enum QuickParser {
             } else if let detected = detectedDate(in: title) {
                 let date = detected.date
                 let swiftRange = detected.range
-                do {
-                    let matched = String(title[swiftRange])
-                    var remaining = title
-                    remaining.removeSubrange(swiftRange)
-                    remaining = cleanupAfterDateRemoval(remaining)
-                    // Bare numbers ("09.09", "2026") are references more often than deadlines, and
-                    // day words our own reading turned down ("am Morgen", "ab Montag") stay text,
-                    // like a part of the day alone ("Joggen morgens" is a habit, not a deadline).
-                    let onlyDigits = matched.allSatisfy { $0.isNumber || $0 == "." || $0 == " " }
-                    let words = RelativeDate.tokenize(matched)
-                    let declined = words.contains { RelativeDate.knownWords.contains($0.word) }
-                        || words.allSatisfy { RelativeDate.dayParts.contains($0.word) }
-                    let blocked = title[..<swiftRange.lowerBound].split(separator: " ").last
-                        .map { RelativeDate.blockers.contains($0.lowercased()) } ?? false
-                    if !remaining.isEmpty, !onlyDigits, !declined, !blocked {
-                        let hasTime = containsTime(matched)
-                        entry.due = hasTime ? date : calendar.startOfDay(for: date)
-                        entry.dueHasTime = hasTime
-                        entry.dueText = matched
-                        title = remaining
-                    }
+                let matched = String(title[swiftRange])
+                let remaining = removing([swiftRange], from: title, connectorsBefore: detectorConnectors(before: matched))
+                // Bare numbers ("09.09", "2026") are references more often than deadlines, and
+                // day words our own reading turned down ("am Morgen", "ab Montag", "Jan 3") stay
+                // text, like a part of the day alone ("Joggen morgens" is a habit, not a deadline).
+                let onlyDigits = matched.allSatisfy { $0.isNumber || $0 == "." || $0 == " " }
+                let words = RelativeDate.tokenize(matched)
+                let declined = words.contains { RelativeDate.knownWords.contains($0.word) }
+                    || words.allSatisfy { RelativeDate.dayParts.contains($0.word) }
+                let blocked = title[..<swiftRange.lowerBound].split(separator: " ").last
+                    .map { RelativeDate.blockers.contains($0.lowercased()) } ?? false
+                if !remaining.isEmpty, !onlyDigits, !declined, !blocked {
+                    let hasTime = containsTime(matched)
+                    entry.due = hasTime ? date : calendar.startOfDay(for: date)
+                    entry.dueHasTime = hasTime
+                    entry.dueText = matched
+                    title = remaining
                 }
             }
         }
         if entry.due == nil, let repeatFirstDue {
             entry.due = repeatFirstDue
             entry.dueHasTime = false
+        }
+
+        // "erinnere mich 30 min vorher", "remind me": only next to a deadline, so "Erinnerung an
+        // Oma schreiben" stays a title. Words alone ("Erinnerung morgen 9 Uhr") stay the title.
+        if options.contains(.reminders), entry.due != nil, let reminder = ReminderText.find(in: title) {
+            entry.reminderOffsets = reminder.offsets
+            entry.reminderText = reminder.text
+            let remaining = removing(reminder.ranges, from: title)
+            if !remaining.isEmpty { title = remaining }
         }
 
         entry.title = collapseSpaces(title)
@@ -302,68 +335,23 @@ public enum QuickParser {
         }
     }
 
-    /// `query` is what follows the `@`: a name ("admin", exact first, then the start of a name,
-    /// then a part of one) or a path to a subgroup ("work/admin"). Case, accents and spaces
-    /// don't matter. Two groups of the same name: the one less deep wins, so "@Work" is the
-    /// top-level Work.
+    /// `query` is what follows the `@`: a name ("admin") or a path to a subgroup ("work/admin",
+    /// "wo/adm"). Ranked exactly like the suggestions while typing (`TokenCompletion.groups`),
+    /// so "@gar" lands where the first suggestion says: equal first (also a path's last names;
+    /// of two with the same name the one less deep, so "@Work" is the top-level Work), then the
+    /// start of a name or a word, then a part of one; shorter first, then in list order. Case,
+    /// accents and spaces don't matter, and "work/" is Work itself.
     public static func matchGroup(_ query: String, in groups: [GroupRef]) -> GroupRef? {
-        let parts = query.split(separator: "/").map { squash(String($0)) }.filter { !$0.isEmpty }
-        if parts.count > 1, let match = matchPath(parts, in: groups) { return match }
-        // A name read whole, also a slash in a name ("Q3/Q4") and "work/" (Work itself).
-        let q = squash(query)
-        guard !q.isEmpty else { return nil }
-        let exact = groups.filter { squash($0.name) == q }
-        if exact.count > 1 {
-            let paths = GroupRef.paths(groups)
-            var best = exact[0]
-            var bestDepth = paths[best.id]?.count ?? 1
-            for group in exact.dropFirst() {
-                let depth = paths[group.id]?.count ?? 1
-                if depth < bestDepth {
-                    best = group
-                    bestDepth = depth
-                }
-            }
-            return best
-        }
-        if let only = exact.first { return only }
-        if let prefix = groups.first(where: { squash($0.name).hasPrefix(q) }) { return prefix }
-        return groups.first(where: { squash($0.name).contains(q) })
-    }
-
-    /// "work/admin": the group whose path ends in those names (Admin inside Work). Every name
-    /// equal first, then each the start of its name ("wo/adm"), then the last one only a part
-    /// of its name; less deep first, then in list order.
-    private static func matchPath(_ parts: [String], in groups: [GroupRef]) -> GroupRef? {
         let paths = GroupRef.paths(groups)
-        var best: (group: GroupRef, rank: Int, depth: Int)?
-        for group in groups {
-            let names = (paths[group.id] ?? [group.name]).map { squash($0) }
-            guard names.count >= parts.count else { continue }
-            let tail = Array(names.suffix(parts.count))
-            let pairs = Array(zip(tail, parts))
-            let rank: Int
-            if tail == parts {
-                rank = 0
-            } else if pairs.allSatisfy({ pair in pair.0.hasPrefix(pair.1) }) {
-                rank = 1
-            } else if pairs.dropLast().allSatisfy({ pair in pair.0.hasPrefix(pair.1) }),
-                      let last = pairs.last, last.0.contains(last.1) {
-                rank = 2
-            } else {
-                continue
-            }
-            if let current = best, (current.rank, current.depth) <= (rank, names.count) { continue }
-            best = (group, rank, names.count)
+        let candidates = groups.map { paths[$0.id] ?? [$0.name] }
+        let parts = query.split(separator: "/").map { TokenCompletion.squash(String($0)) }.filter { !$0.isEmpty }
+        if parts.count > 1, let best = TokenCompletion.rankedPaths(candidates, parts: parts).first {
+            return groups[best]
         }
-        return best?.group
-    }
-
-    /// Lower case, no accents, letters and digits only: "Büro 2" → "buro2".
-    private static func squash(_ s: String) -> String {
-        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            .lowercased()
-            .filter { $0.isLetter || $0.isNumber }
+        // A name read whole, also a slash in a name ("Q3/Q4") and "work/" (Work itself).
+        let name = TokenCompletion.squash(query)
+        guard !name.isEmpty, let best = TokenCompletion.rankedPaths(candidates, parts: [name]).first else { return nil }
+        return groups[best]
     }
 
     /// Whether what the detector matched names a time: a colon time ("14:30"), am/pm, "Uhr" or a
@@ -379,28 +367,35 @@ public enum QuickParser {
         return false
     }
 
-    /// - Parameter leading: also drop a connector left at the start ("by oct 30 send it"). Off
-    ///   for our own reading, whose match already took its connectors, so "Zum Arzt gehen morgen"
-    ///   keeps "Zum".
-    private static func cleanupAfterDateRemoval(_ s: String, leading: Bool = true) -> String {
-        var result = collapseSpaces(s)
-        // "ab" stays: "ab Montag" (starting Monday) is never taken as a deadline.
-        let danglers = [" at", " on", " by", " due", " until", " before", " for", " in", " from",
-                        " bis", " am", " um", " zum", " für", " vor"]
-        var changed = true
-        while changed {
-            changed = false
-            for d in danglers where result.lowercased().hasSuffix(d) {
-                result = String(result.dropLast(d.count)).trimmingCharacters(in: .whitespaces)
-                changed = true
-            }
+    /// What the date detector leaves in front of its date and goes with it ("by" in "by oct 30
+    /// send it"). "in" and "from" only before an amount ("in 2 hours", "from 3 to 5"), so "Log
+    /// in", "Check in" and "Move from" keep theirs. "ab" never: "ab Montag" isn't a deadline.
+    private static func detectorConnectors(before matched: String) -> Set<String> {
+        var result: Set<String> = ["at", "on", "by", "due", "until", "before", "for", "bis", "am", "um", "zum", "für", "vor"]
+        if let first = RelativeDate.tokenize(matched).first?.word,
+           first.first?.isNumber == true || RelativeDate.numberWords[first] != nil {
+            result.formUnion(["in", "from"])
         }
-        if leading {
-            for d in ["on ", "by ", "at ", "due ", "bis ", "am ", "um ", "zum "] where result.lowercased().hasPrefix(d) {
-                result = String(result.dropFirst(d.count))
+        return result
+    }
+
+    /// `text` without the words in `ranges`, and without the `connectorsBefore` left right in
+    /// front of each of them. Only what went with the date or reminder goes: "Log in tomorrow"
+    /// keeps "Log in". Commas, dashes and colons left at either end go too.
+    static func removing(_ ranges: [Range<String.Index>], from text: String, connectorsBefore: Set<String> = []) -> String {
+        var pieces: [String] = []
+        var cursor = text.startIndex
+        for range in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) where range.lowerBound >= cursor {
+            var words = text[cursor ..< range.lowerBound].split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+            while let last = words.last, connectorsBefore.contains(last.lowercased()) {
+                words.removeLast()
             }
+            pieces.append(words.joined(separator: " "))
+            cursor = range.upperBound
         }
-        return result.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ",-–")))
+        pieces.append(String(text[cursor...]))
+        let joined = collapseSpaces(pieces.joined(separator: " ")).replacingOccurrences(of: " ,", with: ",")
+        return joined.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ",-–:")))
     }
 
     private static func collapseSpaces(_ s: String) -> String {

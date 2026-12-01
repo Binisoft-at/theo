@@ -29,38 +29,36 @@ public enum NotesImport {
     /// Parses pasted text. Headings are lines starting with `#` or ending with `:`; optionally any
     /// line without a checkbox marker is treated as a heading too. Lines starting with `>` are
     /// notes for the task above.
+    ///
+    /// Nesting follows the composer's rule (`Indentation.Levels`): a task indented deeper than
+    /// the one above is its subtask, one level deeper at most, and stepping back out lines up
+    /// with the nearest task above that is indented no further, so a list with 4 spaces per
+    /// level imports as it reads and as the preview shows it. A heading starts afresh; notes
+    /// don't count as the line above.
     public static func parse(_ text: String, plainLinesAreHeadings: Bool) -> [Line] {
         var result: [Line] = []
+        var levels = Indentation.Levels()
         for rawLine in text.components(separatedBy: .newlines) {
             guard !rawLine.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
-            var indent = 0
-            var body = Substring(rawLine)
-            var spaces = 0
-            while let first = body.first, first == " " || first == "\t" {
-                if first == "\t" {
-                    indent += 1
-                    spaces = 0
-                } else {
-                    spaces += 1
-                    if spaces == 2 {
-                        indent += 1
-                        spaces = 0
-                    }
-                }
-                body = body.dropFirst()
-            }
-            var line = String(body).trimmingCharacters(in: .whitespaces)
+            let measured = Indentation.measure(rawLine)
+            var line = String(measured.body).trimmingCharacters(in: .whitespaces)
 
             if line.hasPrefix(">") {
                 let note = line.dropFirst().trimmingCharacters(in: .whitespaces)
-                if !note.isEmpty { result.append(Line(title: note, done: false, indent: min(indent, 4), isHeading: false, isNote: true)) }
+                if !note.isEmpty {
+                    let indent = min(levels.peek(width: measured.width), maxIndent)
+                    result.append(Line(title: note, done: false, indent: indent, isHeading: false, isNote: true))
+                }
                 continue
             }
 
             if line.hasPrefix("#") {
                 let level = line.prefix(while: { $0 == "#" }).count
                 let title = line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)
-                if !title.isEmpty { result.append(Line(title: title, done: false, indent: 0, isHeading: true, level: level)) }
+                if !title.isEmpty {
+                    result.append(Line(title: title, done: false, indent: 0, isHeading: true, level: level))
+                    levels.reset()
+                }
                 continue
             }
 
@@ -78,10 +76,15 @@ public enum NotesImport {
             if marker == nil, line.hasSuffix(":") || plainLinesAreHeadings {
                 let title = line.hasSuffix(":") ? String(line.dropLast()) : line
                 result.append(Line(title: title.trimmingCharacters(in: .whitespaces), done: false, indent: 0, isHeading: true))
+                levels.reset()
                 continue
             }
-            result.append(Line(title: line, done: marker ?? false, indent: min(indent, 4), isHeading: false))
+            let indent = min(levels.next(width: measured.width), maxIndent)
+            result.append(Line(title: line, done: marker ?? false, indent: indent, isHeading: false))
         }
         return result
     }
+
+    /// The deepest subtask level an import makes.
+    static let maxIndent = 4
 }

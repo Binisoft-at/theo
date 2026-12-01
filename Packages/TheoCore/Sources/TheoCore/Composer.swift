@@ -72,29 +72,17 @@ public enum Composer {
         return nil
     }
 
-    /// Pasted text as task lines. Leading tabs or pairs of spaces nest a line under the one
-    /// above (at most one level deeper); list markers ("- ", "• ", "[ ] " ...) are dropped, and
-    /// ticked ones ("- [x] ", "☑ ") mark the line as done.
+    /// Pasted text as task lines. Indentation nests a line under the one above (at most one
+    /// level deeper) and stepping back out finds the line it lines up with, by the rule Import
+    /// from Notes uses too (`Indentation.Levels`: 2 or 4 spaces per level, a tab is 4 columns).
+    /// List markers ("- ", "• ", "[ ] " ...) are dropped, and ticked ones ("- [x] ", "☑ ") mark
+    /// the line as done.
     public static func lines(_ text: String) -> [Line] {
         var result: [Line] = []
+        var levels = Indentation.Levels()
         for raw in text.components(separatedBy: .newlines) {
-            var level = 0
-            var spaces = 0
-            var body = Substring(raw)
-            while let first = body.first, first == " " || first == "\t" {
-                if first == "\t" {
-                    level += 1
-                    spaces = 0
-                } else {
-                    spaces += 1
-                    if spaces == 2 {
-                        level += 1
-                        spaces = 0
-                    }
-                }
-                body = body.dropFirst()
-            }
-            var title = String(body)
+            let measured = Indentation.measure(raw)
+            var title = String(measured.body)
             var done = false
             if let marker = doneMarkers.first(where: { title.hasPrefix($0) }) {
                 title = String(title.dropFirst(marker.count))
@@ -104,8 +92,7 @@ public enum Composer {
             }
             title = title.trimmingCharacters(in: .whitespaces)
             guard !title.isEmpty else { continue }
-            let deepest = (result.last?.level ?? -1) + 1
-            result.append(Line(title: title, level: min(level, deepest), done: done))
+            result.append(Line(title: title, level: levels.next(width: measured.width), done: done))
         }
         return result
     }

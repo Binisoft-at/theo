@@ -96,40 +96,79 @@ public enum TokenCompletion {
 
     /// Which candidates fit what's typed, best first, as positions in `candidates`. A candidate is
     /// a name or a path ("Work/Admin", "Work › Admin"). Case, accents and spaces don't matter.
-    /// Equal to the whole or its last part first, then starting a part or a word, then containing
-    /// it; shorter first within each, otherwise in the order given. Nothing typed: all of them,
-    /// in the order given.
+    /// Equal to the whole or its last part first (of those, the less deep first), then starting a
+    /// part or a word, then containing it; shorter first within each, otherwise in the order
+    /// given. A path typed also finds a path whose last names start with its parts ("wo/adm").
+    /// Nothing typed: all of them, in the order given.
     public static func ranked(_ candidates: [String], query: String) -> [Int] {
         rankedPaths(candidates.map { pathParts($0) }, query: query)
     }
 
     /// `ranked` for candidates already split into path parts.
     static func rankedPaths(_ paths: [[String]], query: String) -> [Int] {
-        let key = queryParts(query).joined(separator: "/")
-        guard !key.isEmpty else {
+        let parts = queryParts(query)
+        guard !parts.joined(separator: "/").isEmpty else {
             // Only slashes (or nothing) typed: everything. Only marks no name has: nothing.
             return query.allSatisfy { $0 == "/" } ? Array(paths.indices) : []
         }
-        var scored: [(index: Int, tier: Int, length: Int)] = []
+        return rankedPaths(paths, parts: parts)
+    }
+
+    /// The one ranking of groups for an `@` word, used by the suggestions and by
+    /// `QuickParser.matchGroup` alike, so a group lands where the first suggestion says.
+    /// `query` is already split and squashed (["work", "ad"]; ["work", ""] for "Work/").
+    /// By tier (see `tier`); among equal names the one less deep first ("@Work" is the
+    /// top-level Work); then shorter; then in the order given.
+    static func rankedPaths(_ paths: [[String]], parts query: [String]) -> [Int] {
+        var scored: [(index: Int, tier: Int, depth: Int, length: Int)] = []
         for (index, path) in paths.enumerated() {
             let parts = path.map { squash($0) }
-            let joined = parts.joined(separator: "/")
-            guard let fit = tier(path: path, parts: parts, joined: joined, key: key) else { continue }
-            scored.append((index: index, tier: fit, length: joined.count))
+            guard let fit = tier(path: path, parts: parts, query: query) else { continue }
+            let depth = fit == 0 ? parts.count : 0
+            scored.append((index: index, tier: fit, depth: depth, length: parts.joined(separator: "/").count))
         }
-        scored.sort { lhs, rhs in (lhs.tier, lhs.length, lhs.index) < (rhs.tier, rhs.length, rhs.index) }
+        scored.sort { lhs, rhs in (lhs.tier, lhs.depth, lhs.length, lhs.index) < (rhs.tier, rhs.depth, rhs.length, rhs.index) }
         return scored.map { $0.index }
     }
 
-    /// 0 = equal, 1 = starts a part or a word, 2 = contains it, nil = doesn't fit.
-    private static func tier(path: [String], parts: [String], joined: String, key: String) -> Int? {
-        let isPath = key.contains("/")
-        if joined == key { return 0 }
-        if !isPath, parts.last == key { return 0 }
-        if joined.hasPrefix(key) || joined.contains("/" + key) { return 1 }
-        if !isPath, words(of: path).contains(where: { word in word.hasPrefix(key) }) { return 1 }
-        if joined.contains(key) { return 2 }
-        return nil
+    /// 0 = equal (the whole path, or a name equal to its last name), 1 = starts a part or a
+    /// word, 2 = contains it, nil = doesn't fit. A path typed ("work/admin", "wo/adm") also
+    /// lines its names up with the path's last names: all equal is 0, each the start of its
+    /// name 1 ("wo/adm" is Work/Admin), the last only a part of its name 2.
+    private static func tier(path: [String], parts: [String], query: [String]) -> Int? {
+        let joined = parts.joined(separator: "/")
+        let key = query.joined(separator: "/")
+        guard query.count > 1 else {
+            if joined == key || parts.last == key { return 0 }
+            if joined.hasPrefix(key) || joined.contains("/" + key) { return 1 }
+            if words(of: path).contains(where: { word in word.hasPrefix(key) }) { return 1 }
+            if joined.contains(key) { return 2 }
+            return nil
+        }
+        var best: Int?
+        if joined == key {
+            best = 0
+        } else if joined.hasPrefix(key) || joined.contains("/" + key) {
+            best = 1
+        } else if joined.contains(key) {
+            best = 2
+        }
+        if parts.count >= query.count {
+            let pairs = Array(zip(parts.suffix(query.count), query))
+            var aligned: Int?
+            if pairs.allSatisfy({ pair in pair.0 == pair.1 }) {
+                aligned = 0
+            } else if pairs.allSatisfy({ pair in pair.1.isEmpty || pair.0.hasPrefix(pair.1) }) {
+                aligned = 1
+            } else if pairs.dropLast().allSatisfy({ pair in pair.1.isEmpty || pair.0.hasPrefix(pair.1) }),
+                      let last = pairs.last, !last.1.isEmpty, last.0.contains(last.1) {
+                aligned = 2
+            }
+            if let aligned {
+                best = min(best ?? aligned, aligned)
+            }
+        }
+        return best
     }
 
     /// "Work/Ad" → ["work", "ad"]; "Work/" → ["work", ""] (what's inside Work).
@@ -171,7 +210,8 @@ public enum TokenCompletion {
 
     /// Up to `limit` groups that fit what's typed after the `@` (see `ranked`). Pass them in page
     /// order (each subgroup after its parent): with nothing typed yet that's the order shown.
-    /// Pass the same list the parser gets, so a pick files where it says.
+    /// Pass the same list the parser gets, so a pick files where it says: `QuickParser.matchGroup`
+    /// takes the first of this very ranking, so a word typed without picking lands there too.
     public static func groups(matching query: String, in groups: [QuickParser.GroupRef], limit: Int = 6) -> [GroupSuggestion] {
         let paths = QuickParser.GroupRef.paths(groups)
         let order = rankedPaths(groups.map { paths[$0.id] ?? [$0.name] }, query: query)

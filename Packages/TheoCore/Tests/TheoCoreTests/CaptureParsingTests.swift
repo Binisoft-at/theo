@@ -91,7 +91,8 @@ enum CaptureFixture {
         CaptureDateCase(text: "Call Anna tomorrow 5pm", title: "Call Anna", due: "2026-11-12 17:00"),
         CaptureDateCase(text: "Call at 14:30", title: "Call", due: "2026-11-11 14:30"),
         CaptureDateCase(text: "Anruf um 9", title: "Anruf", due: "2026-11-11 09:00"),
-        CaptureDateCase(text: "Mama anrufen heute Abend", title: "Mama anrufen", due: "2026-11-11"),
+        // An evening without a time is 19:00 (a night 22:00), so the reminder comes that evening.
+        CaptureDateCase(text: "Mama anrufen heute Abend", title: "Mama anrufen", due: "2026-11-11 19:00"),
         CaptureDateCase(text: "Bäcker morgen früh", title: "Bäcker", due: "2026-11-12"),
         CaptureDateCase(text: "Call Sam tomorrow morning", title: "Call Sam", due: "2026-11-12"),
         CaptureDateCase(text: "Kino heute Abend um 8", title: "Kino", due: "2026-11-11 20:00"),
