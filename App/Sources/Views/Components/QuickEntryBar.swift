@@ -11,6 +11,8 @@ import TheoCore
 ///   Return take it, Esc hides them.
 /// - Buttons above the field set priority, deadline and group without typing.
 /// - A leading "- " files the line as a subtask of the task added just before.
+/// - "Subtasks" (or a typed indented "  - ") starts a task's steps right below it: Return starts
+///   the next step, Return on an empty step adds the task with all its steps.
 /// - Pasting several lines adds several tasks and keeps their indentation as subtasks.
 /// - The ⊞ handle drags the task onto the Eisenhower matrix (urgency × importance); let go
 ///   to add it right there.
@@ -305,7 +307,7 @@ struct QuickEntryBar: View {
             // Return in the multi-line field arrives as a trailing line break.
             if newValue.hasSuffix("\n") {
                 text = String(newValue.dropLast())
-                add()
+                returnPressed()
             }
         }
     }
@@ -319,7 +321,7 @@ struct QuickEntryBar: View {
                 .lineLimit(1...5)
                 .padding(.vertical, Self.fieldInset)
                 .focused($focused)
-                .onSubmit(add)
+                .onSubmit(returnPressed)
                 #if os(iOS)
                 .submitLabel(.done)
                 #elseif os(macOS)
@@ -503,10 +505,17 @@ struct QuickEntryBar: View {
         let lineCount: Int = isMultiline ? Self.openLines(Composer.lines(text)).count : 0
         return HStack(spacing: 8) {
             if isMultiline {
-                chipLabel("\(lineCount) tasks", symbol: "list.bullet.indent", color: accent, active: true, colorsTitle: false, number: Double(lineCount))
-                    .transition(Self.chipTransition)
+                if let steps = typedSteps {
+                    chipLabel(steps == 1 ? "1 subtask" : "\(steps) subtasks", symbol: "list.bullet.indent", color: accent, active: true,
+                              colorsTitle: false, number: Double(steps))
+                        .transition(Self.chipTransition)
+                } else {
+                    chipLabel("\(lineCount) tasks", symbol: "list.bullet.indent", color: accent, active: true, colorsTitle: false, number: Double(lineCount))
+                        .transition(Self.chipTransition)
+                }
             } else {
                 subtaskChip
+                stepsChip
             }
             priorityChip
             HStack(spacing: 2) {
@@ -587,6 +596,30 @@ struct QuickEntryBar: View {
         .accessibilityHint("Adds “ // ” to the text; what you type after it becomes the description")
     }
 
+    /// For one task typed with its steps below it: how many steps (nil for a pasted list).
+    private var typedSteps: Int? {
+        let lines = Self.openLines(Composer.lines(text))
+        guard lines.count >= 1, lines[0].level == 0, !lines.dropFirst().contains(where: { $0.level == 0 }) else { return nil }
+        return lines.count - 1
+    }
+
+    /// Starts the task's subtasks right below it, in the same entry.
+    @ViewBuilder
+    private var stepsChip: some View {
+        if subtaskParent == nil, !text.trimmingCharacters(in: .whitespaces).isEmpty {
+            Button {
+                text = Composer.startingSteps(text)
+                focused = true
+            } label: {
+                chipLabel("Subtasks", symbol: "list.bullet.indent", color: accent, active: false, colorsTitle: false)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Adds lines for subtasks below the task. Return starts the next one, Return on an empty one adds everything.")
+            .help("Add subtasks below: Return for the next one, Return on an empty one adds everything")
+            .transition(Self.chipTransition)
+        }
+    }
+
     @ViewBuilder
     private var subtaskChip: some View {
         if let parent = subtaskParent {
@@ -604,7 +637,7 @@ struct QuickEntryBar: View {
                 subtaskOff = false
                 text = "- " + text
             } label: {
-                chipLabel("Subtask", symbol: "arrow.turn.down.right", color: accent, active: false)
+                chipLabel("Under “\(parent.trimmedTitle)”", symbol: "arrow.turn.down.right", color: accent, active: false)
             }
             .buttonStyle(.plain)
             .accessibilityHint("Adds it under “\(parent.trimmedTitle)”")
@@ -1037,6 +1070,18 @@ struct QuickEntryBar: View {
         }
     }
 
+    /// Return: the next step while a task's steps are being typed, otherwise add.
+    private func returnPressed() {
+        switch Composer.onReturn(text) {
+        case .nextStep(let next):
+            text = next
+            focused = true
+        case .add(let ready):
+            text = ready
+            add()
+        }
+    }
+
     private func add() {
         let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else {
@@ -1095,6 +1140,12 @@ struct QuickEntryBar: View {
     /// task itself), with Show; "Added 3 tasks" for a list. A task planned for today that's due
     /// on a later day says "on today" and offers to take it off the plan.
     private func makeConfirmation(for created: [TaskItem], under parent: TaskItem?) -> Confirmation {
+        let topLevel = created.filter { $0.indent == 0 }
+        if created.count > 1, topLevel.count == 1, let task = topLevel.first {
+            let steps = created.count - 1
+            return Confirmation(message: "Added “\(task.trimmedTitle)” with \(steps) subtask" + (steps == 1 ? "" : "s"),
+                                tasks: created, showsReveal: true)
+        }
         guard created.count == 1, let task = created.first else {
             return Confirmation(message: "Added \(created.count) tasks", tasks: created)
         }
@@ -1133,8 +1184,9 @@ struct QuickEntryBar: View {
         subtaskOff = false
     }
 
-    /// A pasted list: each line is a task, indented lines become subtasks of the line above.
-    /// What's picked on the chips applies to every line; otherwise each line keeps what it says.
+    /// A pasted list (or a task typed with its steps): each line is a task, indented lines become
+    /// subtasks of the line above. Priority and deadline picked on the chips apply to every line,
+    /// Power Hours and repeat to the top-level ones; otherwise each line keeps what it says.
     private func addLines(_ lines: [Composer.Line]) -> [TaskItem] {
         var created: [TaskItem] = []
         var parents: [TaskItem] = []
@@ -1143,8 +1195,9 @@ struct QuickEntryBar: View {
                 var entry = QuickParser.parse(line.title, groups: groupRefs, options: options, now: app.dayStart)
                 guard !entry.title.isEmpty else { continue }
                 if let priorityChoice { entry.priority = priorityChoice }
-                // 0 stays "no estimate" instead of falling back to the default.
-                if let estimateChoice { entry.estimate = estimateChoice }
+                // 0 stays "no estimate" instead of falling back to the default. The picked
+                // Power Hours and repeat go to the tasks, not to each of their subtasks.
+                if let estimateChoice, line.level == 0 { entry.estimate = estimateChoice }
                 switch dueChoice {
                 case .fromText:
                     break
@@ -1158,7 +1211,7 @@ struct QuickEntryBar: View {
                 switch recurrenceChoice {
                 case .fromText: break
                 case .never: entry.recurrence = nil
-                case .set(let recurrence): entry.recurrence = recurrence
+                case .set(let recurrence): if line.level == 0 { entry.recurrence = recurrence }
                 }
                 // Something that repeats needs a first date: today.
                 if entry.recurrence != nil && entry.due == nil {

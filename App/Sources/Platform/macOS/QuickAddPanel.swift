@@ -212,10 +212,26 @@ final class QuickAddPanel {
         case kVK_Return, kVK_ANSI_KeypadEnter:
             // ⌥Return types a line break: one task per line.
             if flags.contains(.option) { return false }
-            submit(keepOpen: flags.contains(.shift) || flags.contains(.command))
+            // While a task's subtasks are typed: the next one, or (on an empty one) add all.
+            // ⇧Return adds what's there right away.
+            let keepOpen = flags.contains(.shift) || flags.contains(.command)
+            switch Composer.onReturn(state.text) {
+            case .nextStep(let next) where !keepOpen:
+                state.text = next
+                return true
+            case .add(let ready):
+                state.text = ready
+            default:
+                break
+            }
+            submit(keepOpen: keepOpen)
             return true
         case kVK_Tab:
-            // There's nowhere else to go: Tab would only take the cursor out of the field.
+            // Tab starts the task's subtasks below it (there's nowhere else to go).
+            let typed = state.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !typed.isEmpty, !typed.contains(where: \.isNewline), flags.isDisjoint(with: [.shift, .command, .option, .control]) {
+                state.text = Composer.startingSteps(typed)
+            }
             return true
         case kVK_Delete where flags.contains(.command):
             // Deletes back to the start of the line, as in any text field (never the Task
@@ -303,19 +319,30 @@ final class QuickAddPanel {
         let placement = NewTaskPlacement(rawValue: UserDefaults.standard.string(forKey: Prefs.newTaskPlacement) ?? "") ?? .bottom
         let lines = QuickAddCapture.lines(raw)
         // "Top of Section" puts each task above the one before: a list goes in last line first,
-        // so it still reads in its order.
-        let flipped = lines.count > 1 && placement == .top
-        let ordered: [String] = flipped ? Array(lines.reversed()) : lines
+        // so it still reads in its order (a list with subtasks goes in as it is).
+        let flipped = lines.count > 1 && placement == .top && lines.allSatisfy { $0.level == 0 }
+        let ordered: [Composer.Line] = flipped ? Array(lines.reversed()) : lines
         var added: [Added] = []
+        var parents: [(task: TaskItem, planned: Bool)] = []
         // The new lines glide into any list that's open in Theo's window.
         Motion.animate(Motion.list) {
             for line in ordered {
-                let entry = QuickParser.parse(line, groups: refs, now: today)
+                let entry = QuickParser.parse(line.title, groups: refs, now: today)
                 guard !entry.title.isEmpty else { continue }
+                if line.level > 0, line.level <= parents.count {
+                    // A subtask goes under the line above it, on the plan when its task is.
+                    let parent = parents[line.level - 1]
+                    let task = store.addSubtask(entry, to: parent.task)
+                    if parent.planned { store.plan([task], for: today) }
+                    parents = Array(parents.prefix(line.level)) + [(task, parent.planned)]
+                    added.append(Added(task: task, planned: parent.planned))
+                    continue
+                }
                 let task = store.addTask(entry, defaultGroupID: nil, placement: placement)
                 // Read from the task, so a repeat's first date counts.
                 let planned = QuickAddCapture.plansToday(due: task.dueDate, today: today)
                 if planned { store.plan([task], for: today) }
+                parents = [(task, planned)]
                 added.append(Added(task: task, planned: planned))
             }
         }
@@ -326,6 +353,11 @@ final class QuickAddPanel {
     /// the menu bar say it) plus "· on today" when it went on today's plan; "Added 3 tasks" for
     /// a list.
     private func confirmation(for added: [Added], app: AppModel) -> String {
+        let topLevel = added.filter { $0.task.indent == 0 }
+        if added.count > 1, topLevel.count == 1, let first = topLevel.first {
+            let steps = added.count - 1
+            return "Added “\(first.task.trimmedTitle)” with \(steps) subtask" + (steps == 1 ? "" : "s") + (first.planned ? " · on today" : "")
+        }
         guard added.count == 1, let first = added.first else {
             let planned = added.filter(\.planned).count
             let onToday = planned == 0 ? "" : (planned == added.count ? " · on today" : " · \(planned) on today")
@@ -382,12 +414,12 @@ final class QuickAddState {
 
 /// Reading what's typed in the panel: the menu bar's rules, line by line.
 enum QuickAddCapture {
-    /// The text as one line, or for a pasted list each line that isn't ticked off (with the
-    /// lines under a ticked one), list markers ("- ", "• ", "[ ] ") dropped, as the composer
-    /// reads a pasted list.
-    static func lines(_ raw: String) -> [String] {
-        guard raw.contains(where: \.isNewline) else { return [raw] }
-        var result: [String] = []
+    /// The text as one line, or for a pasted list (or a task typed with its subtasks) each line
+    /// that isn't ticked off (with the lines under a ticked one) and its level, list markers
+    /// ("- ", "• ", "[ ] ") dropped, as the composer reads a pasted list.
+    static func lines(_ raw: String) -> [Composer.Line] {
+        guard raw.contains(where: \.isNewline) else { return [Composer.Line(title: raw, level: 0)] }
+        var result: [Composer.Line] = []
         var skipBelow: Int?
         for line in Composer.lines(raw) {
             if let level = skipBelow {
@@ -398,9 +430,15 @@ enum QuickAddCapture {
                 skipBelow = line.level
                 continue
             }
-            result.append(line.title)
+            result.append(line)
         }
         return result
+    }
+
+    /// For one task typed with its subtasks below it: how many (nil for a list of tasks).
+    static func steps(_ lines: [Composer.Line]) -> Int? {
+        guard lines.count > 1, lines[0].level == 0, !lines.dropFirst().contains(where: { $0.level == 0 }) else { return nil }
+        return lines.count - 1
     }
 
     /// The menu bar's rule: on today's plan unless the deadline is on a later day.
@@ -556,20 +594,32 @@ private struct QuickAddPanelView: View {
                 .symbolEffect(.bounce, value: state.addedCount)
                 .transition(.blurReplace)
         } else {
-            row("keyboard", .tertiary, Text("Return adds · ⇧Return adds another · Esc cancels").foregroundStyle(.tertiary))
+            row("keyboard", .tertiary, Text("Return adds · Tab adds subtasks · ⇧Return adds another · Esc cancels").foregroundStyle(.tertiary))
                 .transition(.blurReplace)
         }
     }
 
     @ViewBuilder
-    private func preview(_ lines: [String]) -> some View {
+    private func preview(_ lines: [Composer.Line]) -> some View {
         if lines.isEmpty {
             row("checkmark.circle", .secondary, Text("Every line is ticked off: nothing to add").foregroundStyle(.secondary))
         } else if lines.count == 1 {
-            singlePreview(lines[0])
+            singlePreview(lines[0].title)
+        } else if let steps = QuickAddCapture.steps(lines) {
+            stepsPreview(lines[0].title, steps: steps)
         } else {
-            listPreview(lines)
+            listPreview(lines.map(\.title))
         }
+    }
+
+    /// "Umzug  →  with 2 subtasks · Work · ☀ on today".
+    private func stepsPreview(_ line: String, steps: Int) -> some View {
+        let entry = QuickParser.parse(line, groups: groupRefs, now: app.dayStart).withFirstOccurrence(today: app.dayStart)
+        let group = groups.first { $0.uuid == entry.groupID }
+        let title = Text(entry.title.isEmpty ? "…" : entry.title).fontWeight(.semibold).foregroundStyle(Color.primary)
+        let words = (steps == 1 ? "with 1 subtask" : "with \(steps) subtasks") + " · " + (group?.displayName ?? "Quick Entry")
+        let rest = Text("  →  " + words + " · Return on an empty line adds").foregroundStyle(Color.secondary)
+        return row("list.bullet.indent", .tint, Text("\(title)\(rest)"))
     }
 
     /// "Report  →  Work · due Friday · !! · #work · ☀ on today", in the group's colour.

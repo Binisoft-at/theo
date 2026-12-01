@@ -41,6 +41,20 @@ struct ComposerTests {
         #expect(lines.map(\.title) == ["Milk", "Eggs", "Bread"])
     }
 
+    @Test func returnStartsTheNextStepAndAnEmptyStepAdds() {
+        let started = Composer.startingSteps("Umzug planen ")
+        #expect(started == "Umzug planen\n  - ")
+        #expect(Composer.onReturn("Umzug planen\n  - Kartons") == .nextStep("Umzug planen\n  - Kartons\n  - "))
+        #expect(Composer.onReturn("Umzug planen\n  - Kartons\n  - ") == .add("Umzug planen\n  - Kartons"))
+        #expect(Composer.onReturn("Umzug planen\n  - Kartons\n  -") == .add("Umzug planen\n  - Kartons"))
+        // Typed task with steps reads as one task with subtasks.
+        let lines = Composer.lines("Umzug planen\n  - Kartons\n  - Transporter")
+        #expect(lines.map(\.level) == [0, 1, 1])
+        // A single line, or a pasted list without indented steps, is added as it is.
+        #expect(Composer.onReturn("Kartons kaufen") == .add("Kartons kaufen"))
+        #expect(Composer.onReturn("Eins\nZwei") == .add("Eins\nZwei"))
+    }
+
     @Test func priorityCycles() {
         #expect(Priority.normal.next == .low)
         #expect(Priority.low.next == .medium)
@@ -122,7 +136,15 @@ struct TutorialTests {
         let steps = TutorialCatalog.steps(newerThan: 10)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["thalia"])
+        #expect(steps.filter { $0.since == 11 }.map(\.id) == ["thalia"])
+    }
+
+    /// Task IDs and a task typed with its subtasks.
+    @Test func whatsNewInVersion12() {
+        let steps = TutorialCatalog.steps(newerThan: 11)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["subtasks-at-once", "task-ids"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 11
+    public static let version = 12
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -206,6 +206,13 @@ public enum TutorialCatalog {
             goal: .addSubtask
         ),
         TutorialStep(
+            id: "subtasks-at-once", since: 12, symbol: "list.bullet.indent",
+            title: "A task with its subtasks in one go",
+            body: "Type a task in the bottom bar and tap Subtasks: a line for the first subtask opens right below it. Return starts the next one, Return on an empty line adds the task with all its subtasks.",
+            macBody: "Type a task in the bottom bar (or the Quick Add panel) and click Subtasks: a line for the first subtask opens right below it. Return starts the next one, Return on an empty line adds the task with all its subtasks.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "fold", since: 1, symbol: "chevron.down.circle",
             title: "Fold subtasks away",
             body: "Tap the 0/2 badge on \u{201C}Plan a hike\u{201D} to hide its subtasks. Tap it again to show them.",
@@ -246,6 +253,12 @@ public enum TutorialCatalog {
             body: "Tap ⋯ → New Group to add a heading like Work or Home. Tap a heading to fold it, and drag tasks between headings.",
             macBody: "Press ⇧⌘N (or Today's ⋯ → New Group…) to add a heading like Work or Home. Click a heading to fold it, and drag tasks between headings.",
             goal: .addGroup
+        ),
+        TutorialStep(
+            id: "task-ids", since: 12, symbol: "number",
+            title: "Every task has an ID",
+            body: "Each task gets a number of its own, like T-12. In a group it shows the group's number instead, like SL-3 for the third task in Stammloop: edit the group to choose its letters. Search finds a task by its ID, and a subtask on Today shows the ID and name of the task it belongs to.",
+            goal: .none
         ),
         TutorialStep(
             id: "details", since: 1, symbol: "info.circle",

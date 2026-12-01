@@ -160,6 +160,8 @@ enum PageBuilder {
             if let parent = line.hiddenParent {
                 let title = parent.trimmedTitle.isEmpty ? "New Task" : parent.trimmedTitle
                 style.parentTitle = parent.idLabel.map { $0 + " " + title } ?? title
+                // On its own (its task isn't on the page), it says which group it's from too.
+                style.showGroup = true
             }
             rows.append(.task(task, depth: depth, style: style))
             index = style.subtasksFolded ? end : index + 1

@@ -742,13 +742,30 @@ struct TaskListView<Header: View>: View {
             return
         }
         // The new line slides in under this one while the lines below make room, already in
-        // its editing shape, so nothing moves a second time when the cursor arrives.
+        // its editing shape, so nothing moves a second time when the cursor arrives. It goes
+        // where inserting between this line and the next one would put it: a parent's first
+        // subtask (or after its block, when its subtasks are folded), ranked right below this
+        // line on ranked pages, not wherever its default importance would sort it.
         Motion.animate(Motion.tap) {
-            var anchor = task
-            for text in texts {
-                anchor = app.store.insertTask(after: anchor, title: text.trimmingCharacters(in: .whitespaces))
+            guard let index = rows.firstIndex(where: { $0.id == task.rowID }) else {
+                var anchor = task
+                for text in texts {
+                    anchor = app.store.insertTask(after: anchor, title: text.trimmingCharacters(in: .whitespaces))
+                }
+                beginEdit(anchor)
+                return
             }
-            beginEdit(anchor)
+            var above: ListRow? = rows[index]
+            let below: ListRow? = index + 1 < rows.count ? rows[index + 1] : nil
+            var last = task
+            for text in texts {
+                let anchorDepth = Self.depth(of: above) ?? 0
+                let anchorIndent = above?.task?.indent ?? 0
+                let new = makeTask(between: (above: above, below: below), entry: ParsedEntry(title: text.trimmingCharacters(in: .whitespaces)))
+                above = .task(new, depth: new.indent > anchorIndent ? anchorDepth + 1 : anchorDepth, style: RowStyle())
+                last = new
+            }
+            beginEdit(last)
         }
     }
 

@@ -9,7 +9,9 @@ struct SectionLayout {
     let depths: [Int]
 
     init(_ tasks: [TaskItem]) {
-        items = tasks.sorted { $0.sortOrder < $1.sortOrder }
+        // Equal places (two devices that added a task at the same time) sort the same way on
+        // every device, so nesting doesn't differ between them.
+        items = tasks.sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
         depths = Checklist.depths(of: items)
     }
 
@@ -88,6 +90,8 @@ struct TaskStore {
         case .top: order = (siblings.map(\.sortOrder).min() ?? 0) - 1
         }
         let task = TaskItem(title: entry.title, sortOrder: order)
+        // A place of its own even when another device added one at the same end before syncing.
+        task.sortOrder += (placement == .bottom ? 1 : -1) * Self.tieBreaker(task.uuid)
         context.insert(task)
         task.group = group
         task.priority = entry.priority
@@ -102,6 +106,13 @@ struct TaskStore {
         applyTraits(to: task, values: Self.typedValues(entry, task), propose: false)
         save()
         return task
+    }
+
+    /// A small fraction from the task's own ID (0 ..< 0.01), so two tasks given the same place
+    /// on two devices still differ.
+    static func tieBreaker(_ id: UUID) -> Double {
+        let bytes = id.uuid
+        return (Double(bytes.14) * 256 + Double(bytes.15)) / 65_536 * 0.01
     }
 
     /// An empty line at the top or bottom of a section, ready for inline editing.
@@ -286,18 +297,29 @@ struct TaskStore {
                 apply(task)
                 continue
             }
+            let parentRepeats = task.recurrence != nil
             apply(task)
             if done {
                 // Completing a parent completes its subtasks, like checking off a whole block.
+                var repeatingSteps: [TaskItem] = []
                 for child in layout(for: task.groupID).block(of: task).dropFirst() {
                     let wasOpen = !child.isDone && !child.isOngoing
+                    let repeats = wasOpen && child.recurrence != nil
                     apply(child)
                     if wasOpen && child.isDone { child.doneWith = task.uuid }
+                    if repeats && child.isDone { repeatingSteps.append(child) }
                 }
                 if !wasDone { scheduleNextOccurrence(of: task, now: now) }
+                // A repeating subtask keeps repeating after its (non-repeating) parent is done:
+                // its next occurrence goes right after the parent, at the parent's level.
+                // (A repeating parent brings its steps back itself.)
+                if !parentRepeats {
+                    for step in repeatingSteps { scheduleNextOccurrence(of: step, now: now, after: task) }
+                }
             } else if wasDone && task.loggedFor == nil {
                 for child in layout(for: task.groupID).block(of: task).dropFirst() where child.isDone && child.doneWith == task.uuid {
                     apply(child)
+                    takeBackNextCopy(of: child, at: now)
                 }
                 takeBackNextCopy(of: task, at: now)
             }
@@ -392,13 +414,13 @@ struct TaskStore {
     /// with its own checked-off steps and without the repeat, and remembers the copy so
     /// reopening it can take the copy back. Without a deadline the repeat counts from today; an
     /// overdue one catches up to tomorrow at the earliest, never to a day already past.
-    private func scheduleNextOccurrence(of task: TaskItem, now: Date) {
+    private func scheduleNextOccurrence(of task: TaskItem, now: Date, after place: TaskItem? = nil) {
         guard let recurrence = task.recurrence else { return }
         let calendar = Calendar.current
         let base = task.dueDate ?? calendar.startOfDay(for: DayBoundary.current.start(of: now))
         let anchor = recurrence.keepsDayOfMonth ? (task.repeatAnchorDay ?? calendar.component(.day, from: base)) : nil
         let next = recurrence.nextOccurrence(after: base, notBefore: logicalTomorrow(after: now), anchorDay: anchor, calendar: calendar)
-        let copy = insertSibling(after: task, title: task.title)
+        let copy = insertSibling(after: place ?? task, title: task.title)
         copy.notes = task.notes
         copy.priorityRaw = task.priorityRaw
         copy.tagsRaw = task.tagsRaw
@@ -998,6 +1020,9 @@ struct TaskStore {
     /// Files tasks (with their subtasks) at the bottom of another group.
     func move(_ tasks: [TaskItem], toGroup groupID: UUID?) {
         let target = group(id: groupID)
+        // Tasks already in that group stay where they are (with their subtasks).
+        let tasks = tasks.filter { $0.groupID != target?.uuid }
+        guard !tasks.isEmpty else { return }
         var next = (sectionTasks(target?.uuid).map(\.sortOrder).max() ?? 0) + 1
         var seen = Set<ObjectIdentifier>()
         for task in tasks.sorted(by: { $0.sortOrder < $1.sortOrder }) where !seen.contains(ObjectIdentifier(task)) {
@@ -1065,6 +1090,23 @@ struct TaskStore {
         let rootDepth = layout.depth(of: task)
         let block = layout.block(of: task)
         let blockIDs = Set(block.map(ObjectIdentifier.init))
+        if rootDepth > 0, let index = layout.index(of: task) {
+            // A subtask moves to the top or bottom of its parent's subtasks and stays the parent's.
+            var p = index - 1
+            while p >= 0 && layout.depths[p] >= rootDepth { p -= 1 }
+            guard p >= 0 else { return }
+            let parentEnd = layout.blockEnd(after: p)
+            let after = parentEnd < layout.items.count ? layout.items[parentEnd].sortOrder : nil
+            let siblings = layout.items[(p + 1)..<parentEnd].filter { !blockIDs.contains(ObjectIdentifier($0)) }
+            if top {
+                assignOrders(block, lower: layout.items[p].sortOrder, upper: siblings.first?.sortOrder ?? after)
+            } else {
+                assignOrders(block, lower: siblings.last?.sortOrder ?? layout.items[p].sortOrder, upper: after)
+            }
+            normalizeIfNeeded(groupID: task.groupID)
+            save()
+            return
+        }
         let remaining = layout.items.filter { !blockIDs.contains(ObjectIdentifier($0)) }
         for item in block {
             item.indent = max(0, layout.depth(of: item) - rootDepth)
@@ -1143,6 +1185,18 @@ struct TaskStore {
             for item in block {
                 item.indent = max(0, layout.depth(of: item) - 1)
                 item.touch()
+            }
+            // Out from under its parent: after the parent's whole block, so the subtasks that
+            // came after it stay the parent's instead of becoming its own.
+            var p = index - 1
+            while p >= 0 && layout.depths[p] >= depth { p -= 1 }
+            if p >= 0 {
+                let parentEnd = layout.blockEnd(after: p)
+                if parentEnd > index + block.count {
+                    let anchor = layout.items[parentEnd - 1]
+                    let upper = parentEnd < layout.items.count ? layout.items[parentEnd].sortOrder : nil
+                    assignOrders(block, lower: anchor.sortOrder, upper: upper)
+                }
             }
         }
         normalizeIfNeeded(groupID: task.groupID)

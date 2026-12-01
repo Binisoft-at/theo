@@ -31,6 +31,47 @@ public enum Composer {
         return nil
     }
 
+    /// What Return does in the composer.
+    public enum ReturnAction: Equatable, Sendable {
+        /// Add what's typed (`text` without an empty last step).
+        case add(String)
+        /// Stay in the field: a new step line follows (`text` is the field's new content).
+        case nextStep(String)
+    }
+
+    /// The indented step line that "Subtasks" starts and Return continues.
+    public static let stepPrefix = "  - "
+
+    /// A task with its subtasks typed in one go: after "Subtasks" (or a typed indented "- "),
+    /// Return starts the next step, and Return on an empty step adds the task with its steps.
+    /// Anything else is added as it is.
+    public static func onReturn(_ text: String) -> ReturnAction {
+        var lines = text.components(separatedBy: "\n")
+        guard lines.count >= 2, let last = lines.last, let step = stepLine(last) else { return .add(text) }
+        if step.body.isEmpty {
+            lines.removeLast()
+            return .add(lines.joined(separator: "\n"))
+        }
+        return .nextStep(text + "\n" + step.indent + "- ")
+    }
+
+    /// The text with a first step line started under its (one-line) task.
+    public static func startingSteps(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed + "\n" + stepPrefix
+    }
+
+    /// An indented list line: its indentation and what follows the marker.
+    private static func stepLine(_ line: String) -> (indent: String, body: String)? {
+        let indent = String(line.prefix(while: { $0 == " " || $0 == "\t" }))
+        guard !indent.isEmpty else { return nil }
+        let rest = line.dropFirst(indent.count)
+        for marker in ["- ", "-", "• ", "•", "* "] where rest.hasPrefix(marker) {
+            return (indent, rest.dropFirst(marker.count).trimmingCharacters(in: .whitespaces))
+        }
+        return nil
+    }
+
     /// Pasted text as task lines. Leading tabs or pairs of spaces nest a line under the one
     /// above (at most one level deeper); list markers ("- ", "• ", "[ ] " ...) are dropped, and
     /// ticked ones ("- [x] ", "☑ ") mark the line as done.
