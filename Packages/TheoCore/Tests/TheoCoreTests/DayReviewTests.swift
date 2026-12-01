@@ -87,3 +87,43 @@ struct CSVTests {
         #expect(CSV.Format.for(Locale(identifier: "en_US")) == .standard)
     }
 }
+
+private struct DayCloseItem: ChecklistItem, Estimated {
+    var sortOrder: Double
+    var indent: Int
+    var isDone: Bool = false
+    var completedAt: Date? = nil
+    var estimate: Double = 0
+}
+
+@Suite("Day close")
+struct DayCloseTests {
+    /// Umzug (open) › Kartons (done, 0,5) › Transporter (open); Steuer (done, 1); Garten (open).
+    @Test func finishedSubtasksComeWithTheirMainTask() {
+        let items = [
+            DayCloseItem(sortOrder: 1, indent: 0, estimate: 2),
+            DayCloseItem(sortOrder: 2, indent: 1, isDone: true, estimate: 0.5),
+            DayCloseItem(sortOrder: 3, indent: 1, estimate: 0.25),
+            DayCloseItem(sortOrder: 4, indent: 0, isDone: true, estimate: 1),
+            DayCloseItem(sortOrder: 5, indent: 0),
+        ]
+        let blocks = DayClose.blocks(ordered: items, finished: [1, 3])
+        #expect(blocks.count == 2)
+        #expect(blocks[0] == [DayClose.Line(index: 0, depth: 0, finished: false, counts: false),
+                              DayClose.Line(index: 1, depth: 1, finished: true, counts: true)])
+        #expect(blocks[1] == [DayClose.Line(index: 3, depth: 0, finished: true, counts: true)])
+    }
+
+    /// A finished main task with a finished subtask that has its own Power Hours: only the
+    /// subtask's count (as in the day's total).
+    @Test func powerHoursCountOnceLikeTheTotal() {
+        let items = [
+            DayCloseItem(sortOrder: 1, indent: 0, isDone: true, estimate: 1),
+            DayCloseItem(sortOrder: 2, indent: 1, isDone: true, estimate: 0.5),
+        ]
+        let blocks = DayClose.blocks(ordered: items, finished: [0, 1])
+        #expect(blocks == [[DayClose.Line(index: 0, depth: 0, finished: true, counts: false),
+                            DayClose.Line(index: 1, depth: 1, finished: true, counts: true)]])
+        #expect(DayClose.blocks(ordered: items, finished: []).isEmpty)
+    }
+}

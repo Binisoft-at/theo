@@ -109,10 +109,11 @@ enum WidgetStyle {
         return "\(page.open) open · " + powerHours(page.powerHoursLeft) + " left"
     }
 
-    /// How much of the page is done (0...1).
+    /// How much of the day's plan is done (0...1); tasks finished without a plan don't fill it.
     static func progress(_ page: WidgetSnapshot.Page) -> Double {
-        let total = page.open + page.done
-        return total == 0 ? 0 : Double(page.done) / Double(total)
+        let done = page.plannedDone ?? page.done
+        let total = page.open + done
+        return total == 0 ? 0 : Double(done) / Double(total)
     }
 
     /// The open planned task Today ranks first.
@@ -120,12 +121,18 @@ enum WidgetStyle {
         page.lines.first { $0.isPlanned }
     }
 
-    /// When nothing planned is open.
+    /// When nothing planned is open. Never "all done" while earlier days left something open or
+    /// something is due.
     static func emptyTitle(_ page: WidgetSnapshot.Page) -> String {
-        page.done > 0 ? "All planned done" : "Nothing planned"
+        let waiting = page.waiting ?? 0
+        guard (page.plannedDone ?? page.done) > 0 else { return waiting > 0 ? "\(waiting) waiting" : "Nothing planned" }
+        return waiting > 0 ? "Planned done · \(waiting) waiting" : "All planned done"
     }
 
     static func emptyDetail(_ page: WidgetSnapshot.Page) -> String {
+        if let waiting = page.waiting, waiting > 0 {
+            return waiting == 1 ? "1 left from earlier or due" : "\(waiting) left from earlier or due"
+        }
         guard page.done > 0 else { return "Plan your day in Theo." }
         let hours = page.powerHoursDone > 0 ? " · " + powerHours(page.powerHoursDone) : ""
         return "\(page.done) done today" + hours

@@ -33,6 +33,8 @@ struct SectionHeaderInfo: Identifiable {
     var openEstimate: Double = 0
     /// Subgroup depth (0 = top-level group).
     var level: Int = 0
+    /// A project's progress over the whole group (`GroupTree.progress`), whatever the page shows.
+    var progress: (done: Int, total: Int)?
 }
 
 /// Per-row presentation flags.
@@ -108,7 +110,7 @@ enum PageBuilder {
         guard let first = tasks.first, let full = fullSections?[first.groupID] else { return stored }
         let sectionID = first.groupID
         guard tasks.allSatisfy({ $0.groupID == sectionID }) else { return stored }
-        let ordered = full.sorted { $0.sortOrder < $1.sortOrder }
+        let ordered = full.sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
         let shown = Set(tasks.map(\.uuid))
         let depths = Checklist.visibleDepths(ordered: ordered) { shown.contains(ordered[$0].uuid) }
         let parents = Checklist.parents(depths: Checklist.depths(of: ordered))
@@ -129,9 +131,40 @@ enum PageBuilder {
         }
     }
 
+    /// For every line of a whole section: its subtasks at all levels (without the finished copies
+    /// of ongoing tasks) and how many of them are done.
+    static func subtaskCounts(_ section: [TaskItem]) -> [UUID: (total: Int, done: Int)] {
+        let ordered = section.sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
+        let depths = Checklist.depths(of: ordered)
+        var result: [UUID: (total: Int, done: Int)] = [:]
+        var ancestors: [(id: UUID, depth: Int)] = []
+        for index in ordered.indices {
+            while let last = ancestors.last, last.depth >= depths[index] { ancestors.removeLast() }
+            let task = ordered[index]
+            if task.loggedFor == nil {
+                for ancestor in ancestors {
+                    var counts = result[ancestor.id] ?? (0, 0)
+                    counts.total += 1
+                    if task.isDone { counts.done += 1 }
+                    result[ancestor.id] = counts
+                }
+            }
+            ancestors.append((task.uuid, depths[index]))
+        }
+        return result
+    }
+
     /// One section's task rows: nested, completed lines at the bottom of their level, parents
     /// carrying their subtask counts, and the subtasks of folded parents left out.
     static func taskRows(_ tasks: [TaskItem], options: Options) -> [ListRow] {
+        // With the whole group at hand, a parent's badge counts all its subtasks, also the ones
+        // finished on earlier days that this page doesn't show (as Details does).
+        var wholeCounts: [UUID?: [UUID: (total: Int, done: Int)]] = [:]
+        func counts(of task: TaskItem) -> (total: Int, done: Int)? {
+            guard let full = options.fullSections?[task.groupID] else { return nil }
+            if wholeCounts[task.groupID] == nil { wholeCounts[task.groupID] = subtaskCounts(full) }
+            return wholeCounts[task.groupID]?[task.uuid]
+        }
         let rank: ((DisplayLine) -> Double)? = options.rankDay.map { day in { $0.task.matrixScore(today: day) } }
         let all = Checklist.displayOrder(displayLines(tasks, fullSections: options.fullSections), showCompleted: true, rank: rank)
         let depths = all.map(\.depth)
@@ -154,8 +187,13 @@ enum PageBuilder {
             var style = options.style
             // A subtask under its parent doesn't repeat the parent's group.
             if depth > 0 { style.showGroup = false }
-            style.subtaskCount = children.count
-            style.subtasksDone = children.filter(\.isDone).count
+            if !children.isEmpty, let whole = counts(of: task), whole.total >= children.count {
+                style.subtaskCount = whole.total
+                style.subtasksDone = whole.done
+            } else {
+                style.subtaskCount = children.count
+                style.subtasksDone = children.filter(\.isDone).count
+            }
             style.subtasksFolded = !children.isEmpty && options.collapsedTasks.contains(task.uuid)
             style.blockEstimate = children.isEmpty ? 0 : PowerHours.total([DisplayLine(task: task, indent: 0)] + children, where: { !$0.isDone })
             if let parent = line.hiddenParent {
@@ -315,6 +353,11 @@ enum PageBuilder {
         level: Int = 0
     ) {
         let open = tasks.filter { !$0.isDone }.count
+        var progress: (done: Int, total: Int)?
+        if case .group(let group) = kind, group.isProject, let context = group.modelContext {
+            let groups = (try? context.fetch(FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt == nil }))) ?? []
+            progress = GroupTree.progress(of: group, in: groups)
+        }
         rows.append(.header(SectionHeaderInfo(
             id: id,
             kind: kind,
@@ -323,7 +366,8 @@ enum PageBuilder {
             isCollapsed: collapsed,
             collapsible: true,
             openEstimate: estimateTotals(tasks, fullSections: options.fullSections).open,
-            level: level
+            level: level,
+            progress: progress
         )))
         guard !collapsed else { return }
         let lines = taskRows(tasks, options: options)

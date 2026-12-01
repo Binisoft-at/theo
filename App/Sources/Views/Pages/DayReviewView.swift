@@ -64,8 +64,12 @@ struct DayReviewView: View {
                             .theoFont(.subheadline)
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(done, id: \.uuid) { task in
-                        FinishedRow(task: task, groups: groups)
+                    // By group, each with its Power Hours; finished subtasks under their task.
+                    ForEach(closeGroups(done)) { group in
+                        CloseGroupRow(group: group, showsPowerHours: showPowerHours)
+                        ForEach(group.lines) { line in
+                            FinishedRow(line: line)
+                        }
                     }
                 } header: {
                     sectionTitle("Finished · \(done.count)")
@@ -117,6 +121,39 @@ struct DayReviewView: View {
             guard !finished.contains(task.uuid) else { return false }
             if isToday { return !task.isDone && PageBuilder.isOnToday(task, dayStart: day) }
             return task.isPlanned(for: day) && (!task.isDone || (task.completedAt ?? .distantPast) >= end)
+        }
+    }
+
+    /// The day's finished tasks by group (most Power Hours first), each group's lines as
+    /// `DayClose` lays them out: main tasks with their finished subtasks, and a main task that
+    /// isn't finished shown (unchecked) above its finished subtasks.
+    private func closeGroups(_ done: [TaskItem]) -> [CloseGroup] {
+        let sections = PageBuilder.sections(containing: done)
+        var result: [CloseGroup] = []
+        for (key, finishedHere) in Dictionary(grouping: done, by: \.groupID) {
+            let ids = Set(finishedHere.map(\.uuid))
+            var full = sections[key] ?? finishedHere
+            if !ids.isSubset(of: Set(full.map(\.uuid))) { full = finishedHere }
+            full.sort { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
+            let finished = Set(full.indices.filter { ids.contains(full[$0].uuid) })
+            let lines = DayClose.blocks(ordered: full, finished: finished).flatMap { $0 }.map { line in
+                CloseLine(task: full[line.index], depth: line.depth, finished: line.finished, counts: line.counts)
+            }
+            let group = key.flatMap { id in groups.first { $0.uuid == id } }
+            result.append(CloseGroup(
+                id: key?.uuidString ?? "quick",
+                title: group.map { GroupTree.path(of: $0, in: groups) } ?? String(localized: "Quick Entry"),
+                symbol: group?.symbol ?? "tray.and.arrow.down.fill",
+                color: group?.color.color ?? .secondary,
+                powerHours: PageBuilder.estimateTotals(finishedHere).done,
+                count: finishedHere.count,
+                lines: lines
+            ))
+        }
+        return result.sorted {
+            if $0.powerHours != $1.powerHours { return $0.powerHours > $1.powerHours }
+            if $0.count != $1.count { return $0.count > $1.count }
+            return $0.title < $1.title
         }
     }
 
@@ -387,44 +424,97 @@ private struct GroupWork: Identifiable {
 
 /// A finished task: when, where (the group's icon in its colour, its name as quiet as the
 /// time), and how many Power Hours.
-private struct FinishedRow: View {
+/// One group of the day's finished work.
+private struct CloseGroup: Identifiable {
+    let id: String
+    let title: String
+    let symbol: String
+    let color: Color
+    let powerHours: Double
+    let count: Int
+    let lines: [CloseLine]
+}
+
+private struct CloseLine: Identifiable {
     let task: TaskItem
-    let groups: [TaskGroup]
+    let depth: Int
+    /// false: the task of finished subtasks, itself still open (or finished another day).
+    let finished: Bool
+    /// Its Power Hours count in the day's total.
+    let counts: Bool
+    var id: UUID { task.uuid }
+}
+
+/// A group's heading in the finished list: its icon in its colour, its path, and what it got.
+private struct CloseGroupRow: View {
+    let group: CloseGroup
+    let showsPowerHours: Bool
+
+    var body: some View {
+        let figures = (showsPowerHours && group.powerHours > 0 ? PowerHours.format(group.powerHours) + " · " : "") + "\(group.count) done"
+        HStack {
+            Label {
+                Text(group.title)
+            } icon: {
+                Image(systemName: group.symbol)
+                    .foregroundStyle(group.color)
+            }
+            .theoFont(.subheadline, weight: .semibold)
+            .lineLimit(1)
+            Spacer(minLength: 8)
+            Text(figures)
+                .theoFont(.caption, weight: .semibold)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .padding(.top, 6)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A finished task (with its ID, time and the Power Hours it counts with), indented under its
+/// task; a task shown only for its finished subtasks has an empty circle and quiet text.
+private struct FinishedRow: View {
+    let line: CloseLine
+
+    private var task: TaskItem { line.task }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Tint.done)
+            Image(systemName: line.finished ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(line.finished ? AnyShapeStyle(Tint.done) : AnyShapeStyle(HierarchicalShapeStyle.tertiary))
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.trimmedTitle.isEmpty ? "Untitled" : task.trimmedTitle)
-                    .theoBodyFont()
-                HStack(spacing: 8) {
-                    if let completed = task.completedAt {
-                        Text(completed.formatted(date: .omitted, time: .shortened))
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if let id = task.idLabel {
+                        Text(id)
+                            .theoFont(.caption2, weight: .medium)
                             .monospacedDigit()
+                            .foregroundStyle(.tertiary)
                     }
-                    if let group = task.group, group.deletedAt == nil {
-                        Label {
-                            Text(GroupTree.path(of: group, in: groups))
-                        } icon: {
-                            Image(systemName: group.symbol)
-                                .foregroundStyle(group.color.color)
-                        }
-                        .labelStyle(CompactLabelStyle())
-                        .lineLimit(1)
-                    }
+                    Text(task.trimmedTitle.isEmpty ? "Untitled" : task.trimmedTitle)
+                        .theoBodyFont()
+                        .foregroundStyle(line.finished ? Color.primary : Color.secondary)
                 }
-                .theoFont(.caption)
-                .foregroundStyle(.secondary)
+                if line.finished, let completed = task.completedAt {
+                    Text(completed.formatted(date: .omitted, time: .shortened))
+                        .monospacedDigit()
+                        .theoFont(.caption)
+                        .foregroundStyle(.secondary)
+                } else if !line.finished {
+                    Text(task.isDone ? "Task, finished another day" : "Task, still open")
+                        .theoFont(.caption)
+                        .foregroundStyle(.tertiary)
+                }
             }
             Spacer(minLength: 0)
-            if task.estimate > 0 {
+            if line.counts && task.estimate > 0 {
                 Text(PowerHours.format(task.estimate))
                     .theoFont(.caption, weight: .semibold, design: .rounded)
                     .monospacedDigit()
                     .foregroundStyle(Tint.powerHours)
             }
         }
+        .padding(.leading, CGFloat(line.depth) * 22)
     }
 }
 

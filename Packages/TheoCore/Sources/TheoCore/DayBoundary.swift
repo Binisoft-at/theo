@@ -11,11 +11,19 @@ public struct DayBoundary: Sendable {
         self.calendar = calendar
     }
 
-    /// Start of the logical day containing `date`.
+    /// Start of the logical day containing `date`: `startHour` o'clock on the clock, also on the
+    /// days the clocks change (counting hours from midnight would land on 3 or 5 then).
     public func start(of date: Date) -> Date {
-        let shifted = date.addingTimeInterval(TimeInterval(-startHour * 3600))
-        let midnight = calendar.startOfDay(for: shifted)
-        return calendar.date(byAdding: .hour, value: startHour, to: midnight) ?? midnight
+        let midnight = calendar.startOfDay(for: date)
+        let today = at(startHour, on: midnight)
+        if date >= today { return today }
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: midnight) ?? midnight.addingTimeInterval(-86_400)
+        return at(startHour, on: calendar.startOfDay(for: yesterday))
+    }
+
+    private func at(_ hour: Int, on midnight: Date) -> Date {
+        calendar.date(bySettingHour: hour, minute: 0, second: 0, of: midnight)
+            ?? calendar.date(byAdding: .hour, value: hour, to: midnight) ?? midnight
     }
 
     public func end(ofDayStarting start: Date) -> Date {

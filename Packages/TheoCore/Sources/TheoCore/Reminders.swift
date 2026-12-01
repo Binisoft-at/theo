@@ -47,9 +47,17 @@ public enum Reminders {
         return text + (minutes > 0 ? " before" : " after")
     }
 
-    /// The moments to notify that are still ahead, in order.
-    public static func fireDates(due: Date, offsets: [Int], after now: Date) -> [Date] {
-        offsets.map { due.addingTimeInterval(-Double($0) * 60) }.filter { $0 > now }.sorted()
+    /// The moments to notify that are still ahead, in order. Whole days count on the clock
+    /// ("1 day before" 9:00 is 9:00 the day before, also across a clock change).
+    public static func fireDates(due: Date, offsets: [Int], after now: Date, calendar: Calendar = .current) -> [Date] {
+        offsets.map { fireDate(due: due, offset: $0, calendar: calendar) }.filter { $0 > now }.sorted()
+    }
+
+    static func fireDate(due: Date, offset minutes: Int, calendar: Calendar) -> Date {
+        let days = minutes / 1440
+        let rest = minutes - days * 1440
+        let day = days == 0 ? due : (calendar.date(byAdding: .day, value: -days, to: due) ?? due.addingTimeInterval(-Double(days) * 86_400))
+        return day.addingTimeInterval(-Double(rest) * 60)
     }
 }
 

@@ -326,6 +326,14 @@ struct MatrixPageView: View {
     /// A crowded spot that was tapped: its tasks, to pick one.
     @State private var cluster: MatrixCluster?
 
+    /// The list under the grid, nested by the whole groups, so a subtask whose task isn't
+    /// listed stands on its own instead of under another task.
+    private func listRows(_ tasks: [TaskItem]) -> [ListRow] {
+        var options = PageBuilder.Options(style: RowStyle(showGroup: true), rankDay: app.dayStart)
+        options.fullSections = PageBuilder.sections(containing: tasks)
+        return PageBuilder.rankedRows(tasks, options: options)
+    }
+
     private var scoped: [TaskItem] {
         let openTasks = allOpen.activeOnly(groups)
         return onlyToday ? openTasks.filter { $0.isOnPage(of: app.dayStart) } : openTasks
@@ -333,7 +341,7 @@ struct MatrixPageView: View {
 
     var body: some View {
         let tasks = scoped.sorted { $0.matrixScore(today: app.dayStart) > $1.matrixScore(today: app.dayStart) }
-        let rows = PageBuilder.rankedRows(tasks, options: PageBuilder.Options(style: RowStyle(showGroup: true), rankDay: app.dayStart))
+        let rows = listRows(tasks)
         VStack(spacing: 0) {
             grid(tasks: tasks, listed: Set(rows.map(\.id)))
                 .padding(.horizontal, 16)

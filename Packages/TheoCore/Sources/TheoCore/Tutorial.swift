@@ -370,6 +370,13 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "day-close", since: 12, symbol: "checklist.checked",
+            title: "Close the day",
+            body: "The day review (tap the ring on Today) lists what you finished by group, each with its Power Hours, so you see at once how much got done and where. A finished subtask sits under its task, also when the task itself is still open.",
+            macBody: "The day review (⌘9, or click the ring on Today) lists what you finished by group, each with its Power Hours, so you see at once how much got done and where. A finished subtask sits under its task, also when the task itself is still open.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "ongoing", since: 5, symbol: "infinity",
             title: "Work that never ends",
             body: "Some tasks are never finished, like checking the account or answering mail. Type \u{201C}laufend\u{201D} or \u{221E} with one (or touch and hold → Ongoing). Checking it off logs it for the day, Power Hours and all, and the task stays for next time. Plan offers it under Ongoing. Give it a deadline and a repeat too, and it comes back on its own.",

@@ -37,7 +37,9 @@ struct SectionHeaderRow: View {
         return nil
     }
 
-    private var total: Int { info.openCount + info.doneCount }
+    /// A project counts its whole group (`SectionHeaderInfo.progress`), other sections the page.
+    private var doneCount: Int { info.progress?.done ?? info.doneCount }
+    private var total: Int { info.progress?.total ?? (info.openCount + info.doneCount) }
 
     #if os(macOS)
     @Environment(\.textScale) private var textScale
@@ -81,12 +83,12 @@ struct SectionHeaderRow: View {
                     HStack(spacing: 5) {
                         // A project shows how far along it is as a ring, like a parent line's subtasks.
                         if project != nil {
-                            MiniRing(fraction: Double(info.doneCount) / Double(total), tint: color, lineWidth: max(1.5, ringSize * 0.15))
+                            MiniRing(fraction: Double(doneCount) / Double(total), tint: color, lineWidth: max(1.5, ringSize * 0.15))
                                 .frame(width: ringSize, height: ringSize)
                         }
-                        Text(info.doneCount > 0 ? "\(info.doneCount)/\(total)" : "\(info.openCount)")
+                        Text(doneCount > 0 ? "\(doneCount)/\(total)" : "\(total - doneCount)")
                             .theoFont(.subheadline, weight: .medium, design: .rounded)
-                            .rollingNumber(info.doneCount * 10_000 + info.openCount)
+                            .rollingNumber(doneCount * 10_000 + total)
                             .foregroundStyle(.secondary)
                     }
                 }

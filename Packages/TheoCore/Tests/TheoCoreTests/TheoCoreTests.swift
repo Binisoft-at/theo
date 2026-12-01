@@ -98,6 +98,20 @@ struct DayBoundaryTests {
         #expect(boundary.start(of: date(2026, 10, 30, 23, 59)) == date(2026, 10, 30, 4))
     }
 
+    /// The days the clocks change in Vienna (29 March 2026: 2 → 3, 25 October 2026: 3 → 2): the day
+    /// still starts at 4:00, and the days before and after stay one day apart.
+    @Test func theDayStartsAtFourAlsoWhenTheClocksChange() {
+        let boundary = DayBoundary(startHour: 4, calendar: calendar)
+        #expect(boundary.start(of: date(2026, 3, 29, 12)) == date(2026, 3, 29, 4))
+        #expect(boundary.start(of: date(2026, 3, 29, 3, 30)) == date(2026, 3, 28, 4))
+        #expect(boundary.start(of: date(2026, 10, 25, 12)) == date(2026, 10, 25, 4))
+        #expect(boundary.start(of: date(2026, 10, 25, 3, 30)) == date(2026, 10, 24, 4))
+        #expect(boundary.start(of: date(2026, 10, 25, 4, 30)) == date(2026, 10, 25, 4))
+        #expect(boundary.days(from: date(2026, 10, 24, 12), to: date(2026, 10, 26, 12)) == 2)
+        #expect(boundary.dayStart(byAdding: 1, to: boundary.start(of: date(2026, 3, 28, 12))) == date(2026, 3, 29, 4))
+        #expect(boundary.dayStart(byAdding: 1, to: boundary.start(of: date(2026, 10, 24, 12))) == date(2026, 10, 25, 4))
+    }
+
     @Test func midnightBoundary() {
         let boundary = DayBoundary(startHour: 0, calendar: calendar)
         #expect(boundary.start(of: date(2026, 10, 30, 0, 10)) == date(2026, 10, 30, 0))

@@ -45,6 +45,10 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         var open: Int
         /// Tasks finished during the day.
         var done: Int
+        /// Of those, the ones that were planned for the day (nil in older snapshots: `done`).
+        var plannedDone: Int?
+        /// Open tasks left from an earlier day's plan or due without a plan (Today's carry-over).
+        var waiting: Int?
         var powerHoursLeft: Double
         var powerHoursDone: Double
         /// Open tasks (in groups that are on) whose deadline is before the day.

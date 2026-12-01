@@ -127,7 +127,8 @@ extension TaskItem {
         guard deletedAt == nil else { return false }
         if isDone {
             guard let completedAt else { return false }
-            return completedAt >= dayStart && completedAt < dayStart.addingTimeInterval(86_400)
+            // The next day's start on the clock (a day with a clock change is 23 or 25 hours).
+            return completedAt >= dayStart && completedAt < DayBoundary.current.end(ofDayStarting: dayStart)
         }
         return isPlanned(for: dayStart)
     }

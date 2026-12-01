@@ -393,7 +393,10 @@ struct TaskStore {
             task.repeatAnchorDay = anchor
             task.plannedDay = calendar.startOfDay(for: next)
             task.plannedSince = task.plannedDay
-        } else if let planned = task.plannedDay, planned <= now {
+        } else if let planned = task.plannedDay,
+                  planned <= calendar.startOfDay(for: DayBoundary.current.start(of: now)) {
+            // Planned for Theo's today or earlier (after midnight but before the day starts,
+            // that's still yesterday: a plan for tomorrow stays).
             task.plannedDay = nil
             task.plannedSince = nil
         }

@@ -126,6 +126,18 @@ struct RemindersTests {
         let dates = Reminders.fireDates(due: due, offsets: [60, 15, 0, -10], after: now)
         #expect(dates == [due.addingTimeInterval(-15 * 60), due, due.addingTimeInterval(10 * 60)])
     }
+
+    /// "1 day before" a Monday 9:00 deadline after the clocks went back (Vienna, 25 October 2026)
+    /// is Sunday 9:00, not 10:00.
+    @Test func aDayBeforeIsTheSameTimeTheDayBefore() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
+        let due = calendar.date(from: DateComponents(year: 2026, month: 10, day: 26, hour: 9))!
+        let sunday = calendar.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 9))!
+        let dates = Reminders.fireDates(due: due, offsets: [1440, 1440 + 30], after: sunday.addingTimeInterval(-86_400 * 3),
+                                        calendar: calendar)
+        #expect(dates == [sunday.addingTimeInterval(-30 * 60), sunday])
+    }
 }
 
 @Suite("Matrix")

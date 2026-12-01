@@ -46,6 +46,33 @@ enum GroupTree {
         return result
     }
 
+    /// A project's progress: its tasks and those of its subgroups that aren't switched off,
+    /// without the finished copies of ongoing tasks. The same on iPhone, iPad, Mac and the watch,
+    /// whatever page shows it.
+    static func progress(of group: TaskGroup, in groups: [TaskGroup]) -> (done: Int, total: Int) {
+        var members = [group]
+        var frontier: Set<UUID> = [group.uuid]
+        var seen: Set<UUID> = [group.uuid]
+        while !frontier.isEmpty {
+            let next = groups.filter { candidate in
+                guard let parent = candidate.parentUUID, candidate.deletedAt == nil, candidate.isActive else { return false }
+                return frontier.contains(parent) && !seen.contains(candidate.uuid)
+            }
+            members += next
+            frontier = Set(next.map(\.uuid))
+            seen.formUnion(frontier)
+        }
+        var done = 0
+        var total = 0
+        for member in members {
+            for task in member.liveTasks where task.loggedFor == nil {
+                total += 1
+                if task.isDone { done += 1 }
+            }
+        }
+        return (done, total)
+    }
+
     /// Groups that are switched off, together with every group inside them.
     static func inactiveIDs(_ groups: [TaskGroup]) -> Set<UUID> {
         var result = Set<UUID>()

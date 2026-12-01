@@ -77,7 +77,9 @@ struct TodayView: View {
         let sections = Dictionary(grouping: tasks, by: \.groupID)
         let rows = self.rows(for: visible, sections: sections)
         let open = visible.filter { !$0.isDone }.count
-        let done = visible.count - open
+        // The ring and "all done" count the day's plan; tasks finished without a plan show apart.
+        let done = visible.filter { $0.isDone && $0.isPlanned(for: dayStart) }.count
+        let extraDone = visible.count - open - done
         let estimates = PageBuilder.estimateTotals(visible, fullSections: sections)
         let carry = CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: dayStart, sections: sections)
         let lastWeek = finishedLastWeek()
@@ -91,15 +93,16 @@ struct TodayView: View {
                 date: dayStart,
                 open: open,
                 done: done,
+                extraDone: extraDone,
                 openEstimate: estimates.open,
                 doneEstimate: estimates.done,
                 usual: usual,
                 carry: carry,
-                offersCarryOver: !visible.isEmpty,
+                offersCarryOver: open + done > 0,
                 filter: $filter,
                 tags: Sections.tags(in: visible.filter { !$0.isDone })
             )
-            if visible.isEmpty {
+            if open + done == 0 {
                 PlanPrompt(
                     dayStart: dayStart,
                     carry: carry,
@@ -282,7 +285,10 @@ struct TodayView: View {
 struct TodayHeader: View {
     let date: Date
     let open: Int
+    /// Planned for the day and done.
     let done: Int
+    /// Done today without being planned for it (a routine, a task checked off elsewhere).
+    var extraDone: Int = 0
     var openEstimate: Double = 0
     var doneEstimate: Double = 0
     /// Power Hours a usual day gets done (0 until there's enough history to tell).
@@ -312,14 +318,15 @@ struct TodayHeader: View {
     private var dayComplete: Bool { total > 0 && open == 0 }
 
     private var summary: String {
-        if total == 0 { return "Nothing planned yet." }
+        if total == 0 { return extraDone > 0 ? "Nothing planned yet · \(extraDone) done" : "Nothing planned yet." }
+        let extra = extraDone > 0 ? " · \(extraDone) more done" : ""
         if open == 0 {
             // Never "all done" while earlier days left something open or something is due.
             if !carry.leftOver.isEmpty { return "All planned done · \(carry.leftOver.count) left from earlier" }
             if !carry.dueUnplanned.isEmpty { return "All planned done · \(carry.dueUnplanned.count) due by today" }
-            return "All done — enjoy your day ✨"
+            return "All done — enjoy your day ✨" + extra
         }
-        return "\(open) to do · \(done) done"
+        return "\(open) to do · \(done) done" + extra
     }
 
     private var isOverplanned: Bool {

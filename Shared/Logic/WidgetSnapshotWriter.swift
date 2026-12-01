@@ -46,18 +46,18 @@ extension WidgetSnapshot {
         for item in rankedOpen(visible, sections: sections, day: day, folded: folded) where lines.count < lineLimit {
             lines.append(line(for: item.task, depth: item.depth, planned: true))
         }
-        if lines.count < lineLimit {
-            // Today's carry-over strip: left open on an earlier day's plan, or due without a plan.
-            let carry = CarryOver.compute(open: openActive, dayStart: day, sections: sections)
-            for task in carry.leftOver + carry.dueUnplanned where lines.count < lineLimit {
-                lines.append(line(for: task, depth: 0, planned: false))
-            }
+        // Today's carry-over strip: left open on an earlier day's plan, or due without a plan.
+        let carry = CarryOver.compute(open: openActive, dayStart: day, sections: sections)
+        for task in carry.leftOver + carry.dueUnplanned where lines.count < lineLimit {
+            lines.append(line(for: task, depth: 0, planned: false))
         }
         return Page(
             dayStart: day,
             dayEnd: end,
             open: openCount,
             done: visible.count - openCount,
+            plannedDone: visible.filter { $0.isDone && $0.isPlanned(for: day) }.count,
+            waiting: carry.leftOver.count + carry.dueUnplanned.count,
             powerHoursLeft: totals.open,
             powerHoursDone: totals.done,
             overdue: overdue,

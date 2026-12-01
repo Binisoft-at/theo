@@ -181,8 +181,8 @@ struct WatchGroupView: View {
     }
 
     private func projectProgress(_ group: TaskGroup) -> some View {
-        let all = group.liveTasks
+        let progress = GroupTree.progress(of: group, in: groups)
         let caption = group.dueDate.map { DateText.due($0, hasTime: false, today: model.dayStart) } ?? String(localized: "Project")
-        return WatchProgressRow(caption: caption, done: all.filter(\.isDone).count, total: all.count)
+        return WatchProgressRow(caption: caption, done: progress.done, total: progress.total)
     }
 }

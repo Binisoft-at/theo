@@ -16,12 +16,14 @@ struct WatchTodayView: View {
         let page = tasks.activeOnly(groups).filter { $0.isOnPage(of: model.dayStart) }
         let sections = WatchPage.sections(page, groups: groups, dayStart: model.dayStart)
         let done = WatchPage.completed(page)
+        // The ring counts the day's plan; something finished without a plan doesn't fill it.
+        let plannedDone = done.filter { $0.isPlanned(for: model.dayStart) }.count
         List {
             Section {
                 WatchProgressRow(
                     caption: model.dayStart.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
-                    done: done.count,
-                    total: page.count
+                    done: plannedDone,
+                    total: page.count - done.count + plannedDone
                 )
                 WatchAddTaskRow(groupID: nil, plansFor: model.dayStart)
             }
@@ -35,7 +37,7 @@ struct WatchTodayView: View {
                 }
             }
             if sections.isEmpty && !page.isEmpty {
-                allDone
+                allDone(waiting: waitingCount())
             }
             if !done.isEmpty {
                 WatchDoneSection(tasks: done, isExpanded: $showDone)
@@ -67,10 +69,18 @@ struct WatchTodayView: View {
         }
     }
 
-    /// Everything on today's plan is checked off: a quiet note, not a button.
-    private var allDone: some View {
+    /// Open tasks left from an earlier day's plan or due without a plan (Today's carry-over).
+    private func waitingCount() -> Int {
+        let open = tasks.activeOnly(groups).filter { !$0.isDone }
+        let carry = CarryOver.compute(open: open, dayStart: model.dayStart, sections: Dictionary(grouping: tasks, by: \.groupID))
+        return carry.leftOver.count + carry.dueUnplanned.count
+    }
+
+    /// Everything on today's plan is checked off: a quiet note, not a button. Never "all done"
+    /// while earlier days left something open or something is due.
+    private func allDone(waiting: Int) -> some View {
         Label {
-            Text("All done for today.")
+            Text(waiting > 0 ? "Planned done · \(waiting) left from earlier or due." : "All done for today.")
                 .foregroundStyle(.secondary)
         } icon: {
             Image(systemName: "checkmark.circle.fill")
