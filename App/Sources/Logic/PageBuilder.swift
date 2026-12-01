@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import TheoCore
 
 /// What a section header represents.
@@ -360,7 +361,11 @@ enum PageBuilder {
     /// Planned and finished Power Hours of a set of tasks, totalled per group so nesting is
     /// read correctly. With `fullSections` (see `Options`) a subtask whose parent isn't in the
     /// set counts on its own, not as part of the line before it.
+    /// Without `fullSections` the groups are read from the store, so every page (Plan, Overview,
+    /// History, the review, the menu bar, Siri) counts the same Power Hours as Today.
     static func estimateTotals(_ tasks: [TaskItem], fullSections: [UUID?: [TaskItem]]? = nil) -> (open: Double, done: Double) {
+        guard !tasks.isEmpty else { return (0, 0) }
+        let fullSections = fullSections ?? sections(containing: tasks)
         var open = 0.0
         var done = 0.0
         for section in Dictionary(grouping: tasks, by: \.groupID).values {
@@ -369,6 +374,26 @@ enum PageBuilder {
             done += PowerHours.total(lines, where: { $0.isDone })
         }
         return (open, done)
+    }
+
+    /// Every live task of the groups `tasks` are in (a group's own list; Quick Entry fetched).
+    static func sections(containing tasks: [TaskItem]) -> [UUID?: [TaskItem]] {
+        var result: [UUID?: [TaskItem]] = [:]
+        var needsQuickEntry = false
+        for task in tasks {
+            let id = task.groupID
+            guard result[id] == nil else { continue }
+            if let id, let group = task.group {
+                result[id] = (group.tasks ?? []).filter { $0.deletedAt == nil }
+            } else if id == nil {
+                needsQuickEntry = true
+            }
+        }
+        if needsQuickEntry, let context = tasks.first(where: { $0.groupID == nil })?.modelContext {
+            let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil })
+            result[nil] = ((try? context.fetch(descriptor)) ?? []).filter { $0.groupID == nil }
+        }
+        return result
     }
 
     // MARK: - Filters

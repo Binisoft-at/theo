@@ -356,6 +356,96 @@ struct ThaliaExchangeTests {
         #expect(facts.filter { $0.kind == "task.done" }.count == 4)
     }
 
+    /// A (finished, 1 PH), B (open), B's subtask (finished, 0,25 PH): the subtask isn't A's, so
+    /// both count, as on Today.
+    @Test func aSubtaskOfAnOpenTaskDoesntSwallowTheLineAbove() throws {
+        let open = TheoExchange.TaskRecord(id: "B", title: "Offen", groupID: "22CD", isDone: false, completedAt: nil,
+                                           estimate: 0.25, sortOrder: 2, indent: 0)
+        let tasks = [
+            done("A", "Fertig", group: "22CD", at: "2026-11-22T12:00:00+01:00", estimate: 1, order: 1, indent: 0),
+            open,
+            done("B1", "Schritt von B", group: "22CD", at: "2026-11-22T11:00:00+01:00", estimate: 0.25, order: 3, indent: 1),
+        ]
+        let facts = try #require(TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-11-22", timeZone: vienna)["2026-11-22"])
+        #expect(Set(facts.filter { $0.kind == "ph" }.map(\.id)) == ["ph-A", "ph-B1"])
+        #expect(facts.filter { $0.kind == "task.done" }.count == 2)
+    }
+
+    func stamp(_ folder: URL, _ day: String) throws -> String {
+        let data = try Data(contentsOf: BinisoftExchange.dayFileURL(appFolder: folder, day: day))
+        guard case .success(let read) = ExchangeReader.dayFile(data) else { return "unreadable" }
+        return read.file.generatedAt
+    }
+
+    func syncStamped(_ tasks: [TheoExchange.TaskRecord], folder: URL, now: String, changed: [String: Date] = [:],
+                     useNow: Bool = false, rewriteAll: Bool = false) throws {
+        let facts = TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-11-22", timeZone: vienna)
+        let days = TheoExchange.dayStamps(tasks: tasks, groups: groups, today: "2026-11-22", timeZone: vienna)
+        try ThaliaExchangeWriter.sync(facts, source: "theo", appFolder: folder, today: "2026-11-22", now: date(now),
+                                      timeZone: vienna, stamps: .init(days: days, tasks: changed, useNow: useNow),
+                                      rewriteAll: rewriteAll)
+    }
+
+    /// A device iCloud hasn't brought up to date writes the day later, but its file is older:
+    /// Thalia keeps the complete one.
+    @Test func aDeviceThatsBehindWritesAnOlderStamp() throws {
+        var x = done("X", "Auf dem Mac erledigt", group: "22CD", at: "2026-11-22T15:00:00+01:00")
+        x.modifiedAt = date("2026-11-22T15:00:02+01:00")
+        var y = done("Y", "Früher erledigt", group: "22CD", at: "2026-11-22T10:00:00+01:00")
+        y.modifiedAt = date("2026-11-22T10:00:01+01:00")
+        let complete = temporaryFolder()
+        let behind = temporaryFolder()
+        try syncStamped([x, y], folder: complete, now: "2026-11-22T15:00:07+01:00")
+        try syncStamped([y], folder: behind, now: "2026-11-22T17:00:00+01:00")
+        #expect(try stamp(complete, "2026-11-22") == "2026-11-22T15:00:02+01:00")
+        #expect(try stamp(behind, "2026-11-22") == "2026-11-22T10:00:01+01:00")
+        // A group renamed later makes the day newer too.
+        var renamed = groups
+        renamed[2].modifiedAt = date("2026-11-22T16:00:00+01:00")
+        let days = TheoExchange.dayStamps(tasks: [y], groups: renamed, today: "2026-11-22", timeZone: vienna)
+        #expect(days["2026-11-22"] == date("2026-11-22T16:00:00+01:00"))
+    }
+
+    /// Reopening takes a fact away: the day is as new as the reopening, so it replaces the old file.
+    @Test func aFactThatLeftTheDayIsAsNewAsThatChange() throws {
+        let folder = temporaryFolder()
+        var t = done("T", "Rechnung", group: "22CD", at: "2026-11-22T09:00:00+01:00")
+        t.modifiedAt = date("2026-11-22T09:00:00+01:00")
+        var u = done("U", "Ablage", group: "22CD", at: "2026-11-22T08:00:00+01:00")
+        u.modifiedAt = date("2026-11-22T08:00:00+01:00")
+        try syncStamped([t, u], folder: folder, now: "2026-11-22T09:00:05+01:00")
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T09:00:00+01:00")
+        t.isDone = false
+        t.modifiedAt = date("2026-11-22T11:00:00+01:00")
+        try syncStamped([t, u], folder: folder, now: "2026-11-22T11:00:03+01:00", changed: ["T": date("2026-11-22T11:00:00+01:00")])
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T11:00:00+01:00")
+    }
+
+    /// Two changes in the same second: the second file is still newer.
+    @Test func aChangeInTheSameSecondIsStillNewer() throws {
+        let folder = temporaryFolder()
+        var a = done("A", "Eins", group: "22CD", at: "2026-11-22T09:00:00+01:00")
+        a.modifiedAt = date("2026-11-22T09:00:00.200+01:00")
+        try syncStamped([a], folder: folder, now: "2026-11-22T09:00:00.300+01:00")
+        var b = done("B", "Zwei", group: "22CD", at: "2026-11-22T09:00:00+01:00")
+        b.modifiedAt = date("2026-11-22T09:00:00.700+01:00")
+        try syncStamped([a, b], folder: folder, now: "2026-11-22T09:00:00.800+01:00")
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T09:00:01+01:00")
+    }
+
+    /// The repair after iCloud brought the device up to date: every day again, stamped now.
+    @Test func theRepairRewritesEveryDayWithTheTimeOfWriting() throws {
+        let folder = temporaryFolder()
+        var a = done("A", "Eins", group: "22CD", at: "2026-11-20T09:00:00+01:00")
+        a.modifiedAt = date("2026-11-20T09:00:00+01:00")
+        try syncStamped([a], folder: folder, now: "2026-11-20T09:00:05+01:00")
+        // Unchanged: left alone without the repair, rewritten with it.
+        try syncStamped([a], folder: folder, now: "2026-11-22T08:00:00+01:00")
+        #expect(try stamp(folder, "2026-11-20") == "2026-11-20T09:00:00+01:00")
+        try syncStamped([a], folder: folder, now: "2026-11-22T08:00:00+01:00", useNow: true, rewriteAll: true)
+        #expect(try stamp(folder, "2026-11-20") == "2026-11-22T08:00:00+01:00")
+    }
+
     @Test func switchedOffGroupsStillDeliverLikeTheDayReview() {
         let local = [
             TheoExchange.GroupRecord(id: "O", name: "Pausiert"),

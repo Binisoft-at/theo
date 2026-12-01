@@ -37,6 +37,8 @@ struct SettingsView: View {
     @State private var pickBackupFile = false
     /// The badge is on but notifications (and so badges) are off for Theo in the system settings.
     @State private var badgeBlocked = false
+    /// "Alles neu an Thalia senden" was tapped (until Settings closes).
+    @State private var resentToThalia = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -408,10 +410,20 @@ struct SettingsView: View {
                     .theoFont(.footnote)
                     .foregroundStyle(.secondary)
             }
+            if thalia.deliver {
+                Button {
+                    ThaliaBridge.resendAll()
+                    resentToThalia = true
+                } label: {
+                    SettingLabel(resentToThalia ? "Alles neu gesendet" : "Alles neu an Thalia senden",
+                                 symbol: resentToThalia ? "checkmark.circle" : "arrow.clockwise", color: .indigo)
+                }
+                .disabled(resentToThalia)
+            }
         } header: {
             Text("Thalia")
         } footer: {
-            Text("Erledigte Aufgaben und ihre Power-Hours gehen an Thalia, je Gruppe in die Thalia-Kategorie aus dem Gruppen-Editor. Der Schalter gilt auf allen Geräten. Thalia übernimmt die Werte, sobald Thalia auf diesem Gerät geöffnet wird.")
+            Text("Erledigte Aufgaben und ihre Power-Hours gehen an Thalia, je Gruppe in die Thalia-Kategorie aus dem Gruppen-Editor. Der Schalter gilt auf allen Geräten. Thalia übernimmt die Werte, sobald Thalia auf diesem Gerät geöffnet wird. „Alles neu an Thalia senden“ schickt die letzten 62 Tage so, wie sie auf diesem Gerät stehen: am besten auf dem Gerät, das gerade alles hat.")
                 .theoFont(.footnote)
         }
     }

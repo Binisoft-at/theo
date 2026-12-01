@@ -23,6 +23,7 @@ struct TaskRowView: View {
     @AppStorage(Prefs.showAge) private var showAge = true
     @AppStorage(Prefs.showNotesPreview) private var showNotesPreview = true
     @State private var checkedPreview = false
+    @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @Environment(AppModel.self) private var app
     #endif
@@ -94,6 +95,13 @@ struct TaskRowView: View {
         .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
         .opacity(task.isDone && !isEditing ? 0.75 : 1)
         .animation(Motion.resolved(Motion.tap), value: displayDone)
+        // A check still waiting for its animation counts at once when Theo leaves the screen
+        // (often on the way to Thalia): it's saved and delivered before iOS suspends Theo.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase != .active, checkedPreview else { return }
+            checkedPreview = false
+            onToggle()
+        }
     }
 
     @ViewBuilder

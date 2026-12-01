@@ -15,7 +15,9 @@ Theo liest von Thalia nur den Katalog (Ziele und Kategorien). Kein Netz, kein Se
      („Arbeit/Kunden“), ohne Gruppe `ohne-gruppe` / „Ohne Gruppe“.
    - `ph` je erledigter Aufgabe mit Power-Hours, `value` in PH, `unit` `"PH"`, `at` = erledigt am,
      `id` `ph-<UUID der Aufgabe>`. Gezählt wird genau wie im Tagesrückblick: Hat eine Unteraufgabe
-     am selben Tag eigene PH, zählt die übergeordnete Aufgabe nicht noch einmal.
+     am selben Tag eigene PH, zählt die übergeordnete Aufgabe nicht noch einmal. Die Verschachtelung
+     kommt aus der ganzen Gruppe: Eine Unteraufgabe, deren Aufgabe an dem Tag nicht erledigt wurde,
+     steht für sich (wie auf „Heute“) und nimmt der Zeile davor nicht die PH.
    - `thalia` `{category, categoryTitle}` aus der Gruppe; eine Untergruppe ohne eigene Wahl übernimmt
      die ihrer übergeordneten Gruppe, außer sie wählt ausdrücklich „Keine“.
    - Erledigte Aufgaben ausgeschalteter (pausierter) Gruppen zählen mit, wie im Tagesrückblick.
@@ -26,6 +28,15 @@ Theo liest von Thalia nur den Katalog (Ziele und Kategorien). Kein Netz, kein Se
    geänderten Tatsachen, atomar; ein Tag, der eine Datei hatte und nun nichts mehr hat, bekommt
    `"facts":[]`; Dateien älter als 62 Tage werden gelöscht. `source.json` sofort bei geänderten
    `refs` oder App-Version, sonst einmal am Tag.
+   **Zeitstempel (`generatedAt`) eines geänderten Tages**: nicht die Uhrzeit des Schreibens, sondern
+   die jüngste Änderung hinter seinen Tatsachen (`modifiedAt` der erledigten Aufgaben, ihrer
+   Gruppen und der Aufgaben, die den Tag verlassen haben, etwa durch Wiedereröffnen oder Löschen),
+   nie später als jetzt. Thalia nimmt je Tag die Datei mit dem neuesten Stempel (bei Gleichstand
+   die größere). So kann ein Gerät, das iCloud noch nicht auf den neuesten Stand gebracht hat, einen
+   vollständigen Tag nicht mehr mit einem unvollständigen ersetzen. Einmalige Reparatur nach diesem
+   Update: Jedes Gerät schickt alle 62 Tage noch einmal mit der Uhrzeit des Schreibens, sobald der
+   iCloud-Abgleich nach dem Start eine halbe Minute ruht. Dasselbe von Hand: Einstellungen → Thalia →
+   „Alles neu an Thalia senden“.
 4. **App-Schicht** (`App/Sources/Application/ThaliaBridge.swift`, iPhone/iPad/Mac, nie Watch):
    Ordner `<Group>/Theo/exchange`, am Mac erst nach der Entitlement-Prüfung (abseits des
    Main-Threads, nicht beim Start). Anstoß entprellt (2 s) nach jedem Speichern, nach dem
@@ -33,7 +44,9 @@ Theo liest von Thalia nur den Katalog (Ziele und Kategorien). Kein Netz, kein Se
    eine Zuordnung sich ändert. Danach die Darwin-Benachrichtigung `at.binisoft.exchange.changed`.
    Nur aus dem über iCloud synchronisierten Speicher, also nie im Demo-, Screenshot-, Übungs-,
    lokalen Ersatz- oder In-Memory-Speicher. Auf dem iPhone hält Theo sich beim Wechsel in den
-   Hintergrund kurz wach, bis geschrieben ist; der Mac schreibt beim Beenden noch einmal. Kann ein
+   Hintergrund kurz wach, bis geschrieben ist, und schreibt Änderungen, die im Hintergrund kommen
+   (iCloud-Import, Uhr), sofort statt erst beim nächsten Öffnen; ein Abhaken, dessen Animation noch
+   läuft, zählt beim Verlassen sofort. Der Mac schreibt beim Beenden noch einmal. Kann ein
    Tag nicht geschrieben werden, laufen die anderen weiter und Thalia wird trotzdem benachrichtigt.
    Ein neues oder frisch installiertes Gerät (oder ein anderes iCloud-Konto) liefert erst, wenn
    iCloud die Daten einmal geladen hat und der Schalter von iCloud bekannt ist. Ein leerer Speicher

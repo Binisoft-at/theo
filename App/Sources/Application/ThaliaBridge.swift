@@ -165,6 +165,11 @@ enum ThaliaBridge {
     static func scheduleSoon(after seconds: Double = 2) {
         exchange?.scheduleSoon(after: seconds)
     }
+
+    /// Every day again from this device, stamped now (Settings → Thalia).
+    static func resendAll() {
+        exchange?.resendAll()
+    }
 }
 
 /// Keeps Theo's day files and `source.json` in step with its synced store: rebuilt (from all of the
@@ -194,7 +199,7 @@ final class ThaliaExchange {
         observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
             MainActor.assumeIsolated {
                 guard let self, let saved = note.object as? ModelContext, saved.container === self.container else { return }
-                self.scheduleSoon()
+                self.changeArrived()
             }
         })
         // Tasks finished on another device arrive through iCloud: right after each import. The
@@ -207,7 +212,12 @@ final class ThaliaExchange {
             let succeeded = event.succeeded
             MainActor.assumeIsolated {
                 if succeeded { UserDefaults.standard.set(true, forKey: ThaliaSettings.importSeenKey) }
-                self?.scheduleSoon()
+                guard let self else { return }
+                if succeeded {
+                    self.importedThisLaunch = true
+                    self.repairIfDue()
+                }
+                self.changeArrived()
             }
         })
         // Another iCloud account: wait for its data before telling Thalia anything.
@@ -244,6 +254,24 @@ final class ThaliaExchange {
         })
         #endif
         scheduleSoon(after: Self.launchDelay)
+    }
+
+    /// A save or an iCloud import: written a moment later, or right away while Theo is in the
+    /// background on the iPhone (iOS may suspend it any second, and Thalia there would read the
+    /// old files until Theo is opened again).
+    private func changeArrived() {
+        #if os(iOS)
+        if UIApplication.shared.applicationState == .background {
+            if backgroundWork == .invalid {
+                backgroundWork = UIApplication.shared.beginBackgroundTask(withName: "Theo for Thalia") { [weak self] in
+                    MainActor.assumeIsolated { self?.endBackgroundWork() }
+                }
+            }
+            writeNow()
+            return
+        }
+        #endif
+        scheduleSoon()
     }
 
     /// Nothing is built in the first seconds after launch.
@@ -287,16 +315,48 @@ final class ThaliaExchange {
             return
         }
         let deliver = ThaliaSettings.shared.deliver
-        let (tasks, groups) = records(including: deliver)
+        let records = records(including: deliver)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let repair = repairNext
+        repairNext = false
         writing = true
         Task.detached(priority: .utility) { [weak self] in
-            let outcome = Self.write(tasks: tasks, groups: groups, deliver: deliver, appVersion: version, now: Date())
-            await self?.finished(outcome)
+            let outcome = Self.write(records, deliver: deliver, appVersion: version, now: Date(), repair: repair)
+            await self?.finished(outcome, repaired: repair)
         }
     }
 
-    private func finished(_ outcome: Outcome) {
+    // MARK: - Repair
+
+    /// Bumped when every device should send all its days once more (after this update: the days
+    /// written before carried the time of writing, so a device that was behind could win).
+    private static let repairVersion = 1
+    private static let repairKey = "thalia.repairedVersion"
+    /// The next write sends every day again, stamped with the time of writing.
+    private var repairNext = false
+    private var importedThisLaunch = false
+    private var repairTimer: Task<Void, Never>?
+
+    /// After this launch's iCloud import has settled (half a minute without another one), this
+    /// device sends every day once more with the time of writing, once per `repairVersion`: it has
+    /// just been brought up to date, so its view replaces whatever an incomplete device left.
+    private func repairIfDue() {
+        guard importedThisLaunch, UserDefaults.standard.integer(forKey: Self.repairKey) < Self.repairVersion else { return }
+        repairTimer?.cancel()
+        repairTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            guard !Task.isCancelled, let self else { return }
+            self.resendAll()
+        }
+    }
+
+    /// Settings → Thalia → "Alles neu senden": every day again from this device, as it is now.
+    func resendAll() {
+        repairNext = true
+        writeNow()
+    }
+
+    private func finished(_ outcome: Outcome, repaired: Bool = false) {
         writing = false
         switch outcome {
         case .unavailable:
@@ -305,8 +365,10 @@ final class ThaliaExchange {
         case .written(let date):
             ThaliaSettings.shared.unavailable = nil
             if let date { ThaliaSettings.shared.noteWritten(date) }
+            if repaired { UserDefaults.standard.set(Self.repairVersion, forKey: Self.repairKey) }
         case .failed:
-            break
+            // Tried again with the next write.
+            if repaired { repairNext = true }
         }
         if writeAgain {
             writeAgain = false
@@ -344,35 +406,66 @@ final class ThaliaExchange {
         guard !unavailable, UserDefaults.standard.bool(forKey: ThaliaSettings.importSeenKey),
               ThaliaSettings.shared.isKnown else { return }
         let deliver = ThaliaSettings.shared.deliver
-        let (tasks, groups) = records(including: deliver)
+        let records = records(including: deliver)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        _ = Self.write(tasks: tasks, groups: groups, deliver: deliver, appVersion: version, now: Date())
+        _ = Self.write(records, deliver: deliver, appVersion: version, now: Date())
     }
     #endif
 
-    /// Theo's synced store as plain values: every group, and the finished tasks of about the last
-    /// 62 days (none while the switch is off, so every day Thalia has is written empty).
-    private func records(including tasks: Bool) -> ([TheoExchange.TaskRecord], [TheoExchange.GroupRecord]) {
-        let store = TaskStore(context: container.mainContext)
+    /// Theo's synced store as plain values: every group; the finished tasks of about the last 62
+    /// days with every other task of their groups (for how they nest); and when the tasks changed
+    /// in that time last changed, trashed ones included (for the stamps). No tasks while the switch
+    /// is off, so every day Thalia has is written empty.
+    private func records(including tasks: Bool) -> Records {
+        let context = container.mainContext
+        let store = TaskStore(context: context)
         let groups = store.liveGroups().map { group in
             TheoExchange.GroupRecord(id: group.uuid.uuidString, name: group.name, parentID: group.parentUUID?.uuidString,
                                      category: group.extras[TheoExchange.categoryKey],
-                                     categoryTitle: group.extras[TheoExchange.categoryTitleKey])
+                                     categoryTitle: group.extras[TheoExchange.categoryTitleKey],
+                                     modifiedAt: group.modifiedAt)
         }
-        guard tasks else { return ([], groups) }
+        guard tasks else { return Records(tasks: [], groups: groups, changed: [:]) }
         // Only what the last 62 days (and a margin for time zones) can hold; History keeps the rest.
         let since = Date().addingTimeInterval(-Double(BinisoftExchange.keepDays + 2) * 86_400)
         let past = Date.distantPast
         let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> {
             $0.deletedAt == nil && $0.isDone && ($0.completedAt ?? past) >= since
         })
-        let finished = ((try? container.mainContext.fetch(descriptor)) ?? []).compactMap { task -> TheoExchange.TaskRecord? in
-            guard let completed = task.completedAt, completed >= since else { return nil }
-            return TheoExchange.TaskRecord(id: task.uuid.uuidString, title: task.title, groupID: task.group?.uuid.uuidString,
-                                           isDone: true, completedAt: completed, estimate: task.estimate,
-                                           sortOrder: task.sortOrder, indent: task.indent, idLabel: task.idLabel)
+        let finished = ((try? context.fetch(descriptor)) ?? []).filter { ($0.completedAt ?? past) >= since }
+        // Every live task of the sections those are in (as Theo shows them: a task whose group is
+        // gone is in Quick Entry).
+        var sections: [UUID?: [TaskItem]] = [:]
+        var needsQuickEntry = false
+        for task in finished where sections[task.groupID] == nil {
+            if let id = task.groupID, let group = task.group {
+                sections[id] = (group.tasks ?? []).filter { $0.deletedAt == nil }
+            } else if task.groupID == nil {
+                needsQuickEntry = true
+            }
         }
-        return (finished, groups)
+        if needsQuickEntry {
+            sections[nil] = store.liveTasks().filter { $0.groupID == nil }
+        }
+        let all = sections.values.joined().map { task in
+            TheoExchange.TaskRecord(id: task.uuid.uuidString, title: task.title, groupID: task.group?.uuid.uuidString,
+                                    isDone: task.isDone, completedAt: task.completedAt, estimate: task.estimate,
+                                    sortOrder: task.sortOrder, indent: task.indent,
+                                    idLabel: task.isDone ? task.idLabel : nil, modifiedAt: task.modifiedAt)
+        }
+        let recent = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.modifiedAt >= since })
+        var changed: [String: Date] = [:]
+        for task in (try? context.fetch(recent)) ?? [] {
+            changed[task.uuid.uuidString] = task.modifiedAt
+        }
+        return Records(tasks: Array(all), groups: groups, changed: changed)
+    }
+
+    struct Records: Sendable {
+        var tasks: [TheoExchange.TaskRecord]
+        var groups: [TheoExchange.GroupRecord]
+        /// When tasks changed recently, by id (trashed ones too).
+        var changed: [String: Date]
     }
 
     enum Outcome: Sendable {
@@ -383,16 +476,22 @@ final class ThaliaExchange {
     }
 
     /// Off the main actor: build the days, write what changed, tell Thalia.
-    nonisolated private static func write(tasks: [TheoExchange.TaskRecord], groups: [TheoExchange.GroupRecord], deliver: Bool,
-                                          appVersion: String?, now: Date) -> Outcome {
+    /// `repair`: every day again, stamped with the time of writing (see `repairIfDue`).
+    nonisolated private static func write(_ records: Records, deliver: Bool, appVersion: String?, now: Date,
+                                          repair: Bool = false) -> Outcome {
         guard let folder = ThaliaFolder.appFolder() else { return .unavailable }
+        let groups = records.groups
         let today = ExchangeDate.day(now)
-        let facts = deliver ? TheoExchange.facts(tasks: tasks, groups: groups, today: today) : [:]
+        let facts = deliver ? TheoExchange.facts(tasks: records.tasks, groups: groups, today: today) : [:]
+        // Each changed day says how new the changes behind it are, so an iPhone, iPad or Mac that
+        // iCloud hasn't brought up to date can't replace a complete day in Thalia.
+        let stamps = ThaliaExchangeWriter.Stamps(days: TheoExchange.dayStamps(tasks: records.tasks, groups: groups, today: today),
+                                                 tasks: records.changed, useNow: repair)
         var changed = false
         var failed = false
         do {
             changed = try ThaliaExchangeWriter.sync(facts, source: TheoExchange.source, appFolder: folder, today: today, now: now,
-                                                    mayEmptyAll: !deliver)
+                                                    mayEmptyAll: !deliver, stamps: stamps, rewriteAll: repair && deliver)
         } catch let error as ThaliaExchangeWriter.WriteError {
             // Some days were written all the same: Thalia is still told below.
             changed = error.changed
