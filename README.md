@@ -15,6 +15,37 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.2
+
+- **Task IDs**: every task has one, T-1, T-2, …; in a group it shows the group's own instead
+  (SL-3 for the third task of Stammloop; the letters are set in the group editor). Older tasks
+  got theirs in the order they were made. Search finds a task by its ID; a subtask on Today
+  shows the ID, name and group of its task; Thalia gets the group and ID with every task.
+- **A task with its subtasks in one go**: in the bottom bar, type the task and tap **Subtasks**
+  (on the Mac's Quick Add panel: Tab). Return starts the next subtask, Return on an empty one
+  adds everything.
+- **Stand**: stopping before a task is done? Touch and hold (right-click) → **Record Stand…**,
+  or **Stand** in the focus timer: what you worked on, what's still open, Power Hours done and
+  still open. Power Hours done split the finished part off as a task of its own, checked off now
+  (it counts today, in the day review and in Thalia); the task stays open with what's left. A
+  **STAND** button on the task shows where you left off; **Stand Overview** (Today's or a
+  group's ⋯) lists every task with a stand; the day review lists the day's stands.
+- **Day review = the day's close**: what got done by group, each with its Power Hours; finished
+  subtasks under their task (shown unchecked when it's still open), IDs on every line.
+- **Thalia**: a device that iCloud hasn't brought up to date can no longer replace a complete
+  day (day files carry the time of the newest change behind them, not the time of writing);
+  once after this update every device sends all its days again; Settings → Thalia → **Alles neu
+  an Thalia senden** does it by hand. Subtasks no longer take the Power Hours of the line above.
+- **Numbers that agree**: Power Hours, subtask badges and project rings count the whole group
+  everywhere (Plan, Overview, History, review, menu bar, Siri, watch); new subtasks under a task
+  with its own Power Hours start at 0; the day starts at 4:00 also when the clocks change;
+  Today's "All done" counts the plan only.
+- **Smaller fixes**: Return on a subtask adds the next one right below it; Move to Top/Bottom
+  keeps a subtask in its task; quick deadline buttons keep the time; Siri and the watch plan new
+  tasks like the bottom bar; the watch refreshes in the background and says when it last
+  synced; Mac: Do Today is ⌥⌘J, right-click in a line being typed shows the text menu, CSV
+  export saves.
+
 ## New in 1.1: Theo tells Thalia what got done
 
 - Every finished task and its Power Hours go to Thalia (Binisoft's planner for weekly plans and
