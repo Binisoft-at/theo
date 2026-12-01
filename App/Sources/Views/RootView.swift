@@ -265,6 +265,16 @@ struct AppChrome: ViewModifier {
                     .tint(accent)
                     .theoStoredTextSize()
             }
+            .sheet(item: $app.standTask) { task in
+                StandSheet(task: task)
+                    .tint(accent)
+                    .theoStoredTextSize()
+            }
+            .sheet(item: $app.standOverview) { scope in
+                StandOverviewView(groupID: scope.groupID)
+                    .tint(accent)
+                    .theoStoredTextSize()
+            }
             .sheet(item: $app.moveBatch) { batch in
                 MoveSheet(batch: batch)
                     .tint(accent)

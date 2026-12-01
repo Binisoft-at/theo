@@ -74,6 +74,28 @@ struct DayReviewView: View {
                 } header: {
                     sectionTitle("Finished · \(done.count)")
                 }
+                let stands = standsOfTheDay()
+                if !stands.isEmpty {
+                    Section {
+                        ForEach(stands, id: \.entry.id) { item in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                    if let id = item.task.idLabel {
+                                        Text(id)
+                                            .theoFont(.caption2, weight: .medium)
+                                            .monospacedDigit()
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    Text(item.task.trimmedTitle.isEmpty ? "Untitled" : item.task.trimmedTitle)
+                                        .theoFont(.subheadline, weight: .semibold)
+                                }
+                                StandEntryView(entry: item.entry)
+                            }
+                        }
+                    } header: {
+                        sectionTitle("Stands · \(stands.count)")
+                    }
+                }
             }
         }
         .navigationTitle(isToday ? "Today So Far" : DateText.pageTitle(day))
@@ -122,6 +144,14 @@ struct DayReviewView: View {
             if isToday { return !task.isDone && PageBuilder.isOnToday(task, dayStart: day) }
             return task.isPlanned(for: day) && (!task.isDone || (task.completedAt ?? .distantPast) >= end)
         }
+    }
+
+    /// The stands noted during the day (where tasks were left), in the order they were noted.
+    private func standsOfTheDay() -> [(task: TaskItem, entry: StandEntry)] {
+        let end = boundary.end(ofDayStarting: day)
+        return tasks.filter(\.hasStand)
+            .flatMap { task in TaskStand.recorded(task.standEntries, from: day, to: end).map { (task: task, entry: $0) } }
+            .sorted { $0.entry.at < $1.entry.at }
     }
 
     /// The day's finished tasks by group (most Power Hours first), each group's lines as

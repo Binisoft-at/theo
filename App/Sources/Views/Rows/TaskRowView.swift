@@ -71,6 +71,24 @@ struct TaskRowView: View {
             .onTapGesture { if !isEditing { onBeginEdit() } }
             #endif
 
+            // STAND: where the task was left, one tap away when coming back to it.
+            if task.hasStand && !task.isDone {
+                Button {
+                    app.standTask = task
+                } label: {
+                    Text("STAND")
+                        .theoFont(.caption2, weight: .bold)
+                        .tracking(0.5)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color.orange.opacity(0.16)))
+                        .foregroundStyle(.orange)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Stand")
+                .accessibilityHint("Shows what was worked on and what's still open")
+                .help("Stand: what was worked on and what's still open")
+            }
             if style.subtaskCount > 0 {
                 SubtaskBadge(done: style.subtasksDone, total: style.subtaskCount, folded: style.subtasksFolded, action: onToggleSubtasks)
             }

@@ -21,6 +21,8 @@ struct TaskDetailView: View {
     private var liveTasks: [TaskItem]
     @State private var newTag = ""
     @State private var newSubtask = ""
+    /// The stand sheet, opened from here (a sheet of its own on top of the details).
+    @State private var showsStand = false
     @FocusState private var subtaskFieldFocused: Bool
     /// "Pick…" shows the day picker (it stays open while the task is planned for such a day).
     @State private var picksDay = false
@@ -107,6 +109,7 @@ struct TaskDetailView: View {
             planSection
             proposalSection
             subtaskSection
+            standSection
             prioritySection
             deadlineSection
             // Repeat & reminders, estimate and focus, and the folded ranking.
@@ -118,9 +121,37 @@ struct TaskDetailView: View {
         .formStyle(.grouped)
         // The Mac's rows follow Theo's text size (the inspector and the sheet).
         .theoBodyFont()
+        .sheet(isPresented: $showsStand) {
+            StandSheet(task: task)
+                .theoStoredTextSize()
+        }
         #if os(iOS)
         .sensoryFeedback(.selection, trigger: pickTick)
         #endif
+    }
+
+    /// Where the task was left: the latest stand, and a new one (with all earlier ones) a tap away.
+    @ViewBuilder private var standSection: some View {
+        if !task.isDone || task.hasStand {
+            Section {
+                if let latest = task.standEntries.last {
+                    StandEntryView(entry: latest, prominent: true)
+                }
+                if !task.isDone {
+                    Button {
+                        showsStand = true
+                    } label: {
+                        Label(task.hasStand ? "New Stand, Earlier Ones…" : "Record Stand…", systemImage: "flag.checkered")
+                    }
+                }
+            } header: {
+                Text("Stand")
+            } footer: {
+                if !task.hasStand {
+                    Text("Stopping before it's done? Note what you worked on and what's still open. With Power Hours done, the finished part is split off and checked off.")
+                }
+            }
+        }
     }
 
     /// The checkbox and the title, with the description lined up under the title.

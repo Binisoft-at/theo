@@ -85,8 +85,9 @@ final class TaskNumbering {
             changed = true
         }
 
-        // Numbers for tasks (the finished copies of ongoing tasks take their task's, below).
-        let counted = tasks.filter { $0.loggedFor == nil }
+        // Numbers for tasks (the finished copies of ongoing tasks and the finished parts split off
+        // with a stand take their task's, below).
+        let counted = tasks.filter { $0.loggedFor == nil && $0.partOf == nil }
         let records = counted.map { task in
             TaskNumbers.Record(id: task.uuid.uuidString, createdAt: task.createdAt, groupID: task.group?.uuid.uuidString,
                                number: task.number, groupNumber: task.groupNumber)
@@ -99,8 +100,8 @@ final class TaskNumbering {
             changed = true
         }
         let byUUID = Dictionary(counted.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        for log in tasks where log.loggedFor != nil {
-            guard let original = log.loggedFor.flatMap({ byUUID[$0] }) else { continue }
+        for log in tasks where log.loggedFor != nil || log.partOf != nil {
+            guard let original = (log.loggedFor ?? log.partOf).flatMap({ byUUID[$0] }) else { continue }
             if log.number != original.number {
                 log.number = original.number
                 changed = true

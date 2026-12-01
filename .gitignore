@@ -27,3 +27,4 @@ Config/Local.xcconfig
 .swiftpm/
 Packages/*/.build/
 *.log
+.claude/worktrees/

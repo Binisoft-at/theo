@@ -179,3 +179,22 @@ extension TaskGroup {
         set { setExtra(TaskNumbers.prefixKey, newValue.map(TaskNumbers.cleanPrefix).flatMap { $0.isEmpty ? nil : $0 }) }
     }
 }
+
+// MARK: - Stand
+
+extension TaskItem {
+    /// Where the task was left, oldest first (`TaskStand`).
+    var standEntries: [StandEntry] {
+        get { TaskStand.decode(extras[TaskStand.key]) }
+        set { setExtra(TaskStand.key, TaskStand.encode(newValue)) }
+    }
+
+    /// Whether a stand was recorded (cheap: no decoding of the entries).
+    var hasStand: Bool { extras[TaskStand.key] != nil }
+
+    /// On a finished part split off with a stand: the task it came from.
+    var partOf: UUID? {
+        get { extras[TaskStand.partOfKey].flatMap(UUID.init(uuidString:)) }
+        set { setExtra(TaskStand.partOfKey, newValue?.uuidString) }
+    }
+}

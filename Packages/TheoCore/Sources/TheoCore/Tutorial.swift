@@ -289,6 +289,13 @@ public enum TutorialCatalog {
             goal: .startFocus
         ),
         TutorialStep(
+            id: "stand", since: 12, symbol: "flag.checkered",
+            title: "Leave a stand",
+            body: "Stopping before a task is done? Touch and hold it → Record Stand…: what you worked on, what's still open, and the Power Hours it took. Those are split off as a finished part (they count today and in Thalia), the task stays open with what's left. Its STAND button shows where you left off; Today's ⋯ → Stand Overview lists them all, a group's ⋯ its own.",
+            macBody: "Stopping before a task is done? Right-click it → Record Stand…: what you worked on, what's still open, and the Power Hours it took. Those are split off as a finished part (they count today and in Thalia), the task stays open with what's left. Its STAND button shows where you left off; Today's ⋯ → Stand Overview lists them all, a group's ⋯ its own.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "reminder", since: 2, symbol: "bell.badge",
             title: "Never miss a time",
             body: "Add \u{201C}call the bank tomorrow 9am\u{201D}. Tasks with a time remind you, and the reminder's buttons check it off, snooze it or move it to tomorrow. In a task's details you can add earlier reminders, follow-ups and repeats like \u{201C}every week\u{201D}.",

@@ -37,6 +37,8 @@ struct FocusView: View {
 
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     @State private var now = Date()
+    /// Stopped to switch to something else: the task's stand, to note where it was left.
+    @State private var standTask: TaskItem?
 
     private var runState: FocusRunState {
         guard let focus = app.focus else { return .idle }
@@ -59,6 +61,10 @@ struct FocusView: View {
             }
             .animation(Motion.resolved(Motion.layout), value: app.focus == nil)
             .padding(24)
+            .sheet(item: $standTask) { task in
+                StandSheet(task: task)
+                    .theoStoredTextSize()
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle("Focus")
             #if os(iOS)
@@ -231,6 +237,15 @@ struct FocusView: View {
                     Label("Task Done", systemImage: "checkmark.circle.fill")
                 }
                 .buttonStyle(.glass)
+                // Switching to something else: stop and note where the task was left.
+                Button {
+                    app.stopFocus()
+                    standTask = task
+                } label: {
+                    Label("Stand", systemImage: "flag.checkered")
+                }
+                .buttonStyle(.glass)
+                .help("Stop and note what you worked on and what's still open")
             }
             Button(role: .destructive) {
                 app.stopFocus()

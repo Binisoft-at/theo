@@ -195,6 +195,11 @@ struct TodayView: View {
                 Label("Day Review", systemImage: "chart.bar.xaxis")
             }
             Button {
+                app.standOverview = StandScope(groupID: nil)
+            } label: {
+                Label("Stand Overview", systemImage: "flag.checkered")
+            }
+            Button {
                 app.groupEditor = .new
             } label: {
                 Label("New Group…", systemImage: "folder.badge.plus")

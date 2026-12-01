@@ -49,6 +49,13 @@ struct TourRequest: Identifiable {
     let steps: [TutorialStep]
 }
 
+/// Which tasks the stand overview covers.
+struct StandScope: Identifiable {
+    let id = UUID()
+    /// nil: every group.
+    var groupID: UUID?
+}
+
 /// A sheet that acts on one or more tasks.
 struct TaskBatch: Identifiable {
     let id = UUID()
@@ -94,6 +101,10 @@ final class AppModel {
     var phoneTab: PhoneTab = .today
 
     var detailTask: TaskItem?
+    /// The task whose stand is open (what was worked on, what's still open).
+    var standTask: TaskItem?
+    /// The overview of every task's stand, of one group (with its subgroups) or of all.
+    var standOverview: StandScope?
     var moveBatch: TaskBatch?
     var dateBatch: TaskBatch?
     var tagBatch: TaskBatch?
@@ -430,6 +441,23 @@ final class AppModel {
 
     // MARK: - Launch arguments (screenshots)
 
+    /// Made-up stands for the screenshots (demo data only).
+    private func seedDemoStands(_ task: TaskItem, second: TaskItem?) {
+        guard Persistence.isDemo, !task.hasStand else { return }
+        let now = Date()
+        task.standEntries = [
+            StandEntry(at: now.addingTimeInterval(-26 * 3600), worked: "Outline and first section written",
+                       open: "Numbers for section two, then the summary", powerHoursDone: 0.5, powerHoursOpen: 1.5),
+            StandEntry(at: now.addingTimeInterval(-50 * 60), worked: "Section two drafted, numbers checked",
+                       open: "Summary and a last read-through", powerHoursDone: 0, powerHoursOpen: 1),
+        ]
+        if let second, !second.hasStand {
+            second.standEntries = [StandEntry(at: now.addingTimeInterval(-3 * 3600), worked: "Called twice, left a message",
+                                              open: "Wait for the call back, then confirm by mail")]
+        }
+        store.save()
+    }
+
     private func applyLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-TheoTour") { startTour() }
@@ -465,6 +493,17 @@ final class AppModel {
                     work.setExtra(TheoExchange.categoryTitleKey, "Kunden")
                     selection = .group(work.uuid)
                     groupEditor = .edit(work)
+                }
+            case "stand", "stand-overview":
+                // Today's top task (and the next one) with a few stands, the stand or the overview open.
+                selection = .today
+                let screen = args[index + 1]
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.5))
+                    let planned = self.store.liveTasks().filter { !$0.isDone && $0.isPlanned(for: self.dayStart) }
+                    guard let first = self.topTaskPlannedToday() ?? planned.first else { return }
+                    self.seedDemoStands(first, second: planned.first { $0 !== first })
+                    if screen == "stand" { self.standTask = first } else { self.standOverview = StandScope(groupID: nil) }
                 }
             default: selection = .today
             }

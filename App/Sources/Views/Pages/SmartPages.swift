@@ -74,6 +74,11 @@ struct GroupPageView: View {
                         Label("Complete All Open", systemImage: "checkmark.circle")
                     }
                     .disabled(toComplete.isEmpty)
+                    Button {
+                        app.standOverview = StandScope(groupID: groupID)
+                    } label: {
+                        Label("Stand Overview", systemImage: "flag.checkered")
+                    }
                     if let group {
                         Button {
                             app.groupEditor = .subgroup(group)

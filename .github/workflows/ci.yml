@@ -127,6 +127,8 @@ jobs:
           # Thalia: the group editor's "Thalia-Kategorie" (with a sample catalog) and Settings → Thalia.
           shoot group-thalia-light -TheoScreen group-thalia -TheoThaliaCatalogDemo
           shoot settings-thalia-light -TheoScreen settings-thalia
+          shoot stand-light -TheoScreen stand
+          shoot stand-overview-light -TheoScreen stand-overview
           # The insert motion, recorded: -TheoInsertDemo adds a blank line between two tasks four
           # seconds after the page shows (TaskListView), as dragging the + there would.
           xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true

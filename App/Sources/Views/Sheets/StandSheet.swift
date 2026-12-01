@@ -1,0 +1,224 @@
+import SwiftUI
+import SwiftData
+import TheoCore
+
+/// "Stand": where a task was left. On top what was noted last time (what was worked on, what's
+/// still open), then a new stand: what you worked on or finished, what's still open, and the
+/// Power Hours. With Power Hours done the finished part is split off as a task of its own,
+/// checked off now (it counts on today's plan, in the day review and in Thalia); the task stays
+/// open with the Power Hours still open as its new estimate. Earlier stands below.
+struct StandSheet: View {
+    let task: TaskItem
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
+    private var groups: [TaskGroup]
+
+    @State private var worked = ""
+    @State private var open = ""
+    @State private var doneHours: Double = 0
+    @State private var openHours: Double = 0
+    /// The Power Hours still open were picked by hand: they no longer follow the done ones.
+    @State private var openHoursPicked = false
+    @State private var loaded = false
+
+    private var entries: [StandEntry] { task.standEntries }
+
+    private var canSave: Bool {
+        !StandEntry(at: Date(), worked: worked, open: open, powerHoursDone: doneHours).isEmpty
+            || abs(openHours - task.estimate) > 0.001
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    taskHeader
+                }
+                if let latest = entries.last {
+                    Section {
+                        StandEntryView(entry: latest, prominent: true)
+                    } header: {
+                        Text("Where you left off")
+                    }
+                }
+                Section {
+                    TextField("What did you work on or finish?", text: $worked, axis: .vertical)
+                        .lineLimit(2...6)
+                    TextField("What's still open?", text: $open, axis: .vertical)
+                        .lineLimit(2...6)
+                } header: {
+                    Text("New Stand")
+                }
+                Section {
+                    Picker("Power Hours done", selection: $doneHours) {
+                        ForEach(choices(including: doneHours), id: \.self) { value in
+                            Text(value == 0 ? "None" : PowerHours.format(value)).tag(value)
+                        }
+                    }
+                    Picker("Still open", selection: Binding(get: { openHours }, set: { openHours = $0; openHoursPicked = true })) {
+                        ForEach(choices(including: openHours), id: \.self) { value in
+                            Text(value == 0 ? "None" : PowerHours.format(value)).tag(value)
+                        }
+                    }
+                } header: {
+                    Text("Power Hours")
+                } footer: {
+                    Text(footer)
+                }
+                if entries.count > 1 {
+                    Section {
+                        ForEach(entries.dropLast().reversed()) { entry in
+                            StandEntryView(entry: entry, prominent: false)
+                        }
+                    } header: {
+                        Text("Earlier · \(entries.count - 1)")
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Stand")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save)
+                        .disabled(!canSave)
+                }
+            }
+            .onAppear(perform: load)
+            .onChange(of: doneHours) { _, done in
+                guard !openHoursPicked else { return }
+                openHours = TaskStand.remaining(estimate: task.estimate, done: done)
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 420, idealWidth: 480, minHeight: 460, idealHeight: 620)
+        #endif
+    }
+
+    /// The task's ID, title and group, so it's clear which one this is.
+    private var taskHeader: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let id = task.idLabel {
+                    Text(id)
+                        .theoFont(.caption, weight: .semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                Text(task.trimmedTitle.isEmpty ? "Untitled" : task.trimmedTitle)
+                    .theoFont(.headline)
+            }
+            HStack(spacing: 8) {
+                if let group = task.group, group.deletedAt == nil {
+                    Label {
+                        Text(GroupTree.path(of: group, in: groups))
+                    } icon: {
+                        Image(systemName: group.symbol)
+                            .foregroundStyle(group.color.color)
+                    }
+                    .labelStyle(CompactLabelStyle())
+                }
+                if task.estimate > 0 {
+                    Text(PowerHours.format(task.estimate) + " estimated")
+                }
+                let summary = TaskStand.summary(entries)
+                if summary.powerHoursDone > 0 {
+                    Text(PowerHours.format(summary.powerHoursDone) + " booked so far")
+                }
+            }
+            .theoFont(.caption)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private var footer: String {
+        guard doneHours > 0 else {
+            return "Without Power Hours done the stand is only noted. With them, the finished part becomes a task of its own, checked off now, and this one stays open with what's left."
+        }
+        let part = TaskStand.partTitle(task: task.title, worked: worked)
+        let left = openHours > 0 ? PowerHours.format(openHours) : "no Power Hours"
+        return "“\(part)” is checked off now with \(PowerHours.format(doneHours)): it counts in the day review and in Thalia. This task stays open with \(left)."
+    }
+
+    /// The usual Power Hours plus the value at hand (an estimate like 2,5 that isn't a preset).
+    private func choices(including value: Double) -> [Double] {
+        var values = Set([0, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8])
+        values.insert((value * 100).rounded() / 100)
+        values.insert((task.estimate * 100).rounded() / 100)
+        return values.sorted()
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        // What was open last time is where most stands start.
+        open = entries.last?.open ?? ""
+        openHours = (task.estimate * 100).rounded() / 100
+    }
+
+    private func save() {
+        let estimate = task.estimate
+        let part = Motion.animate(Motion.list) {
+            app.store.recordStand(task, worked: worked, open: open, powerHoursDone: doneHours,
+                                  powerHoursOpen: abs(openHours - estimate) > 0.001 || doneHours > 0 ? openHours : nil)
+        }
+        let entryID = task.standEntries.last?.id
+        let task = self.task
+        let store = app.store
+        let message = part == nil ? "Stand noted" : "Stand noted · \(PowerHours.format(doneHours)) checked off"
+        app.show(message, symbol: "flag.checkered") {
+            guard let entryID else { return }
+            Motion.animate(Motion.list) { store.undoStand(task, entryID: entryID, part: part, estimate: estimate) }
+        }
+        dismiss()
+    }
+}
+
+/// One stand: when, what was worked on (with the Power Hours booked), what's still open.
+struct StandEntryView: View {
+    let entry: StandEntry
+    /// The latest one, read first: a little larger.
+    var prominent = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(entry.at.formatted(date: .abbreviated, time: .shortened))
+                if entry.powerHoursDone > 0 {
+                    Text("· " + PowerHours.format(entry.powerHoursDone) + " done")
+                        .foregroundStyle(Tint.powerHours)
+                }
+            }
+            .theoFont(.caption, weight: .semibold)
+            .foregroundStyle(.secondary)
+            if !entry.worked.isEmpty {
+                Label {
+                    Text(entry.worked)
+                        .theoFont(prominent ? .body : .subheadline)
+                } icon: {
+                    Image(systemName: "checkmark.circle")
+                        .foregroundStyle(Tint.done)
+                }
+                .accessibilityLabel("Worked on: \(entry.worked)")
+            }
+            if !entry.open.isEmpty {
+                Label {
+                    Text(entry.open)
+                        .theoFont(prominent ? .body : .subheadline)
+                } icon: {
+                    Image(systemName: "circle.dashed")
+                        .foregroundStyle(.orange)
+                }
+                .accessibilityLabel("Still open: \(entry.open)")
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}

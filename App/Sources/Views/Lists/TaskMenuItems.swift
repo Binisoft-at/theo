@@ -60,6 +60,14 @@ struct TaskMenuItems: View {
             } label: {
                 Label("Details…", systemImage: "info.circle")
             }
+            // Where it was left: what was worked on, what's open, a finished part split off.
+            if !single.isDone {
+                Button {
+                    app.standTask = single
+                } label: {
+                    Label(single.hasStand ? "Stand…" : "Record Stand…", systemImage: "flag.checkered")
+                }
+            }
         }
 
         Divider()
