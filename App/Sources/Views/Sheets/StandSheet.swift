@@ -170,12 +170,12 @@ struct StandSheet: View {
                                   powerHoursOpen: abs(openHours - estimate) > 0.001 || doneHours > 0 ? openHours : nil)
         }
         let entryID = task.standEntries.last?.id
-        let task = self.task
+        let standTask = self.task
         let store = app.store
         let message = part == nil ? "Stand noted" : "Stand noted · \(PowerHours.format(doneHours)) checked off"
         app.show(message, symbol: "flag.checkered") {
             guard let entryID else { return }
-            Motion.animate(Motion.list) { store.undoStand(task, entryID: entryID, part: part, estimate: estimate) }
+            Motion.animate(Motion.list) { store.undoStand(standTask, entryID: entryID, part: part, estimate: estimate) }
         }
         dismiss()
     }

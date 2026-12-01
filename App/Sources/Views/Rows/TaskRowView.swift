@@ -24,9 +24,7 @@ struct TaskRowView: View {
     @AppStorage(Prefs.showNotesPreview) private var showNotesPreview = true
     @State private var checkedPreview = false
     @Environment(\.scenePhase) private var scenePhase
-    #if os(macOS)
     @Environment(AppModel.self) private var app
-    #endif
 
     private var displayDone: Bool { task.isDone || checkedPreview }
 
