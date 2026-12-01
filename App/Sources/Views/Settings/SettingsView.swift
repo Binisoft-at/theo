@@ -531,7 +531,7 @@ struct SettingsView: View {
             Button("Replace Everything with It", role: .destructive) { restore(url) }
             Button("Cancel", role: .cancel) {}
         } message: { url in
-            Text("All tasks, groups and views are replaced with “\(url.deletingPathExtension().lastPathComponent)”. What's there now is backed up first.")
+            Text("All tasks, groups and views are replaced with “\(url.deletingPathExtension().lastPathComponent)” on all your devices (through iCloud). What's there now is backed up first, and Recently Deleted stays as it is.")
         }
         .fileImporter(isPresented: $pickBackupFile, allowedContentTypes: [.json]) { result in
             if case .success(let url) = result { restoreCandidate = url }

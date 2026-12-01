@@ -45,13 +45,14 @@ final class BackupManager {
         /// Theo runs on a temporary in-memory store: there's nothing safe to copy, and a restore
         /// wouldn't be kept.
         case storeNotOpen
-        /// Nothing to copy while earlier copies exist: an empty file must not push a good one out.
+        /// Nothing to copy (a new device before iCloud has delivered anything): an empty file
+        /// would push a good one out, and restoring it would empty every device.
         case empty
 
         var errorDescription: String? {
             switch self {
             case .storeNotOpen: "Theo couldn't open your tasks, so backups and restores are paused. Quit and reopen Theo."
-            case .empty: "Skipped an empty backup: there were no tasks or groups to copy."
+            case .empty: "Skipped an empty backup: there were no tasks or groups to copy. Empty backups can't be restored either."
             }
         }
     }
@@ -82,10 +83,16 @@ final class BackupManager {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let now = Date()
             let backup = snapshot(at: now)
-            if backup.tasks.isEmpty && backup.groups.isEmpty && Self.hasBackups(in: folder) {
+            if backup.tasks.isEmpty && backup.groups.isEmpty {
                 throw Problem.empty
             }
-            let url = folder.appendingPathComponent(Backup.fileName(for: now))
+            // Two backups in the same minute (one right before a restore) never overwrite each other.
+            var url = folder.appendingPathComponent(Backup.fileName(for: now))
+            var copy = 2
+            while FileManager.default.fileExists(atPath: url.path) {
+                url = folder.appendingPathComponent(Backup.fileName(for: now).replacingOccurrences(of: ".json", with: " \(copy).json"))
+                copy += 1
+            }
             try backup.encoded().write(to: url, options: .atomic)
             lastBackup = now
             UserDefaults.standard.set(now, forKey: Self.lastKey)
@@ -163,11 +170,14 @@ final class BackupManager {
     }
 
     /// Replaces everything with `backup`, after one more backup of what's there now. Returns
-    /// how many tasks came back.
+    /// how many tasks came back. Recently Deleted stays as it is (it isn't in backups): what's
+    /// there can still be brought back for its 30 days, on every device.
     @discardableResult
     func restore(_ backup: Backup) throws -> Int {
         // Restoring into the temporary in-memory store would look fine and then vanish on quit.
         guard Persistence.storeKind != .memory else { throw Problem.storeNotOpen }
+        // An empty backup would empty every device.
+        guard !(backup.tasks.isEmpty && backup.groups.isEmpty) else { throw Problem.empty }
         if enabled {
             do {
                 try backUpNow()
@@ -178,10 +188,16 @@ final class BackupManager {
         }
         let context = container.mainContext
         // Out with the current data for good (it's in the backup just made), so no two records
-        // share an ID.
-        for task in (try? context.fetch(FetchDescriptor<TaskItem>())) ?? [] { context.delete(task) }
-        for group in (try? context.fetch(FetchDescriptor<TaskGroup>())) ?? [] { context.delete(group) }
-        for view in (try? context.fetch(FetchDescriptor<SavedView>())) ?? [] { context.delete(view) }
+        // share an ID. Recently Deleted stays, except what the backup brings back.
+        let backupTaskIDs = Set(backup.tasks.map(\.uuid))
+        let backupGroupIDs = Set(backup.groups.map(\.uuid))
+        let backupViewIDs = Set(backup.views.map(\.uuid))
+        for task in (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []
+            where task.deletedAt == nil || backupTaskIDs.contains(task.uuid) { context.delete(task) }
+        for group in (try? context.fetch(FetchDescriptor<TaskGroup>())) ?? []
+            where group.deletedAt == nil || backupGroupIDs.contains(group.uuid) { context.delete(group) }
+        for view in (try? context.fetch(FetchDescriptor<SavedView>())) ?? []
+            where view.deletedAt == nil || backupViewIDs.contains(view.uuid) { context.delete(view) }
         var groupsByID: [UUID: TaskGroup] = [:]
         for item in backup.groups {
             let group = TaskGroup(name: item.name, symbol: item.symbol, sortOrder: item.sortOrder)
@@ -236,7 +252,13 @@ final class BackupManager {
             view.createdAt = item.createdAt
             context.insert(view)
         }
-        try context.save()
+        do {
+            try context.save()
+        } catch {
+            // Nothing half done: what was there stays.
+            context.rollback()
+            throw error
+        }
         return backup.tasks.count
     }
 

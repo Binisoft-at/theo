@@ -74,7 +74,7 @@ schema there (CloudKit Console, signed in). So:
   or CI output. Use made-up sample text in tests and demo data, never lines from the owner's
   notes. Never point it at a self-hosted runner.
 - The owner's own tasks are imported in the app (Today → ⋯ → Import from Notes, "Replace
-  everything"). Prepare that file in the scratchpad and send it to the owner; never commit it.
+  open tasks": finished tasks and groups stay). Prepare that file in the scratchpad and send it to the owner; never commit it.
 - Mac window: `WindowFitter` keeps it on its screen and each split view column is wrapped in
   `ShrinkableColumn` (both in `Platform/macOS/WindowFitter.swift`). Without the wrapper,
   SwiftUI once demanded a 1834-point-tall window on a 1084-point screen. On the owner's Mac,

@@ -262,7 +262,12 @@ final class WidgetSnapshotWriter {
         pending = nil
         appliedSettings = Self.settingsSignature
         let store = TaskStore(context: container.mainContext)
-        let snapshot = WidgetSnapshot.build(tasks: store.liveTasks(), groups: store.liveGroups())
+        let tasks = store.liveTasks()
+        let groups = store.liveGroups()
+        // An empty store is a new or reinstalled device before iCloud has delivered anything:
+        // the widgets keep what they show instead of "Nothing planned".
+        if tasks.isEmpty && groups.isEmpty { return }
+        let snapshot = WidgetSnapshot.build(tasks: tasks, groups: groups)
         refreshAtNextDay(snapshot.today.dayEnd)
         if let written, written.hasSameContent(as: snapshot) { return }
         do {

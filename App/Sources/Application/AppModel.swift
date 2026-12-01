@@ -178,12 +178,17 @@ final class AppModel {
         self.isSandbox = isSandbox
         self.sync = SyncMonitor()
         self.dayStart = DayBoundary.current.start(of: Date())
-        // No reminders on the practice page or the screenshot demo data.
-        self.reminders = isSandbox || Persistence.isDemo ? nil : ReminderScheduler(container: container)
+        // No reminders on the practice page or the screenshot demo data, nor on the temporary
+        // in-memory store Theo falls back to when it couldn't open its data (a rebuild from that
+        // empty store would remove every reminder already scheduled on this device).
+        let realStore = !isSandbox && !Persistence.isDemo && Persistence.storeKind != .memory
+        self.reminders = realStore ? ReminderScheduler(container: container) : nil
         self.backups = BackupManager(container: container, enabled: !isSandbox && !Persistence.isDemo)
         guard !isSandbox else { return }
         focus = Self.loadFocus()
-        if !Persistence.isDemo {
+        // One-time repairs only on the real store: on the in-memory fallback they would mark
+        // themselves done without touching anything.
+        if realStore {
             store.syncImportanceWithPriority()
             store.applyDefaultEstimateOnce()
         }
@@ -213,7 +218,7 @@ final class AppModel {
         dayStart = start
         // A Mac can stay open for days without its window ever going inactive, so the new day
         // also empties expired trash and takes the daily backup.
-        guard !isSandbox, !Persistence.isDemo else { return }
+        guard !isSandbox, !Persistence.isDemo, Persistence.storeKind != .memory else { return }
         store.purgeExpired()
         backups.backUpIfDue()
     }

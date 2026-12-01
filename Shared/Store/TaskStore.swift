@@ -539,15 +539,43 @@ struct TaskStore {
 
     /// Lines that were created inline but never got any text disappear silently. They are
     /// soft-deleted (safe while a list still references them) and purged on next launch.
+    /// Only a line that is truly empty: no text, no subtasks, no deadline, repeat or reminder,
+    /// not finished. A parent whose title was cleared stays (its subtasks would otherwise slip
+    /// under the line above, and it wouldn't be in Recently Deleted).
     func discardIfEmpty(_ task: TaskItem) {
-        guard task.trimmedTitle.isEmpty, task.notes.isEmpty, task.deletedAt == nil else { return }
+        guard isDisposable(task) else { return }
         task.deletedAt = Date()
         task.touch()
         save()
     }
 
-    /// Hard-deletes items that have been in Recently Deleted for more than 30 days.
+    /// An empty line nothing else depends on (see `discardIfEmpty`).
+    func isDisposable(_ task: TaskItem) -> Bool {
+        guard task.trimmedTitle.isEmpty, task.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              task.deletedAt == nil, !task.isDone, task.dueDate == nil, task.recurrenceRaw.isEmpty,
+              task.remindersRaw.isEmpty, task.loggedFor == nil, !task.isOngoing else { return false }
+        return layout(for: task.groupID).block(of: task).count <= 1
+    }
+
+    /// Empty lines left behind (a page left while a new line was still empty, a paste or a +
+    /// that made one): gone at launch and when a new day starts, once they're a few minutes old,
+    /// so they don't count Power Hours or rings.
+    func discardStaleEmptyLines(now: Date = Date()) {
+        let cutoff = now.addingTimeInterval(-10 * 60)
+        let candidates = liveTasks().filter { $0.trimmedTitle.isEmpty && $0.createdAt < cutoff }
+        var changed = false
+        for task in candidates where isDisposable(task) {
+            task.deletedAt = now
+            task.touch()
+            changed = true
+        }
+        if changed { save() }
+    }
+
+    /// Hard-deletes items that have been in Recently Deleted for more than 30 days (and empty
+    /// lines that were thrown away), after clearing away stale empty lines.
     func purgeExpired(now: Date = Date()) {
+        discardStaleEmptyLines(now: now)
         let cutoff = now.addingTimeInterval(-30 * 86_400)
         let tasks = (try? context.fetch(FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt != nil }))) ?? []
         let groups = (try? context.fetch(FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt != nil }))) ?? []
@@ -815,20 +843,44 @@ struct TaskStore {
     /// Moves every task and group to Recently Deleted (kept there for 30 days), e.g. before
     /// importing a fresh set. Returns what was removed, for Undo.
     @discardableResult
+    /// "Replace everything" before an import: the open tasks go to Recently Deleted. Finished
+    /// tasks (History, the day review, Thalia's hours) and the groups themselves (colours,
+    /// icons, traits, Thalia categories, favourites) stay; the import files into the groups by
+    /// name, and `removeEmptyGroups` tidies up the ones nothing ended up in.
     func clearEverything() -> (tasks: [TaskItem], groups: [TaskGroup]) {
         let now = Date()
-        let tasks = liveTasks()
-        let groups = liveGroups()
+        let tasks = liveTasks().filter { !$0.isDone }
         for task in tasks {
             task.deletedAt = now
             task.touch()
         }
-        for group in groups {
+        save()
+        return (tasks, [])
+    }
+
+    /// Groups that hold no task anymore (in themselves or a subgroup) go to Recently Deleted,
+    /// except `keeping`. Returns them, for Undo.
+    func removeEmptyGroups(keeping: Set<UUID> = []) -> [TaskGroup] {
+        let groups = liveGroups()
+        let used = Set(liveTasks().compactMap(\.groupID))
+        var holding: Set<UUID> = []
+        for group in groups where used.contains(group.uuid) {
+            var current: TaskGroup? = group
+            var seen: Set<UUID> = []
+            while let check = current, !seen.contains(check.uuid) {
+                holding.insert(check.uuid)
+                seen.insert(check.uuid)
+                current = check.parentUUID.flatMap { id in groups.first { $0.uuid == id } }
+            }
+        }
+        let now = Date()
+        let empty = groups.filter { !holding.contains($0.uuid) && !keeping.contains($0.uuid) }
+        for group in empty {
             group.deletedAt = now
             group.touch()
         }
-        save()
-        return (tasks, groups)
+        if !empty.isEmpty { save() }
+        return empty
     }
 
     func undoClear(_ cleared: (tasks: [TaskItem], groups: [TaskGroup])) {

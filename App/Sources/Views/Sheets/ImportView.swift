@@ -59,11 +59,11 @@ struct ImportView: View {
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 if let content = try? String(contentsOf: url, encoding: .utf8) { text = content }
             }
-            .confirmationDialog("Replace everything?", isPresented: $confirmReplace, titleVisibility: .visible) {
+            .confirmationDialog("Replace your open tasks?", isPresented: $confirmReplace, titleVisibility: .visible) {
                 Button("Replace with \(tasks) Tasks", role: .destructive) { runImport(parsed, replacing: true) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Every task and group you have now moves to Recently Deleted, then these are imported. You can undo right after, or restore from Recently Deleted for 30 days.")
+                Text("Your open tasks move to Recently Deleted, then these are imported into your groups by name. Finished tasks, History and your groups (colours, icons, Thalia categories) stay. A backup is made first; you can also undo right after, or restore from Recently Deleted for 30 days.")
             }
             // A warning tap on iPhone before everything is replaced.
             #if os(iOS)
@@ -106,8 +106,8 @@ struct ImportView: View {
             Toggle(isOn: $replaceAll) {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Replace everything")
-                        Text("All current tasks and groups go to Recently Deleted first (kept for 30 days).")
+                        Text("Replace open tasks")
+                        Text("Your open tasks go to Recently Deleted first (kept for 30 days). Finished tasks and your groups stay.")
                             .theoFont(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -172,16 +172,22 @@ struct ImportView: View {
 
     private func runImport(_ lines: [NotesImport.Line], replacing: Bool) {
         let store = app.store
+        let start = Date()
+        if replacing {
+            // A copy of everything first, so even after Undo is gone nothing is lost.
+            try? app.backups.backUpNow()
+        }
         let cleared = replacing ? store.clearEverything() : nil
         let count = store.importLines(lines, skipDone: skipDone)
         if let cleared {
-            let imported = store.liveTasks()
-            let groups = store.liveGroups()
-            app.show("Replaced everything · \(count) tasks imported", symbol: "square.and.arrow.down.fill") {
+            let removedGroups = store.removeEmptyGroups()
+            let imported = store.liveTasks().filter { $0.createdAt >= start }
+            let newGroups = store.liveGroups().filter { $0.createdAt >= start }
+            app.show("Replaced open tasks · \(count) tasks imported", symbol: "square.and.arrow.down.fill") {
                 // Undo: the import goes, what was there before comes back.
                 for task in imported { task.deletedAt = Date() }
-                for group in groups { group.deletedAt = Date() }
-                store.undoClear(cleared)
+                for group in newGroups { group.deletedAt = Date() }
+                store.undoClear((cleared.tasks, removedGroups))
             }
         } else {
             app.show("Imported \(count) tasks", symbol: "square.and.arrow.down.fill")

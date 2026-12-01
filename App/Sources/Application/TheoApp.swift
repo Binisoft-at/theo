@@ -19,7 +19,7 @@ struct TheoApp: App {
         let container = Persistence.makeContainer()
         let model = AppModel(container: container)
         _app = State(initialValue: model)
-        if !Persistence.isDemo {
+        if !Persistence.isDemo && Persistence.storeKind != .memory {
             TaskStore(context: container.mainContext).purgeExpired()
         }
         // Home Screen, Lock Screen, Mac desktop widgets and the Control Center button (the
