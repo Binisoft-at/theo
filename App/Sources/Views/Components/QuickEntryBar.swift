@@ -565,6 +565,13 @@ struct QuickEntryBar: View {
                 removableChip("Ongoing", symbol: "infinity", color: Tint.ongoing) { disabled.insert(.ongoing) }
                     .transition(Self.chipTransition)
             }
+            // "erinnere mich 30 min vorher", "remind me": a reminder at (or before) the deadline.
+            if let offsets = entry.reminderOffsets, !offsets.isEmpty {
+                removableChip(Reminders.describe(offsets: offsets), symbol: "bell.fill", color: Tint.deadline, colorsTitle: false) {
+                    disabled.insert(.reminders)
+                }
+                .transition(Self.chipTransition)
+            }
             if !isMultiline {
                 descriptionChip(hasNotes: !entry.notes.isEmpty)
                     .transition(Self.chipTransition)
@@ -1186,6 +1193,9 @@ struct QuickEntryBar: View {
             message = "Added under “\(parent.trimmedTitle)”" + (summary.isEmpty ? "" : " · " + summary)
         } else {
             message = "Added to " + summary
+        }
+        if !task.reminderOffsets.isEmpty {
+            message += " · 🔔 " + Reminders.describe(offsets: task.reminderOffsets)
         }
         let plansToday = plansFor.map { DateText.dayDelta($0, today: app.dayStart) == 0 } ?? false
         let dueLater = task.dueDate.map { DateText.dayDelta($0, today: app.dayStart) > 0 } ?? false

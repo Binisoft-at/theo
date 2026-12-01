@@ -144,7 +144,7 @@ struct TutorialTests {
         let steps = TutorialCatalog.steps(newerThan: 11)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["subtasks-at-once", "task-ids", "stand", "day-close"])
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["subtasks-at-once", "task-ids", "stand", "typed-reminders", "day-close"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

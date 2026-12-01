@@ -302,6 +302,12 @@ public enum TutorialCatalog {
             goal: .addReminder
         ),
         TutorialStep(
+            id: "typed-reminders", since: 12, symbol: "bell.and.waves.left.and.right",
+            title: "Say when to remind you",
+            body: "Type the reminder with the task: \u{201C}Zahnarzt morgen 10 Uhr erinnere mich 1 Stunde vorher\u{201D} or \u{201C}Call the bank Friday 3pm remind me\u{201D}. The bell chip shows it; with only a day, the reminder comes at 9:00. Dates read better too: \u{201C}15. Dezember um 10\u{201D}, \u{201C}um 3\u{201D} (15:00), \u{201C}heute Abend\u{201D}, \u{201C}morgen bis 17 Uhr\u{201D}.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "subproject", since: 2, symbol: "folder.badge.plus",
             title: "Groups inside groups",
             body: "Touch and hold the Work heading → New Subgroup. Subgroups sit under their parent and fold away with it.",

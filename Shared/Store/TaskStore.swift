@@ -104,8 +104,21 @@ struct TaskStore {
         if entry.ongoing { task.isOngoing = true }
         if !entry.notes.isEmpty { task.notes = entry.notes }
         applyTraits(to: task, values: Self.typedValues(entry, task), propose: false)
+        applyTypedReminder(entry, to: task)
         save()
         return task
+    }
+
+    /// "erinnere mich 30 min vorher", "remind me", "mit Erinnerung" typed with a date: the
+    /// reminder is set. A deadline without a time gets one that can remind (the next full hour
+    /// today, 9:00 on other days), since a reminder needs a time.
+    func applyTypedReminder(_ entry: ParsedEntry, to task: TaskItem) {
+        guard let offsets = entry.reminderOffsets, !offsets.isEmpty, let due = task.dueDate else { return }
+        if !task.dueHasTime {
+            task.dueDate = DeadlineTime.suggested(for: due, today: DayBoundary.current.start(of: Date()), now: Date())
+            task.dueHasTime = true
+        }
+        task.reminderOffsets = Array(Set(task.reminderOffsets + offsets)).sorted(by: >)
     }
 
     /// A new subtask under a task whose own Power Hours count starts with none, as in Import
@@ -216,6 +229,7 @@ struct TaskStore {
         if entry.ongoing { task.isOngoing = true }
         if !entry.notes.isEmpty { task.notes = entry.notes }
         applyTraits(to: task, values: Self.typedValues(entry, task), propose: false)
+        applyTypedReminder(entry, to: task)
         if entry.estimate == nil { startWithoutEstimateUnderEstimatedTask(task) }
         if parent.isDone {
             parent.isDone = false

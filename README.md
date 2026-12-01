@@ -30,6 +30,12 @@
   (it counts today, in the day review and in Thalia); the task stays open with what's left. A
   **STAND** button on the task shows where you left off; **Stand Overview** (Today's or a
   group's ⋯) lists every task with a stand; the day review lists the day's stands.
+- **Reminders by typing**: "erinnere mich 30 min vorher", "remind me", "mit Erinnerung" with a
+  date sets the reminder (a bell chip shows it; with only a day it comes at 9:00). Dates read
+  better: "15. Dezember um 10", "Dec 15 at 3pm", "um 3" is 15:00, "halb 8", "heute Abend"
+  (19:00), "heute Nacht", "morgen bis 17 Uhr", "Freitag Mittag". "Log in tomorrow" keeps
+  "Log in". `@gar` files where the first suggestion says; lists indented with 4 spaces nest
+  right when pasted or imported.
 - **Day review = the day's close**: what got done by group, each with its Power Hours; finished
   subtasks under their task (shown unchecked when it's still open), IDs on every line.
 - **Thalia**: a device that iCloud hasn't brought up to date can no longer replace a complete

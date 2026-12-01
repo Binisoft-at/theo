@@ -292,6 +292,17 @@ struct TypedReminderTests {
         #expect(entry.reminderText == "remind me 1 hour before")
     }
 
+    /// The examples the tour gives.
+    @Test func theToursExamples() {
+        let german = CaptureFixture.parse("Zahnarzt morgen 10 Uhr erinnere mich 1 Stunde vorher")
+        #expect(german.title == "Zahnarzt")
+        #expect(CaptureFixture.stamp(german.due, hasTime: german.dueHasTime) == "2026-11-12 10:00")
+        #expect(german.reminderOffsets == [60])
+        let english = CaptureFixture.parse("Call the bank Friday 3pm remind me")
+        #expect(english.title == "Call the bank")
+        #expect(english.reminderOffsets == [0])
+    }
+
     /// Without a time the deadline stays a day; the app picks the time.
     @Test func nounWithAColonAndADay() {
         let entry = CaptureFixture.parse("Erinnerung: Steuer abgeben bis Freitag")
