@@ -42,6 +42,9 @@ struct WatchTodayView: View {
             if !done.isEmpty {
                 WatchDoneSection(tasks: done, isExpanded: $showDone)
             }
+            Section {
+                syncNote
+            }
         }
         .navigationTitle("Today")
         .onAppear {
@@ -66,6 +69,23 @@ struct WatchTodayView: View {
                 .padding(.top, 60)
                 .transition(.opacity)
             }
+        }
+    }
+
+    /// How current the page is: when iCloud last brought changes, or that it doesn't sync.
+    @ViewBuilder private var syncNote: some View {
+        if !Persistence.isDemo {
+            Group {
+                if Persistence.storeKind != .cloud {
+                    Label("Not syncing: iCloud isn't available on this watch.", systemImage: "exclamationmark.icloud")
+                        .foregroundStyle(.orange)
+                } else if let last = WatchBackground.lastSync {
+                    Text("Synced \(last.formatted(date: Calendar.current.isDateInToday(last) ? .omitted : .abbreviated, time: .shortened))")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.footnote)
+            .listRowBackground(Color.clear)
         }
     }
 

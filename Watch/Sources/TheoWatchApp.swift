@@ -1,10 +1,13 @@
 import SwiftUI
 import SwiftData
+import WatchKit
 
 /// Theo on Apple Watch. Reads and writes the same SwiftData store as the iPhone and Mac apps,
 /// synced through Theo's own private iCloud container, so it works without the phone nearby.
 @main
 struct TheoWatchApp: App {
+    /// Silent pushes from iCloud and background refreshes (`WatchBackground`).
+    @WKApplicationDelegateAdaptor(TheoWatchDelegate.self) private var delegate
     @State private var model: WatchModel
     private let container: ModelContainer
     /// Keeps the complications' snapshot of today's page current (not for the demo data, nor
@@ -20,6 +23,7 @@ struct TheoWatchApp: App {
         } else {
             widgets = WidgetSnapshotWriter(container: container)
         }
+        WatchBackground.start(writer: widgets)
     }
 
     var body: some Scene {

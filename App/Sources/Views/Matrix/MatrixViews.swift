@@ -418,6 +418,40 @@ struct MatrixPageView: View {
         }
     }
 
+    /// Moves a task to another cell: the deadline only when the column changed (an overdue task
+    /// moved up or down keeps its date), the importance only when the row changed (its finer
+    /// value stays otherwise). Undo puts both back.
+    private func place(_ task: TaskItem, at target: MatrixGeometry.Cell) {
+        let current = MatrixGeometry.cell(of: task, today: app.dayStart)
+        guard current != target else { return }
+        let before = (due: task.dueDate, hasTime: task.dueHasTime, anchor: task.repeatAnchorDay,
+                      importance: task.importance, priority: task.priorityRaw)
+        let store = app.store
+        let today = app.dayStart
+        Motion.animate(Motion.list) {
+            if current.column != target.column {
+                store.setDueDay(task, days: target.days, today: today)
+                task.touch()
+            }
+            if current.level != target.level {
+                store.setImportance([task], Matrix.importance(forLevel: target.level))
+            }
+            store.save()
+        }
+        let title = task.trimmedTitle.isEmpty ? String(localized: "Task") : task.trimmedTitle
+        app.show("Moved “\(title)”", symbol: "square.grid.3x3.fill") {
+            Motion.animate(Motion.list) {
+                task.dueDate = before.due
+                task.dueHasTime = before.hasTime
+                task.repeatAnchorDay = before.anchor
+                task.importance = before.importance
+                task.priorityRaw = before.priority
+                task.touch()
+                store.save()
+            }
+        }
+    }
+
     /// The grid itself: with a task picked in the strip a tap places it, and a task from the
     /// strip can be dropped on it. Either way the dot glides to its new cell.
     private func placementSurface(tasks: [TaskItem], size: CGSize) -> some View {
@@ -426,14 +460,13 @@ struct MatrixPageView: View {
             .onTapGesture { location in
                 // With a task picked in the strip, a tap places it.
                 guard let id = selectedID, let task = tasks.first(where: { $0.uuid == id }) else { return }
-                let target = MatrixGeometry.cell(at: location, in: size)
-                Motion.animate(Motion.list) { app.store.placeOnMatrix(task, days: target.days, level: target.level, today: app.dayStart) }
+                place(task, at: MatrixGeometry.cell(at: location, in: size))
+                // Placed: the next tap in the grid doesn't move it again.
+                Motion.animate(Motion.tap) { selectedID = nil }
             }
             .dropDestination(for: String.self) { items, location in
                 guard let id = items.first.flatMap(UUID.init(uuidString:)), let task = app.store.task(id: id) else { return false }
-                let target = MatrixGeometry.cell(at: location, in: size)
-                Motion.animate(Motion.list) { app.store.placeOnMatrix(task, days: target.days, level: target.level, today: app.dayStart) }
-                Motion.animate(Motion.tap) { selectedID = id }
+                place(task, at: MatrixGeometry.cell(at: location, in: size))
                 return true
             }
     }
@@ -488,12 +521,10 @@ struct MatrixPageView: View {
                         follow(task, to: MatrixGeometry.cell(at: value.location, in: size))
                     }
                     .onEnded { value in
-                        let target = MatrixGeometry.cell(at: value.location, in: size)
-                        Motion.animate(Motion.list) {
-                            app.store.placeOnMatrix(task, days: target.days, level: target.level, today: app.dayStart)
-                        }
+                        place(task, at: MatrixGeometry.cell(at: value.location, in: size))
                         dragging = nil
-                        selectedID = task.uuid
+                        // Nothing stays picked: a tap in the grid afterwards doesn't move it again.
+                        selectedID = nil
                     }
             )
             .simultaneousGesture(TapGesture().onEnded { tapDot(task, listed: listed) })
