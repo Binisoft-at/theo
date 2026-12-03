@@ -118,6 +118,9 @@ struct BackupTests {
                             "Theo Backup 2025-06-02 0900.json", "Theo Backup 2023-01-01 0900.json"])
         #expect(Backup.date(ofFileName: "Theo Backup 2026-12-03 0800 2.json", calendar: calendar)
                 == calendar.date(from: DateComponents(year: 2026, month: 12, day: 3, hour: 8)))
+    }
+
+    @Test func backupFileNamesCarryTheMinute() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         #expect(Backup.fileName(for: Date(timeIntervalSince1970: 0), calendar: calendar) == "Theo Backup 1970-01-01 0000.json")
