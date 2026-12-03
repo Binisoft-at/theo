@@ -37,6 +37,12 @@
   drafts in the bottom bar stay; new and revealed tasks scroll into view and unfold.
 - **One search**: every word in any order, accents don't matter, tags, groups and IDs; subtasks
   everywhere say which task they belong to.
+- **Reminders**: Settings → Reminders → "Remind on this device" (so not every device rings),
+  a warning with a button when notifications are off, the task's ID, group and parent in the
+  banner, and an optional morning summary (planned, due, overdue, Power Hours, all-day deadlines).
+- **Widgets, Siri, Spotlight**: check a task off from the widget; Shortcuts and Siri complete,
+  plan or open a single task, also in German ("Aufgabe zu Theo hinzufügen"); Spotlight finds
+  open tasks. The large widget's "+N more" leaves folded subtasks out.
 - **Smaller things**: group editor asks before applying its values (with Undo, subgroups
   included); Import from Notes skips what's already there and has Undo; backups kept in steps
   (two years); development builds keep their own data; faster taps and pages.

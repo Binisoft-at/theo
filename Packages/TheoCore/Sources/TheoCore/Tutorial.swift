@@ -321,6 +321,12 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "reminder-devices", since: 13, symbol: "bell.badge",
+            title: "Reminders where you want them",
+            body: "Settings → Reminders: \u{201C}Remind on this device\u{201D} lets each device decide whether it rings, so they needn't come on the Mac and the iPhone both. Reminders show the task's ID, group and the task it belongs to. A morning summary (off at first) tells you at a time you pick what's planned, due and overdue, with the Power Hours.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "subproject", since: 2, symbol: "folder.badge.plus",
             title: "Groups inside groups",
             body: "Touch and hold the Work heading → New Subgroup. Subgroups sit under their parent and fold away with it.",
@@ -456,6 +462,13 @@ public enum TutorialCatalog {
             title: "Today at a glance",
             body: "Put Theo's Today widget on your Home Screen: touch and hold the Home Screen → Edit → Add Widget → Theo. Small shows how many tasks are open and the Power Hours left, medium and large list what's next. Tap a task to open it. It also fits the Lock Screen and the watch face, and Control Center has Add to Theo (Edit → Add a Control → Theo).",
             macBody: "Put Theo's Today widget on your desktop: right-click the desktop → Edit Widgets → Theo. It shows what's open, the Power Hours left and what's next; click a task to open it in Theo.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "widget-check", since: 13, symbol: "checkmark.circle",
+            title: "Check off from the widget",
+            body: "The round button in front of a task in Theo's Home Screen widget checks it off without opening Theo. Shortcuts and Siri can complete, plan or open a single task (also in German: \u{201C}Aufgabe in Theo abhaken\u{201D}), and Spotlight finds your open tasks by title or ID.",
+            macBody: "The round button in front of a task in Theo's desktop widget checks it off without opening Theo. Shortcuts can complete, plan or open a single task, and Spotlight finds your open tasks by title or ID.",
             goal: .none
         ),
         TutorialStep(
