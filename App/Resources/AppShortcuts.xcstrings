@@ -1,0 +1,153 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add a task to ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Aufgabe zu ${applicationName} hinzufügen",
+              "Füge eine Aufgabe zu ${applicationName} hinzu",
+              "Neue Aufgabe in ${applicationName}",
+              "Neue ${applicationName} Aufgabe",
+              "Zu ${applicationName} hinzufügen"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Add a task to ${applicationName}",
+              "New ${applicationName} task",
+              "Add to ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Complete a task in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Aufgabe in ${applicationName} abhaken",
+              "Hake eine Aufgabe in ${applicationName} ab",
+              "Aufgabe in ${applicationName} erledigen",
+              "Erledige eine Aufgabe in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Complete a task in ${applicationName}",
+              "Check off a task in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Open a task in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Aufgabe in ${applicationName} öffnen",
+              "Öffne eine Aufgabe in ${applicationName}",
+              "Zeig eine Aufgabe in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Open a task in ${applicationName}",
+              "Show a task in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Plan a task for today in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Aufgabe in ${applicationName} für heute planen",
+              "Plane eine Aufgabe in ${applicationName} für heute",
+              "Aufgabe in ${applicationName} auf heute legen"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Plan a task for today in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Quick entry in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Schnelleingabe in ${applicationName}",
+              "${applicationName} Schnelleingabe",
+              "Schnell etwas in ${applicationName} notieren"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Quick entry in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "What's left in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Was ist noch offen in ${applicationName}",
+              "Was steht heute in ${applicationName} an",
+              "Was ist heute in ${applicationName} offen",
+              "${applicationName} heute"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "What's left in ${applicationName}",
+              "${applicationName} today"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

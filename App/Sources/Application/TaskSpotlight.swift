@@ -1,0 +1,129 @@
+import CoreData
+import CoreSpotlight
+import Foundation
+import SwiftData
+
+/// Keeps Spotlight's index of open tasks current: every open task is indexed as a `TaskEntity`
+/// (title, ID, group path), so Spotlight finds it and a tap opens it (`OpenTaskIntent`). Shortly
+/// after every save (here or synced from another device) only what changed is sent: new and
+/// renamed tasks are indexed, finished and deleted ones leave the index. What was indexed is
+/// remembered in Application Support, so a later launch sends only changes too. Started once by
+/// `TheoApp`; never for the demo data or a store that couldn't be opened.
+@MainActor
+final class TaskSpotlight {
+    private static var shared: TaskSpotlight?
+    /// Theo's own index (Apple recommends a named one over the default).
+    private static let indexName = "TheoTasks"
+
+    private let container: ModelContainer
+    private let index = CSSearchableIndex(name: TaskSpotlight.indexName)
+    private var observers: [NSObjectProtocol] = []
+    private var pending: Task<Void, Never>?
+    /// The run in progress: an index takes one change at a time.
+    private var running: Task<Void, Never>?
+    /// Task → what Spotlight has for it (`TaskEntity.indexSignature`).
+    private var indexed: [UUID: String]
+    /// false until something was indexed on this device (or the record of it is lost): then
+    /// the index is cleared once before everything is indexed again.
+    private var hasRecord: Bool
+
+    static func start(app: AppModel) {
+        guard shared == nil, !app.isSandbox, !Persistence.isDemo, Persistence.storeKind != .memory,
+              CSSearchableIndex.isIndexingAvailable() else { return }
+        shared = TaskSpotlight(container: app.container)
+    }
+
+    private init(container: ModelContainer) {
+        self.container = container
+        let record = Self.loadRecord()
+        indexed = record ?? [:]
+        hasRecord = record != nil
+        let context = container.mainContext
+        observers.append(NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
+            guard (note.object as? ModelContext) === context else { return }
+            MainActor.assumeIsolated { self?.scheduleSoon() }
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleSoon() }
+        })
+        // After the launch's own work.
+        scheduleSoon(after: 8)
+    }
+
+    /// Updates the index once a burst of saves has settled.
+    func scheduleSoon(after seconds: Double = 3) {
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self else { return }
+            let previous = self.running
+            let run = Task { @MainActor [weak self] in
+                await previous?.value
+                await self?.update()
+            }
+            self.running = run
+            await run.value
+        }
+    }
+
+    private func update() async {
+        let store = TaskStore(context: container.mainContext)
+        let groups = store.liveGroups()
+        let open = store.liveTasks().filter { !$0.isDone && $0.loggedFor == nil }
+        var current: [UUID: String] = [:]
+        var changed: [TaskEntity] = []
+        for task in open {
+            let entity = TaskEntity(task, groups: groups)
+            current[entity.id] = entity.indexSignature
+            if !hasRecord || indexed[entity.id] != entity.indexSignature { changed.append(entity) }
+        }
+        let gone = indexed.keys.filter { current[$0] == nil }
+        guard !hasRecord || !changed.isEmpty || !gone.isEmpty else { return }
+        do {
+            if !hasRecord {
+                try await index.deleteAppEntities(ofType: TaskEntity.self)
+            } else if !gone.isEmpty {
+                try await index.deleteAppEntities(identifiedBy: gone, ofType: TaskEntity.self)
+            }
+            if !changed.isEmpty {
+                try await index.indexAppEntities(changed, priority: 1)
+            }
+            indexed = current
+            hasRecord = true
+            Self.saveRecord(current)
+        } catch {
+            print("Theo: Spotlight index not updated: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: The record of what was indexed
+
+    private static var recordURL: URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return base
+            .appendingPathComponent("Theo", isDirectory: true)
+            .appendingPathComponent("spotlight-tasks.json", isDirectory: false)
+    }
+
+    private static func loadRecord() -> [UUID: String]? {
+        guard let url = recordURL, let data = try? Data(contentsOf: url),
+              let stored = try? JSONDecoder().decode([String: String].self, from: data) else { return nil }
+        var record: [UUID: String] = [:]
+        for (key, value) in stored {
+            if let id = UUID(uuidString: key) { record[id] = value }
+        }
+        return record
+    }
+
+    private static func saveRecord(_ record: [UUID: String]) {
+        guard let url = recordURL else { return }
+        var stored: [String: String] = [:]
+        for (id, value) in record { stored[id.uuidString] = value }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(stored).write(to: url, options: .atomic)
+        } catch {
+            print("Theo: Spotlight record not saved: \(error.localizedDescription)")
+        }
+    }
+}

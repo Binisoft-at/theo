@@ -1,4 +1,5 @@
 import AppIntents
+import CoreSpotlight
 import Foundation
 import SwiftData
 import TheoCore
@@ -6,12 +7,214 @@ import TheoCore
 import UIKit
 #endif
 
-// Siri, Shortcuts, Spotlight on the Mac and the Action button. The intents run inside the app
-// and use the one AppModel (and container) TheoApp builds at launch, also when the system
-// starts Theo only to run an intent. They never open a second container: two on the same
-// iCloud-synced store can duplicate or damage synced data. Without the model they ask to open
-// Theo instead. No extra target, entitlement or Info.plist key is needed; Xcode extracts the
-// intents' metadata at build time.
+// Siri, Shortcuts, Spotlight and the Action button. The intents run inside the app and use the
+// one AppModel (and container) TheoApp builds at launch, also when the system starts Theo only
+// to run an intent. They never open a second container: two on the same iCloud-synced store
+// can duplicate or damage synced data. Without the model they ask to open Theo instead. No
+// extra target, entitlement or Info.plist key is needed; Xcode extracts the intents' metadata
+// at build time. Single tasks are `TaskEntity`s: Shortcuts and Siri can complete, plan and open
+// one, and Spotlight finds the open ones (`TaskSpotlight` keeps its index current).
+
+// MARK: - Tasks as entities
+
+/// One task as Shortcuts, Siri and Spotlight see it: its title, ID ("SL-3") and group path.
+struct TaskEntity: AppEntity, IndexedEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Task")
+    static let defaultQuery = TaskEntityQuery()
+
+    let id: UUID
+    let title: String
+    /// "Work › Admin", or "Quick Entry".
+    let groupPath: String
+    /// "SL-3"; empty until the numbering pass has given it one.
+    let idLabel: String
+
+    /// "SL-3 · Work › Admin".
+    var subtitle: String {
+        [idLabel, groupPath].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(subtitle)")
+    }
+
+    /// What Spotlight searches besides the title: the ID and the groups.
+    var attributeSet: CSSearchableItemAttributeSet {
+        let attributes = CSSearchableItemAttributeSet()
+        attributes.contentDescription = subtitle
+        attributes.keywords = [idLabel, groupPath].filter { !$0.isEmpty }
+        return attributes
+    }
+
+    /// Everything Spotlight shows: a change re-indexes the task.
+    var indexSignature: String {
+        title + "\n" + subtitle
+    }
+}
+
+extension TaskEntity {
+    @MainActor
+    init(_ task: TaskItem, groups: [TaskGroup]) {
+        let name = task.trimmedTitle
+        var path = "Quick Entry"
+        if let group = task.group, group.deletedAt == nil {
+            path = GroupTree.path(of: group, in: groups)
+        }
+        self.init(id: task.uuid, title: name.isEmpty ? "New Task" : name, groupPath: path, idLabel: task.idLabel ?? "")
+    }
+}
+
+/// Finds tasks by ID, by text (title, or an ID like "SL-3") and suggests today's.
+struct TaskEntityQuery: EntityStringQuery {
+    /// At most this many in a list to pick from.
+    private static let limit = 30
+
+    @MainActor
+    func entities(for identifiers: [UUID]) async throws -> [TaskEntity] {
+        guard let app = AppModel.shared else { return [] }
+        let store = app.store
+        let groups = store.liveGroups()
+        return identifiers.compactMap { id -> TaskEntity? in
+            guard let task = store.task(id: id), task.deletedAt == nil else { return nil }
+            return TaskEntity(task, groups: groups)
+        }
+    }
+
+    @MainActor
+    func entities(matching string: String) async throws -> [TaskEntity] {
+        let text = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return try await suggestedEntities() }
+        guard let app = AppModel.shared else { return [] }
+        let store = app.store
+        let groups = store.liveGroups()
+        let open = store.liveTasks().filter { !$0.isDone && $0.loggedFor == nil }
+        // An ID first ("SL-3", "t-57"), then titles that contain the text.
+        let byID = open.filter { task in
+            task.idLabels.contains { $0.caseInsensitiveCompare(text) == .orderedSame }
+        }
+        let byTitle = open.filter { task in
+            task.title.localizedCaseInsensitiveContains(text) && !byID.contains { $0 === task }
+        }
+        return (byID + byTitle).prefix(Self.limit).map { TaskEntity($0, groups: groups) }
+    }
+
+    /// Today's open plan in page order, then the other open tasks with a deadline, soonest first.
+    @MainActor
+    func suggestedEntities() async throws -> [TaskEntity] {
+        guard let app = AppModel.shared else { return [] }
+        let today = DayBoundary.current.start(of: Date())
+        let store = app.store
+        let groups = store.liveGroups()
+        let open = store.liveTasks().filter { !$0.isDone && $0.loggedFor == nil }.activeOnly(groups)
+        let planned = open.filter { $0.isPlanned(for: today) }.sorted(by: Sections.pageOrder(groups))
+        let dated = open
+            .filter { $0.dueDate != nil && !$0.isPlanned(for: today) }
+            .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        return (planned + dated).prefix(Self.limit).map { TaskEntity($0, groups: groups) }
+    }
+}
+
+/// The task an intent was given, still there; or a friendly error.
+@MainActor
+private func theoTask(_ entity: TaskEntity, in app: AppModel) throws -> TaskItem {
+    guard let task = app.store.task(id: entity.id), task.deletedAt == nil else { throw TheoIntentError.taskGone }
+    return task
+}
+
+/// "Complete Task": checks a task off (an ongoing one is logged and stays).
+struct CompleteTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Complete Task"
+    static let description = IntentDescription("Checks off a task in Theo. An ongoing task is logged and stays on your list.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Task", requestValueDialog: IntentDialog("Which task?"))
+    var task: TaskEntity
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Complete \(\.$task)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let app = try theoModel()
+        app.refreshDay()
+        let item = try theoTask(task, in: app)
+        let name = item.trimmedTitle.isEmpty ? task.title : item.trimmedTitle
+        guard !item.isDone else {
+            return .result(dialog: "“\(name)” is already done.")
+        }
+        let ongoing = item.isOngoing
+        app.store.setDone([item], true)
+        app.reminders?.cancelSnooze(taskID: item.uuid)
+        #if os(iOS)
+        IntentBackgroundHold.begin()
+        #endif
+        let message = ongoing ? "Logged “\(name)”. It stays on your list." : "Checked off “\(name)”."
+        return .result(dialog: "\(message)")
+    }
+}
+
+/// "Plan Task for Today": puts a task (with its subtasks) on today's plan.
+struct PlanTaskForTodayIntent: AppIntent {
+    static let title: LocalizedStringResource = "Plan Task for Today"
+    static let description = IntentDescription("Puts a task on today's plan in Theo.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Task", requestValueDialog: IntentDialog("Which task?"))
+    var task: TaskEntity
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Plan \(\.$task) for today")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let app = try theoModel()
+        app.refreshDay()
+        let today = app.dayStart
+        let item = try theoTask(task, in: app)
+        let name = item.trimmedTitle.isEmpty ? task.title : item.trimmedTitle
+        guard !item.isDone else {
+            return .result(dialog: "“\(name)” is already done.")
+        }
+        if !item.isPlanned(for: today) {
+            app.store.plan([item], for: today)
+            #if os(iOS)
+            IntentBackgroundHold.begin()
+            #endif
+        }
+        let message = "“\(name)” is on today's plan."
+        return .result(dialog: "\(message)")
+    }
+}
+
+/// "Open Task": Theo with the task's details (Spotlight uses it for a tapped task too).
+struct OpenTaskIntent: OpenIntent {
+    static let title: LocalizedStringResource = "Open Task"
+    static let description = IntentDescription("Opens a task in Theo and shows its details.")
+
+    @Parameter(title: "Task", requestValueDialog: IntentDialog("Which task?"))
+    var target: TaskEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard let app = AppModel.shared else { return .result() }
+        #if os(macOS)
+        // The window (reopened when it was closed) with the task selected.
+        app.openLink(WidgetLinks.task(target.id))
+        #else
+        app.refreshDay()
+        if let task = app.store.task(id: target.id), task.deletedAt == nil {
+            app.presentFromOutside(task)
+        } else {
+            app.go(.today)
+        }
+        #endif
+        return .result()
+    }
+}
+
+// MARK: - Intents for the whole app
 
 /// Adds one task, understood like a line typed into the composer:
 /// "Call Anna tomorrow 5pm !! @Work #calls".
@@ -164,7 +367,9 @@ struct TodaySummaryIntent: AppIntent {
 }
 
 /// The phrases Siri understands and the actions Spotlight and the Shortcuts app offer
-/// without any setup. Every phrase has to name the app.
+/// without any setup. Every phrase has to name the app. The German phrases are in
+/// App/Resources/AppShortcuts.xcstrings, under each shortcut's first phrase (written there with
+/// `${applicationName}`); a phrase changed here needs its entry there changed too.
 struct TheoShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -194,6 +399,32 @@ struct TheoShortcuts: AppShortcutsProvider {
             shortTitle: "Quick Entry",
             systemImageName: "square.and.pencil"
         )
+        AppShortcut(
+            intent: CompleteTaskIntent(),
+            phrases: [
+                "Complete a task in \(.applicationName)",
+                "Check off a task in \(.applicationName)",
+            ],
+            shortTitle: "Complete Task",
+            systemImageName: "checkmark.circle"
+        )
+        AppShortcut(
+            intent: PlanTaskForTodayIntent(),
+            phrases: [
+                "Plan a task for today in \(.applicationName)",
+            ],
+            shortTitle: "Plan for Today",
+            systemImageName: "calendar.badge.plus"
+        )
+        AppShortcut(
+            intent: OpenTaskIntent(),
+            phrases: [
+                "Open a task in \(.applicationName)",
+                "Show a task in \(.applicationName)",
+            ],
+            shortTitle: "Open Task",
+            systemImageName: "arrow.up.forward.app"
+        )
     }
 }
 
@@ -204,12 +435,15 @@ enum TheoIntentError: Error, CustomLocalizedStringResourceConvertible {
     case nothingToAdd
     /// The store fell back to memory: anything added would be gone after a restart.
     case storageUnavailable
+    /// The task was deleted (here or on another device) since it was picked.
+    case taskGone
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .notRunning: "Open Theo once, then try again."
         case .nothingToAdd: "There's no task to add. Say or type it, for example “Call Anna tomorrow at 5”."
         case .storageUnavailable: "Theo couldn't open your tasks, so nothing would be kept. Open Theo to see what's wrong."
+        case .taskGone: "That task isn't in Theo any more."
         }
     }
 }
@@ -225,9 +459,10 @@ private func theoModel() throws -> AppModel {
 #if os(iOS)
 /// Twenty more seconds of running after an intent saved something (like after a reminder's
 /// banner action): enough for the iCloud upload and the reminder rebuild, well inside the
-/// time iOS allows. Another add within that time starts the twenty seconds again.
+/// time iOS allows. Another add within that time starts the twenty seconds again. Also used by
+/// the widgets' check-off button (`CheckOffTaskFromWidgetIntent`).
 @MainActor
-private enum IntentBackgroundHold {
+enum IntentBackgroundHold {
     private static var work: UIBackgroundTaskIdentifier = .invalid
     private static var timer: Task<Void, Never>?
 
