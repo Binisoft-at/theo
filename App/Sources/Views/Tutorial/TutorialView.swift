@@ -114,7 +114,7 @@ struct TutorialStage: View {
     /// Steps about groups need headings on the page; the others read best ranked.
     private static let groupSteps: Set<String> = ["group", "subproject"]
     /// Steps that happen in Plan: their card has a button that opens it.
-    private static let planSteps: Set<String> = ["plan", "plan-actions", "plan-panes"]
+    private static let planSteps: Set<String> = ["plan", "plan-actions", "plan-panes", "plan-keys"]
 
     var body: some View {
         let snapshot = currentSnapshot

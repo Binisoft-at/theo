@@ -564,6 +564,9 @@ final class AppModel {
                     selection = .group(work.uuid)
                     groupEditor = .edit(work)
                 }
+            case "focus":
+                selection = .today
+                showFocus = true
             case "stand", "stand-overview":
                 // Today's top task (and the next one) with a few stands, the stand or the overview open.
                 selection = .today

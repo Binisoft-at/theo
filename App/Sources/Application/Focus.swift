@@ -206,33 +206,45 @@ extension AppModel {
         store.addFocusTime(task, seconds: end.timeIntervalSince(cursor))
     }
 
+    private static let breakNotificationID = "theo.focus.break"
+
+    /// The end of the focus stretch and, scheduled with it, the end of the break that follows by
+    /// itself: "Break's over" comes on time also while the iPhone stays locked.
     private func scheduleFocusNotification() {
         guard !isSandbox else { return }
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [Self.focusNotificationID])
+        center.removePendingNotificationRequests(withIdentifiers: [Self.focusNotificationID, Self.breakNotificationID])
         guard let session = focus, !session.isPaused else { return }
-        let content = UNMutableNotificationContent()
+        let left = max(1, session.remaining(at: Date()))
+        var requests: [UNNotificationRequest] = []
         switch session.phase {
         case .focus:
+            let content = UNMutableNotificationContent()
             content.title = "Focus done"
             content.body = "\(session.title): time for a \(Int(breakMinutes))-minute break."
+            content.sound = .default
+            requests.append(UNNotificationRequest(identifier: Self.focusNotificationID, content: content,
+                                                  trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false)))
+            requests.append(breakOverRequest(after: left + breakMinutes * 60))
         case .rest:
-            content.title = "Break's over"
-            content.body = "Ready for the next Power Hour?"
+            requests.append(breakOverRequest(after: left))
         }
-        content.sound = .default
-        let seconds = max(1, session.remaining(at: Date()))
-        let request = UNNotificationRequest(
-            identifier: Self.focusNotificationID,
-            content: content,
-            trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-        )
+        let pending = requests
         Task {
             let settings = await center.notificationSettings()
             if settings.authorizationStatus == .notDetermined {
                 _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
             }
-            try? await center.add(request)
+            for request in pending { try? await center.add(request) }
         }
+    }
+
+    private func breakOverRequest(after seconds: TimeInterval) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = "Break's over"
+        content.body = "Ready for the next focus stretch?"
+        content.sound = .default
+        return UNNotificationRequest(identifier: Self.breakNotificationID, content: content,
+                                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false))
     }
 }

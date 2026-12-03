@@ -296,6 +296,13 @@ public enum TutorialCatalog {
             goal: .startFocus
         ),
         TutorialStep(
+            id: "focus-pick", since: 13, symbol: "timer",
+            title: "Focus on the right task",
+            body: "Opened without a task, the focus timer offers today's top tasks, so the time is booked on one; a running timer can still be given a task (Choose Task). The ring keeps its progress after a pause or +5 min, and \u{201C}Break's over\u{201D} comes also while the phone stays locked.",
+            macBody: "Opened without a task, the focus timer offers today's top tasks, so the time is booked on one. While it runs, the menu bar and every page show the time left. Theo also keeps its window where you put it, even partly off the screen.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "stand", since: 12, symbol: "flag.checkered",
             title: "Leave a stand",
             body: "Stopping before a task is done? Touch and hold it → Record Stand…: what you worked on, what's still open, and the Power Hours it took. Those are split off as a finished part (they count today and in Thalia), the task stays open with what's left. Its STAND button shows where you left off; Today's ⋯ → Stand Overview lists them all, a group's ⋯ its own.",
@@ -352,6 +359,13 @@ public enum TutorialCatalog {
             title: "Plan side by side",
             body: "On a wide iPad, Plan shows what to plan on the left and the day's plan on the right. Drag a task across to plan it, onto a day in the strip for that day, or back to the left to take it off. Every drop has Undo.",
             macBody: "In a wide window, Plan shows what to plan on the left and the day's plan on the right. Drag a task across to plan it, onto a day in the strip for that day, or back to the left to take it off. Every drop has Undo.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "plan-keys", since: 13, symbol: "keyboard",
+            title: "Plan with the keyboard",
+            body: "Plan shows how full the day is next to a usual day, on the iPhone too. On a Mac or an iPad with a keyboard, Plan's lists work like the others.",
+            macBody: "Plan works like every list now: click a task (⇧ or ⌘ for several, ↑ ↓ to move), Space plans or unplans them, Return opens the details, ⌫ deletes. Right-click opens the quick actions, ‹ › in the day strip reach all fifteen days.",
             goal: .none
         ),
         TutorialStep(

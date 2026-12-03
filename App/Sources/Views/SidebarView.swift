@@ -535,7 +535,8 @@ struct ShortcutLegend: View {
         ]
         // The Quick Add shortcut, as chosen in Settings.
         let hotKey = HotKeyChoice(rawValue: hotKeyRaw) ?? .standard
-        if hotKey != .off { list.append((keys: hotKey.title, action: "Add from any app")) }
+        // Only a shortcut that really works (another app may hold it).
+        if hotKey != .off, GlobalHotKey.shared.isWorking(hotKey) { list.append((keys: hotKey.title, action: "Add from any app")) }
         return list
     }
 

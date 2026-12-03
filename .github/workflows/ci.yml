@@ -129,6 +129,7 @@ jobs:
           shoot settings-thalia-light -TheoScreen settings-thalia
           shoot stand-light -TheoScreen stand
           shoot stand-overview-light -TheoScreen stand-overview
+          shoot focus-light -TheoScreen focus
           # The insert motion, recorded: -TheoInsertDemo adds a blank line between two tasks four
           # seconds after the page shows (TaskListView), as dragging the + there would.
           xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
@@ -215,6 +216,16 @@ jobs:
           open "$APP" --args -TheoDemo -TheoScreen today -TheoQuickAddPanel
           sleep 14
           screencapture -x shots/mac-quickadd.png || true
+          pkill -x Theo || true
+          sleep 2
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusPicker
+          sleep 12
+          screencapture -x shots/mac-focus-picker.png || true
+          pkill -x Theo || true
+          sleep 2
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusRunning
+          sleep 14
+          screencapture -x shots/mac-focus-running.png || true
           pkill -x Theo || true
           sleep 2
           # The insert motion on the Mac (see the iPhone recording above).

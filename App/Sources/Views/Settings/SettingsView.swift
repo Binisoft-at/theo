@@ -279,6 +279,12 @@ struct SettingsView: View {
             } label: {
                 SettingLabel("Quick Add from any app", symbol: "keyboard", color: .gray)
             }
+            if let failed = GlobalHotKey.shared.failed, failed.rawValue == hotKeyRaw {
+                Label("Couldn't register \(failed.title): another app already uses it. Pick another shortcut.",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .theoFont(.footnote)
+                    .foregroundStyle(.orange)
+            }
             Picker(selection: $hotKeyTargetRaw) {
                 ForEach(HotKeyTarget.allCases) { target in
                     Text(target.title).tag(target.rawValue)
@@ -287,6 +293,21 @@ struct SettingsView: View {
                 SettingLabel("Opens", symbol: "macwindow", color: .gray)
             }
             .disabled(hotKeyRaw == HotKeyChoice.off.rawValue)
+            // Theo starts with the Mac (its menu bar list and Quick Add are there from the start).
+            Toggle(isOn: Binding(get: { OpenAtLogin.shared.isEnabled || OpenAtLogin.shared.needsApproval },
+                                 set: { OpenAtLogin.shared.set($0) })) {
+                SettingLabel("Open at Login", symbol: "power", color: .gray)
+            }
+            .onAppear { OpenAtLogin.shared.refresh() }
+            if OpenAtLogin.shared.needsApproval {
+                Button("Allow Theo in System Settings → Login Items…") { OpenAtLogin.shared.openLoginItemsSettings() }
+                    .theoFont(.footnote)
+            }
+            if let error = OpenAtLogin.shared.lastError {
+                Text("Couldn't change it: \(error)")
+                    .theoFont(.footnote)
+                    .foregroundStyle(.orange)
+            }
         } header: {
             Text("Quick Add")
         } footer: {

@@ -40,6 +40,16 @@
 - **Reminders**: Settings → Reminders → "Remind on this device" (so not every device rings),
   a warning with a button when notifications are off, the task's ID, group and parent in the
   banner, and an optional morning summary (planned, due, overdue, Power Hours, all-day deadlines).
+- **Mac and Plan**: Plan works with the keyboard and several selected tasks (Space plans, Return
+  opens, ⌫ deletes, right-click for quick actions), ‹ › reach all fifteen days; the window stays
+  where you put it, even partly off the screen; Quick Add suggests @groups and #tags; Open at
+  Login; the shortcut list and Settings say when Quick Add's key is taken by another app; the
+  main window comes back even when only Settings is open. The iPhone's Plan shows the usual-day bar.
+- **Focus timer**: opened without a task it offers today's top tasks; a running one can get a task;
+  the ring keeps its progress after a pause; "Break's over" also while the phone stays locked; on
+  the Mac the time left shows in the menu bar and on every page.
+- **Watch**: Today in the iPhone's order, with the Power Hours left and "Left from Earlier" (one
+  tap plans it); subgroups indented in Lists and their tasks on the group's page.
 - **Widgets, Siri, Spotlight**: check a task off from the widget; Shortcuts and Siri complete,
   plan or open a single task, also in German ("Aufgabe zu Theo hinzufügen"); Spotlight finds
   open tasks. The large widget's "+N more" leaves folded subtasks out.
