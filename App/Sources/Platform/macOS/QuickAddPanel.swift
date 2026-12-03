@@ -205,6 +205,7 @@ final class QuickAddPanel {
         // Typing through an input method (Japanese, Chinese, ...): Return and Esc are its own.
         if let editor = panel.firstResponder as? NSTextView, editor.hasMarkedText() { return false }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if handlePicks(event, flags: flags) { return true }
         switch Int(event.keyCode) {
         case kVK_Escape:
             close(.cancel)
@@ -243,6 +244,44 @@ final class QuickAddPanel {
         }
         guard flags.contains(.command) else { return false }
         return handleCommand(event, shift: flags.contains(.shift))
+    }
+
+    /// While an `@group` or `#tag` is typed and its picks show (as under the bottom bar): ↓ ↑
+    /// move the highlight, Tab or Return take it, Esc hides the picks until the text changes.
+    /// Return adds the task as always with ⇧, ⌥, ⌘ or ⌃ held, or when the word is typed in full
+    /// already ("@home" for Home). True when the picks took the key.
+    private func handlePicks(_ event: NSEvent, flags: NSEvent.ModifierFlags) -> Bool {
+        let picks = currentPicks()
+        guard !picks.isEmpty else { return false }
+        let plain = flags.isDisjoint(with: [.shift, .command, .option, .control])
+        switch Int(event.keyCode) {
+        case kVK_DownArrow:
+            state.moveHighlight(by: 1, count: picks.count)
+            return true
+        case kVK_UpArrow:
+            state.moveHighlight(by: -1, count: picks.count)
+            return true
+        case kVK_Tab where plain:
+            guard let pick = state.highlighted(in: picks) else { return false }
+            state.accept(pick)
+            return true
+        case kVK_Return, kVK_ANSI_KeypadEnter:
+            guard plain, let pick = state.highlighted(in: picks), !TokenCompletion.isTyped(pick.insertion, in: state.text) else { return false }
+            state.accept(pick)
+            return true
+        case kVK_Escape:
+            state.suggestionsHiddenFor = state.text
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// The picks for what's typed now (none while no `@` or `#` word is being typed).
+    private func currentPicks() -> [QuickAddSuggestion] {
+        guard state.suggestionsHiddenFor != state.text, TokenCompletion.activeToken(in: state.text) != nil,
+              let app = AppModel.shared else { return [] }
+        return QuickAddSuggestions.items(for: state.text, hiddenFor: state.suggestionsHiddenFor, groups: app.store.liveGroups(), store: app.store)
     }
 
     /// ⌘ shortcuts: editing ones go to the field, ⌘W and ⌘. close, ⌘Q quits; every other one
@@ -397,6 +436,36 @@ final class QuickAddState {
     /// Counts the adds that keep the panel open: the + and the check bounce with each one.
     private(set) var addedCount = 0
     @ObservationIgnored private var confirmationID = UUID()
+    /// The `@group` / `#tag` pick Tab or Return takes (↓ ↑ move it); back to the first as the
+    /// text changes.
+    var highlight = 0
+    /// Esc hid the picks for this text; they come back once it changes.
+    var suggestionsHiddenFor: String?
+
+    /// The pick Tab or Return would take.
+    func highlighted(in items: [QuickAddSuggestion]) -> QuickAddSuggestion? {
+        guard !items.isEmpty else { return nil }
+        return items[min(max(highlight, 0), items.count - 1)]
+    }
+
+    /// ↓ / ↑ through the picks (and round again).
+    func moveHighlight(by step: Int, count: Int) {
+        guard count > 0 else { return }
+        let current = min(max(highlight, 0), count - 1)
+        highlight = (current + step + count) % count
+    }
+
+    /// Puts the pick in place of the word being typed ("@wo" → "@Work/Admin ") to type on.
+    func accept(_ item: QuickAddSuggestion) {
+        text = TokenCompletion.complete(text, with: item.insertion)
+        highlight = 0
+    }
+
+    /// The text changed (typed, or a pick taken): the first pick again, and hidden picks back.
+    func textChanged(to newText: String) {
+        highlight = 0
+        if suggestionsHiddenFor != newText { suggestionsHiddenFor = nil }
+    }
 
     /// "Added to Work · due Friday · !!" under the field for a moment.
     func confirm(_ message: String) {
@@ -408,6 +477,68 @@ final class QuickAddState {
             try? await Task.sleep(for: .milliseconds(1500))
             guard let self, self.confirmationID == id else { return }
             self.confirmation = nil
+        }
+    }
+}
+
+/// One `@group` or `#tag` pick under the panel's field: a group (its icon in its colour, and its
+/// path) or a tag (how many open tasks have it).
+struct QuickAddSuggestion: Identifiable {
+    let id: String
+    /// "Work › Admin" or "#invoices".
+    let title: String
+    /// What replaces the word being typed: "@Work/Admin", "#invoices".
+    let insertion: String
+    let color: Color
+    /// A group's icon; a tag has none.
+    let symbol: String?
+    /// Open tasks with the tag.
+    let count: Int?
+    /// A switched-off group.
+    let dimmed: Bool
+
+    var isGroup: Bool { symbol != nil }
+}
+
+/// The panel's `@group` / `#tag` picks, found the way the bottom bar finds them
+/// (`TokenCompletion`, up to six).
+enum QuickAddSuggestions {
+    @MainActor
+    static func items(for text: String, hiddenFor: String?, groups: [TaskGroup], store: TaskStore) -> [QuickAddSuggestion] {
+        guard hiddenFor != text, let token = TokenCompletion.activeToken(in: text) else { return [] }
+        switch token.kind {
+        case .group:
+            // A subtask line (typed after Tab) goes under its task, whatever group it names.
+            if text.contains(where: \.isNewline), (QuickAddCapture.lines(text).last?.level ?? 0) > 0 { return [] }
+            let refs = groups.map { QuickParser.GroupRef(id: $0.uuid, name: $0.displayName, parentID: $0.parentUUID) }
+            let off = GroupTree.inactiveIDs(groups)
+            return TokenCompletion.groups(matching: token.prefix, in: refs).compactMap { match -> QuickAddSuggestion? in
+                guard let group = groups.first(where: { $0.uuid == match.id }) else { return nil }
+                return QuickAddSuggestion(
+                    id: "g-" + group.uuid.uuidString,
+                    title: match.path.joined(separator: " › "),
+                    insertion: match.insertion,
+                    color: group.color.color,
+                    symbol: group.symbol,
+                    count: nil,
+                    dimmed: off.contains(group.uuid)
+                )
+            }
+        case .tag:
+            let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false })
+            let open = (try? store.context.fetch(descriptor)) ?? []
+            let counts = TokenCompletion.tagCounts(open.map { $0.tags })
+            return TokenCompletion.tags(matching: token.prefix, counts: counts).map { found in
+                QuickAddSuggestion(
+                    id: "t-" + found.tag,
+                    title: "#" + found.tag,
+                    insertion: found.insertion,
+                    color: TheoColor.forTag(found.tag).color,
+                    symbol: nil,
+                    count: found.count,
+                    dimmed: false
+                )
+            }
         }
     }
 }
@@ -501,7 +632,7 @@ private struct QuickAddPanelView: View {
 
     /// What the line under the field shows.
     private enum FooterKind: Equatable {
-        case hint, preview, added
+        case hint, preview, added, picks
     }
 
     var body: some View {
@@ -532,6 +663,9 @@ private struct QuickAddPanelView: View {
                 focused = true
             }
         }
+        .onChange(of: state.text) { _, newText in
+            state.textChanged(to: newText)
+        }
     }
 
     /// The icons' column at Theo's text size.
@@ -558,8 +692,9 @@ private struct QuickAddPanelView: View {
     /// stacking up, so the panel keeps its height.
     private var footerLine: some View {
         let animation = Motion.resolved(Motion.tap)
+        let items = picks
         return ZStack(alignment: .leading) {
-            footer
+            footer(items)
         }
         .theoFont(.callout)
         .lineLimit(1)
@@ -567,13 +702,19 @@ private struct QuickAddPanelView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, QuickAddLayout.inset)
         .padding(.vertical, 12)
-        .animation(animation, value: footerKind)
+        .animation(animation, value: footerKind(items))
         .animation(animation, value: state.addedCount)
     }
 
-    private var footerKind: FooterKind {
+    private func footerKind(_ items: [QuickAddSuggestion]) -> FooterKind {
+        if !items.isEmpty { return .picks }
         if !trimmed.isEmpty { return .preview }
         return state.confirmation == nil ? .hint : .added
+    }
+
+    /// The `@group` / `#tag` picks for the word being typed, as under the bottom bar.
+    private var picks: [QuickAddSuggestion] {
+        QuickAddSuggestions.items(for: state.text, hiddenFor: state.suggestionsHiddenFor, groups: groups, store: app.store)
     }
 
     private var trimmed: String {
@@ -585,8 +726,13 @@ private struct QuickAddPanelView: View {
     }
 
     @ViewBuilder
-    private var footer: some View {
-        if !trimmed.isEmpty {
+    private func footer(_ items: [QuickAddSuggestion]) -> some View {
+        if !items.isEmpty {
+            QuickAddPickStrip(items: items, highlightedID: state.highlighted(in: items)?.id, iconColumn: iconColumn) { item in
+                state.accept(item)
+            }
+            .transition(.blurReplace)
+        } else if !trimmed.isEmpty {
             preview(QuickAddCapture.lines(trimmed))
                 .transition(.blurReplace)
         } else if let message = state.confirmation {
@@ -691,6 +837,86 @@ private struct QuickAddPanelView: View {
             text
                 .truncationMode(.tail)
         }
+    }
+}
+
+/// The `@group` / `#tag` picks in the line under the panel's field, like the bottom bar's: the
+/// highlighted one (accent tint and ring) is what Tab or Return takes, ↓ ↑ glide the highlight
+/// and keep it in view, a click takes any of them. A folder or # in the icon column says which
+/// kind they are.
+private struct QuickAddPickStrip: View {
+    let items: [QuickAddSuggestion]
+    let highlightedID: String?
+    let iconColumn: CGFloat
+    let onPick: (QuickAddSuggestion) -> Void
+
+    var body: some View {
+        let animation = Motion.resolved(Motion.tap)
+        return HStack(spacing: QuickAddLayout.gap) {
+            Image(systemName: items.first?.isGroup == true ? "folder" : "number")
+                .foregroundStyle(.secondary)
+                .frame(width: iconColumn)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(items) { item in
+                            pickButton(item)
+                                .id(item.id)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                    .animation(animation, value: items.map(\.id))
+                    .animation(animation, value: highlightedID)
+                }
+                .onChange(of: highlightedID) { _, id in
+                    guard let id else { return }
+                    Motion.animate(Motion.tap) { proxy.scrollTo(id) }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Suggestions")
+    }
+
+    private func pickButton(_ item: QuickAddSuggestion) -> some View {
+        let highlighted = item.id == highlightedID
+        let fill: AnyShapeStyle = highlighted ? AnyShapeStyle(TintShapeStyle.tint.opacity(0.22)) : AnyShapeStyle(Color.secondary.opacity(0.12))
+        let titleStyle: AnyShapeStyle = item.isGroup ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(item.color)
+        return Button {
+            onPick(item)
+        } label: {
+            HStack(spacing: 4) {
+                if let symbol = item.symbol {
+                    Image(systemName: symbol)
+                        .imageScale(.small)
+                        .foregroundStyle(item.color)
+                }
+                Text(item.title)
+                    .lineLimit(1)
+                    .foregroundStyle(titleStyle)
+                if let count = item.count {
+                    Text("\(count)")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .theoFont(.caption, weight: .semibold)
+            .opacity(item.dimmed ? 0.5 : 1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background {
+                Capsule().fill(fill)
+            }
+            .overlay {
+                Capsule()
+                    .strokeBorder(TintShapeStyle.tint.opacity(highlighted ? 0.8 : 0), lineWidth: 1.5)
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.isGroup ? item.title : item.title + ", \(item.count ?? 0) open tasks")
+        .accessibilityHint(item.isGroup ? "Files the task in this group" : "Adds this tag")
+        .accessibilityAddTraits(highlighted ? .isSelected : [])
     }
 }
 #endif

@@ -59,6 +59,11 @@ struct MenuBarView: View {
                     .rollingNumber(today.count)
             }
 
+            if let session = app.focus {
+                MenuBarFocusLine(session: session)
+                    .transition(.opacity)
+            }
+
             field
 
             if all.isEmpty {
@@ -402,6 +407,61 @@ struct MenuBarView: View {
             guard confirmationID == id else { return }
             Motion.animate(Motion.layout) { confirmation = nil }
         }
+    }
+}
+
+/// The running focus timer: focus or break, the time left rolling down, and what it's booked on;
+/// a click opens the timer in Theo's window.
+private struct MenuBarFocusLine: View {
+    let session: FocusSession
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Button {
+            MainWindow.reopen()
+            app.showFocus = true
+        } label: {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                line(remaining: session.remaining(at: context.date))
+            }
+        }
+        .buttonStyle(.plain)
+        .help("Open the focus timer")
+    }
+
+    private func line(remaining: TimeInterval) -> some View {
+        let isRest = session.phase == .rest
+        let phase: String = session.isPaused ? "Paused" : (isRest ? "Break" : "Focus")
+        let booked: String = session.taskID == nil ? "No task chosen" : session.title
+        return HStack(spacing: 8) {
+            Image(systemName: isRest ? "cup.and.saucer.fill" : "timer")
+                .foregroundStyle(.tint)
+                .frame(width: 18)
+            Text(phase)
+                .fontWeight(.semibold)
+            Text(FocusView.clockText(remaining))
+                .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+            Text(booked)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .imageScale(.small)
+                .foregroundStyle(.tertiary)
+        }
+        .theoFont(.subheadline)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(.tint)
+                .opacity(0.12)
+        }
+        .tint(isRest ? Color.green : nil)
+        .contentShape(Rectangle())
+        .animation(Motion.resolved(Motion.tap), value: Int(remaining.rounded(.up)))
     }
 }
 

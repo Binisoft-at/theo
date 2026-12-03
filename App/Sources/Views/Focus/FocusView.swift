@@ -93,7 +93,9 @@ struct FocusView: View {
 
     private func running(_ session: FocusSession) -> some View {
         let remaining = session.remaining(at: now)
-        let progress = session.duration > 0 ? 1 - remaining / session.duration : 0
+        // Measured against the whole phase: after Resume or +5 min the ring goes on from where
+        // it was.
+        let progress = FocusPhaseClock.progress(of: session, at: now)
         let isRest = session.phase == .rest
         let task = session.taskID.flatMap { app.store.task(id: $0) }
         return VStack(spacing: 22) {
@@ -101,7 +103,7 @@ struct FocusView: View {
             ring(session, remaining: remaining, progress: progress, isRest: isRest)
             roundDots(session.rounds)
             mainControls(session, isRest: isRest)
-            moreControls(task: task, isRest: isRest)
+            moreControls(task: task, bookable: session.taskID == nil, isRest: isRest)
             totals(task: task)
             Spacer(minLength: 0)
         }
@@ -198,7 +200,7 @@ struct FocusView: View {
             .controlSize(.large)
 
             Button {
-                Motion.animate(Motion.tap) { app.extendFocus(minutes: 5) }
+                Motion.animate(Motion.tap) { addFiveMinutes() }
             } label: {
                 Label("+5 min", systemImage: "plus")
             }
@@ -207,16 +209,27 @@ struct FocusView: View {
         }
     }
 
+    /// The phase keeps its whole length across the pause, for the ring (`FocusPhaseClock`).
     private func togglePause(_ paused: Bool) {
+        let before = app.focus
         if paused {
             app.resumeFocus()
         } else {
             app.pauseFocus()
         }
+        if let before { FocusPhaseClock.carry(from: before, to: app.focus) }
     }
 
-    /// Skip Break while resting, Task Done, and Stop.
-    private func moreControls(task: TaskItem?, isRest: Bool) -> some View {
+    /// Five minutes more, which the ring counts as part of the phase.
+    private func addFiveMinutes() {
+        let before = app.focus
+        app.extendFocus(minutes: 5)
+        if let before { FocusPhaseClock.carry(from: before, to: app.focus, adding: 5 * 60) }
+    }
+
+    /// Skip Break while resting, a task to book the time on (`bookable`: the timer runs on
+    /// nothing in particular), Task Done, Stand, and Stop.
+    private func moreControls(task: TaskItem?, bookable: Bool, isRest: Bool) -> some View {
         HStack(spacing: 12) {
             if isRest {
                 Button("Skip Break") {
@@ -224,6 +237,9 @@ struct FocusView: View {
                 }
                 .buttonStyle(.glass)
                 .transition(Self.popIn)
+            }
+            if bookable {
+                FocusTaskMenu()
             }
             if let task, !task.isDone, task.deletedAt == nil {
                 Button {
@@ -256,29 +272,35 @@ struct FocusView: View {
         }
     }
 
+    /// Not running: what a round is, today's top tasks to focus on (the time is booked on the one
+    /// picked), and a start on nothing in particular.
     private var idle: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "timer")
-                .font(.system(size: 54))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.tint)
-            Text("Focus for one Power Hour")
-                .theoFont(.title3, weight: .semibold)
-            Text("\(Int(app.focusMinutes)) minutes of focus, then a \(Int(app.breakMinutes))-minute break. Start it from a task to book the time on it.")
-                .theoFont(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button {
-                Motion.animate(Motion.layout) { app.startFocus(on: nil) }
-            } label: {
-                Label("Start Focus", systemImage: "play.fill")
-                    .frame(minWidth: 160)
+        ScrollView {
+            VStack(spacing: 16) {
+                Image(systemName: "timer")
+                    .font(.system(size: 48))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.tint)
+                Text("Focus for one Power Hour")
+                    .theoFont(.title3, weight: .semibold)
+                Text("\(Int(app.focusMinutes)) minutes of focus, then a \(Int(app.breakMinutes))-minute break. Pick a task to book the time on it.")
+                    .theoFont(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                FocusTaskPicker()
+                Button {
+                    Motion.animate(Motion.layout) { app.startFocus(on: nil) }
+                } label: {
+                    Label("Start Without a Task", systemImage: "play.fill")
+                        .frame(minWidth: 160)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                totals(task: nil)
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
-            totals(task: nil)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     /// Today's focused Power Hours, and this task's, rolling as time is booked.
@@ -358,3 +380,31 @@ struct FocusPill: View {
         .accessibilityLabel(isRest ? "Break running" : "Focus running")
     }
 }
+
+#if os(macOS)
+/// Mac: a running timer's `FocusPill` in the toolbar of every page, so the time left is in sight
+/// wherever you are; a click opens the timer. Today shows it in its header instead (the same
+/// pill), so it isn't there twice. Applied to the page column (see `shrinkableColumn`).
+struct FocusToolbarPill: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    /// The running timer, unless Today's header already shows it.
+    private var shown: FocusSession? {
+        guard let session = app.focus else { return nil }
+        let todayInFront = app.selection == .today && app.searchText.isEmpty
+        return todayInFront ? nil : session
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                if let session = shown {
+                    ToolbarItem(placement: .primaryAction) {
+                        FocusPill(session: session)
+                            .help("The focus timer: click to open it")
+                    }
+                }
+            }
+    }
+}
+#endif

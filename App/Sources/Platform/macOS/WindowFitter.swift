@@ -11,8 +11,13 @@ import TheoCore
 /// something it shows. macOS leaves it that way. This puts the window back inside the part of
 /// the screen windows may use (below the menu bar, above the Dock) whenever it ends up outside it
 /// without the person putting it there: when it opens, when the displays or the Space change,
-/// and after any resize or move not made with the mouse. A window the person drags or resizes
-/// themselves is left alone, and so is full screen.
+/// and after any resize or move not made with the mouse.
+///
+/// A place the person chose is theirs (`WindowPlacement`): a window they dragged partly off the
+/// screen stays there, through app switches, Spaces and restarts. It's only put back when it
+/// can't be used that way any more: bigger than its screen, its title bar off every screen (so
+/// it can't be grabbed), or the displays changed since (one unplugged, another resolution). Full
+/// screen is left alone. The view also marks its window as Theo's main window (`MainWindow`).
 struct WindowFitter: NSViewRepresentable {
     func makeNSView(context: Context) -> WindowFitterView {
         WindowFitterView()
@@ -48,6 +53,8 @@ final class WindowFitterView: NSView {
         stopWatching()
         guard let window else { return }
         watched = window
+        // "Open Theo", the Dock menu and banner clicks look for this window, never Settings.
+        MainWindow.register(window)
         startWatching(window)
         // Not right here: asking for the content's size in the middle of SwiftUI's layout makes
         // it lay itself out inside its own layout.
@@ -78,6 +85,13 @@ final class WindowFitterView: NSView {
                 MainActor.assumeIsolated {
                     WindowCheck.log("will move")
                     self?.draggedByPerson = true
+                }
+            },
+            // The person dragged one of its edges: the size and place are theirs.
+            center.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.lastMouseMove = Date()
+                    WindowPlacement.notePlacedByPerson()
                 }
             },
             center.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
@@ -138,10 +152,12 @@ final class WindowFitterView: NSView {
     private func windowMoved() {
         guard let window = watched else { return }
         WindowCheck.log("moved to \(WindowCheck.describe(window.frame))")
-        // A place the person drags the window to is theirs.
+        // A place the person drags the window to is theirs, also partly off the screen (see
+        // `WindowPlacement`).
         let buttonDown = NSEvent.pressedMouseButtons != 0
         if draggedByPerson || buttonDown {
             lastMouseMove = Date()
+            WindowPlacement.notePlacedByPerson()
             if !buttonDown { draggedByPerson = false }
             return
         }
@@ -178,11 +194,26 @@ final class WindowFitterView: NSView {
             WindowCheck.log("check (\(reason)) not now: visible \(window.isVisible), in Dock \(window.isMiniaturized), full screen \(window.styleMask.contains(.fullScreen)), resizing \(window.inLiveResize), mouse \(NSEvent.pressedMouseButtons)")
             return
         }
+        // Just dragged by the person (to another display, say): theirs, for now.
+        if let moved = lastMouseMove, Date().timeIntervalSince(moved) < 1.5 {
+            WindowCheck.log("check (\(reason)) not now: just moved by the person")
+            return
+        }
         let visible = screen.visibleFrame
         let frame = window.frame
         guard !WindowFit.fits(frame, in: visible) else {
             if reason == "open" { WindowCheck.logState("fits (open)", window) }
             return
+        }
+        // Where the person put it, on the displays there are now: left there as long as it fits
+        // its screen and its title bar can still be grabbed, partly off the screen or not.
+        if WindowPlacement.isPersonsChoice {
+            let tooBig = frame.width > visible.width + 1 || frame.height > visible.height + 1
+            let grabbable = WindowPlacement.titleBarReachable(frame, titleBar: Self.titleBarHeight(window))
+            guard tooBig || !grabbable else {
+                WindowCheck.log("check (\(reason)): left where the person put it, \(WindowCheck.describe(frame))")
+                return
+            }
         }
         let now = Date()
         corrections.removeAll { now.timeIntervalSince($0) > 5 }
@@ -200,10 +231,62 @@ final class WindowFitterView: NSView {
         let target = WindowFit.fitted(frame, in: visible)
         WindowCheck.log("fit (\(reason)): \(WindowCheck.describe(frame)) to \(WindowCheck.describe(target)), screen \(WindowCheck.describe(visible))")
         window.setFrame(target, display: true, animate: false)
+        // Theo put it there now, not the person.
+        WindowPlacement.forget()
         // Whatever pushes the window back out shows up here.
         Task { @MainActor [weak window] in
             try? await Task.sleep(for: .milliseconds(700))
             if let window { WindowCheck.logState("after fit (\(reason))", window) }
+        }
+    }
+
+    /// The title bar and toolbar along the window's top, where it's grabbed to move it.
+    private static func titleBarHeight(_ window: NSWindow) -> CGFloat {
+        let chrome = window.frame.height - window.contentLayoutRect.height
+        return min(max(chrome, 22), 90)
+    }
+}
+
+/// Where the person put Theo's main window. Dragging the window (or one of its edges) marks its
+/// place as theirs, for the displays connected right then, and `WindowFitterView` leaves it
+/// there, partly off the screen or not, until it can't be used there any more. Kept across
+/// launches (this Mac only), so a restored window stays where it was left. Theo moving the
+/// window itself, or other displays, end it.
+@MainActor
+enum WindowPlacement {
+    /// The displays' arrangement when the person last placed the window.
+    private static let key = "window.placedByPerson"
+
+    /// The connected displays, each with its place and size (the Dock and menu bar aside).
+    static var displays: String {
+        NSScreen.screens.map { WindowCheck.describe($0.frame) }.joined(separator: " | ")
+    }
+
+    /// The window is where the person last put it, and the displays are still the same.
+    static var isPersonsChoice: Bool {
+        UserDefaults.standard.string(forKey: key) == displays
+    }
+
+    static func notePlacedByPerson() {
+        let current = displays
+        guard UserDefaults.standard.string(forKey: key) != current else { return }
+        UserDefaults.standard.set(current, forKey: key)
+        WindowCheck.log("placed by the person on \(current)")
+    }
+
+    static func forget() {
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+
+    /// Whether enough of the window's title bar (and toolbar) is on a screen, clear of the menu
+    /// bar and the Dock, to grab it with the mouse.
+    static func titleBarReachable(_ frame: CGRect, titleBar: CGFloat) -> Bool {
+        let strip = CGRect(x: frame.minX, y: frame.maxY - titleBar, width: frame.width, height: titleBar)
+        let width = min(80, frame.width)
+        let height = min(12, titleBar)
+        return NSScreen.screens.contains { screen in
+            let overlap = strip.intersection(screen.visibleFrame)
+            return !overlap.isNull && overlap.width >= width && overlap.height >= height
         }
     }
 }
@@ -237,17 +320,27 @@ struct ShrinkableColumn: Layout {
 }
 
 extension View {
-    /// See `ShrinkableColumn`.
+    /// See `ShrinkableColumn`. The page column, which every page is shown in, also carries what
+    /// the Mac shows on every page: a running focus timer's pill in the toolbar
+    /// (`FocusToolbarPill`).
+    @ViewBuilder
     func shrinkableColumn(_ name: String) -> some View {
-        ShrinkableColumn(name: name) { self }
+        if name == "page" {
+            ShrinkableColumn(name: name) { self }
+                .modifier(FocusToolbarPill())
+        } else {
+            ShrinkableColumn(name: name) { self }
+        }
     }
 }
 
 /// `-TheoWindowCheck` (CI): goes through the pages, the details column, the sheets and the
 /// largest text size, and prints the window's frame and the smallest size it allows at each
 /// step, so whatever pushes the window bigger shows up. Then it hangs the window off the bottom
-/// of the screen and zooms it, to see `WindowFitter` put it back. `-TheoWindowLog` prints only
-/// the fitter's own moves. Both write to standard error, starting each line with "WINDOW".
+/// of the screen and zooms it, to see `WindowFitter` put it back, and places it half off the
+/// side as the person would, to see it stay there (and come back once its title bar is off every
+/// screen). `-TheoWindowLog` prints only the fitter's own moves. Both write to standard error,
+/// starting each line with "WINDOW".
 @MainActor
 enum WindowCheck {
     private static var started = false
@@ -312,6 +405,8 @@ enum WindowCheck {
     }
 
     private static func run(window: NSWindow, app: AppModel) async {
+        // Every step below is Theo's own doing, never a place the person chose.
+        WindowPlacement.forget()
         await pause(3000)
         let visible = window.screen?.visibleFrame ?? .zero
         log("screen \(describe(visible)), at launch \(describe(window.frame)), content min \(describe(window.contentMinSize))")
@@ -391,11 +486,28 @@ enum WindowCheck {
         await pause(2000)
         log("zoomed back: \(describe(window.frame)), inside the screen: \(WindowFit.fits(window.frame, in: visible))")
 
-        // Moved down without a resize, its bottom below the Dock.
+        // Moved down without a resize, its bottom below the Dock (by Theo, not the person, even if
+        // the zoom counted as theirs).
+        WindowPlacement.forget()
         window.setFrameOrigin(NSPoint(x: window.frame.minX, y: visible.minY - 200))
         log("moved down: \(describe(window.frame))")
         await pause(1500)
         log("after a move: \(describe(window.frame)), inside the screen: \(WindowFit.fits(window.frame, in: visible))")
+
+        // As if the person dragged it half off the right edge: it stays where they put it (the
+        // move gets the same check as coming back to Theo).
+        let inside = window.frame
+        let half = NSRect(x: visible.maxX - (inside.width / 2).rounded(), y: inside.minY, width: inside.width, height: inside.height)
+        WindowPlacement.notePlacedByPerson()
+        window.setFrame(half, display: true)
+        await pause(2000)
+        log("placed half off the screen by the person: \(describe(window.frame)), left there: \(abs(window.frame.minX - half.minX) < 1)")
+        // Its title bar off every screen: it can't be grabbed, so it comes back.
+        let lost = NSRect(x: visible.maxX + 200, y: inside.minY, width: inside.width, height: inside.height)
+        window.setFrame(lost, display: true)
+        await pause(1500)
+        log("title bar off every screen: \(describe(window.frame)), inside the screen: \(WindowFit.fits(window.frame, in: visible))")
+        WindowPlacement.forget()
         log("check done")
     }
 

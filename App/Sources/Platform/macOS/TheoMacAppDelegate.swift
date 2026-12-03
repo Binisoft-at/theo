@@ -3,17 +3,82 @@ import AppKit
 import CoreServices
 import SwiftUI
 
+/// Theo's main window, the one with the pages, told apart from Settings, the Quick Add panel and
+/// the menu bar panel: "Open Theo", the Dock menu, banner clicks and links open it even while only
+/// Settings is open. `WindowFitter` registers each main window as it appears.
 enum MainWindow {
-    static var isVisible: Bool {
-        NSApp.windows.contains { $0.isVisible && $0.canBecomeMain }
+    /// The main windows seen so far (weakly: a closed one may go away).
+    nonisolated(unsafe) private static let registered = NSHashTable<NSWindow>.weakObjects()
+    /// Set once the first one registered. Before that (the first moments after launch) any
+    /// ordinary window counts, Settings and panels aside.
+    nonisolated(unsafe) private static var hasRegistered = false
+    /// Opens a new main window (`openWindow(id: "main")`), handed over by the menu bar icon,
+    /// which is there from launch on.
+    @MainActor static var opener: OpenWindowAction?
+
+    @MainActor
+    static func register(_ window: NSWindow) {
+        registered.add(window)
+        hasRegistered = true
     }
 
-    /// Opens the main window when none is showing, by sending ourselves the "reopen" Apple
-    /// event a click on the Dock icon sends (works from anywhere, no SwiftUI environment needed).
+    /// Theo's main windows, on screen or not.
+    static var windows: [NSWindow] {
+        if hasRegistered { return registered.allObjects }
+        return NSApp.windows.filter { window in
+            guard window.canBecomeMain, !(window is NSPanel) else { return false }
+            return !(window.identifier?.rawValue ?? "").localizedCaseInsensitiveContains("settings")
+        }
+    }
+
+    /// A main window is on screen (Settings alone doesn't count).
+    static var isVisible: Bool {
+        windows.contains { $0.isVisible }
+    }
+
+    /// A main window is in the Dock.
+    static var isInDock: Bool {
+        windows.contains { $0.isMiniaturized }
+    }
+
+    /// Theo to the front with its main window: the one on screen comes forward (in front of
+    /// Settings), one in the Dock comes back, and when there's none a new one opens. Works from
+    /// anywhere, no SwiftUI environment needed.
     @MainActor
     static func reopen() {
         NSApp.activate()
-        guard !isVisible else { return }
+        if showExisting() || openNew() { return }
+        // Last resort: the "reopen" Apple event a click on the Dock icon sends.
+        sendReopenEvent()
+    }
+
+    /// The main window on screen comes to the front, or one in the Dock comes back. False when
+    /// there's neither.
+    @MainActor
+    static func showExisting() -> Bool {
+        let all = windows
+        if let shown = all.first(where: { $0.isVisible }) {
+            shown.makeKeyAndOrderFront(nil)
+            return true
+        }
+        if let docked = all.first(where: { $0.isMiniaturized }) {
+            docked.deminiaturize(nil)
+            return true
+        }
+        return false
+    }
+
+    /// A new main window, once the menu bar icon has handed over how to open one.
+    @MainActor
+    static func openNew() -> Bool {
+        guard let opener else { return false }
+        print("Theo: opening a main window")
+        opener(id: "main")
+        return true
+    }
+
+    @MainActor
+    private static func sendReopenEvent() {
         let target = NSAppleEventDescriptor(processIdentifier: ProcessInfo.processInfo.processIdentifier)
         let event = NSAppleEventDescriptor(
             eventClass: AEEventClass(kCoreEventClass),
@@ -31,18 +96,50 @@ enum MainWindow {
 }
 
 /// The menu bar icon. It is the one SwiftUI view that exists right after launch, so it
-/// makes sure the main window is open (apps with a menu bar extra can start without it).
+/// makes sure the main window is open (apps with a menu bar extra can start without it) and
+/// hands `MainWindow` the way to open another. While a focus timer runs it shows the time left
+/// ("⏱ 23:41", a cup during a break, a pause sign while paused), and it ends a phase that ran
+/// out even with every window closed, so the break starts on time.
 struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
+    @Environment(AppModel.self) private var app
+    /// The clock the time left is read on, every second while a phase runs.
+    @State private var now = Date()
 
     var body: some View {
-        Image(systemName: "checkmark.circle")
+        icon
             .task {
+                MainWindow.opener = openWindow
                 try? await Task.sleep(for: .milliseconds(600))
-                guard !MainWindow.isVisible else { return }
+                guard !MainWindow.isVisible, !MainWindow.isInDock else { return }
                 print("Theo: opening main window from menu bar label")
                 openWindow(id: "main")
             }
+            .task(id: app.focus) {
+                guard let session = app.focus, !session.isPaused else { return }
+                while !Task.isCancelled {
+                    let date = Date()
+                    now = date
+                    if session.remaining(at: date) <= 0 {
+                        // The next phase changes `app.focus`, which starts this again.
+                        app.tickFocus(now: date)
+                        return
+                    }
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+    }
+
+    /// One Text with the symbol in it: the menu bar shows a label's single Text or Image whole.
+    @ViewBuilder
+    private var icon: some View {
+        if let session = app.focus {
+            let symbol: String = session.isPaused ? "pause.circle" : (session.phase == .rest ? "cup.and.saucer.fill" : "timer")
+            Text("\(Image(systemName: symbol)) \(FocusView.clockText(session.remaining(at: now)))")
+                .monospacedDigit()
+        } else {
+            Image(systemName: "checkmark.circle")
+        }
     }
 }
 
@@ -78,6 +175,36 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
                 QuickAddPanel.shared.state.text = "Report bis Freitag !! #work"
                 QuickAddPanel.shared.show()
             }
+        }
+        // Screenshots: the focus timer opened without a task (today's top tasks to pick from),
+        // or running on today's first task while Plan shows (the toolbar pill, the menu bar time).
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-TheoFocusPicker") || arguments.contains("-TheoFocusRunning") {
+            let running = arguments.contains("-TheoFocusRunning")
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(5))
+                guard let app = AppModel.shared else { return }
+                guard running else {
+                    app.showFocus = true
+                    return
+                }
+                let planned = app.store.liveTasks().filter { !$0.isDone && $0.isPlanned(for: app.dayStart) }
+                app.startFocus(on: planned.first)
+                try? await Task.sleep(for: .seconds(1.5))
+                app.showFocus = false
+                app.go(.plan)
+            }
+        }
+    }
+
+    /// A click on the Dock icon while only Settings (or the menu bar panel) is open: macOS counts
+    /// that as a window shown and would bring nothing up, so the main window comes forward (or
+    /// opens) here.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        MainActor.assumeIsolated { () -> Bool in
+            guard flag, !MainWindow.isVisible else { return true }
+            let handled = MainWindow.showExisting() || MainWindow.openNew()
+            return !handled
         }
     }
 

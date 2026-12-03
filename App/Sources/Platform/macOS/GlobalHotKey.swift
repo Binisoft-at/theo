@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import Carbon.HIToolbox
+import Observation
 
 /// The key combination for Quick Add from any app (Settings → Quick Add from any app): the
 /// floating panel, or Theo forward with the cursor in the bar at the bottom (`HotKeyTarget`).
@@ -79,19 +80,29 @@ enum HotKeyTarget: String, CaseIterable, Identifiable {
 /// and needs no Accessibility permission. Pressing it opens the floating Quick Add panel (again,
 /// it closes it), or with Settings → Quick Add → Opens on "Theo's window", activates Theo, opens
 /// the main window if it's closed, and puts the cursor in the composer (the same as ⌘N inside
-/// Theo).
+/// Theo). Observable, so Settings and the shortcut list show whether the shortcut really works.
 @MainActor
+@Observable
 final class GlobalHotKey {
     static let shared = GlobalHotKey()
 
     /// "THEO", so the system can tell our hot key apart.
     private static let signature: OSType = 0x5448454F
 
-    private var hotKeyRef: EventHotKeyRef?
-    private var handlerRef: EventHandlerRef?
+    @ObservationIgnored private var hotKeyRef: EventHotKeyRef?
+    @ObservationIgnored private var handlerRef: EventHandlerRef?
+    /// The shortcut that works right now (`.off` while none is registered).
     private(set) var current: HotKeyChoice = .off
+    /// The shortcut asked for that couldn't be registered (usually another app, or a second copy
+    /// of Theo, already uses it); nil when it works or is off.
+    private(set) var failed: HotKeyChoice?
 
     private init() {}
+
+    /// Whether `choice` is the shortcut that works right now (never for `.off`).
+    func isWorking(_ choice: HotKeyChoice) -> Bool {
+        choice != .off && current == choice
+    }
 
     /// Registers `choice` (replacing the previous one); `.off` just removes it.
     func apply(_ choice: HotKeyChoice) {
@@ -100,8 +111,14 @@ final class GlobalHotKey {
             self.hotKeyRef = nil
         }
         current = .off
+        failed = nil
         guard let keyCode = choice.keyCode else { return }
         installHandlerIfNeeded()
+        guard handlerRef != nil else {
+            // Without the handler a press would never reach Theo.
+            failed = choice
+            return
+        }
         var ref: EventHotKeyRef?
         let status = RegisterEventHotKey(
             keyCode,
@@ -114,6 +131,7 @@ final class GlobalHotKey {
         guard status == 0, let ref else {
             // Usually another app (or a second copy of Theo) already owns the combination.
             print("Theo: couldn't register the Quick Add shortcut \(choice.title) (\(status))")
+            failed = choice
             return
         }
         hotKeyRef = ref
