@@ -37,6 +37,12 @@ struct PlanView: View {
     @State private var planTicks = 0
     /// A soft knock for every drop that planned tasks or took them off.
     @State private var dropTicks = 0
+    #if os(macOS)
+    /// Right-clicks on a line open its quick actions, as in every other list (`RightClickMonitor`).
+    @State private var rightClick = RightClickMonitor()
+    /// Where each line is in the window, for the right-click (kept outside SwiftUI state).
+    @State private var frames = RowFrames()
+    #endif
 
     /// The pane a drag started in. A plain box: setting it as a drag starts redraws nothing.
     final class DragOrigin {
@@ -74,10 +80,10 @@ struct PlanView: View {
     private static let fromTrailing: AnyTransition = .scale(scale: 0.92, anchor: .trailing).combined(with: .opacity)
 
     #if os(macOS)
-    private static let emptyHint = "Nothing planned yet. Click a task's circle below to add it."
-    private static let browseHint = "Click a section to open it, then a task's circle to plan it (its subtasks come along). Click a task to see its details."
-    private static let browseHintWide = "Click a section to open it, then drag a task onto the plan on the right, or double-click it (its subtasks come along). Click a task to see its details."
-    private static let dropHintDetail = "Or double-click one on the left. Drag a planned task back to the left to take it off."
+    private static let emptyHint = "Nothing planned yet. Click a task's circle below, or select it and press Space, to add it."
+    private static let browseHint = "Click a section to open it, then a task's circle to plan it, or select tasks (⇧ or ⌘ for several) and press Space; their subtasks come along. Click a task to see its details."
+    private static let browseHintWide = "Click a section to open it, then drag tasks onto the plan on the right, double-click one, or select them (⇧ or ⌘ for several) and press Space; their subtasks come along. Click a task to see its details."
+    private static let dropHintDetail = "Or double-click one on the left, or select some and press Space. Drag a planned task back to the left (or press Space) to take it off."
     #else
     private static let emptyHint = "Nothing planned yet. Tap a task below to add it."
     private static let browseHint = "Tap a section to open it, then tap a task to plan it (its subtasks come along)."
@@ -95,6 +101,12 @@ struct PlanView: View {
             }
             .sensoryFeedback(.selection, trigger: planTicks)
             .sensoryFeedback(.impact(weight: .light), trigger: dropTicks)
+            #if os(macOS)
+            // The window the lists are in: the right-click watcher only takes clicks there.
+            .background(ListWindowReader(monitor: rightClick))
+            .onAppear(perform: startRightClick)
+            .onDisappear { rightClick.stop() }
+            #endif
     }
 
     /// Two panes are offered on the Mac and on an iPad at regular width, never on an iPhone.
@@ -176,11 +188,18 @@ struct PlanView: View {
 
     /// The day strip, the day's plan, then everything to plan (iPhone, and any narrow page).
     private func singleList(_ lists: PageLists) -> some View {
-        VStack(spacing: 0) {
+        let usual = usualDay()
+        // Power Hours on the day: what's planned, and (today) what's already done.
+        let hours = PageBuilder.estimateTotals(lists.planned).open + doneHours(on: lists.day)
+        return VStack(spacing: 0) {
             DayStrip(selected: lists.day, tasks: lists.openTasks) { selected = $0 }
-            List {
+            planList(day: lists.day) {
                 Section {
                     summary(planned: lists.planned, lines: lists.plannedBlocks.count, day: lists.day)
+                    // How full the day is next to a usual one, as on the iPad and the Mac.
+                    if usual > 0 {
+                        usualMeter(hours: hours, usual: usual)
+                    }
                 }
                 Section {
                     if lists.plannedBlocks.isEmpty {
@@ -231,6 +250,150 @@ struct PlanView: View {
         browseSections(lists.others, open: lists.openTasks, day: lists.day, pane: pane)
     }
 
+    // MARK: - Lists, selection and keys
+
+    /// One of the page's lists. On the Mac its lines are selected like every other list's: a
+    /// click selects one, ⇧ or ⌘ add more, ↑ ↓ move; Space plans them for `day` (or takes them
+    /// off), Return shows them in the details column, ⌫ deletes them (with Undo), a double-click
+    /// plans them, and Control-click opens the same menu as everywhere else.
+    @ViewBuilder
+    private func planList<Content: View>(day: Date, @ViewBuilder content: () -> Content) -> some View {
+        let rows = content()
+        #if os(macOS)
+        macListKeys(List(selection: selectionBinding) { rows }, day: day)
+        #else
+        List {
+            rows
+        }
+        #endif
+    }
+
+    /// Plans `tasks` for `day`, or takes them off when every one is on it already (with Undo).
+    private func togglePlan(_ tasks: [TaskItem], day: Date) {
+        let open = tasks.filter { !$0.isDone }
+        guard !open.isEmpty else { return }
+        let takeOff = open.allSatisfy { $0.isPlanned(for: day) }
+        let changing = takeOff ? open : open.filter { !$0.isPlanned(for: day) }
+        Motion.animate(Motion.list) { app.plan(changing, for: takeOff ? nil : day) }
+        planTicks += 1
+    }
+
+    #if os(macOS)
+    /// The selection the menus, the Task menu and the details column act on (one for the app).
+    private var selectionBinding: Binding<Set<String>> {
+        let model = app
+        return Binding(get: { model.selectedRowIDs }, set: { model.selectedRowIDs = $0 })
+    }
+
+    /// Text is being typed (the search field, the bar at the bottom): the keys are the field's.
+    private static var isEditingText: Bool {
+        NSApp.keyWindow?.firstResponder is NSTextView
+    }
+
+    /// The tasks of the lines `ids` names, in the page's order.
+    private func tasks(in ids: Set<String>) -> [TaskItem] {
+        let uuids = Set(ids.compactMap { id -> UUID? in
+            guard id.hasPrefix("t-") else { return nil }
+            return UUID(uuidString: String(id.dropFirst(2)))
+        })
+        guard !uuids.isEmpty else { return [] }
+        return allLive.filter { uuids.contains($0.uuid) }
+    }
+
+    /// The keys and menus every Mac list has (see `TaskListView`), with Plan's own main action:
+    /// Space and a double-click plan the selected lines for the day or take them off.
+    private func macListKeys<L: View>(_ list: L, day: Date) -> some View {
+        list
+            .contextMenu(forSelectionType: String.self) { ids in
+                selectionMenu(ids)
+            } primaryAction: { ids in
+                togglePlan(tasks(in: ids), day: day)
+            }
+            .onDeleteCommand {
+                app.delete(app.selectedTasks)
+            }
+            .onKeyPress(.space) {
+                guard !Self.isEditingText else { return .ignored }
+                let tasks = app.selectedTasks.filter { !$0.isDone }
+                guard !tasks.isEmpty else { return .ignored }
+                togglePlan(tasks, day: day)
+                return .handled
+            }
+            .onKeyPress(.return) {
+                guard !Self.isEditingText else { return .ignored }
+                let tasks = app.selectedTasks
+                guard let first = tasks.first else { return .ignored }
+                if tasks.count == 1 {
+                    app.showDetails(first)
+                } else {
+                    // Several: the details column shows what can be changed on all of them.
+                    Motion.animate(Motion.layout) { app.showInspector = true }
+                }
+                return .handled
+            }
+    }
+
+    /// Control-click (or a right-click outside the lines' quick actions): the menu every list has.
+    @ViewBuilder
+    private func selectionMenu(_ ids: Set<String>) -> some View {
+        let picked = tasks(in: ids)
+        if !picked.isEmpty {
+            TaskMenuItems(tasks: picked)
+        }
+    }
+
+    /// A right-click on a line opens its colourful quick actions above it, for the whole
+    /// selection when the line is part of it, as in every other list (Control-click still shows
+    /// the menu). Only clicks in the page's own window count (see `RightClickMonitor`).
+    private func startRightClick() {
+        let boxes = frames
+        let model = app
+        rightClick.handler = { event in
+            guard let content = event.window?.contentView else { return false }
+            var point = content.convert(event.locationInWindow, from: nil)
+            if !content.isFlipped { point.y = content.bounds.height - point.y }
+            guard let hit = boxes.byID.first(where: { $0.value.contains(point) }),
+                  let uuid = UUID(uuidString: String(hit.key.dropFirst(2))) else { return false }
+            if !model.selectedRowIDs.contains(hit.key) { model.selectedRowIDs = [hit.key] }
+            actionTaskID = uuid
+            return true
+        }
+        rightClick.start()
+    }
+
+    /// A line as the Mac's lists know it: tagged for the selection, its place noted for the
+    /// right-click, and with two panes dragged to the other pane (the selected lines with it
+    /// when it's one of them), the way any list's lines are dragged.
+    private func macRow(_ line: PlanRow, task: TaskItem, pane: PlanPane?) -> some View {
+        let id = task.rowID
+        let boxes = frames
+        return line
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { frame in
+                boxes.byID[id] = frame
+            }
+            // A line scrolled out of view keeps no stale place.
+            .onDisappear { boxes.byID[id] = nil }
+            .itemProvider(dragProvider(for: task, pane: pane))
+            .tag(id)
+    }
+
+    /// What a line hands the system as it's dragged: its task, or every selected line's when
+    /// it's one of several selected. Lines in one list (no panes) aren't dragged.
+    private func dragProvider(for task: TaskItem, pane: PlanPane?) -> (() -> NSItemProvider?)? {
+        guard let pane else { return nil }
+        let origin = dragOrigin
+        let model = app
+        return {
+            origin.pane = pane
+            let selected = model.selectedTasks
+            let ids: [UUID] = selected.count > 1 && selected.contains(where: { $0 === task }) ? selected.map(\.uuid) : [task.uuid]
+            return TaskDrag.itemProvider(for: ids)
+        }
+    }
+    #endif
+
     // MARK: - Two panes
 
     /// What to plan on the left, the day's plan on the right. A task dragged across is planned
@@ -253,7 +416,7 @@ struct PlanView: View {
     private func suggestionsPane(_ lists: PageLists) -> some View {
         let origin = dragOrigin
         let shown = dropTarget == .suggestions && origin.pane == .planned
-        return List {
+        return planList(day: lists.day) {
             suggestions(lists, pane: .suggestions)
         }
         #if os(iOS)
@@ -286,7 +449,7 @@ struct PlanView: View {
         let usual = usualDay()
         // Power Hours on the day: what's planned, and (today) what's already done.
         let hours = PageBuilder.estimateTotals(lists.planned).open + doneHours(on: lists.day)
-        return List {
+        return planList(day: lists.day) {
             Section {
                 summary(planned: lists.planned, lines: lists.plannedBlocks.count, day: lists.day)
                 if usual > 0 {
@@ -569,12 +732,17 @@ struct PlanView: View {
     }
 
     /// `pane`: with two panes, the pane the line sits in (it can be dragged to the other).
-    private func row(_ block: PlanBlock, isPlanned: Bool, day: Date, pane: PlanPane?) -> PlanRow {
+    private func row(_ block: PlanBlock, isPlanned: Bool, day: Date, pane: PlanPane?) -> some View {
         let origin = dragOrigin
-        return PlanRow(
+        let line = PlanRow(
             task: block.task, isPlanned: isPlanned, day: day, style: block.style, parentTitle: block.parentTitle,
             actionTaskID: $actionTaskID, pane: pane, onDragStart: { origin.pane = $0 }, onToggle: { planTicks += 1 }
         )
+        #if os(macOS)
+        return macRow(line, task: block.task, pane: pane)
+        #else
+        return line
+        #endif
     }
 
     private func section(_ title: String, blocks: [PlanBlock], day: Date, pane: PlanPane?) -> some View {
@@ -681,7 +849,7 @@ struct PlanView: View {
         return task.estimate
     }
 
-    private func browseRow(_ task: TaskItem, style: RowStyle?, day: Date, pane: PlanPane?) -> PlanRow {
+    private func browseRow(_ task: TaskItem, style: RowStyle?, day: Date, pane: PlanPane?) -> some View {
         row(PlanBlock(task: task, style: style), isPlanned: false, day: day, pane: pane)
     }
 
@@ -907,6 +1075,10 @@ struct DayStrip: View {
     @State private var hoveredDay: Date?
     /// Where the selected day's fill glides between the days.
     @Namespace private var selection
+    #if os(macOS)
+    /// The days fully in view (their offsets, in order), for the ‹ › buttons.
+    @State private var shownDays: [Int] = []
+    #endif
 
     /// Today and the fourteen days after it.
     private static let length = 15
@@ -921,7 +1093,7 @@ struct DayStrip: View {
         let accentFill = (AccentChoice(rawValue: accentRaw) ?? .notes).color
         let onFill = accentFill.onFillForeground(in: environment)
         let chosen = offsetOfSelection()
-        ScrollView(.horizontal, showsIndicators: false) {
+        let strip = ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(0..<Self.length, id: \.self) { offset in
                     let day = date(at: offset)
@@ -929,6 +1101,7 @@ struct DayStrip: View {
                         .matchedGeometryEffect(id: offset, in: selection)
                 }
             }
+            .scrollTargetLayout()
             .background {
                 selectionFill(chosen, fill: accentFill)
             }
@@ -936,7 +1109,64 @@ struct DayStrip: View {
             .padding(.vertical, 8)
         }
         .sensoryFeedback(.selection, trigger: selected)
+        #if os(macOS)
+        // A mouse wheel only scrolls up and down: ‹ and › page through the fifteen days.
+        ScrollViewReader { proxy in
+            HStack(spacing: 0) {
+                pageButton(back: true, proxy: proxy)
+                strip
+                    .onScrollTargetVisibilityChange(idType: Int.self, threshold: 0.9) { days in
+                        let sorted = days.sorted()
+                        if sorted != shownDays { shownDays = sorted }
+                    }
+                pageButton(back: false, proxy: proxy)
+            }
+        }
+        #else
+        strip
+        #endif
     }
+
+    #if os(macOS)
+    /// ‹ (earlier days) or › (later days), dimmed at either end and gone while every day is in
+    /// view.
+    @ViewBuilder
+    private func pageButton(back: Bool, proxy: ScrollViewProxy) -> some View {
+        let first: Int? = shownDays.first
+        let last: Int? = shownDays.last
+        let allShown: Bool = first == 0 && last == Self.length - 1
+        if !allShown {
+            let atEnd: Bool = back ? (first ?? 0) <= 0 : (last ?? 0) >= Self.length - 1
+            let label: String = back ? "Earlier days" : "Later days"
+            let edge: Edge.Set = back ? .leading : .trailing
+            Button {
+                page(back: back, proxy: proxy)
+            } label: {
+                Image(systemName: back ? "chevron.left" : "chevron.right")
+                    .theoFont(.body, weight: .semibold)
+                    .frame(width: 24, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .disabled(atEnd)
+            .opacity(atEnd ? 0.3 : 1)
+            .padding(edge, 6)
+            .help(label)
+            .accessibilityLabel(label)
+        }
+    }
+
+    /// Scrolls by what's in view (one day stays in sight for context).
+    private func page(back: Bool, proxy: ScrollViewProxy) {
+        let first = shownDays.first ?? 0
+        let last = shownDays.last ?? 0
+        let step = max(1, shownDays.count - 1)
+        let target: Int = back ? max(0, first - step) : min(Self.length - 1, last + step)
+        let anchor: UnitPoint = back ? .leading : .trailing
+        Motion.animate(Motion.layout) { proxy.scrollTo(target, anchor: anchor) }
+    }
+    #endif
 
     /// The selected day's fill, drawn once behind all the days so it can glide from one to the
     /// next (over the days in between, never across their text).
@@ -1099,10 +1329,11 @@ struct DayStrip: View {
 }
 
 /// A task in the planner. Its circle puts it on the selected day or takes it off (with Undo);
-/// on iPhone and iPad the whole line does. Long-press (right-click on the Mac) for everything
-/// else, and Quick Edit there for the colourful panel. On the Mac a click on the line shows it
-/// in the details column and a double-click plans it. With two panes the line (not its circle)
-/// can be dragged to the other pane; it lifts off the page as a small card.
+/// on iPhone and iPad the whole line does, and a long-press shows everything else (Quick Edit
+/// there for the colourful panel). On the Mac the lines are selected like any list's (a click,
+/// ⇧ and ⌘ for more, ↑ ↓), the selected one shows in the details column, Space or a
+/// double-click plans them, a right-click opens the colourful panel and Control-click the menu
+/// (all set up by `PlanView`). With two panes the line can be dragged to the other pane.
 struct PlanRow: View {
     let task: TaskItem
     let isPlanned: Bool
@@ -1161,18 +1392,30 @@ struct PlanRow: View {
 
     var body: some View {
         line
+            #if !os(macOS)
+            // The Mac's list has the menu for its selected lines (Control-click) and opens the
+            // panel on a right-click (`PlanView`).
             .contextMenu {
                 TaskMenuItems(tasks: [task], onQuickEdit: { actionTaskID = task.uuid })
             }
+            #endif
             .popover(isPresented: Binding(get: { actionTaskID == task.uuid }, set: { if !$0 { actionTaskID = nil } }), arrowEdge: .top) {
-                TaskActionPanel(tasks: [task]) { actionTaskID = nil }
+                TaskActionPanel(tasks: panelTasks) { actionTaskID = nil }
                     .presentationCompactAdaptation(.popover)
             }
+    }
+
+    /// The panel acts on the whole selection when the line is part of it, else on the line.
+    private var panelTasks: [TaskItem] {
+        let selected = app.selectedTasks
+        if selected.count > 1, selected.contains(where: { $0 === task }) { return selected }
+        return [task]
     }
 
     @ViewBuilder
     private var line: some View {
         #if os(macOS)
+        // The list selects the line on a click and shows the selection itself.
         HStack(alignment: .top, spacing: 10) {
             Button(action: togglePlan) {
                 icon
@@ -1183,32 +1426,15 @@ struct PlanRow: View {
             }
             .help(isPlanned ? "Take it off this day" : "Plan it for this day")
             .accessibilityLabel(isPlanned ? "Take off this day" : "Plan for this day")
-            dragSource(clickableContent)
-        }
-        .background {
-            if app.selectedRowIDs.contains(task.rowID) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(TintShapeStyle.tint.opacity(0.15))
-                    .padding(.horizontal, -8)
-                    .padding(.vertical, -4)
-            }
+            content
+                .accessibilityHint("Select it to see it in the details; Space or a double-click plans it")
         }
         #else
         dragSource(tappableLine)
         #endif
     }
 
-    #if os(macOS)
-    /// A click shows the task in the details column, a double-click plans it.
-    private var clickableContent: some View {
-        content
-            .contentShape(Rectangle())
-            .onTapGesture { app.selectedRowIDs = [task.rowID] }
-            .simultaneousGesture(TapGesture(count: 2).onEnded { togglePlan() })
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Shows it in the details")
-    }
-    #else
+    #if !os(macOS)
     /// A tap plans the task or takes it off.
     private var tappableLine: some View {
         Button(action: togglePlan) {
@@ -1224,23 +1450,18 @@ struct PlanRow: View {
         }
         .accessibilityHint(isPlanned ? "Takes it off this day" : "Plans it for this day")
     }
-    #endif
 
-    /// Two panes: the line can be dragged to the other pane, carrying its task's ID. On the Mac
-    /// it lifts off as a small card with a soft shadow; on the iPad the system lifts the line
-    /// itself, on rounded corners.
+    /// Two panes: the line can be dragged to the other pane, carrying its task's ID; the system
+    /// lifts the line itself, on rounded corners. (On the Mac the list drags its lines, with the
+    /// selected ones, see `PlanView.macRow`.)
     @ViewBuilder
     private func dragSource<Content: View>(_ view: Content) -> some View {
         if let pane {
             let text = PlanDragPayload.text(for: task)
             let notify = onDragStart
-            #if os(macOS)
-            view.draggable(Self.payload(text, from: pane, notify: notify), preview: { dragPreview })
-            #else
             view
                 .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .draggable(Self.payload(text, from: pane, notify: notify))
-            #endif
         } else {
             view
         }
@@ -1250,34 +1471,6 @@ struct PlanRow: View {
     private nonisolated static func payload(_ text: String, from pane: PlanPane, notify: (PlanPane) -> Void) -> String {
         notify(pane)
         return text
-    }
-
-    #if os(macOS)
-    /// What follows the pointer while the line is dragged: the task lifted off the page as a
-    /// small card, with room around it for its soft shadow.
-    private var dragPreview: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        return HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if task.priority != .normal {
-                Text(task.priority.marks)
-                    .theoFont(.body, weight: .heavy)
-                    .foregroundStyle(task.priority.color)
-            }
-            Text(title)
-                .theoFont(.body, weight: .medium)
-                .lineLimit(2)
-        }
-        .frame(width: 260, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background {
-            shape.fill(Color(nsColor: .controlBackgroundColor))
-        }
-        .overlay {
-            shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.2), radius: 12, y: 5)
-        .padding(16)
     }
     #endif
 
