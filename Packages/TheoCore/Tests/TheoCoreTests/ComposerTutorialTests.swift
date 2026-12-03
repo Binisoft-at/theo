@@ -144,7 +144,15 @@ struct TutorialTests {
         let steps = TutorialCatalog.steps(newerThan: 11)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["subtasks-at-once", "task-ids", "stand", "typed-reminders", "day-close"])
+        #expect(steps.filter { $0.since == 12 }.map(\.id) == ["subtasks-at-once", "task-ids", "stand", "typed-reminders", "day-close"])
+    }
+
+    /// Writing like in Notes, and repeats every few months.
+    @Test func whatsNewInVersion13() {
+        let steps = TutorialCatalog.steps(newerThan: 12)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["notes-keys", "quarterly"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 12
+    public static let version = 13
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -210,6 +210,13 @@ public enum TutorialCatalog {
             title: "A task with its subtasks in one go",
             body: "Type a task in the bottom bar and tap Subtasks: a line for the first subtask opens right below it. Return starts the next one, Return on an empty line adds the task with all its subtasks.",
             macBody: "Type a task in the bottom bar (or the Quick Add panel) and click Subtasks: a line for the first subtask opens right below it. Return starts the next one, Return on an empty line adds the task with all its subtasks.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "notes-keys", since: 13, symbol: "keyboard",
+            title: "Write like in Notes",
+            body: "While typing in a line: Return starts the next one, Return on an empty subtask steps out. Paste a list into a line and its indents become subtasks. With a keyboard, ⌫ in an empty line removes it, ↑ ↓ go to the lines around it and ⌘] ⌘[ indent.",
+            macBody: "While typing in a line: Return starts the next one, ⌫ in an empty line removes it, ↑ ↓ go to the lines around it, ⌘] ⌘[ (or Tab, ⇧Tab) indent and outdent, Esc stops. Paste a list into a line and its indents become subtasks.",
             goal: .none
         ),
         TutorialStep(
@@ -305,6 +312,12 @@ public enum TutorialCatalog {
             id: "typed-reminders", since: 12, symbol: "bell.and.waves.left.and.right",
             title: "Say when to remind you",
             body: "Type the reminder with the task: \u{201C}Zahnarzt morgen 10 Uhr erinnere mich 1 Stunde vorher\u{201D} or \u{201C}Call the bank Friday 3pm remind me\u{201D}. The bell chip shows it; with only a day, the reminder comes at 9:00. Dates read better too: \u{201C}15. Dezember um 10\u{201D}, \u{201C}um 3\u{201D} (15:00), \u{201C}heute Abend\u{201D}, \u{201C}morgen bis 17 Uhr\u{201D}.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "quarterly", since: 13, symbol: "calendar.badge.clock",
+            title: "Every quarter, on the 15th",
+            body: "Repeats now go further: type \u{201C}vierteljährlich\u{201D}, \u{201C}every 6 months\u{201D} or \u{201C}alle 2 Monate\u{201D}, or pick Every Quarter in Repeat. \u{201C}Miete monatlich am 15.\u{201D} starts on the 15th. A repeat never starts in the past or on a weekend.",
             goal: .none
         ),
         TutorialStep(
