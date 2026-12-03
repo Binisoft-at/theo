@@ -242,8 +242,9 @@ public struct TaskQuery: Codable, Equatable, Hashable, Sendable {
         switch planned {
         case .any: break
         case .today: if task.plannedIn != 0 { return false }
-        case .someDay: if task.plannedIn == nil { return false }
-        case .unplanned: if task.plannedIn != nil { return false }
+        // A plan for a day that has passed (left open then) counts as not planned anymore.
+        case .someDay: guard let day = task.plannedIn, day >= 0 else { return false }
+        case .unplanned: if let day = task.plannedIn, day >= 0 { return false }
         }
         if ongoingOnly, !task.isOngoing { return false }
         if let maxEstimate, task.estimate > maxEstimate + 0.0001 { return false }

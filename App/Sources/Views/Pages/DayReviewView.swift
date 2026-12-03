@@ -148,7 +148,8 @@ struct DayReviewView: View {
         return tasks.filter { task in
             guard !finished.contains(task.uuid) else { return false }
             if isToday { return !task.isDone && PageBuilder.isOnToday(task, dayStart: day) }
-            return task.isPlanned(for: day) && (!task.isDone || (task.completedAt ?? .distantPast) >= end)
+            // Also what was carried over to a later day: it was on this day's plan.
+            return task.wasPlanned(on: day) && (!task.isDone || (task.completedAt ?? .distantPast) >= end)
         }
     }
 

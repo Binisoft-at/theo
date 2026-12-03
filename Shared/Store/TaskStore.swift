@@ -145,6 +145,13 @@ struct TaskStore {
         }
     }
 
+    /// Keeps the group (and its Thalia category) a task is checked off in, so a later delete,
+    /// move or remap of the group doesn't rewrite past days.
+    func keepDoneContext(_ task: TaskItem, groups: [TheoExchange.GroupRecord]) {
+        let context = TheoExchange.doneContext(groupID: task.groupID?.uuidString, groups: groups)
+        task.setExtra(TheoExchange.doneContextKey, context.raw)
+    }
+
     /// A small fraction from the task's own ID (0 ..< 0.01), so two tasks given the same place
     /// on two devices still differ.
     static func tieBreaker(_ id: UUID) -> Double {
@@ -308,6 +315,7 @@ struct TaskStore {
     func setDone(_ tasks: [TaskItem], _ done: Bool) {
         let now = Date()
         var touched = Set<ObjectIdentifier>()
+        let exchangeGroups = done ? liveGroups().map(\.exchangeRecord) : []
         func apply(_ task: TaskItem) {
             guard !touched.contains(ObjectIdentifier(task)) else { return }
             touched.insert(ObjectIdentifier(task))
@@ -327,8 +335,10 @@ struct TaskStore {
             if done {
                 task.deferredUntil = nil
                 task.plannedSince = nil
+                keepDoneContext(task, groups: exchangeGroups)
             } else {
                 task.doneWith = nil
+                task.setExtra(TheoExchange.doneContextKey, nil)
             }
             task.touch()
         }
@@ -394,6 +404,7 @@ struct TaskStore {
         log.tagsRaw = task.tagsRaw
         log.plannedDay = task.plannedDay
         log.loggedFor = task.uuid
+        keepDoneContext(log, groups: liveGroups().map(\.exchangeRecord))
         task.focusSeconds = 0
         task.lastDoneAt = now
         let calendar = Calendar.current
@@ -464,7 +475,10 @@ struct TaskStore {
         let base = task.dueDate ?? calendar.startOfDay(for: DayBoundary.current.start(of: now))
         let anchor = recurrence.keepsDayOfMonth ? (task.repeatAnchorDay ?? calendar.component(.day, from: base)) : nil
         let next = recurrence.nextOccurrence(after: base, notBefore: logicalTomorrow(after: now), anchorDay: anchor, calendar: calendar)
-        let copy = insertSibling(after: place ?? task, title: task.title)
+        let copy = place == nil ? (takePlace(of: task) ?? insertSibling(after: task, title: task.title))
+            : insertSibling(after: place ?? task, title: task.title)
+        // Two devices checking it off before they sync each file a copy: they find each other by this.
+        copy.setExtra(Self.repeatOfKey, task.uuid.uuidString)
         copy.notes = task.notes
         copy.priorityRaw = task.priorityRaw
         copy.tagsRaw = task.tagsRaw
@@ -484,6 +498,26 @@ struct TaskStore {
         task.nextCopyID = copy.uuid
     }
 
+    /// The next occurrence of a top-level repeating task takes its place in the list, and the
+    /// finished one (with its steps) moves to the end of the section: the copy doesn't squeeze
+    /// into ever smaller gaps, which made a daily repeat renumber its whole group every few
+    /// weeks (and sync every line of it). Subtasks keep the old way (nil).
+    private func takePlace(of task: TaskItem) -> TaskItem? {
+        let layout = self.layout(for: task.groupID)
+        guard let index = layout.index(of: task), layout.depths[index] == 0 else { return nil }
+        let slot = task.sortOrder
+        let block = layout.block(of: task)
+        let last = layout.items.last?.sortOrder ?? slot
+        assignOrders(block, lower: last, upper: nil)
+        let copy = TaskItem(title: task.title, sortOrder: slot, indent: 0)
+        context.insert(copy)
+        copy.group = task.group?.deletedAt == nil ? task.group : nil
+        copy.importance = Matrix.defaultImportance
+        copy.estimate = PowerHours.defaultForNewTasks
+        applyTraits(to: copy, propose: false)
+        return copy
+    }
+
     /// Reopening a repeating task takes back the next occurrence its check filed, as long as
     /// nobody has changed that copy (judged by what it says, not by timestamps: the Mac's
     /// inspector edits without touching them). The task gets its repeat back. A changed copy
@@ -500,12 +534,24 @@ struct TaskStore {
         let copySteps = copyBlock.dropFirst().filter { $0.loggedFor == nil }
         let ownSteps = layout(for: task.groupID).block(of: task).dropFirst().filter { $0.loggedFor == nil }
         guard copySteps.allSatisfy({ !$0.isDone }), copySteps.map(\.title) == ownSteps.map(\.title) else { return }
+        let slot = copy.sortOrder
+        let copyWasTopLevel = layout(for: copy.groupID).depth(of: copy) == 0
         for item in copyBlock {
             item.deletedAt = now
             item.touch()
         }
         task.recurrenceRaw = copy.recurrenceRaw
         task.repeatAnchorDay = copy.repeatAnchorDay
+        // Back to the place the copy had taken (`takePlace`).
+        let ownLayout = layout(for: task.groupID)
+        if copyWasTopLevel, ownLayout.depth(of: task) == 0 {
+            let ownBlock = ownLayout.block(of: task)
+            let ownIDs = Set(ownBlock.map(ObjectIdentifier.init))
+            let others = ownLayout.items.filter { !ownIDs.contains(ObjectIdentifier($0)) && $0.deletedAt == nil }
+            let lower = others.filter { $0.sortOrder < slot }.map(\.sortOrder).max()
+            let upper = others.filter { $0.sortOrder >= slot }.map(\.sortOrder).min()
+            assignOrders(ownBlock, lower: lower, upper: upper)
+        }
     }
 
     // MARK: - Deleting
@@ -759,9 +805,11 @@ struct TaskStore {
                 guard item === task || item.loggedFor == nil else { continue }
                 guard item.plannedDay != key else { continue }
                 // Moving it to another day (carrying it over, Tomorrow) keeps the day its run of
-                // plans began; a fresh plan starts one.
+                // plans began; a fresh plan starts one. The day it leaves stays in its plan history.
                 if let key {
                     if !item.isDone && (item.plannedDay == nil || item.plannedSince == nil) { item.plannedSince = key }
+                    if let previous = item.plannedDay { item.notePlanned(previous) }
+                    item.notePlanned(key)
                 } else {
                     item.plannedSince = nil
                 }
@@ -1292,6 +1340,9 @@ struct TaskStore {
     /// Deletes a group. Subgroups move up a level and remember where they were; with
     /// `keepTasks` its tasks go to Quick Entry and remember their group. `restoreGroup` (Undo,
     /// Recently Deleted) puts both back.
+    /// Deletes a group. Its open tasks go too (or, with `keepTasks`, to Quick Entry); what was
+    /// finished in it stays where it is, so History, the day review, the streak and Thalia's
+    /// past days keep it.
     func deleteGroup(_ group: TaskGroup, keepTasks: Bool) {
         let now = Date()
         // Subgroups move up a level instead of disappearing with their parent.
@@ -1300,12 +1351,12 @@ struct TaskStore {
             child.formerParent = group.uuid
             child.touch()
         }
+        let open = group.liveTasks.filter { !$0.isDone }
         if keepTasks {
-            let kept = group.liveTasks
-            move(kept, toGroup: nil)
-            for task in kept { task.formerGroup = group.uuid }
+            move(open, toGroup: nil)
+            for task in open { task.formerGroup = group.uuid }
         } else {
-            for task in group.liveTasks {
+            for task in open {
                 task.deletedAt = now
                 task.touch()
             }

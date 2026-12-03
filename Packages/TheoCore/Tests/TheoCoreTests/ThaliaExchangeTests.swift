@@ -446,6 +446,46 @@ struct ThaliaExchangeTests {
         #expect(try stamp(folder, "2026-11-20") == "2026-11-22T08:00:00+01:00")
     }
 
+    /// A subtask finished at 23:30 and its task at 0:30: one Theo day (it starts at 4:00), so
+    /// the task's own Power Hours don't count again on the next calendar day.
+    @Test func workAcrossMidnightCountsOnce() throws {
+        let tasks = [
+            done("P", "Projekt", group: "22CD", at: "2026-11-22T00:30:00+01:00", estimate: 1, order: 1, indent: 0),
+            done("S", "Schritt", group: "22CD", at: "2026-11-21T23:30:00+01:00", estimate: 0.5, order: 2, indent: 1),
+        ]
+        let facts = TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-11-22", timeZone: vienna, dayStartHour: 4)
+        #expect(facts["2026-11-21"]?.map(\.id).sorted() == ["ph-S", "task-S"])
+        #expect(facts["2026-11-22"]?.map(\.id) == ["task-P"])
+        // Calendar days alone (the old rule) counted both.
+        let calendarOnly = TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-11-22", timeZone: vienna)
+        #expect(calendarOnly["2026-11-22"]?.contains { $0.id == "ph-P" } == true)
+    }
+
+    /// Checked off in Haushalt with 3.2 Kunden; the group was renamed, remapped or deleted later:
+    /// the day still says what it was then. Nothing kept then: today's mapping counts.
+    @Test func aFinishedTaskKeepsItsGroupAndCategoryFromThen() throws {
+        var kept = done("K", "Ablage", group: "22CD", at: "2026-11-20T10:00:00+01:00")
+        kept.doneContext = TheoExchange.DoneContext(groupID: "22CD", path: "Haushalt", category: "3.2", categoryTitle: "Kunden")
+        let roundTrip = TheoExchange.DoneContext(raw: kept.doneContext?.raw)
+        #expect(roundTrip == kept.doneContext)
+        // The group is gone now (deleted): the task sits in no group, the fact keeps Haushalt.
+        var orphan = kept
+        orphan.groupID = nil
+        let facts = try #require(TheoExchange.facts(tasks: [orphan], groups: groups, today: "2026-11-22", timeZone: vienna)["2026-11-20"])
+        #expect(facts.first?.ref == "grp-22CD")
+        #expect(facts.first?.refTitle == "Haushalt")
+        #expect(facts.first?.thalia?.category == "3.2")
+        // No category kept: the group's category now applies.
+        var later = done("L", "Keller", group: "22CD", at: "2026-11-20T11:00:00+01:00")
+        later.doneContext = TheoExchange.DoneContext(groupID: "22CD", path: "Haushalt")
+        var mapped = groups
+        mapped[2].category = "1.2"
+        let laterFacts = try #require(TheoExchange.facts(tasks: [later], groups: mapped, today: "2026-11-22", timeZone: vienna)["2026-11-20"])
+        #expect(laterFacts.first?.thalia?.category == "1.2")
+        #expect(TheoExchange.doneContext(groupID: "91AB", groups: groups).category == "3.2")
+        #expect(TheoExchange.doneContext(groupID: "91AB", groups: groups).path == "Arbeit/Kunden")
+    }
+
     @Test func switchedOffGroupsStillDeliverLikeTheDayReview() {
         let local = [
             TheoExchange.GroupRecord(id: "O", name: "Pausiert"),

@@ -268,15 +268,15 @@ struct SidebarView: View {
             titleVisibility: .visible,
             presenting: groupPendingDelete
         ) { group in
-            Button("Delete Group and Its Tasks", role: .destructive) {
+            Button("Delete Group and Its Open Tasks", role: .destructive) {
                 deleteGroup(group, keepTasks: false)
             }
-            Button("Delete Group, Keep Tasks") {
+            Button("Delete Group, Keep Open Tasks") {
                 deleteGroup(group, keepTasks: true)
             }
             Button("Cancel", role: .cancel) {}
         } message: { group in
-            Text("“\(group.displayName)” contains \(group.liveTasks.count) task\(group.liveTasks.count == 1 ? "" : "s").")
+            Text(GroupTree.deleteMessage(for: group))
         }
     }
 
@@ -573,9 +573,12 @@ struct SyncFooter: View {
             Image(systemName: sync.lastError == nil ? "icloud" : "exclamationmark.icloud")
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.pulse, isActive: sync.activeEvents > 0)
-            Text(sync.statusText)
-                .lineLimit(1)
-                .contentTransition(.opacity)
+            // Redrawn every half minute, so "Synced 2 minutes ago" keeps up.
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                Text(sync.statusText(at: context.date))
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+            }
             Spacer(minLength: 0)
         }
         .theoFont(.caption)

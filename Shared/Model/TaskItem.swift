@@ -115,10 +115,23 @@ extension TaskItem {
 
     var importanceLevel: Int { Matrix.level(forImportance: importance) }
 
+    /// The planned day as a midnight of this device's time zone. Days are stored as the midnight
+    /// of the device that planned them; read in a time zone further west that midnight falls on
+    /// the evening before, so the nearest midnight is the day that was meant (Today stays full
+    /// after a flight west, and with devices in different time zones).
+    var plannedDayLocal: Date? { plannedDay.map(Self.nearestMidnight) }
+
+    static func nearestMidnight(_ date: Date) -> Date {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: date)
+        let next = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        return date.timeIntervalSince(start) <= next.timeIntervalSince(date) ? start : next
+    }
+
     /// Planned for the logical day starting at `dayStart`.
     func isPlanned(for dayStart: Date) -> Bool {
-        guard let plannedDay else { return false }
-        return Calendar.current.isDate(plannedDay, inSameDayAs: dayStart)
+        guard let plannedDayLocal else { return false }
+        return Calendar.current.isDate(plannedDayLocal, inSameDayAs: dayStart)
     }
 
     /// Whether the task is on the daily page starting at `dayStart`: planned for that day, or
@@ -135,8 +148,8 @@ extension TaskItem {
 
     /// Planned for a day before `dayStart` and still open: a candidate to carry over.
     func isLeftOver(before dayStart: Date) -> Bool {
-        guard deletedAt == nil, !isDone, let plannedDay else { return false }
-        return plannedDay < Calendar.current.startOfDay(for: dayStart)
+        guard deletedAt == nil, !isDone, let plannedDayLocal else { return false }
+        return plannedDayLocal < Calendar.current.startOfDay(for: dayStart)
     }
 }
 

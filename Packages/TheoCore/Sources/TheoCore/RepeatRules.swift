@@ -5,9 +5,16 @@ extension ParsedEntry {
     /// checking it off files the next occurrence. Applied wherever a task is created, so the
     /// composer, pasted lists, the menu bar and the Watch all behave the same.
     public func withFirstOccurrence(today: Date, calendar: Calendar = .current) -> ParsedEntry {
-        guard recurrence != nil, due == nil else { return self }
+        guard let recurrence, due == nil else { return self }
         var entry = self
-        entry.due = calendar.startOfDay(for: today)
+        var first = calendar.startOfDay(for: today)
+        // Every weekday, added on a Saturday: it starts on Monday.
+        if recurrence == .weekdays {
+            while calendar.isDateInWeekend(first) {
+                first = calendar.date(byAdding: .day, value: 1, to: first) ?? first.addingTimeInterval(86_400)
+            }
+        }
+        entry.due = first
         entry.dueHasTime = false
         return entry
     }

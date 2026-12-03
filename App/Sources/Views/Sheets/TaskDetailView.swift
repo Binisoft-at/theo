@@ -257,7 +257,7 @@ struct TaskDetailView: View {
     private var nextWeekKey: Date { QuickDate.nextWeek.date(from: app.dayStart) }
 
     private var planChoice: PlanChoice {
-        guard let planned = task.plannedDay else { return .off }
+        guard let planned = task.plannedDayLocal else { return .off }
         let calendar = Calendar.current
         if calendar.isDate(planned, inSameDayAs: todayKey) { return .today }
         if calendar.isDate(planned, inSameDayAs: tomorrowKey) { return .tomorrow }

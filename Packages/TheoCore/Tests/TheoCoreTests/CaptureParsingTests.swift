@@ -187,6 +187,18 @@ struct CaptureParsingTests {
         #expect(CaptureFixture.stamp(wednesday.due, hasTime: wednesday.dueHasTime) == "2026-11-11")
     }
 
+    /// Typed on a Wednesday at 8: today's 7:00 has passed, so the first one is next Wednesday.
+    /// Every weekday, added on a Saturday, starts on Monday.
+    @Test func aRepeatNeverStartsInThePastOrOnAWeekend() {
+        let gym = CaptureFixture.parse("Gym every wednesday 7am")
+        #expect(gym.recurrence == .weekly)
+        #expect(CaptureFixture.stamp(gym.due, hasTime: gym.dueHasTime) == "2026-11-18 07:00")
+        let saturday = CaptureFixture.date(2026, 11, 14, 10)
+        let entry = ParsedEntry(title: "Report", recurrence: .weekdays)
+            .withFirstOccurrence(today: saturday, calendar: CaptureFixture.calendar)
+        #expect(CaptureFixture.stamp(entry.due, hasTime: entry.dueHasTime) == "2026-11-16")
+    }
+
     @Test func weekdayRepeatTakesTheTimeTyped() {
         let entry = CaptureFixture.parse("Standup jeden Montag 9 Uhr")
         #expect(entry.recurrence == .weekly)

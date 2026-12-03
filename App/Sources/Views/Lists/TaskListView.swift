@@ -193,7 +193,7 @@ struct TaskListView<Header: View>: View {
             titleVisibility: .visible,
             presenting: groupPendingDelete
         ) { group in
-            Button("Delete Group and Its Tasks", role: .destructive) {
+            Button("Delete Group and Its Open Tasks", role: .destructive) {
                 app.leaveDeletedGroup(group.uuid)
                 app.store.deleteGroup(group, keepTasks: false)
                 let model = self.app
@@ -201,7 +201,7 @@ struct TaskListView<Header: View>: View {
                     model.store.restoreGroup(group)
                 }
             }
-            Button("Delete Group, Keep Tasks") {
+            Button("Delete Group, Keep Open Tasks") {
                 app.leaveDeletedGroup(group.uuid)
                 app.store.deleteGroup(group, keepTasks: true)
                 let model = self.app
@@ -212,7 +212,7 @@ struct TaskListView<Header: View>: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { group in
-            Text("“\(group.displayName)” contains \(group.liveTasks.count) task\(group.liveTasks.count == 1 ? "" : "s").")
+            Text(GroupTree.deleteMessage(for: group))
         }
     }
 
@@ -679,7 +679,8 @@ struct TaskListView<Header: View>: View {
                 task.isLeftOver(before: app.dayStart)
             }
             selectPick("Not Planned", symbol: "calendar.badge.minus") { task in
-                task.plannedDay == nil
+                // Also what was planned for a day that has passed and stayed open.
+                task.plannedDay == nil || task.isLeftOver(before: app.dayStart)
             }
         } label: {
             Label("Select", systemImage: "line.3.horizontal.decrease.circle")

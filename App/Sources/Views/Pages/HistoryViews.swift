@@ -196,9 +196,9 @@ struct StatTile: View {
 }
 
 /// A past day: first what got done, group by group in the order it happened; then, folded
-/// away, what was still open when the day ended. Today's plans can't tell what was planned
-/// back then, so that list holds every task open at the day's end in groups that are on, the
-/// ones whose deadline had come by then first.
+/// away, what was on that day's plan and still open when the day ended (also what was carried
+/// over to a later day since; tasks remember the days they were planned for), the ones whose
+/// deadline had come by then first.
 struct DayPageView: View {
     let day: DayRef
 
@@ -222,10 +222,11 @@ struct DayPageView: View {
                 let byTime = section.tasks.sorted { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) }
                 return (key: section.key, title: section.title, symbol: section.symbol, color: section.color, tasks: byTime)
             }
-        // Open when the day ended. An ongoing task never finishes (its logs count as done that
+        // On that day's plan and open when the day ended (also what was carried over later), as
+        // the day review counts it. An ongoing task never finishes (its logs count as done that
         // day), so it isn't "still open".
         let openAtEnd = tasks.activeOnly(groups).filter { task in
-            guard task.createdAt < end, !(task.isOngoing && task.loggedFor == nil) else { return false }
+            guard task.createdAt < end, !(task.isOngoing && task.loggedFor == nil), task.wasPlanned(on: start) else { return false }
             if let completed = task.completedAt { return completed >= end }
             return !task.isDone
         }
@@ -233,8 +234,8 @@ struct DayPageView: View {
         let overdue = open.filter { Self.wasDue($0, by: start) }
         let overdueIDs = Set(overdue.map(ObjectIdentifier.init))
         let openTitle = overdue.isEmpty
-            ? "\(open.count) still open at day's end"
-            : "\(open.count) still open at day's end · \(overdue.count) overdue"
+            ? "\(open.count) planned, still open at day's end"
+            : "\(open.count) planned, still open at day's end · \(overdue.count) overdue"
 
         List {
             Section {

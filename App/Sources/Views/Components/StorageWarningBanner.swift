@@ -5,17 +5,25 @@ import SwiftUI
 /// this device because the iCloud store couldn't be opened. Shows nothing when all is well, and
 /// never for the screenshot demo data.
 struct StorageWarningBanner: View {
+    @Environment(AppModel.self) private var app
     /// The orange one can be put away for this launch; the red one stays.
     @State private var hidden = false
+    /// The upload problem put away (until another one comes).
+    @State private var hiddenUploadError: String?
 
     private enum Warning {
         case notKept, notSyncing
+        /// iCloud keeps turning down this device's changes (storage full, signed out …).
+        case uploadsFailing(String)
     }
 
     private var warning: Warning? {
         guard !Persistence.isDemo else { return nil }
         switch Persistence.storeKind {
-        case .cloud: return nil
+        case .cloud:
+            if !app.sync.hasICloudAccount { return .uploadsFailing("Not signed in to iCloud on this device.") }
+            guard !app.sync.exportErrorIsPassing else { return nil }
+            return app.sync.exportError.map { .uploadsFailing($0) }
         case .local: return AppIdentifiers.appCloudKitContainer != nil ? .notSyncing : nil
         case .memory: return .notKept
         }
@@ -48,6 +56,18 @@ struct StorageWarningBanner: View {
                         title: "Not syncing with your other devices",
                         message: "Theo couldn't open its iCloud store, so changes made here stay on this device. Quit and reopen Theo, and check that you're signed in to iCloud.",
                         detail: Persistence.startupError,
+                        color: .orange,
+                        canHide: true
+                    )
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            case .uploadsFailing(let reason):
+                if hiddenUploadError != reason {
+                    banner(
+                        symbol: "exclamationmark.icloud",
+                        title: "Changes here aren't reaching your other devices",
+                        message: "iCloud didn't take the latest changes from this device. Theo keeps them and tries again on its own.",
+                        detail: reason,
                         color: .orange,
                         canHide: true
                     )
@@ -106,7 +126,9 @@ struct StorageWarningBanner: View {
     /// Puts the orange banner away until Theo restarts.
     private var hideButton: some View {
         Button {
-            Motion.animate(Motion.layout) { hidden = true }
+            Motion.animate(Motion.layout) {
+                if case .uploadsFailing(let reason)? = warning { hiddenUploadError = reason } else { hidden = true }
+            }
         } label: {
             Image(systemName: "xmark.circle.fill")
                 .theoFont(.title3)

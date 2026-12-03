@@ -424,8 +424,19 @@ final class AppModel {
     // MARK: - Tour
 
     /// Shows the tour on first launch, or the steps added since the last one someone saw.
-    func offerTourIfNeeded() {
+    /// A device that has never shown the tour first gives iCloud a moment: the tour version seen
+    /// on the other devices comes from there (`SyncedSettings`), so a new Mac or a reinstall shows
+    /// only what's new, and "What's new" shows on one device, not on each.
+    func offerTourIfNeeded(waited: Bool = false) {
         guard !isSandbox, !Persistence.isDemo, tour == nil else { return }
+        let seen = UserDefaults.standard.integer(forKey: Prefs.tourSeenVersion)
+        if !waited, Persistence.storeKind == .cloud, seen < TutorialCatalog.version {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(seen == 0 ? 20 : 6))
+                self.offerTourIfNeeded(waited: true)
+            }
+            return
+        }
         let steps = TutorialCatalog.steps(newerThan: UserDefaults.standard.integer(forKey: Prefs.tourSeenVersion))
         guard !steps.isEmpty else { return }
         tour = TourRequest(steps: steps)

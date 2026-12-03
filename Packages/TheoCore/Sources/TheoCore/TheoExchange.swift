@@ -78,12 +78,16 @@ public enum TheoExchange {
         public var idLabel: String?
         /// When the task last changed, for the day files' stamp.
         public var modifiedAt: Date?
+        /// Where it was finished, kept from the moment it was checked off (`DoneContext`), so
+        /// deleting, moving or remapping its group later doesn't rewrite past days in Thalia.
+        public var doneContext: DoneContext?
 
         public init(id: String, title: String, groupID: String?, isDone: Bool, completedAt: Date?,
                     estimate: Double = 0, sortOrder: Double = 0, indent: Int = 0, idLabel: String? = nil,
-                    modifiedAt: Date? = nil) {
+                    modifiedAt: Date? = nil, doneContext: DoneContext? = nil) {
             self.id = id
             self.modifiedAt = modifiedAt
+            self.doneContext = doneContext
             self.title = title
             self.idLabel = idLabel
             self.groupID = groupID
@@ -93,6 +97,50 @@ public enum TheoExchange {
             self.sortOrder = sortOrder
             self.indent = indent
         }
+    }
+
+    /// A finished task's group as it was when it was checked off.
+    public struct DoneContext: Equatable, Sendable, Codable {
+        /// The group's id, nil: no group.
+        public var groupID: String?
+        /// "Arbeit/Kunden" then.
+        public var path: String
+        /// The Thalia category its group carried then (own or inherited), nil: none then (a
+        /// category chosen later still applies, so mapping a group fixes its past days).
+        public var category: String?
+        public var categoryTitle: String?
+
+        public init(groupID: String?, path: String, category: String? = nil, categoryTitle: String? = nil) {
+            self.groupID = groupID
+            self.path = path
+            self.category = category
+            self.categoryTitle = categoryTitle
+        }
+
+        /// As stored in a task's extras.
+        public var raw: String {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        }
+
+        public init?(raw: String?) {
+            guard let raw, let data = raw.data(using: .utf8),
+                  let value = try? JSONDecoder().decode(DoneContext.self, from: data) else { return nil }
+            self = value
+        }
+    }
+
+    /// Key in a task's synced extras.
+    public static let doneContextKey = "doneCtx"
+
+    /// The context to keep for a task checked off now in `groupID`.
+    public static func doneContext(groupID: String?, groups: [GroupRecord]) -> DoneContext {
+        let byID = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let groupID, byID[groupID] != nil else { return DoneContext(groupID: nil, path: noGroupTitle) }
+        let hint = hint(for: groupID, in: byID)
+        return DoneContext(groupID: groupID, path: path(of: groupID, in: byID), category: hint?.category,
+                           categoryTitle: hint?.categoryTitle)
     }
 
     public static func groupRef(_ id: String) -> String { "grp-" + id }
@@ -153,52 +201,85 @@ public enum TheoExchange {
     /// Days without facts are missing from the result. `tasks`: the finished ones and every other
     /// task of their groups, so a subtask whose task isn't finished that day stands on its own (as
     /// on Today) instead of under the finished line before it.
+    ///
+    /// Facts go on the calendar day they were finished (Thalia's rule), but whether a line's own
+    /// Power Hours count is decided per Theo day (`dayStartHour`, 4 by default in Theo), as in
+    /// Theo's day review: a subtask finished at 23:30 and its task at 0:30 belong to one Theo
+    /// day, so the task's estimate isn't counted a second time on the next calendar day.
+    /// A task finished with a kept `doneContext` keeps the group, path and category it had then.
     public static func facts(tasks: [TaskRecord], groups: [GroupRecord], today: String,
-                             timeZone: TimeZone = .current) -> [String: [ExchangeFact]] {
+                             timeZone: TimeZone = .current, dayStartHour: Int = 0) -> [String: [ExchangeFact]] {
         guard let oldest = BinisoftExchange.day(today, adding: -BinisoftExchange.keepDays) else { return [:] }
         let byID = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        // Every task by section, in manual order, and the finished ones by day and section.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let boundary = DayBoundary(startHour: dayStartHour, calendar: calendar)
+        // Every task by section, in manual order; the finished ones by Theo day and section.
         var sectionsAll: [String: [TaskRecord]] = [:]
-        var finished: [String: [String: Set<String>]] = [:]
+        var byTheoDay: [Date: [String: Set<String>]] = [:]
+        var finished: [(task: TaskRecord, day: String, key: String)] = []
         for task in tasks {
             let key = sectionKey(task, groups: byID)
             sectionsAll[key, default: []].append(task)
-            if let day = factDay(task, oldest: oldest, today: today, timeZone: timeZone) {
-                finished[day, default: [:]][key, default: []].insert(task.id)
+            if let day = factDay(task, oldest: oldest, today: today, timeZone: timeZone), let completed = task.completedAt {
+                finished.append((task, day, key))
+                byTheoDay[boundary.start(of: completed), default: [:]][key, default: []].insert(task.id)
             }
         }
         for key in sectionsAll.keys {
             sectionsAll[key]?.sort { ($0.sortOrder, $0.id) < ($1.sortOrder, $1.id) }
         }
-        var result: [String: [ExchangeFact]] = [:]
-        for (day, sections) in finished {
-            var facts: [ExchangeFact] = []
+        // Whose own Power Hours count: nesting as the group has it, with the lines not finished
+        // that (Theo) day left out.
+        var counting: Set<String> = []
+        for sections in byTheoDay.values {
             for (key, ids) in sections {
-                let ref = key.isEmpty ? noGroupRef : groupRef(key)
-                let refTitle = key.isEmpty ? noGroupTitle : path(of: key, in: byID)
-                let thalia = key.isEmpty ? nil : hint(for: key, in: byID)
-                // Nesting as the group has it, with the lines not finished that day left out.
                 let all = sectionsAll[key] ?? []
                 let depths = Checklist.visibleDepths(ordered: all) { ids.contains(all[$0].id) }
                 let shown = all.indices.compactMap { index in depths[index].map { DayLine(task: all[index], indent: $0) } }
-                let counts = PowerHours.countsOwnEstimate(shown)
-                let lines = shown.map(\.task)
-                for (index, task) in lines.enumerated() {
-                    let at = task.completedAt.map { ExchangeDate.string($0, timeZone: timeZone) }
-                    let title = factTitle(task, group: key.isEmpty ? nil : refTitle)
-                    facts.append(ExchangeFact(id: "task-" + task.id, kind: ExchangeKind.taskDone.rawValue, ref: ref,
-                                              refTitle: refTitle, title: title.isEmpty ? nil : title, at: at,
-                                              origin: .app, thalia: thalia))
-                    if counts[index] {
-                        facts.append(ExchangeFact(id: "ph-" + task.id, kind: ExchangeKind.powerHours.rawValue, ref: ref,
-                                                  refTitle: refTitle, title: title.isEmpty ? nil : title,
-                                                  value: task.estimate, unit: "PH", at: at, origin: .app, thalia: thalia))
-                    }
+                for (line, counts) in zip(shown, PowerHours.countsOwnEstimate(shown)) where counts {
+                    counting.insert(line.task.id)
                 }
             }
-            result[day] = ordered(facts)
         }
+        var result: [String: [ExchangeFact]] = [:]
+        for item in finished {
+            let task = item.task
+            let place = factPlace(task, key: item.key, groups: byID)
+            let at = task.completedAt.map { ExchangeDate.string($0, timeZone: timeZone) }
+            let title = factTitle(task, group: place.ref == noGroupRef ? nil : place.refTitle)
+            result[item.day, default: []].append(ExchangeFact(id: "task-" + task.id, kind: ExchangeKind.taskDone.rawValue,
+                                                              ref: place.ref, refTitle: place.refTitle,
+                                                              title: title.isEmpty ? nil : title, at: at,
+                                                              origin: .app, thalia: place.thalia))
+            if counting.contains(task.id) {
+                result[item.day, default: []].append(ExchangeFact(id: "ph-" + task.id, kind: ExchangeKind.powerHours.rawValue,
+                                                                  ref: place.ref, refTitle: place.refTitle,
+                                                                  title: title.isEmpty ? nil : title,
+                                                                  value: task.estimate, unit: "PH", at: at, origin: .app,
+                                                                  thalia: place.thalia))
+            }
+        }
+        for day in result.keys { result[day] = ordered(result[day] ?? []) }
         return result
+    }
+
+    /// The group a fact names: the one kept when the task was checked off, else its group now.
+    /// A category kept then wins; none kept then takes the group's category now (so mapping a
+    /// group later counts its past days too).
+    static func factPlace(_ task: TaskRecord, key: String, groups byID: [String: GroupRecord])
+        -> (ref: String, refTitle: String, thalia: ExchangeThaliaHint?) {
+        let currentHint = key.isEmpty ? nil : hint(for: key, in: byID)
+        guard let kept = task.doneContext else {
+            return (key.isEmpty ? noGroupRef : groupRef(key), key.isEmpty ? noGroupTitle : path(of: key, in: byID), currentHint)
+        }
+        guard let groupID = kept.groupID else { return (noGroupRef, noGroupTitle, nil) }
+        let keptHint = kept.category.flatMap { category -> ExchangeThaliaHint? in
+            category.isEmpty || category == noCategory ? nil : ExchangeThaliaHint(category: category, categoryTitle: kept.categoryTitle)
+        }
+        // The group as it is now gives a category when none was kept (if the group still exists).
+        let laterHint = byID[groupID] != nil ? hint(for: groupID, in: byID) : nil
+        return (groupRef(groupID), kept.path.isEmpty ? noGroupTitle : kept.path, keptHint ?? laterHint)
     }
 
     /// For every day with facts, the newest change behind them: the latest `modifiedAt` of the

@@ -16,6 +16,9 @@ struct TheoApp: App {
     @State private var app: AppModel
 
     init() {
+        // Day start, default Power Hours, focus lengths … the same on every device (before the
+        // model reads them).
+        if !Persistence.isDemo { SyncedSettings.start() }
         let container = Persistence.makeContainer()
         let model = AppModel(container: container)
         _app = State(initialValue: model)

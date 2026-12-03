@@ -84,6 +84,10 @@ final class ThaliaSettings {
     private(set) var deliver: Bool
     /// When this device last changed a file for Thalia.
     private(set) var lastWritten: Date?
+    /// When this device last compared its files with the tasks (also when nothing had changed).
+    private(set) var lastChecked: Date?
+    /// The last write that failed, in words (cleared by the next one that works).
+    var lastFailure: String?
     /// Why nothing reaches Thalia from this device, nil when it does (or nothing was tried yet).
     var unavailable: String?
     /// Whether the switch's value is known here: iCloud had one, this device set it before, or
@@ -138,6 +142,10 @@ final class ThaliaSettings {
         ThaliaBridge.scheduleSoon(after: 0.5)
     }
 
+    func noteChecked(_ date: Date) {
+        lastChecked = date
+    }
+
     func noteWritten(_ date: Date) {
         lastWritten = date
         UserDefaults.standard.set(date, forKey: Self.lastWrittenKey)
@@ -155,7 +163,7 @@ enum ThaliaBridge {
         guard exchange == nil, !app.isSandbox, !Persistence.isDemo,
               ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
         guard Persistence.storeKind == .cloud else {
-            ThaliaSettings.shared.unavailable = "Nur mit iCloud: Theo synchronisiert auf diesem Gerät gerade nicht, darum geht nichts an Thalia."
+            ThaliaSettings.shared.unavailable = "Auf diesem Gerät geht nichts an Thalia: Theo synchronisiert hier gerade nicht mit iCloud. Theo beenden und neu öffnen, und in iCloud angemeldet sein."
             return
         }
         _ = ThaliaSettings.shared
@@ -361,14 +369,22 @@ final class ThaliaExchange {
         switch outcome {
         case .unavailable:
             unavailable = true
-            ThaliaSettings.shared.unavailable = "Auf diesem Gerät nicht verfügbar."
+            #if os(macOS)
+            ThaliaSettings.shared.unavailable = "Auf diesem Mac geht nichts an Thalia: dieser Theo-Build hat keinen Zugriff auf den gemeinsamen Ordner mit Thalia."
+            #else
+            ThaliaSettings.shared.unavailable = "Auf diesem Gerät geht nichts an Thalia: der gemeinsame Ordner mit Thalia fehlt."
+            #endif
         case .written(let date):
             ThaliaSettings.shared.unavailable = nil
+            ThaliaSettings.shared.lastFailure = nil
+            ThaliaSettings.shared.noteChecked(Date())
             if let date { ThaliaSettings.shared.noteWritten(date) }
             if repaired { UserDefaults.standard.set(Self.repairVersion, forKey: Self.repairKey) }
         case .failed:
             // Tried again with the next write.
             if repaired { repairNext = true }
+            ThaliaSettings.shared.lastFailure = "Die Dateien für Thalia konnten nicht geschrieben werden. Theo versucht es bei der nächsten Änderung wieder."
+            ThaliaSettings.shared.noteChecked(Date())
         }
         if writeAgain {
             writeAgain = false
@@ -419,13 +435,9 @@ final class ThaliaExchange {
     private func records(including tasks: Bool) -> Records {
         let context = container.mainContext
         let store = TaskStore(context: context)
-        let groups = store.liveGroups().map { group in
-            TheoExchange.GroupRecord(id: group.uuid.uuidString, name: group.name, parentID: group.parentUUID?.uuidString,
-                                     category: group.extras[TheoExchange.categoryKey],
-                                     categoryTitle: group.extras[TheoExchange.categoryTitleKey],
-                                     modifiedAt: group.modifiedAt)
-        }
-        guard tasks else { return Records(tasks: [], groups: groups, changed: [:]) }
+        let groups = store.liveGroups().map(\.exchangeRecord)
+        let startHour = DayBoundary.current.startHour
+        guard tasks else { return Records(tasks: [], groups: groups, changed: [:], dayStartHour: startHour) }
         // Only what the last 62 days (and a margin for time zones) can hold; History keeps the rest.
         let since = Date().addingTimeInterval(-Double(BinisoftExchange.keepDays + 2) * 86_400)
         let past = Date.distantPast
@@ -451,14 +463,15 @@ final class ThaliaExchange {
             TheoExchange.TaskRecord(id: task.uuid.uuidString, title: task.title, groupID: task.group?.uuid.uuidString,
                                     isDone: task.isDone, completedAt: task.completedAt, estimate: task.estimate,
                                     sortOrder: task.sortOrder, indent: task.indent,
-                                    idLabel: task.isDone ? task.idLabel : nil, modifiedAt: task.modifiedAt)
+                                    idLabel: task.isDone ? task.idLabel : nil, modifiedAt: task.modifiedAt,
+                                    doneContext: task.isDone ? task.doneContext : nil)
         }
         let recent = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.modifiedAt >= since })
         var changed: [String: Date] = [:]
         for task in (try? context.fetch(recent)) ?? [] {
             changed[task.uuid.uuidString] = task.modifiedAt
         }
-        return Records(tasks: Array(all), groups: groups, changed: changed)
+        return Records(tasks: Array(all), groups: groups, changed: changed, dayStartHour: startHour)
     }
 
     struct Records: Sendable {
@@ -466,6 +479,8 @@ final class ThaliaExchange {
         var groups: [TheoExchange.GroupRecord]
         /// When tasks changed recently, by id (trashed ones too).
         var changed: [String: Date]
+        /// Theo's day start ("New day starts at"): which finished lines count their Power Hours.
+        var dayStartHour: Int
     }
 
     enum Outcome: Sendable {
@@ -482,7 +497,8 @@ final class ThaliaExchange {
         guard let folder = ThaliaFolder.appFolder() else { return .unavailable }
         let groups = records.groups
         let today = ExchangeDate.day(now)
-        let facts = deliver ? TheoExchange.facts(tasks: records.tasks, groups: groups, today: today) : [:]
+        let facts = deliver ? TheoExchange.facts(tasks: records.tasks, groups: groups, today: today,
+                                                 dayStartHour: records.dayStartHour) : [:]
         // Each changed day says how new the changes behind it are, so an iPhone, iPad or Mac that
         // iCloud hasn't brought up to date can't replace a complete day in Thalia.
         let stamps = ThaliaExchangeWriter.Stamps(days: TheoExchange.dayStamps(tasks: records.tasks, groups: groups, today: today),

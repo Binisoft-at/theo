@@ -15,6 +15,8 @@ struct TheoWatchApp: App {
     private let widgets: WidgetSnapshotWriter?
 
     init() {
+        // The iPhone's and Mac's day start, default Power Hours and accent, through iCloud.
+        if !Persistence.isDemo { SyncedSettings.start() }
         let container = Persistence.makeContainer()
         self.container = container
         _model = State(initialValue: WatchModel())

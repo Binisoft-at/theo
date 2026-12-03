@@ -290,7 +290,7 @@ struct TaskMetaLine: View {
 
     /// The day it's planned for, unless that's also the deadline's day (the deadline says it).
     private var plannedToShow: Date? {
-        guard style.showDeferred, !task.isDone, let planned = task.plannedDay else { return nil }
+        guard style.showDeferred, !task.isDone, let planned = task.plannedDayLocal else { return nil }
         if let due = task.dueDate, DateText.dayDelta(due, today: planned) == 0 { return nil }
         return planned
     }

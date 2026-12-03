@@ -371,8 +371,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "thalia", since: 11, symbol: "arrow.up.forward.app",
             title: "Finished work counts in Thalia",
-            body: "Edit a group and pick its \u{201C}Thalia-Kategorie\u{201D}: every task you finish there, with its Power Hours, then counts for that category in Thalia on this iPhone or iPad. Subgroups without their own choice take their group's. Settings → Thalia → \u{201C}An Thalia liefern\u{201D} switches it off on every device.",
-            macBody: "Edit a group and pick its \u{201C}Thalia-Kategorie\u{201D}: every task you finish there, with its Power Hours, then counts for that category in Thalia on this Mac. Subgroups without their own choice take their group's. Settings → Thalia → \u{201C}An Thalia liefern\u{201D} switches it off on every device.",
+            body: "Edit a group and pick its \u{201C}Thalia-Kategorie\u{201D}: every task you finish there, with its Power Hours, then counts for that category in Thalia on this iPhone or iPad (Settings → Thalia says when something keeps it from getting there). Subgroups without their own choice take their group's. Settings → Thalia → \u{201C}An Thalia liefern\u{201D} switches it off on every device.",
+            macBody: "Edit a group and pick its \u{201C}Thalia-Kategorie\u{201D}: every task you finish there, with its Power Hours, then counts for that category in Thalia on this Mac (Settings → Thalia says when something keeps it from getting there). Subgroups without their own choice take their group's. Settings → Thalia → \u{201C}An Thalia liefern\u{201D} switches it off on every device.",
             goal: .none
         ),
         TutorialStep(

@@ -48,11 +48,15 @@ final class BackupManager {
         /// Nothing to copy (a new device before iCloud has delivered anything): an empty file
         /// would push a good one out, and restoring it would empty every device.
         case empty
+        /// iCloud hasn't brought this device's data yet: a restore now would come back doubled
+        /// once it does.
+        case iCloudLoading
 
         var errorDescription: String? {
             switch self {
             case .storeNotOpen: "Theo couldn't open your tasks, so backups and restores are paused. Quit and reopen Theo."
             case .empty: "Skipped an empty backup: there were no tasks or groups to copy. Empty backups can't be restored either."
+            case .iCloudLoading: "iCloud is still loading your tasks on this device. Restore once it's done (Settings shows when it last synced), so nothing comes back twice."
             }
         }
     }
@@ -178,6 +182,10 @@ final class BackupManager {
         guard Persistence.storeKind != .memory else { throw Problem.storeNotOpen }
         // An empty backup would empty every device.
         guard !(backup.tasks.isEmpty && backup.groups.isEmpty) else { throw Problem.empty }
+        // Before iCloud's first delivery the records it brings would come on top of the restored ones.
+        if Persistence.storeKind == .cloud, !UserDefaults.standard.bool(forKey: ThaliaSettings.importSeenKey) {
+            throw Problem.iCloudLoading
+        }
         if enabled {
             do {
                 try backUpNow()

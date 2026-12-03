@@ -15,12 +15,20 @@ import AppKit
 /// finished copies of ongoing tasks their task's ID. Runs on iPhone, iPad and Mac (the watch
 /// shows the IDs it receives), only on the store that syncs, and only once iCloud has delivered
 /// this device's data, so a half-filled store never hands out numbers that are already taken.
+///
+/// The same pass tidies what two devices did to the same tasks while apart (`TaskStore+Repair`):
+/// after an iCloud import, a subtask that ended up under the wrong task goes back under its own,
+/// and a repeat both devices filed is kept once. Every save made here records each subtask's
+/// task right away, before anything from iCloud can move it.
 @MainActor
 final class TaskNumbering {
     private static var shared: TaskNumbering?
     private let container: ModelContainer
     private var pending: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
+    /// iCloud brought changes since the last pass: check the subtasks' places.
+    private var importedSinceLastRun = false
+    private static let parentsRecordedKey = "upkeep.parentsRecorded"
 
     static func start(app: AppModel) {
         guard shared == nil, !app.isSandbox, !Persistence.isDemo, Persistence.storeKind == .cloud,
@@ -34,6 +42,7 @@ final class TaskNumbering {
         observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
             MainActor.assumeIsolated {
                 guard let self, let saved = note.object as? ModelContext, saved.container === self.container else { return }
+                self.recordParents(after: note, in: saved)
                 self.scheduleSoon()
             }
         })
@@ -42,7 +51,11 @@ final class TaskNumbering {
             guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
                     as? NSPersistentCloudKitContainer.Event,
                   event.type == .import, event.endDate != nil else { return }
-            MainActor.assumeIsolated { self?.scheduleSoon() }
+            let succeeded = event.succeeded
+            MainActor.assumeIsolated {
+                if succeeded { self?.importedSinceLastRun = true }
+                self?.scheduleSoon()
+            }
         })
         #if os(iOS)
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -65,15 +78,46 @@ final class TaskNumbering {
         }
     }
 
+    /// A save made on this device: the subtasks of the groups it touched record their task,
+    /// right away (a later iCloud import mustn't be mistaken for what was done here).
+    private func recordParents(after note: Notification, in context: ModelContext) {
+        guard UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) else { return }
+        var ids: [PersistentIdentifier] = []
+        for key in [ModelContext.NotificationKey.insertedIdentifiers, .updatedIdentifiers] {
+            ids += (note.userInfo?[key.rawValue] as? [PersistentIdentifier]) ?? []
+        }
+        guard !ids.isEmpty else { return }
+        var groupIDs = Set<UUID?>()
+        for id in ids {
+            if let task = context.model(for: id) as? TaskItem { groupIDs.insert(task.groupID) }
+        }
+        guard !groupIDs.isEmpty else { return }
+        let store = TaskStore(context: context)
+        let tasks = store.liveTasks().filter { groupIDs.contains($0.groupID) }
+        if store.recordParents(in: tasks) { try? context.save() }
+    }
+
     /// One pass; saves only when something changed (that save starts one more pass, which then
     /// finds nothing to do).
     private func run() {
         // Wait for iCloud's first delivery on this device (set by the Thalia exchange's watcher).
         guard UserDefaults.standard.bool(forKey: ThaliaSettings.importSeenKey) else { return }
         let context = container.mainContext
+        let store = TaskStore(context: context)
+        var changed = false
+        if !UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) {
+            // The first time: what's there now is the starting point.
+            changed = store.recordParents(in: store.liveTasks()) || changed
+            UserDefaults.standard.set(true, forKey: Self.parentsRecordedKey)
+        } else if importedSinceLastRun {
+            changed = store.repairParents() || changed
+        }
+        if importedSinceLastRun {
+            changed = store.mergeDuplicateRepeats(in: store.liveTasks()) || changed
+        }
+        importedSinceLastRun = false
         let groups = (try? context.fetch(FetchDescriptor<TaskGroup>())) ?? []
         let tasks = (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []
-        var changed = false
 
         // Prefixes for groups that have none yet, oldest group first, never two alike.
         var taken = Set(groups.compactMap(\.idPrefix))

@@ -650,8 +650,8 @@ struct PlanView: View {
     /// Earliest planned day first, then highest score.
     private func aheadOrder(_ tasks: [TaskItem], day: Date) -> [TaskItem] {
         tasks.sorted { a, b in
-            let dayA = a.plannedDay ?? .distantPast
-            let dayB = b.plannedDay ?? .distantPast
+            let dayA = a.plannedDayLocal ?? .distantPast
+            let dayB = b.plannedDayLocal ?? .distantPast
             if dayA != dayB { return dayA < dayB }
             return a.matrixScore(today: day) > b.matrixScore(today: day)
         }
@@ -1079,7 +1079,7 @@ struct DayStrip: View {
         var planned: [Date: [TaskItem]] = [:]
         var due: [Date: Int] = [:]
         for task in tasks {
-            if let day = task.plannedDay {
+            if let day = task.plannedDayLocal {
                 planned[calendar.startOfDay(for: day), default: []].append(task)
             }
             if let date = task.dueDate {

@@ -372,7 +372,9 @@ struct SettingsView: View {
                         if app.sync.activeEvents > 0 {
                             ProgressView().controlSize(.small)
                         }
-                        Text(app.sync.statusText)
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            Text(app.sync.statusText(at: context.date))
+                        }
                     }
                 }
             } label: {
@@ -405,10 +407,22 @@ struct SettingsView: View {
             } label: {
                 SettingLabel("Zuletzt geschrieben", symbol: "clock.arrow.circlepath", color: .gray)
             }
-            if let unavailable = thalia.unavailable {
-                Text(unavailable)
-                    .theoFont(.footnote)
-                    .foregroundStyle(.secondary)
+            // Checked without changes: the files were already right (nothing to write).
+            if let checked = thalia.lastChecked {
+                LabeledContent {
+                    Text(checked.formatted(date: .omitted, time: .shortened))
+                } label: {
+                    SettingLabel("Zuletzt geprüft", symbol: "checkmark.circle", color: .gray)
+                }
+            }
+            if let problem = thalia.unavailable ?? thalia.lastFailure {
+                Label {
+                    Text(problem)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                .theoFont(.footnote)
+                .foregroundStyle(.orange)
             }
             if thalia.deliver {
                 Button {

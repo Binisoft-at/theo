@@ -97,7 +97,7 @@ enum Sections {
         let order = pageOrder(groups)
         func keyDate(_ task: TaskItem) -> Date? {
             if let due = task.dueDate { return due }
-            if let planned = task.plannedDay, planned > today { return planned }
+            if let planned = task.plannedDayLocal, planned > today { return planned }
             return nil
         }
         let dated = tasks.compactMap { task in keyDate(task).map { (task, $0) } }

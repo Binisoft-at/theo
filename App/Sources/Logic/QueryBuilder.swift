@@ -57,7 +57,7 @@ enum QueryBuilder {
                 tags: task.tags,
                 level: task.importanceLevel,
                 daysUntilDue: task.isDone ? nil : Matrix.daysUntil(task.dueDate, today: today),
-                plannedIn: task.plannedDay.map { DateText.dayDelta($0, today: today) },
+                plannedIn: task.plannedDayLocal.map { DateText.dayDelta($0, today: today) },
                 isOngoing: task.isOngoing,
                 estimate: task.estimate,
                 created: task.createdAt
@@ -148,7 +148,7 @@ enum QueryBuilder {
             return Sections.bySize(roots)
         case .planned:
             let tomorrow = DayBoundary.current.dayStart(byAdding: 1, to: today)
-            func delta(_ task: TaskItem) -> Int? { task.plannedDay.map { DateText.dayDelta($0, today: today) } }
+            func delta(_ task: TaskItem) -> Int? { task.plannedDayLocal.map { DateText.dayDelta($0, today: today) } }
             return [
                 (key: "plan-today", title: "Today", symbol: "sun.max", color: .orange, tasks: roots.filter { delta($0) == 0 }),
                 (key: "plan-tomorrow", title: DateText.pageTitle(tomorrow), symbol: "sunrise", color: .indigo, tasks: roots.filter { delta($0) == 1 }),

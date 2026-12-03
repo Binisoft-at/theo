@@ -35,6 +35,7 @@ extension TaskStore {
             finished.tagsRaw = task.tagsRaw
             finished.plannedDay = task.plannedDay
             finished.partOf = task.uuid
+            keepDoneContext(finished, groups: liveGroups().map(\.exchangeRecord))
             finished.number = task.number
             finished.groupNumber = task.groupNumber
             if !open.isEmpty { finished.notes = "Still open: " + open }

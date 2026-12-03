@@ -198,3 +198,51 @@ extension TaskItem {
         set { setExtra(TaskStand.partOfKey, newValue?.uuidString) }
     }
 }
+
+// MARK: - Thalia
+
+extension TaskGroup {
+    /// The group as the Binisoft exchange needs it (name, place, Thalia category).
+    var exchangeRecord: TheoExchange.GroupRecord {
+        TheoExchange.GroupRecord(id: uuid.uuidString, name: name, parentID: parentUUID?.uuidString,
+                                 category: extras[TheoExchange.categoryKey],
+                                 categoryTitle: extras[TheoExchange.categoryTitleKey],
+                                 modifiedAt: modifiedAt)
+    }
+}
+
+extension TaskItem {
+    /// Where it was checked off (`TheoExchange.DoneContext`), nil for tasks finished before
+    /// this was kept.
+    var doneContext: TheoExchange.DoneContext? {
+        TheoExchange.DoneContext(raw: extras[TheoExchange.doneContextKey])
+    }
+}
+
+// MARK: - Plan history
+
+extension TaskItem {
+    /// The days the task was on a plan ("2026-12-01", the newest 40), so a past day's review and
+    /// History still count it after it was carried over to a later day.
+    var plannedDays: [String] {
+        get { (extras["plannedDays"] ?? "").split(separator: ",").map(String.init) }
+        set { setExtra("plannedDays", newValue.isEmpty ? nil : newValue.suffix(40).joined(separator: ",")) }
+    }
+
+    static func planKey(_ day: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: day)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// On the plan of the day starting at `dayStart`: now, or before it was carried over.
+    func wasPlanned(on dayStart: Date) -> Bool {
+        isPlanned(for: dayStart) || plannedDays.contains(Self.planKey(dayStart))
+    }
+
+    /// Notes a day the task is planned for.
+    func notePlanned(_ day: Date) {
+        let key = Self.planKey(day)
+        let days = plannedDays
+        if !days.contains(key) { plannedDays = days + [key] }
+    }
+}

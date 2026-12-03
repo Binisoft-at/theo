@@ -282,6 +282,16 @@ public enum QuickParser {
             entry.due = repeatFirstDue
             entry.dueHasTime = false
         }
+        // A repeat whose first time has already passed today ("every Wednesday 7am" typed on a
+        // Wednesday at 8) starts with the next one, not overdue.
+        if let recurrence = entry.recurrence, entry.dueHasTime, var due = entry.due, due <= clock {
+            var steps = 0
+            while due <= clock && steps < 400 {
+                due = recurrence.next(after: due, anchorDay: nil, calendar: calendar)
+                steps += 1
+            }
+            entry.due = due
+        }
 
         // "erinnere mich 30 min vorher", "remind me": only next to a deadline, so "Erinnerung an
         // Oma schreiben" stays a title. Words alone ("Erinnerung morgen 9 Uhr") stay the title.
