@@ -15,6 +15,32 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.3
+
+- **Nothing finished gets lost or rewritten**: deleting a group keeps what was finished in it
+  (History, the review, the streak, Thalia); a finished task keeps the group and Thalia
+  category it was checked off in, so moving or remapping a group later doesn't change past days;
+  work across midnight isn't counted twice in Thalia.
+- **Two devices agree**: a subtask added on one device while its task was moved on another goes
+  back under it; a repeat checked off on two devices is kept once; restoring a backup waits for
+  iCloud's first delivery. Day start, default Power Hours, new task place, focus lengths, accent
+  and the tour seen are the same on every device, the watch included.
+- **Honest status**: Settings and the Mac's sidebar say when changes here don't reach iCloud (and
+  why: storage full, signed out), with a banner; the time keeps up. Settings → Thalia says why
+  nothing is delivered on a device and when it last checked.
+- **Numbers mean one thing**: "due in 7 days" is seven days, "overdue" is the same everywhere,
+  the review's usual day is Today's; past days count tasks that were carried over later.
+- **Repeats**: every quarter, every half year, "alle 2 Monate"; "monatlich am 15." starts on the
+  15th; never in the past or on a weekend.
+- **Lists like Notes**: ⌫ in an empty line removes it, ↑ ↓ move between lines, ⌘] ⌘[ indent
+  while typing; Move Up/Down and Indent follow what's shown; a list pasted into a line nests;
+  drafts in the bottom bar stay; new and revealed tasks scroll into view and unfold.
+- **One search**: every word in any order, accents don't matter, tags, groups and IDs; subtasks
+  everywhere say which task they belong to.
+- **Smaller things**: group editor asks before applying its values (with Undo, subgroups
+  included); Import from Notes skips what's already there and has Undo; backups kept in steps
+  (two years); development builds keep their own data; faster taps and pages.
+
 ## New in 1.2
 
 - **Task IDs**: every task has one, T-1, T-2, …; in a group it shows the group's own instead
