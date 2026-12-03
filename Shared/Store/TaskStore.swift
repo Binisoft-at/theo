@@ -68,8 +68,16 @@ struct TaskStore {
         return (try? context.fetch(descriptor))?.first
     }
 
+    /// One section's live tasks, in stored order. A group's are fetched on their own, not
+    /// picked out of everything (with the history, that's most of the work of every tap); Quick
+    /// Entry also holds tasks whose group was deleted, so it's picked out of all.
     func sectionTasks(_ groupID: UUID?) -> [TaskItem] {
-        liveTasks().filter { $0.groupID == groupID }
+        guard let groupID else { return liveTasks().filter { $0.groupID == nil } }
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group?.uuid == groupID },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+        )
+        return ((try? context.fetch(descriptor)) ?? []).filter { $0.groupID == groupID }
     }
 
     func layout(for groupID: UUID?) -> SectionLayout {

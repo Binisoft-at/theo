@@ -9,10 +9,10 @@ struct TodayView: View {
     let dayStart: Date
 
     @Environment(AppModel.self) private var app
-    /// Every live task. The page, the carry-over strip, the last week (for "usually") and the
-    /// full sections that nest each line under its real parent all come from this one fetch.
-    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
-    private var tasks: [TaskItem]
+    /// The open tasks and those finished in the last two weeks: the page, the carry-over strip,
+    /// the last week (for "usually") and the sections that nest each line under its parent all
+    /// come from this one fetch, which doesn't grow with the whole history.
+    @Query private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
 
@@ -23,6 +23,11 @@ struct TodayView: View {
 
     init(dayStart: Date) {
         self.dayStart = dayStart
+        let since = DayBoundary.current.dayStart(byAdding: -14, to: dayStart)
+        let past = Date.distantPast
+        _tasks = Query(filter: #Predicate<TaskItem> { task in
+            task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
+        }, sort: \TaskItem.sortOrder)
     }
 
     private var completed: CompletedMode { CompletedMode(rawValue: completedRaw) ?? .bottom }

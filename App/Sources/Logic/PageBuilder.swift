@@ -313,9 +313,11 @@ enum PageBuilder {
             )))
             var open1 = section.tasks.filter { !$0.isDone }
             if let day = options.rankDay {
+                // Each score once, then sorted (ties keep their order).
                 open1 = open1.enumerated()
-                    .sorted { ($0.element.matrixScore(today: day), -$0.offset) > ($1.element.matrixScore(today: day), -$1.offset) }
-                    .map(\.element)
+                    .map { (task: $0.element, score: $0.element.matrixScore(today: day), offset: $0.offset) }
+                    .sorted { ($0.score, -$0.offset) > ($1.score, -$1.offset) }
+                    .map(\.task)
             }
             let done1 = section.tasks.filter(\.isDone)
                 .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }

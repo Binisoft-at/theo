@@ -345,7 +345,11 @@ struct MatrixPageView: View {
     }
 
     var body: some View {
-        let tasks = scoped.sorted { $0.matrixScore(today: app.dayStart) > $1.matrixScore(today: app.dayStart) }
+        // Each score once (a sort would work it out again for every comparison, on every drag step).
+        let today = app.dayStart
+        let tasks = scoped.map { (task: $0, score: $0.matrixScore(today: today)) }
+            .sorted { $0.score > $1.score }
+            .map(\.task)
         let rows = listRows(tasks)
         VStack(spacing: 0) {
             grid(tasks: tasks, listed: Set(rows.map(\.id)))
