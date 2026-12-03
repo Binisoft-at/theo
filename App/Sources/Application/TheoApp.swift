@@ -32,6 +32,8 @@ struct TheoApp: App {
         ThaliaBridge.start(app: model)
         // Task IDs (T-57, SL-12), handed out on iPhone, iPad and Mac.
         TaskNumbering.start(app: model)
+        // Open tasks in Spotlight (never the demo data).
+        TaskSpotlight.start(app: model)
     }
 
     var body: some Scene {

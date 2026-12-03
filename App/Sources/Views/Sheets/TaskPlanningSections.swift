@@ -135,6 +135,7 @@ struct TaskPlanningSections: View {
             }
             if task.dueHasTime {
                 remindersGroup
+                ReminderPermissionNote()
             } else {
                 // Where the reminders will be, once the deadline has a time.
                 Label {

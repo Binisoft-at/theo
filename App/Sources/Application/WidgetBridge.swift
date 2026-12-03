@@ -60,7 +60,8 @@ extension AppModel {
         case "task":
             let idText = url.pathComponents.first { $0 != "/" } ?? ""
             if let id = UUID(uuidString: idText), let task = store.task(id: id), task.deletedAt == nil {
-                reveal(task)
+                // Also while a sheet is open on the iPhone (it's closed first).
+                presentFromOutside(task)
             } else {
                 go(.today)
             }

@@ -60,6 +60,7 @@ struct SettingsView: View {
             quickAddSection
             #endif
             badgeSection
+            ReminderSettingsSection()
             reviewSection
             focusSection
             syncSection
