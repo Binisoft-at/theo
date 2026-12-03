@@ -2,8 +2,10 @@ import SwiftUI
 import SwiftData
 import TheoCore
 
-/// Today's page, the same one as on iPhone: Quick Entry, then each group in page order.
-/// Tap a task to check it off; finished tasks collect under "Done Today".
+/// Today's page, in the order of the iPhone's Today and the complication: one ranked list
+/// across groups, subtasks under their task. Tap a task to check it off; finished tasks collect
+/// under "Done Today". What earlier days left open (or what's due without a plan) waits below,
+/// one tap from today's plan.
 struct WatchTodayView: View {
     @Environment(WatchModel.self) private var model
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
@@ -11,33 +13,51 @@ struct WatchTodayView: View {
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
     @AppStorage("watch.showDoneToday") private var showDone = false
+    /// Bumped each time a waiting task is put on today's plan, for the haptic (its row leaves).
+    @State private var plannedCount = 0
 
     var body: some View {
-        let page = tasks.activeOnly(groups).filter { $0.isOnPage(of: model.dayStart) }
-        let sections = WatchPage.sections(page, all: tasks, groups: groups, dayStart: model.dayStart)
+        let active = tasks.activeOnly(groups)
+        let page = active.filter { $0.isOnPage(of: model.dayStart) }
+        // Every live task by group, so each line nests under its real parent (as on iPhone).
+        let sections = Dictionary(grouping: tasks, by: \.groupID)
+        let rows = WatchPage.ranked(page, sections: sections, dayStart: model.dayStart)
         let done = WatchPage.completed(page)
         // The ring counts the day's plan; something finished without a plan doesn't fill it.
         let plannedDone = done.filter { $0.isPlanned(for: model.dayStart) }.count
+        let hours = WatchPage.powerHours(page, sections: sections)
+        let carry = CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: model.dayStart, sections: sections)
+        let waiting = carry.leftOver + carry.dueUnplanned
         List {
             Section {
                 WatchProgressRow(
                     caption: model.dayStart.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
                     done: plannedDone,
-                    total: page.count - done.count + plannedDone
+                    total: page.count - done.count + plannedDone,
+                    powerHoursLeft: hours.open,
+                    powerHoursDone: hours.done
                 )
                 WatchAddTaskRow(groupID: nil, plansFor: model.dayStart)
             }
-            ForEach(sections) { section in
+            if !rows.isEmpty {
                 Section {
-                    ForEach(section.rows) { row in
-                        WatchTaskRow(task: row.task, depth: row.depth)
+                    ForEach(rows) { row in
+                        // Lines from all groups mix here: a task says which group it's from (its
+                        // subtasks don't repeat it).
+                        WatchTaskRow(task: row.task, depth: row.depth, showGroup: row.depth == 0)
                     }
-                } header: {
-                    WatchSectionHeader(title: section.title, symbol: section.symbol, color: section.color)
                 }
             }
-            if sections.isEmpty && !page.isEmpty {
-                allDone(waiting: waitingCount())
+            if rows.isEmpty && !page.isEmpty {
+                allDone(waiting: waiting.count)
+            }
+            if page.isEmpty && !waiting.isEmpty {
+                nothingPlanned
+            }
+            if !waiting.isEmpty {
+                WatchCarryOverSection(tasks: waiting) {
+                    plannedCount += 1
+                }
             }
             if !done.isEmpty {
                 WatchDoneSection(tasks: done, isExpanded: $showDone)
@@ -47,13 +67,14 @@ struct WatchTodayView: View {
             }
         }
         .navigationTitle("Today")
+        .sensoryFeedback(.selection, trigger: plannedCount)
         .onAppear {
-            guard model.opensFirstTask, let first = sections.first?.rows.first?.task else { return }
+            guard model.opensFirstTask, let first = rows.first?.task else { return }
             model.opensFirstTask = false
             model.show(.task(first))
         }
         .overlay {
-            if page.isEmpty {
+            if page.isEmpty && waiting.isEmpty {
                 ContentUnavailableView {
                     Label {
                         Text("Nothing Planned")
@@ -89,13 +110,6 @@ struct WatchTodayView: View {
         }
     }
 
-    /// Open tasks left from an earlier day's plan or due without a plan (Today's carry-over).
-    private func waitingCount() -> Int {
-        let open = tasks.activeOnly(groups).filter { !$0.isDone }
-        let carry = CarryOver.compute(open: open, dayStart: model.dayStart, sections: Dictionary(grouping: tasks, by: \.groupID))
-        return carry.leftOver.count + carry.dueUnplanned.count
-    }
-
     /// Everything on today's plan is checked off: a quiet note, not a button. Never "all done"
     /// while earlier days left something open or something is due.
     private func allDone(waiting: Int) -> some View {
@@ -109,14 +123,126 @@ struct WatchTodayView: View {
         }
         .listRowBackground(Color.clear)
     }
+
+    /// Nothing on today's plan yet, but earlier days left something (listed below).
+    private var nothingPlanned: some View {
+        Label {
+            Text("Nothing planned yet.")
+                .foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: "calendar.badge.plus")
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Tint.planned)
+        }
+        .listRowBackground(Color.clear)
+    }
+}
+
+/// What earlier days left open and what's due by today without a plan (the iPhone's carry-over
+/// strip, the complication's lines after the plan), below today's list.
+struct WatchCarryOverSection: View {
+    let tasks: [TaskItem]
+    /// A task was put on today's plan.
+    var onPlan: () -> Void = {}
+
+    var body: some View {
+        Section {
+            ForEach(tasks, id: \.uuid) { task in
+                WatchCarryOverRow(task: task, onPlan: onPlan)
+            }
+        } header: {
+            WatchSectionHeader(title: String(localized: "Left from Earlier"), symbol: "arrow.uturn.forward", color: Tint.today)
+        }
+    }
+}
+
+/// A waiting task with its one-tap "Today": the tap puts it (with its subtasks) on today's plan,
+/// and it moves up into today's list. Swipe right for Done, left for Details.
+struct WatchCarryOverRow: View {
+    let task: TaskItem
+    var onPlan: () -> Void = {}
+
+    @Environment(WatchModel.self) private var model
+    @Environment(\.modelContext) private var context
+    /// Bumped by a check-off, for the haptic.
+    @State private var checkCount = 0
+
+    private var store: TaskStore { TaskStore(context: context) }
+
+    var body: some View {
+        Button {
+            onPlan()
+            Motion.animate { store.plan([task], for: model.dayStart) }
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 2) {
+                    titleText
+                        .lineLimit(3)
+                    WatchTaskMeta(task: task, today: model.dayStart, showGroup: true, showsLeftOver: true)
+                }
+                todayButton
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 2)
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button {
+                checkCount += 1
+                Motion.animate { store.setDone([task], true) }
+            } label: {
+                Label("Done", systemImage: "checkmark")
+            }
+            .tint(Tint.done)
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button {
+                model.show(.task(task))
+            } label: {
+                Label("Details", systemImage: "ellipsis")
+            }
+            .tint(.gray)
+        }
+        .sensoryFeedback(.success, trigger: checkCount)
+        .accessibilityHint(Text("Double-tap to plan it for today"))
+    }
+
+    private var titleText: Text {
+        let title = task.trimmedTitle.isEmpty ? String(localized: "Untitled") : task.trimmedTitle
+        guard task.priority != .normal else { return Text(title) }
+        let marks: Text = Text(task.priority.marks).fontWeight(.heavy).foregroundStyle(task.priority.color)
+        return Text("\(marks) \(title)")
+    }
+
+    /// Today's sun on Today's orange, as on the swipe action and in the details.
+    private var todayButton: some View {
+        Label("Today", systemImage: "sun.max.fill")
+            .labelStyle(.titleAndIcon)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Tint.today.gradient, in: Capsule())
+            .accessibilityHidden(true)
+    }
 }
 
 /// "3 of 8 done" beside a ring that fills as tasks get done, like the iPhone's Today header (top
-/// of Today and of project pages). With nothing on the page, just the caption.
+/// of Today and of project pages), with the Power Hours still open under it. With nothing on the
+/// page, just the caption.
 struct WatchProgressRow: View {
     let caption: String
     let done: Int
     let total: Int
+    /// Power Hours still open on the page, and finished on it (shown once nothing is left).
+    var powerHoursLeft: Double = 0
+    var powerHoursDone: Double = 0
+
+    /// "2,5 PH left", or "1,5 PH done" once nothing is left.
+    private var hoursText: String? {
+        if powerHoursLeft > 0 { return PowerHours.number(powerHoursLeft) + " PH left" }
+        if powerHoursDone > 0 { return PowerHours.number(powerHoursDone) + " PH done" }
+        return nil
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -132,6 +258,13 @@ struct WatchProgressRow: View {
                     Text("\(done) of \(total) done")
                         .font(.headline)
                         .rollingNumber(done)
+                }
+                if let hoursText {
+                    Text("\(Image(systemName: "timer")) \(hoursText)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
             }
             Spacer(minLength: 0)

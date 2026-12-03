@@ -165,6 +165,8 @@ struct WatchTaskMeta: View {
     let task: TaskItem
     let today: Date
     var showGroup: Bool = false
+    /// Left open on an earlier day's plan: which day ("↪ Yesterday"), in Today's orange.
+    var showsLeftOver: Bool = false
 
     var body: some View {
         if let line {
@@ -177,6 +179,10 @@ struct WatchTaskMeta: View {
 
     private var line: Text? {
         var parts: [Text] = []
+        if showsLeftOver, task.isLeftOver(before: today), let planned = task.plannedDay {
+            let day = DateText.due(planned, hasTime: false, today: today)
+            parts.append(Text("\(Image(systemName: "arrow.uturn.forward")) \(day)").foregroundStyle(Tint.today))
+        }
         if let due = task.dueDate {
             parts.append(dueText(due))
         }

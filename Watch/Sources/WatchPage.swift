@@ -7,23 +7,34 @@ struct WatchRow: Identifiable {
     var id: UUID { task.uuid }
 }
 
-struct WatchSection: Identifiable {
-    let id: String
+/// A subgroup's part of a group's page: its rows under a small header with its path below the
+/// page's group ("Clients › Acme").
+struct WatchSubgroupSection: Identifiable {
+    let group: TaskGroup
     let title: String
-    let symbol: String
-    let color: Color
     let rows: [WatchRow]
+    var id: UUID { group.uuid }
 }
 
-/// Builds the wrist version of the daily page from the same rules as iPhone and Mac.
+/// Builds the wrist version of the pages from the same rules as iPhone, Mac and the complication.
 enum WatchPage {
     /// A task with the depth it has on the page.
-    private struct PageLine: ChecklistItem {
+    private struct PageLine: ChecklistItem, Estimated {
         let task: TaskItem
         let indent: Int
         var sortOrder: Double { task.sortOrder }
         var isDone: Bool { task.isDone }
         var completedAt: Date? { task.completedAt }
+        var estimate: Double { task.estimate }
+    }
+
+    /// A top-level line of Today with the lines nested under it.
+    private struct RankedBlock {
+        let score: Double
+        let done: Bool
+        let groupOrder: Double
+        let order: Double
+        var lines: [(task: TaskItem, depth: Int)]
     }
 
     /// The page's tasks of one group nested as the whole group has them (as on iPhone and Mac):
@@ -38,19 +49,78 @@ enum WatchPage {
         return lines
     }
 
-    /// Open tasks per section (Quick Entry, then groups in page order), nested like the page.
-    /// Empty sections are left out to save space. `all`: every live task, for the nesting.
-    static func sections(_ page: [TaskItem], all: [TaskItem], groups: [TaskGroup], dayStart: Date) -> [WatchSection] {
-        let full = Dictionary(grouping: all, by: \.groupID)
-        return Sections.byGroup(page, groups: groups).compactMap { section -> WatchSection? in
-            let groupID = section.tasks.first?.groupID
-            let lines = nested(section.tasks, full: full[groupID] ?? section.tasks)
-            let rows = Checklist.displayOrder(lines, showCompleted: true, rank: { $0.task.matrixScore(today: dayStart) })
-                .filter { !$0.item.task.isDone }
-                .map { WatchRow(task: $0.item.task, depth: $0.depth) }
-            guard !rows.isEmpty else { return nil }
-            return WatchSection(id: section.key, title: section.title, symbol: section.symbol, color: section.color, rows: rows)
+    // MARK: Today
+
+    /// Today's open tasks in the order of the iPhone's Today (its default "Ranked" layout) and of
+    /// the complication, so the top line is the complication's "Up Next": each group nested and
+    /// ranked on its own (subtasks stay under their task), then the top-level blocks merged by
+    /// score, open ones first; equal scores keep group order, then manual order. The same rule
+    /// as the snapshot's ranking (`WidgetSnapshot.rankedOpen`, which is private to it). `sections`:
+    /// every live task by group, for the nesting.
+    static func ranked(_ page: [TaskItem], sections: [UUID?: [TaskItem]], dayStart: Date) -> [WatchRow] {
+        var blocks: [RankedBlock] = []
+        for section in Dictionary(grouping: page, by: \.groupID).values {
+            let groupID = section.first?.groupID
+            let lines = nested(section, full: sections[groupID] ?? section)
+            let ordered = Checklist.displayOrder(lines, showCompleted: true, rank: { $0.task.matrixScore(today: dayStart) })
+            var current: RankedBlock?
+            for entry in ordered {
+                let task = entry.item.task
+                if entry.depth == 0 {
+                    if let current { blocks.append(current) }
+                    current = RankedBlock(
+                        score: task.matrixScore(today: dayStart),
+                        done: task.isDone,
+                        groupOrder: groupOrder(of: task),
+                        order: task.sortOrder,
+                        lines: []
+                    )
+                }
+                current?.lines.append((task: task, depth: entry.depth))
+            }
+            if let current { blocks.append(current) }
         }
+        blocks.sort { a, b in
+            if a.done != b.done { return !a.done }
+            if abs(a.score - b.score) > 1e-9 { return a.score > b.score }
+            if a.groupOrder != b.groupOrder { return a.groupOrder < b.groupOrder }
+            return a.order < b.order
+        }
+        var rows: [WatchRow] = []
+        for block in blocks {
+            // Finished lines go to "Done Today"; an open line that sat under one moves up a
+            // level instead of looking like a step of the task above it.
+            var ancestors: [(depth: Int, open: Bool)] = []
+            for line in block.lines {
+                while let last = ancestors.last, last.depth >= line.depth { ancestors.removeLast() }
+                let open = !line.task.isDone
+                if open {
+                    rows.append(WatchRow(task: line.task, depth: ancestors.filter { $0.open }.count))
+                }
+                ancestors.append((depth: line.depth, open: open))
+            }
+        }
+        return rows
+    }
+
+    private static func groupOrder(of task: TaskItem) -> Double {
+        guard let group = task.group, group.deletedAt == nil else { return -.infinity }
+        return group.sortOrder
+    }
+
+    /// Power Hours still open and finished on the page, totalled per group with the nesting the
+    /// page shows (as Today's header and the complication count them): a task's own estimate
+    /// counts only when none of its subtasks has one.
+    static func powerHours(_ page: [TaskItem], sections: [UUID?: [TaskItem]]) -> (open: Double, done: Double) {
+        var open = 0.0
+        var done = 0.0
+        for section in Dictionary(grouping: page, by: \.groupID).values {
+            let groupID = section.first?.groupID
+            let lines = nested(section, full: sections[groupID] ?? section)
+            open += PowerHours.total(lines, where: { !$0.isDone })
+            done += PowerHours.total(lines, where: { $0.isDone })
+        }
+        return (open, done)
     }
 
     /// Everything finished on this page, most recent first.
@@ -58,11 +128,46 @@ enum WatchPage {
         page.filter(\.isDone).sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
     }
 
-    /// All rows of one group page: open tasks (also ones planned for a later day), then the ones
-    /// finished today.
-    static func groupRows(_ tasks: [TaskItem], groupID: UUID?, dayStart: Date) -> [WatchRow] {
+    // MARK: Group pages
+
+    /// One group's own rows, by the rule of the iPhone's group page: open tasks (also ones planned
+    /// for a later day) ranked by importance and urgency, the ones finished today at the bottom of
+    /// their level, nested as the whole group has them.
+    static func groupRows(_ tasks: [TaskItem], groupID: UUID?, sections: [UUID?: [TaskItem]], dayStart: Date) -> [WatchRow] {
         let items = tasks.filter { $0.groupID == groupID && (!$0.isDone || $0.isOnPage(of: dayStart)) }
-        return Checklist.displayOrder(items, showCompleted: true).map { WatchRow(task: $0.item, depth: $0.depth) }
+        let lines = nested(items, full: sections[groupID] ?? items)
+        return Checklist.displayOrder(lines, showCompleted: true, rank: { $0.task.matrixScore(today: dayStart) })
+            .map { WatchRow(task: $0.item.task, depth: $0.depth) }
+    }
+
+    /// The subgroups on a group's page, each right after its parent (as on iPhone): the ones
+    /// switched on (the page's own group shows either way) that have something to show.
+    static func subgroupSections(of groupID: UUID?, tasks: [TaskItem], groups: [TaskGroup], sections: [UUID?: [TaskItem]], dayStart: Date) -> [WatchSubgroupSection] {
+        guard let groupID else { return [] }
+        let inside = Set(GroupTree.descendants(of: groupID, in: groups).map(\.uuid))
+        // Off by itself or inside a subgroup that is.
+        let off = GroupTree.inactiveIDs(groups.filter { $0.uuid != groupID })
+        return GroupTree.ordered(groups).compactMap { item -> WatchSubgroupSection? in
+            let group = item.group
+            guard inside.contains(group.uuid), !off.contains(group.uuid) else { return nil }
+            let rows = groupRows(tasks, groupID: group.uuid, sections: sections, dayStart: dayStart)
+            guard !rows.isEmpty else { return nil }
+            return WatchSubgroupSection(group: group, title: path(of: group, below: groupID, in: groups), rows: rows)
+        }
+    }
+
+    /// "Clients › Acme": a subgroup's names below the page's group.
+    private static func path(of group: TaskGroup, below ancestor: UUID, in groups: [TaskGroup]) -> String {
+        var names = [group.displayName]
+        var current = group
+        var seen: Set<UUID> = [group.uuid]
+        while let parentID = current.parentUUID, parentID != ancestor, !seen.contains(parentID),
+              let parent = groups.first(where: { $0.uuid == parentID }) {
+            names.insert(parent.displayName, at: 0)
+            seen.insert(parentID)
+            current = parent
+        }
+        return names.joined(separator: " › ")
     }
 }
 

@@ -11,6 +11,8 @@ struct WatchListsView: View {
     private var groups: [TaskGroup]
 
     var body: some View {
+        // Switched off, or inside a group that is: dimmed, as in the iPhone's sidebar.
+        let off = GroupTree.inactiveIDs(groups)
         List {
             Section {
                 // The same colours as these pages have in the iPhone's and Mac's sidebar.
@@ -21,34 +23,41 @@ struct WatchListsView: View {
             Section("Groups") {
                 link(.group(nil), title: String(localized: "Quick Entry"), symbol: "tray.and.arrow.down.fill", color: .teal,
                      count: openTasks.filter { $0.groupID == nil }.count)
-                ForEach(groups) { group in
-                    link(.group(group.uuid), title: group.displayName, symbol: group.symbol, color: group.color.color,
-                         count: openTasks.filter { $0.groupID == group.uuid }.count)
+                // Page order, each subgroup indented right under its parent (as on iPhone).
+                ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
+                    link(.group(item.group.uuid), title: item.group.displayName, symbol: item.group.symbol,
+                         color: item.group.color.color, count: openTasks.filter { $0.groupID == item.group.uuid }.count,
+                         level: item.level)
+                        .opacity(off.contains(item.group.uuid) ? 0.45 : 1)
                 }
             }
         }
         .navigationTitle("Lists")
     }
 
-    /// The same tasks as the Upcoming page: switched-off groups don't count.
+    /// Exactly the tasks the Upcoming page lists, by the same rule as on iPhone
+    /// (`Sections.upcoming`): switched-off groups don't count.
     private var upcomingCount: Int {
-        openTasks.activeOnly(groups).filter { $0.dueDate != nil || ($0.plannedDay ?? .distantPast) > model.dayStart }.count
+        Sections.upcoming(openTasks.activeOnly(groups), groups: groups, today: model.dayStart)
+            .reduce(0) { $0 + $1.tasks.count }
     }
 
-    private func link(_ route: WatchRoute, title: String, symbol: String, color: Color, count: Int) -> some View {
+    private func link(_ route: WatchRoute, title: String, symbol: String, color: Color, count: Int, level: Int = 0) -> some View {
         NavigationLink(value: route) {
-            WatchListLabel(title: title, symbol: symbol, color: color, count: count)
+            WatchListLabel(title: title, symbol: symbol, color: color, count: count, level: level)
         }
     }
 }
 
 /// A page in Lists: its icon white in a circle of its colour (like the watch's own Settings),
-/// the name, and how many open tasks it holds.
+/// the name, and how many open tasks it holds. A subgroup is indented under its parent.
 struct WatchListLabel: View {
     let title: String
     let symbol: String
     let color: Color
     let count: Int
+    /// Subgroup depth (0 = top level).
+    var level: Int = 0
 
     var body: some View {
         HStack(spacing: 10) {
@@ -69,6 +78,7 @@ struct WatchListLabel: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .padding(.leading, CGFloat(min(level, 3)) * 12)
     }
 }
 
@@ -151,7 +161,10 @@ struct WatchSectionList: View {
     }
 }
 
-/// One group (or Quick Entry), in its manual order. Projects show their progress.
+/// One group (or Quick Entry), as the iPhone shows it: its own tasks, then each subgroup that's
+/// switched on under a small header with its path ("Clients › Acme"). Open tasks are ranked by
+/// importance and urgency, the ones finished today sit at the bottom of their level. Projects
+/// show their progress.
 struct WatchGroupView: View {
     let groupID: UUID?
 
@@ -163,7 +176,10 @@ struct WatchGroupView: View {
 
     var body: some View {
         let group = groups.first { $0.uuid == groupID }
-        let rows = WatchPage.groupRows(tasks, groupID: groupID, dayStart: model.dayStart)
+        // Every live task by group, so each line nests under its real parent.
+        let sections = Dictionary(grouping: tasks, by: \.groupID)
+        let rows = WatchPage.groupRows(tasks, groupID: groupID, sections: sections, dayStart: model.dayStart)
+        let subgroups = WatchPage.subgroupSections(of: groupID, tasks: tasks, groups: groups, sections: sections, dayStart: model.dayStart)
         List {
             if let group, group.isProject {
                 Section {
@@ -174,6 +190,15 @@ struct WatchGroupView: View {
                 WatchAddTaskRow(groupID: groupID)
                 ForEach(rows) { row in
                     WatchTaskRow(task: row.task, depth: row.depth)
+                }
+            }
+            ForEach(subgroups) { subgroup in
+                Section {
+                    ForEach(subgroup.rows) { row in
+                        WatchTaskRow(task: row.task, depth: row.depth)
+                    }
+                } header: {
+                    WatchSectionHeader(title: subgroup.title, symbol: subgroup.group.symbol, color: subgroup.group.color.color)
                 }
             }
         }

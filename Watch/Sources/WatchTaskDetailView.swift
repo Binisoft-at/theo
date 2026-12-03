@@ -118,14 +118,16 @@ struct WatchTaskDetailView: View {
                             .foregroundStyle(.secondary)
                     }
                     .tag(UUID?.none)
-                    ForEach(groups) { group in
+                    // Page order, a subgroup with its path ("Work › Clients"), so two subgroups
+                    // of the same name can be told apart (as on iPhone).
+                    ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
                         Label {
-                            Text(group.displayName)
+                            Text(GroupTree.path(of: item.group, in: groups))
                         } icon: {
-                            Image(systemName: group.symbol)
-                                .foregroundStyle(group.color.color)
+                            Image(systemName: item.group.symbol)
+                                .foregroundStyle(item.group.color.color)
                         }
-                        .tag(Optional(group.uuid))
+                        .tag(Optional(item.group.uuid))
                     }
                 }
             }
