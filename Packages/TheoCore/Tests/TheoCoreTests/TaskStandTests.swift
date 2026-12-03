@@ -45,3 +45,18 @@ struct TaskStandTests {
         #expect(StandEntry(at: at(0), worked: " ", open: "").isEmpty)
     }
 }
+
+@Suite("Search")
+struct TaskSearchTests {
+    @Test func everyWordInAnyOrderAccentsDontMatter() {
+        #expect(TaskSearch.matches("muller anruf", title: "Anruf bei Frau Müller"))
+        #expect(TaskSearch.matches("Müller", title: "Mail an muller"))
+        #expect(!TaskSearch.matches("muller rechnung", title: "Anruf bei Frau Müller"))
+        #expect(TaskSearch.matches("kunden rechnung", title: "Rechnung", groupNames: ["Kunden", "Arbeit"]))
+        #expect(TaskSearch.matches("#haus putzen", title: "Fenster putzen", tags: ["haushalt"]))
+        #expect(!TaskSearch.matches("#arbeit", title: "Fenster putzen", tags: ["haushalt"]))
+        #expect(TaskSearch.matches("sl-3", title: "Etwas", idLabels: ["SL-3", "T-9"]))
+        #expect(TaskSearch.matches("  ", title: "Alles"))
+        #expect(TaskSearch.matches("notiz", title: "Titel", notes: "Eine Notiz dazu"))
+    }
+}

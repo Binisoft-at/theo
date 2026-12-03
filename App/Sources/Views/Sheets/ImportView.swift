@@ -70,6 +70,8 @@ struct ImportView: View {
             .sensoryFeedback(.warning, trigger: confirmReplace) { _, shown in shown }
             #endif
             .navigationTitle("Import from Notes")
+            // Pasted text isn't thrown away by a swipe.
+            .interactiveDismissDisabled(!text.isEmpty)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -190,7 +192,14 @@ struct ImportView: View {
                 store.undoClear((cleared.tasks, removedGroups))
             }
         } else {
-            app.show("Imported \(count) tasks", symbol: "square.and.arrow.down.fill")
+            let imported = store.liveTasks().filter { $0.createdAt >= start }
+            let newGroups = store.liveGroups().filter { $0.createdAt >= start }
+            app.show("Imported \(count) tasks", symbol: "square.and.arrow.down.fill") {
+                // Undo: what the import added goes again.
+                for task in imported { task.deletedAt = Date(); task.touch() }
+                for group in newGroups { group.deletedAt = Date(); group.touch() }
+                store.save()
+            }
         }
         app.go(.plan)
         dismiss()

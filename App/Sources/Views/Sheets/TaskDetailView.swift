@@ -23,6 +23,8 @@ struct TaskDetailView: View {
     @State private var newSubtask = ""
     /// The stand sheet, opened from here (a sheet of its own on top of the details).
     @State private var showsStand = false
+    /// Return in the title goes on to the description (a title has no line breaks).
+    @FocusState private var notesFocused: Bool
     @FocusState private var subtaskFieldFocused: Bool
     /// "Pick…" shows the day picker (it stays open while the task is planned for such a day).
     @State private var picksDay = false
@@ -164,9 +166,16 @@ struct TaskDetailView: View {
                 TextField("Title", text: $task.title, axis: .vertical)
                     .theoFont(.title3, weight: .semibold)
                     .textFieldStyle(.plain)
+                    .onChange(of: task.title) { _, title in
+                        guard title.contains(where: \.isNewline) else { return }
+                        task.title = title.components(separatedBy: .newlines).joined(separator: " ")
+                            .trimmingCharacters(in: .whitespaces)
+                        notesFocused = true
+                    }
             }
             TextField("Description", text: $task.notes, axis: .vertical)
                 .lineLimit(3...12)
+                .focused($notesFocused)
                 #if os(iOS)
                 .padding(.leading, Self.titleInset)
                 #endif
@@ -612,6 +621,7 @@ struct SubtaskLine: View {
     let depth: Int
 
     @Environment(AppModel.self) private var app
+    @FocusState private var editing: Bool
 
     var body: some View {
         HStack(spacing: 10) {
@@ -623,7 +633,16 @@ struct SubtaskLine: View {
                 .strikethrough(task.isDone, color: .secondary)
                 .foregroundStyle(task.isDone ? Color.secondary : Color.primary)
                 .animation(Motion.resolved(Motion.tap), value: task.isDone)
-                .onChange(of: task.title) { _, _ in task.touch() }
+                .focused($editing)
+                .onChange(of: task.title) { _, title in
+                    // Return ends the line instead of breaking it.
+                    if title.contains(where: \.isNewline) {
+                        task.title = title.components(separatedBy: .newlines).joined(separator: " ")
+                            .trimmingCharacters(in: .whitespaces)
+                        editing = false
+                    }
+                    task.touch()
+                }
         }
         .padding(.leading, CGFloat(depth) * 22)
         .swipeActions {

@@ -52,15 +52,19 @@ public enum NotesImport {
                 continue
             }
 
-            if line.hasPrefix("#") {
-                let level = line.prefix(while: { $0 == "#" }).count
-                let title = line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)
+            // A heading is "# Title" (with a space); "#wichtig #zuhause" is a line of tags, not a group.
+            let hashes = line.prefix(while: { $0 == "#" }).count
+            if hashes > 0, hashes <= 6, line.dropFirst(hashes).first == " " {
+                let title = line.dropFirst(hashes).trimmingCharacters(in: .whitespaces)
                 if !title.isEmpty {
-                    result.append(Line(title: title, done: false, indent: 0, isHeading: true, level: level))
+                    result.append(Line(title: title, done: false, indent: 0, isHeading: true, level: hashes))
                     levels.reset()
                 }
                 continue
             }
+            // Only tags: nothing to do there.
+            let words = line.split(separator: " ")
+            if !words.isEmpty, words.allSatisfy({ $0.hasPrefix("#") }) { continue }
 
             var marker: Bool?
             if let m = doneMarkers.first(where: { line.hasPrefix($0) }) {
@@ -73,7 +77,8 @@ public enum NotesImport {
             line = line.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { continue }
 
-            if marker == nil, line.hasSuffix(":") || plainLinesAreHeadings {
+            // "Label:" is a heading at the left edge only; indented, it's a line of the list.
+            if marker == nil, (line.hasSuffix(":") && measured.width == 0) || plainLinesAreHeadings {
                 let title = line.hasSuffix(":") ? String(line.dropLast()) : line
                 result.append(Line(title: title.trimmingCharacters(in: .whitespaces), done: false, indent: 0, isHeading: true))
                 levels.reset()

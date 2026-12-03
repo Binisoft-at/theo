@@ -36,6 +36,8 @@ struct GroupEditorView: View {
     @State private var thaliaCatalog: ExchangeCatalog?
     @State private var thaliaCatalogLoaded = false
     @State private var loaded = false
+    /// "Apply to the open tasks" asks first: it changes many tasks at once.
+    @State private var confirmsApply = false
     /// Counts colour and icon picks, for the iPhone's selection tick.
     @State private var pickTick = 0
     @FocusState private var nameFocused: Bool
@@ -98,6 +100,8 @@ struct GroupEditorView: View {
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            // Cancel or Save: a swipe mustn't throw away what was set here.
+            .interactiveDismissDisabled()
             .onAppear(perform: load)
         }
         #if os(macOS)
@@ -415,11 +419,18 @@ struct GroupEditorView: View {
                     .foregroundStyle(.secondary)
                 }
             }
-            if let existing, !existing.liveTasks.filter({ !$0.isDone }).isEmpty, !currentTraits.isEmpty {
+            if let existing, !openTasksReached(by: existing).isEmpty, !currentTraits.isEmpty {
+                let count = openTasksReached(by: existing).count
                 Button {
-                    applyToExisting(existing)
+                    confirmsApply = true
                 } label: {
-                    SheetRowLabel("Apply to the \(existing.liveTasks.filter { !$0.isDone }.count) Open Tasks Here", action: "wand.and.stars")
+                    SheetRowLabel("Apply to the \(count) Open Tasks Here", action: "wand.and.stars")
+                }
+                .confirmationDialog("Apply to \(count) open task\(count == 1 ? "" : "s")?", isPresented: $confirmsApply, titleVisibility: .visible) {
+                    Button("Apply") { applyToExisting(existing) }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Tasks here and in subgroups that take these over get them where they have nothing of their own; where they have something else, they show a suggestion. Undo puts everything back.")
                 }
             }
         } header: {
@@ -486,12 +497,38 @@ struct GroupEditorView: View {
         )
     }
 
+    /// The open tasks of the group and of its subgroups (they inherit what's set here).
+    private func openTasksReached(by group: TaskGroup) -> [TaskItem] {
+        let all = app.store.liveGroups()
+        let groups = [group] + GroupTree.descendants(of: group.uuid, in: all)
+        return groups.flatMap { $0.liveTasks.filter { !$0.isDone } }
+    }
+
     private func applyToExisting(_ group: TaskGroup) {
         save(dismissing: false)
-        let tasks = group.liveTasks.filter { !$0.isDone }
+        let tasks = openTasksReached(by: group)
+        // What each had, for Undo.
+        let before = tasks.map { task in
+            (task: task, importance: task.importance, priority: task.priorityRaw, estimate: task.estimate, tags: task.tagsRaw,
+             due: task.dueDate, hasTime: task.dueHasTime, anchor: task.repeatAnchorDay, proposal: task.traitProposalGroupID)
+        }
         for task in tasks { app.store.applyTraits(to: task, propose: true) }
         app.store.save()
-        app.show("Applied to \(tasks.count) task\(tasks.count == 1 ? "" : "s") · differences are suggested", symbol: "wand.and.stars")
+        let store = app.store
+        app.show("Applied to \(tasks.count) task\(tasks.count == 1 ? "" : "s") · differences are suggested", symbol: "wand.and.stars") {
+            for item in before {
+                item.task.importance = item.importance
+                item.task.priorityRaw = item.priority
+                item.task.estimate = item.estimate
+                item.task.tagsRaw = item.tags
+                item.task.dueDate = item.due
+                item.task.dueHasTime = item.hasTime
+                item.task.repeatAnchorDay = item.anchor
+                item.task.traitProposalGroupID = item.proposal
+                item.task.touch()
+            }
+            store.save()
+        }
     }
 
     private func load() {

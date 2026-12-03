@@ -163,6 +163,8 @@ extension TaskStore {
         }
         var groupsByKey: [String: TaskGroup] = [:]
         for group in liveGroups() { groupsByKey[lookupKey(group.parentUUID, group.displayName)] = group }
+        // The tasks already there, by group and title.
+        let existingTitles = Set(liveTasks().map { ($0.groupID?.uuidString ?? "-") + "|" + TaskSearch.fold($0.trimmedTitle) })
         var headings: [TaskGroup] = []
         var skippedBelow: Int?
         var currentGroup: TaskGroup?
@@ -221,6 +223,12 @@ extension TaskStore {
                 continue
             }
             let parsed = QuickParser.parse(line.title, groups: [], options: [.priority, .tags, .estimate, .exactDates, .ongoing])
+            // Already there (the same note imported twice): left out, with what's under it.
+            let titleKey = (currentGroup?.uuid.uuidString ?? "-") + "|" + TaskSearch.fold(parsed.title.trimmingCharacters(in: .whitespaces))
+            if existingTitles.contains(titleKey) {
+                skippedBelow = line.indent
+                continue
+            }
             let task = TaskItem(title: parsed.title, sortOrder: nextOrder(currentGroup?.uuid), indent: line.indent)
             context.insert(task)
             task.group = currentGroup

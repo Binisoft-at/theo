@@ -60,7 +60,8 @@ enum QueryBuilder {
                 plannedIn: task.plannedDayLocal.map { DateText.dayDelta($0, today: today) },
                 isOngoing: task.isOngoing,
                 estimate: task.estimate,
-                created: task.createdAt
+                created: task.createdAt,
+                groupNames: path(task.groupID).compactMap { byID[$0]?.name }
             )
             let key = ObjectIdentifier(task)
             facts[key] = fact
@@ -89,6 +90,11 @@ enum QueryBuilder {
             style.subtasksDone = all.filter(\.isDone).count
             style.subtasksFolded = !all.isEmpty && collapsed.contains(task.uuid)
             style.blockEstimate = all.isEmpty ? 0 : PowerHours.total([task] + all, where: { !$0.isDone })
+            // A subtask listed without its task says which one it belongs to ("↳ SL-3 Trip").
+            if depth == 0, let up = parent[ObjectIdentifier(task)] {
+                let title = up.trimmedTitle.isEmpty ? "New Task" : up.trimmedTitle
+                style.parentTitle = up.idLabel.map { $0 + " " + title } ?? title
+            }
             rows.append(.task(task, depth: depth, style: style))
             guard !style.subtasksFolded else { return }
             for child in children[ObjectIdentifier(task)] ?? [] where matchedIDs.contains(ObjectIdentifier(child)) {

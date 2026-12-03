@@ -166,7 +166,11 @@ enum PageBuilder {
             return wholeCounts[task.groupID]?[task.uuid]
         }
         let rank: ((DisplayLine) -> Double)? = options.rankDay.map { day in { $0.task.matrixScore(today: day) } }
-        let all = Checklist.displayOrder(displayLines(tasks, fullSections: options.fullSections), showCompleted: true, rank: rank)
+        // Without the whole groups at hand, they're read from the store: a subtask whose task
+        // isn't on the page then stands on its own and says which task it belongs to, on every
+        // page (Upcoming, Priority, tags, search, History, Today's groupings).
+        let full = options.fullSections ?? sections(containing: tasks)
+        let all = Checklist.displayOrder(displayLines(tasks, fullSections: full), showCompleted: true, rank: rank)
         let depths = all.map(\.depth)
         var rows: [ListRow] = []
         var index = 0
@@ -448,22 +452,11 @@ enum PageBuilder {
         task.isOnPage(of: dayStart)
     }
 
+    /// `TaskSearch`'s rule (every word, any order, accents don't matter; tags, groups, IDs).
     static func matches(_ task: TaskItem, search: String) -> Bool {
-        let query = search.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !query.isEmpty else { return true }
-        if query.hasPrefix("#") {
-            let tag = Tags.clean(query)
-            return task.tags.contains { $0.hasPrefix(tag) }
-        }
-        // "sl-12", "T-57": the task with that ID (and still anything that has it in its text).
-        if let id = TaskNumbers.parseLabel(query),
-           task.idLabels.contains(TaskNumbers.label(prefix: id.prefix, number: id.number)) {
-            return true
-        }
-        return task.title.lowercased().contains(query)
-            || task.notes.lowercased().contains(query)
-            || task.tagsRaw.contains(query)
-            || (task.group?.name.lowercased().contains(query) ?? false)
+        let groupNames = [task.group].compactMap { $0?.deletedAt == nil ? $0?.name : nil }
+        return TaskSearch.matches(search, title: task.title, notes: task.notes, tags: task.tags,
+                                  groupNames: groupNames, idLabels: task.idLabels)
     }
 }
 

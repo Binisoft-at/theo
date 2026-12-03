@@ -180,6 +180,16 @@ struct NotesImportTests {
     @Test func emptyLinesAreSkipped() {
         #expect(NotesImport.parse("\n   \n- [ ] Only task\n\n", plainLinesAreHeadings: false).count == 1)
     }
+
+    /// "#wichtig #zuhause" is a line of tags, not a group; "Label:" indented in a list is a line
+    /// of the list, not a new group.
+    @Test func tagLinesAndIndentedLabelsAreNoGroups() {
+        let text = "# Projekt\n#wichtig #zuhause\n- [ ] Angebot schreiben\n    Rückfragen:\n- [ ] Termin"
+        let lines = NotesImport.parse(text, plainLinesAreHeadings: false)
+        #expect(lines.map(\.title) == ["Projekt", "Angebot schreiben", "Rückfragen:", "Termin"])
+        #expect(lines.map(\.isHeading) == [true, false, false, false])
+        #expect(lines.map(\.indent) == [0, 0, 1, 0])
+    }
 }
 
 // MARK: - Tags
