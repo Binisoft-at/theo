@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -18,8 +19,9 @@ enum TodayWidgetSize {
 }
 
 /// Today on the Home Screen or the Mac desktop: the open count, the Power Hours left and the
-/// next tasks ranked like Today. A tap on a task opens it, anywhere else opens Today. The
-/// background comes from the widget (`containerBackground`), so it's left out here.
+/// next tasks ranked like Today. The round button in front of a task checks it off, a tap on
+/// the task opens it, anywhere else opens Today. The background comes from the widget
+/// (`containerBackground`), so it's left out here.
 struct TodayWidgetView: View {
     let page: WidgetSnapshot.Page?
     let size: TodayWidgetSize
@@ -69,7 +71,10 @@ struct TodaySmallView: View {
             Text("Next")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
-            TodayTitleText(line: line, font: .subheadline.weight(.semibold), maxLines: 2)
+            HStack(alignment: .top, spacing: 5) {
+                TodayCheckButton(line: line)
+                TodayTitleText(line: line, font: .subheadline.weight(.semibold), maxLines: 2)
+            }
         } else {
             Text(WidgetStyle.emptyTitle(page))
                 .font(.subheadline.weight(.semibold))
@@ -154,34 +159,57 @@ struct TodayListView: View {
     }
 }
 
-/// Rows that each open their task (`theo://task/<id>`).
+/// Rows with a check-off button in front; the rest of each row opens its task
+/// (`theo://task/<id>`).
 struct TodayLineList: View {
     let lines: [WidgetSnapshot.Line]
     let day: Date
 
     var body: some View {
         ForEach(lines) { line in
-            Link(destination: WidgetLinks.task(line.id)) {
-                TodayLineRow(line: line, day: day)
+            HStack(spacing: 6) {
+                TodayCheckButton(line: line)
+                Link(destination: WidgetLinks.task(line.id)) {
+                    TodayLineRow(line: line, day: day)
+                }
             }
+            .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
         }
     }
 }
 
-/// One task: the group's colour dot (or the grey Off Plan symbol when it isn't on the plan),
-/// priority marks, title, and its deadline (or Power Hours) at the end.
+/// The round button that checks a task off right in the widget: a ring in the group's colour
+/// (the grey dashed one of Off Plan when it isn't on the plan). Theo checks it off in its store
+/// (`CheckOffTaskFromWidgetIntent`) and the widget redraws without it.
+struct TodayCheckButton: View {
+    let line: WidgetSnapshot.Line
+
+    var body: some View {
+        Button(intent: CheckOffTaskFromWidgetIntent(taskID: line.id.uuidString)) {
+            Image(systemName: line.isPlanned ? "circle" : "circle.dashed")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(line.isPlanned ? WidgetStyle.groupColor(line.groupColor) : WidgetTint.offPlan)
+                .widgetAccentable()
+                .frame(width: 16, height: 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Check off \(line.title)")
+    }
+}
+
+/// One task: priority marks, title, and its deadline (or Power Hours) at the end. The check-off
+/// button in front of it (in the group's colour) is `TodayCheckButton`.
 struct TodayLineRow: View {
     let line: WidgetSnapshot.Line
     let day: Date
 
     var body: some View {
         HStack(spacing: 6) {
-            TodayLineMarker(line: line)
             TodayTitleText(line: line, font: .subheadline, maxLines: 1)
             Spacer(minLength: 4)
             trailing
         }
-        .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
     }
 
     @ViewBuilder
@@ -200,29 +228,6 @@ struct TodayLineRow: View {
                 .foregroundStyle(WidgetTint.powerHours)
                 .lineLimit(1)
                 .fixedSize()
-        }
-    }
-}
-
-struct TodayLineMarker: View {
-    let line: WidgetSnapshot.Line
-
-    var body: some View {
-        marker
-            .frame(width: 12)
-    }
-
-    @ViewBuilder
-    private var marker: some View {
-        if line.isPlanned {
-            Circle()
-                .fill(WidgetStyle.groupColor(line.groupColor))
-                .frame(width: 8, height: 8)
-                .widgetAccentable()
-        } else {
-            Image(systemName: "calendar.badge.minus")
-                .font(.caption2)
-                .foregroundStyle(WidgetTint.offPlan)
         }
     }
 }
@@ -343,18 +348,28 @@ struct TodayLargeNumbers: View {
     }
 }
 
-/// Large: how many planned tasks didn't fit.
+/// Large: how many planned tasks didn't fit. Subtasks under parents folded on Today aren't
+/// lines that didn't fit: they're named on their own ("+3 more on today's plan · 2 subtasks
+/// folded").
 struct TodayMoreText: View {
     let page: WidgetSnapshot.Page
     let shown: Int
 
     var body: some View {
-        let more = page.open - shown
-        if more > 0 {
-            Text("+\(more) more on today's plan")
+        let folded = max(0, page.folded ?? 0)
+        let more = page.open - shown - folded
+        if more > 0 || folded > 0 {
+            Text(TodayMoreText.text(more: more, folded: folded))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    static func text(more: Int, folded: Int) -> String {
+        let foldedText = folded == 1 ? "1 subtask folded" : "\(folded) subtasks folded"
+        guard more > 0 else { return foldedText }
+        let moreText = "+\(more) more on today's plan"
+        return folded > 0 ? moreText + " · " + foldedText : moreText
     }
 }
 

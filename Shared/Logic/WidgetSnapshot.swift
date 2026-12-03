@@ -49,6 +49,9 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         var plannedDone: Int?
         /// Open tasks left from an earlier day's plan or due without a plan (Today's carry-over).
         var waiting: Int?
+        /// Open planned subtasks under parents folded on Today: counted in `open`, never listed
+        /// (nil in older snapshots: none).
+        var folded: Int?
         var powerHoursLeft: Double
         var powerHoursDone: Double
         /// Open tasks (in groups that are on) whose deadline is before the day.
@@ -128,3 +131,153 @@ extension WidgetSnapshot {
         try encoded().write(to: url, options: .atomic)
     }
 }
+
+// MARK: - Checked off in a widget
+
+extension WidgetSnapshot {
+    /// The snapshot as the widgets show it right after a task was checked off there, until
+    /// Theo has written the real one: the task's line (with the subtasks listed under it)
+    /// leaves the page and the counts follow. nil when no page lists the task.
+    func checkingOff(_ id: UUID) -> WidgetSnapshot? {
+        let todayPage = Self.page(today, checkingOff: id)
+        let tomorrowPage = Self.page(tomorrow, checkingOff: id)
+        guard todayPage != nil || tomorrowPage != nil else { return nil }
+        var copy = self
+        if let todayPage { copy.today = todayPage }
+        if let tomorrowPage { copy.tomorrow = tomorrowPage }
+        return copy
+    }
+
+    private static func page(_ page: Page, checkingOff id: UUID) -> Page? {
+        guard let index = page.lines.firstIndex(where: { $0.id == id }) else { return nil }
+        let line = page.lines[index]
+        var end = index + 1
+        while end < page.lines.count, page.lines[end].depth > line.depth, page.lines[end].isPlanned == line.isPlanned {
+            end += 1
+        }
+        let removed = Array(page.lines[index..<end])
+        var result = page
+        result.lines.removeSubrange(index..<end)
+        if line.isPlanned {
+            result.open = max(0, page.open - removed.count)
+            result.plannedDone = (page.plannedDone ?? page.done) + removed.count
+        } else {
+            result.waiting = max(0, (page.waiting ?? 0) - removed.count)
+        }
+        result.done = page.done + removed.count
+        // As Theo totals them: a line's own estimate counts unless a subtask below it has one.
+        var hours = 0.0
+        for (offset, item) in removed.enumerated() where item.powerHours > 0 {
+            let below = removed[(offset + 1)...].prefix { $0.depth > item.depth }
+            if !below.contains(where: { $0.powerHours > 0 }) { hours += item.powerHours }
+        }
+        if line.isPlanned {
+            result.powerHoursLeft = max(0, page.powerHoursLeft - hours)
+        }
+        result.powerHoursDone = page.powerHoursDone + hours
+        return result
+    }
+}
+
+#if os(iOS) || os(macOS)
+/// Tasks checked off in a Home Screen or desktop widget that Theo hasn't applied yet. A widget
+/// never opens the task store (two processes on one iCloud-synced store can damage it), so its
+/// button notes the task here, in the App Group (`<group>/Theo/widget-checkoffs.json`), and
+/// Theo checks it off as soon as it runs: at once when it's running (it hears `notifyApp()`),
+/// otherwise when it starts or comes to the front (`WidgetSnapshotWriter`). On iPhone and iPad
+/// the button normally runs inside Theo itself and checks the task off right away; this queue
+/// is the fallback there.
+enum WidgetCheckOffs {
+    struct Entry: Codable, Equatable, Sendable {
+        var id: UUID
+        /// When it was checked off (an ongoing task logged since isn't logged twice).
+        var at: Date
+    }
+
+    static let fileName = "widget-checkoffs.json"
+
+    static var fileURL: URL? {
+        WidgetSnapshot.fileURL?
+            .deletingLastPathComponent()
+            .appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    /// A quick look (no reading) for the app's checks.
+    static var hasPending: Bool {
+        guard let url = fileURL else { return false }
+        return FileManager.default.fileExists(atPath: url.path)
+    }
+
+    static func pending() -> [Entry] {
+        guard let url = fileURL, FileManager.default.fileExists(atPath: url.path) else { return [] }
+        var entries: [Entry] = []
+        coordinate(url, writing: false) { url in
+            entries = read(url)
+        }
+        return entries
+    }
+
+    static func add(_ id: UUID, at date: Date = Date()) {
+        guard let url = fileURL else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        coordinate(url, writing: true) { url in
+            var entries = read(url).filter { $0.id != id }
+            entries.append(Entry(id: id, at: date))
+            write(entries, to: url)
+        }
+    }
+
+    /// Takes applied entries away; the file goes once it's empty.
+    static func remove(_ ids: Set<UUID>) {
+        guard !ids.isEmpty, let url = fileURL, FileManager.default.fileExists(atPath: url.path) else { return }
+        coordinate(url, writing: true) { url in
+            write(read(url).filter { !ids.contains($0.id) }, to: url)
+        }
+    }
+
+    private static func read(_ url: URL) -> [Entry] {
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([Entry].self, from: data)) ?? []
+    }
+
+    private static func write(_ entries: [Entry], to url: URL) {
+        if entries.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+        } else if let data = try? JSONEncoder().encode(entries) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    /// One process at a time: the widget adds while the app takes away.
+    private static func coordinate(_ url: URL, writing: Bool, _ body: (URL) -> Void) {
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        var error: NSError?
+        if writing {
+            coordinator.coordinate(writingItemAt: url, options: .forMerging, error: &error, byAccessor: body)
+        } else {
+            coordinator.coordinate(readingItemAt: url, options: [], error: &error, byAccessor: body)
+        }
+        if let error {
+            print("Theo: widget check-offs: \(error.localizedDescription)")
+        }
+    }
+
+    /// The Darwin notification a running Theo listens for. Named after the App Group, which
+    /// sandboxed apps and their extensions may use for this.
+    static var darwinName: String? {
+        WidgetSnapshot.appGroup.map { $0 + ".theo.widget-checkoff" }
+    }
+
+    /// Tells a running Theo that something was checked off in a widget.
+    static func notifyApp() {
+        guard let name = darwinName else { return }
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName(name as CFString),
+            nil,
+            nil,
+            true
+        )
+    }
+}
+#endif

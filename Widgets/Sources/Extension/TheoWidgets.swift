@@ -2,8 +2,8 @@ import SwiftUI
 import WidgetKit
 
 /// Theo's widgets on iPhone, iPad and the Mac. They read the snapshot Theo writes into the
-/// shared App Group (`WidgetSnapshot`); checking tasks off from here isn't possible yet, as the
-/// task store isn't shared with the extension.
+/// shared App Group (`WidgetSnapshot`). The task store isn't shared with the extension: a task
+/// checked off in a widget is checked off by Theo itself (`CheckOffTaskFromWidgetIntent`).
 @main
 struct TheoWidgetsBundle: WidgetBundle {
     var body: some Widget {

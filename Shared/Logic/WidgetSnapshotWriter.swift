@@ -43,7 +43,8 @@ extension WidgetSnapshot {
         }.count
 
         var lines: [Line] = []
-        for item in rankedOpen(visible, sections: sections, day: day, folded: folded) where lines.count < lineLimit {
+        let ranked = rankedOpen(visible, sections: sections, day: day, folded: folded)
+        for item in ranked.lines where lines.count < lineLimit {
             lines.append(line(for: item.task, depth: item.depth, planned: true))
         }
         // Today's carry-over strip: left open on an earlier day's plan, or due without a plan.
@@ -58,6 +59,7 @@ extension WidgetSnapshot {
             done: visible.count - openCount,
             plannedDone: visible.filter { $0.isDone && $0.isPlanned(for: day) }.count,
             waiting: carry.leftOver.count + carry.dueUnplanned.count,
+            folded: ranked.folded,
             powerHoursLeft: totals.open,
             powerHoursDone: totals.done,
             overdue: overdue,
@@ -103,10 +105,12 @@ extension WidgetSnapshot {
 
     /// The open lines in Today's order: each group nested and ranked on its own (subtasks stay
     /// with their parents), then the top-level blocks merged by score, open ones first; equal
-    /// scores keep group order, then manual order.
+    /// scores keep group order, then manual order. `folded`: the open subtasks left out under
+    /// folded parents, so "+N more" counts only lines that really didn't fit.
     @MainActor
-    private static func rankedOpen(_ visible: [TaskItem], sections: [UUID?: [TaskItem]], day: Date, folded: Set<UUID>) -> [RankedLine] {
+    private static func rankedOpen(_ visible: [TaskItem], sections: [UUID?: [TaskItem]], day: Date, folded: Set<UUID>) -> (lines: [RankedLine], folded: Int) {
         var blocks: [RankedBlock] = []
+        var hidden = 0
         for section in Dictionary(grouping: visible, by: \.groupID).values {
             let ordered = Checklist.displayOrder(displayLines(section, sections: sections), showCompleted: true, rank: { line in
                 line.task.matrixScore(today: day)
@@ -131,7 +135,12 @@ extension WidgetSnapshot {
                 current?.lines.append(RankedLine(task: task, depth: depth))
                 // A folded parent hides its subtasks (an ongoing task's old logs aren't subtasks).
                 let hasSubtasks = ordered[(index + 1)..<end].contains { $0.item.task.loggedFor == nil }
-                index = hasSubtasks && folded.contains(task.uuid) ? end : index + 1
+                if hasSubtasks && folded.contains(task.uuid) {
+                    hidden += ordered[(index + 1)..<end].filter { !$0.item.task.isDone && $0.item.task.loggedFor == nil }.count
+                    index = end
+                } else {
+                    index += 1
+                }
             }
             if let current { blocks.append(current) }
         }
@@ -142,7 +151,7 @@ extension WidgetSnapshot {
             return a.order < b.order
         }
         let lines: [RankedLine] = blocks.flatMap { $0.lines }
-        return lines.filter { !$0.task.isDone }
+        return (lines.filter { !$0.task.isDone }, hidden)
     }
 
     @MainActor
@@ -203,8 +212,15 @@ private struct SnapshotLine: ChecklistItem, Estimated {
 /// logical day starts. It's written only when something the widgets show changed, and then the
 /// widgets reload. The iPhone/iPad/Mac app starts it through `WidgetBridge`, the watch app in
 /// `TheoWatchApp`; both also call it when they come to the front or leave.
+///
+/// On iPhone, iPad and Mac it also checks off what was checked off in a widget meanwhile
+/// (`WidgetCheckOffs`) before every build, and as soon as a widget says so.
 @MainActor
 final class WidgetSnapshotWriter {
+    /// Post this to have the snapshot rebuilt and written right away (a widget's check-off that
+    /// ran inside the app: the widget reloads as soon as the intent returns).
+    static let refreshRequest = Notification.Name("TheoWidgetSnapshotRefresh")
+
     private let container: ModelContainer
     private var pending: Task<Void, Never>?
     private var dayChange: Task<Void, Never>?
@@ -213,12 +229,22 @@ final class WidgetSnapshotWriter {
     private var written: WidgetSnapshot?
     /// The settings the last build used; a change rebuilds.
     private var appliedSettings: String
+    #if os(macOS)
+    /// The Mac looks for widget check-offs now and then, in case their signal didn't arrive.
+    private var checkOffPoll: Task<Void, Never>?
+    #endif
 
     init(container: ModelContainer) {
         self.container = container
         written = WidgetSnapshot.load()
         appliedSettings = WidgetSnapshotWriter.settingsSignature
         let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: WidgetSnapshotWriter.refreshRequest, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.writeNow() }
+        })
+        #if os(iOS) || os(macOS)
+        listenForWidgetCheckOffs()
+        #endif
         // Every save of Theo's store, from any part of the app: lists, the Mac's Quick Add
         // panel, Siri and Shortcuts, notification actions (which change nothing on screen, so
         // activation alone wouldn't catch them). Not the tour's practice store.
@@ -260,6 +286,9 @@ final class WidgetSnapshotWriter {
     func writeNow() {
         pending?.cancel()
         pending = nil
+        #if os(iOS) || os(macOS)
+        applyWidgetCheckOffs()
+        #endif
         appliedSettings = Self.settingsSignature
         let store = TaskStore(context: container.mainContext)
         let tasks = store.liveTasks()
@@ -289,4 +318,69 @@ final class WidgetSnapshotWriter {
             self?.writeNow()
         }
     }
+
+    #if os(iOS) || os(macOS)
+    // MARK: Checked off in a widget
+
+    /// Checks off what a widget noted (only Theo itself opens the store). An ongoing task
+    /// logged since then, here or on another device, isn't logged twice; a task finished or
+    /// deleted meanwhile is left alone.
+    private func applyWidgetCheckOffs() {
+        let entries = WidgetCheckOffs.pending()
+        guard !entries.isEmpty else { return }
+        let store = TaskStore(context: container.mainContext)
+        var finish: [TaskItem] = []
+        for entry in entries {
+            guard let task = store.task(id: entry.id), task.deletedAt == nil, !task.isDone else { continue }
+            if task.isOngoing, let last = task.lastDoneAt, last >= entry.at { continue }
+            finish.append(task)
+        }
+        if !finish.isEmpty { store.setDone(finish, true) }
+        WidgetCheckOffs.remove(Set(entries.map(\.id)))
+        // The widget already changed the file itself: write the real snapshot in any case.
+        written = nil
+    }
+
+    /// A widget's check-off reaches a running Theo at once (a Darwin notification, which works
+    /// across the app and its extension), and the Mac also looks every half minute.
+    private func listenForWidgetCheckOffs() {
+        guard let name = WidgetCheckOffs.darwinName else { return }
+        // The writer lives as long as the app: the pointer stays valid.
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            Unmanaged.passUnretained(self).toOpaque(),
+            theoWidgetCheckOffSignal,
+            name as CFString,
+            nil,
+            .deliverImmediately
+        )
+        #if os(macOS)
+        checkOffPoll = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                guard let self else { return }
+                if WidgetCheckOffs.hasPending { self.scheduleSoon(after: 0) }
+            }
+        }
+        #endif
+    }
+    #endif
 }
+
+#if os(iOS) || os(macOS)
+/// The Darwin notification's callback: a plain function, as C calls it (a closure written in
+/// the writer would belong to the main actor). Hands over to the writer on the main thread.
+private func theoWidgetCheckOffSignal(
+    _ center: CFNotificationCenter?,
+    _ observer: UnsafeMutableRawPointer?,
+    _ name: CFNotificationName?,
+    _ object: UnsafeRawPointer?,
+    _ userInfo: CFDictionary?
+) {
+    guard let observer else { return }
+    let writer = Unmanaged<WidgetSnapshotWriter>.fromOpaque(observer).takeUnretainedValue()
+    Task { @MainActor in
+        writer.scheduleSoon(after: 0.2)
+    }
+}
+#endif
