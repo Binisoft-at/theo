@@ -405,7 +405,9 @@ struct TaskListView<Header: View>: View {
             }
             #if os(iOS)
             .contextMenu {
-                TaskMenuItems(tasks: [task], onEdit: { beginEdit(task) }, onQuickEdit: { actionTaskID = task.uuid })
+                TaskMenuItems(tasks: [task], onEdit: { beginEdit(task) }, onQuickEdit: { actionTaskID = task.uuid },
+                              onMove: { moveVisible(task, $0) }, onIndent: { makeSubtaskOfLineAbove(task) },
+                              showsEdgeMoves: allowsReorder && !rankOnly)
             }
             #endif
 
@@ -731,6 +733,11 @@ struct TaskListView<Header: View>: View {
     private func split(_ task: TaskItem, _ rest: [String]) {
         if let lastSplit, lastSplit.id == task.rowID, Date().timeIntervalSince(lastSplit.time) < 0.3 { return }
         lastSplit = (task.rowID, Date())
+        // Several lines pasted into a line: read like a list pasted into the bottom bar.
+        if rest.count >= 2 {
+            pasteLines(into: task, rest)
+            return
+        }
         let texts = rest.isEmpty ? [""] : rest
         let restIsEmpty = texts.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
         if task.trimmedTitle.isEmpty && restIsEmpty {
@@ -770,6 +777,35 @@ struct TaskListView<Header: View>: View {
             }
             beginEdit(last)
         }
+    }
+
+    /// A list pasted into a line, as the bottom bar reads one: list marks ("- [ ] ", "• ") go,
+    /// indentation nests lines under the one above, ticked-off lines (and what's under them)
+    /// and empty lines are left out. The first line stays this task's title.
+    private func pasteLines(into task: TaskItem, _ rest: [String]) {
+        if let first = Composer.lines(task.title).first, first.title != task.trimmedTitle, !first.done {
+            task.title = first.title
+            task.touch()
+        }
+        let lines = QuickEntryBar.openLines(Composer.lines(rest.joined(separator: "\n")))
+        guard !lines.isEmpty else { return }
+        Motion.animate(Motion.list) {
+            var anchor = task
+            var parents: [TaskItem] = []
+            for line in lines {
+                let new: TaskItem
+                if line.level > 0, line.level <= parents.count {
+                    new = app.store.addSubtask(ParsedEntry(title: line.title), to: parents[line.level - 1])
+                } else {
+                    new = app.store.insertSibling(after: anchor, title: line.title)
+                    if let plansFor { app.store.plan([new], for: plansFor) }
+                    anchor = new
+                }
+                parents = Array(parents.prefix(line.level)) + [new]
+            }
+        }
+        app.show(lines.count == 1 ? "Added 1 line" : "Added \(lines.count) lines", symbol: "list.bullet.indent")
+        focusedID = nil
     }
 
     /// A blank line at the top or bottom of a section: the section opens if it was folded, and
@@ -884,6 +920,36 @@ struct TaskListView<Header: View>: View {
         return nil
     }
 
+    /// Move Up / Down as the list shows it: past the line above (or the block below) at the same
+    /// level, as a drag there would (ranked pages rank it, others reorder it).
+    private func moveVisible(_ task: TaskItem, _ direction: TaskStore.Direction) {
+        guard let index = rows.firstIndex(where: { $0.id == task.rowID }), case .task(_, let depth, _) = rows[index] else { return }
+        func blockEnd(_ start: Int) -> Int {
+            var end = start + 1
+            while end < rows.count, case .task(_, let d, _) = rows[end], d > depth { end += 1 }
+            return end
+        }
+        switch direction {
+        case .up:
+            var above = index - 1
+            while above >= 0 {
+                if case .task(_, let d, _) = rows[above] {
+                    if d < depth { return }
+                    if d == depth { break }
+                } else {
+                    return
+                }
+                above -= 1
+            }
+            guard above >= 0 else { return }
+            move(from: IndexSet(integer: index), to: above)
+        case .down:
+            let next = blockEnd(index)
+            guard next < rows.count, case .task(_, let d, _) = rows[next], d == depth else { return }
+            move(from: IndexSet(integer: index), to: blockEnd(next))
+        }
+    }
+
     private func makeSubtaskOfLineAbove(_ task: TaskItem) {
         if let parent = lineAbove(task) {
             Motion.animate(Motion.list) { app.store.makeSubtask(task, of: parent) }
@@ -906,11 +972,18 @@ struct TaskListView<Header: View>: View {
         return (index > 0 ? visible[index - 1].row : nil, visible[index].row)
     }
 
+    /// Pages that compute their lines (Upcoming, Priority, tags, a filtered All Tasks, the
+    /// Matrix list) take no new lines between rows: a line added there would fall off the page
+    /// at once, having nothing that puts it there. Today and group pages do.
+    private var acceptsInserts: Bool { allowsReorder || plansFor != nil }
+
     private func registerInsertHandler() {
         let owner = token
         app.insertHandlerOwner = owner
+        let accepts = acceptsInserts
         app.insertHandler = { location, entry in
-            insertTask(at: location, entry: entry)
+            guard accepts else { return false }
+            return insertTask(at: location, entry: entry)
         }
     }
 

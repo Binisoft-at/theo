@@ -9,6 +9,13 @@ struct TaskMenuItems: View {
     var onEdit: (() -> Void)?
     /// Opens the colourful quick-action panel above the line.
     var onQuickEdit: (() -> Void)?
+    /// Move Up / Down by the lines shown (the list passes them; ranked pages sort by
+    /// importance, not the stored order the store would use).
+    var onMove: ((TaskStore.Direction) -> Void)?
+    /// Indent under the line shown above it.
+    var onIndent: (() -> Void)?
+    /// Move to Top of Ties / to Bottom: only where the stored order is what's shown.
+    var showsEdgeMoves = true
 
     @Environment(AppModel.self) private var app
 
@@ -247,29 +254,33 @@ struct TaskMenuItems: View {
         if let single {
             Divider()
             Menu {
-                Button {
-                    Motion.animate(Motion.list) { app.store.moveToEdge(single, top: true) }
-                } label: {
-                    Label("Move to Top of Ties", systemImage: "arrow.up.to.line")
+                if showsEdgeMoves {
+                    Button {
+                        Motion.animate(Motion.list) { app.store.moveToEdge(single, top: true) }
+                    } label: {
+                        Label("Move to Top of Ties", systemImage: "arrow.up.to.line")
+                    }
                 }
                 Button {
-                    Motion.animate(Motion.list) { app.store.move(single, .up) }
+                    if let onMove { onMove(.up) } else { Motion.animate(Motion.list) { app.store.move(single, .up) } }
                 } label: {
                     Label("Move Up", systemImage: "arrow.up")
                 }
                 Button {
-                    Motion.animate(Motion.list) { app.store.move(single, .down) }
+                    if let onMove { onMove(.down) } else { Motion.animate(Motion.list) { app.store.move(single, .down) } }
                 } label: {
                     Label("Move Down", systemImage: "arrow.down")
                 }
-                Button {
-                    Motion.animate(Motion.list) { app.store.moveToEdge(single, top: false) }
-                } label: {
-                    Label("Move to Bottom", systemImage: "arrow.down.to.line")
+                if showsEdgeMoves {
+                    Button {
+                        Motion.animate(Motion.list) { app.store.moveToEdge(single, top: false) }
+                    } label: {
+                        Label("Move to Bottom", systemImage: "arrow.down.to.line")
+                    }
                 }
                 Divider()
                 Button {
-                    Motion.animate(Motion.list) { app.store.indent(single, by: 1) }
+                    if let onIndent { onIndent() } else { Motion.animate(Motion.list) { app.store.indent(single, by: 1) } }
                 } label: {
                     Label("Indent", systemImage: "increase.indent")
                 }

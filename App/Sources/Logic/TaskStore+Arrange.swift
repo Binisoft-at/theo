@@ -56,7 +56,15 @@ extension TaskStore {
         let targetTasks = sectionTasks(targetGroupID).filter { !blockIDs.contains(ObjectIdentifier($0)) }
         var lower: Double?
         var upper: Double?
-        if let previous {
+        // Dropped right under a task without becoming its subtask: after that task's whole block
+        // (also the subtasks this page doesn't show: done or folded ones), so they stay its own.
+        let becomesSubtask = previous.map { previous in next.map { min($0.depth, previous.depth + 1) > previous.depth } ?? false } ?? false
+        let targetLayout = SectionLayout(targetTasks)
+        if let previous, !becomesSubtask, let p = targetLayout.index(of: previous.task) {
+            let end = targetLayout.blockEnd(after: p)
+            lower = targetLayout.items[end - 1].sortOrder
+            upper = end < targetLayout.items.count ? targetLayout.items[end].sortOrder : nil
+        } else if let previous {
             lower = previous.task.sortOrder
             upper = targetTasks.first(where: { $0.sortOrder > previous.task.sortOrder })?.sortOrder
         } else if let next {

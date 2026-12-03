@@ -100,6 +100,11 @@ struct QuickEntryBar: View {
     }
 
     /// The same test `add()` uses to tell a pasted list from one line.
+    /// One draft per page: its group, the day it plans for and its prompt tell pages apart.
+    private var draftKey: String {
+        [defaultGroupID?.uuidString ?? "-", plansFor.map { String(Int($0.timeIntervalSince1970)) } ?? "-", placeholder].joined(separator: "|")
+    }
+
     private var isMultiline: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).contains(where: \.isNewline) }
 
     private var liveParent: TaskItem? {
@@ -299,6 +304,8 @@ struct QuickEntryBar: View {
             if wants { focusNow() }
         }
         .onAppear {
+            // Back on this page: what was being typed here is still there.
+            if text.isEmpty, let draft = app.composerDrafts[draftKey] { text = draft }
             if app.wantsQuickEntryFocus { focusNow() }
         }
         .onChange(of: focused) { _, isFocused in
@@ -318,6 +325,7 @@ struct QuickEntryBar: View {
             Text("1 PH = 50 minutes of focused work.")
         }
         .onChange(of: text) { _, newValue in
+            app.composerDrafts[draftKey] = newValue.isEmpty ? nil : newValue
             if newValue.isEmpty {
                 disabled = []
                 subtaskOff = false

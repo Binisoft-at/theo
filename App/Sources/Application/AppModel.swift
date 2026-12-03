@@ -106,6 +106,9 @@ final class AppModel {
     var detailTask: TaskItem?
     /// The task whose stand is open (what was worked on, what's still open).
     var standTask: TaskItem?
+    /// What's typed in each page's bottom bar and not added yet, so switching pages (or Select
+    /// on iPhone) doesn't lose it. Kept while Theo runs.
+    @ObservationIgnored var composerDrafts: [String: String] = [:]
     /// The overview of every task's stand, of one group (with its subgroups) or of all.
     var standOverview: StandScope?
     var moveBatch: TaskBatch?

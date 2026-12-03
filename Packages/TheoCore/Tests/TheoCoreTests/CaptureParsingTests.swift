@@ -187,6 +187,27 @@ struct CaptureParsingTests {
         #expect(CaptureFixture.stamp(wednesday.due, hasTime: wednesday.dueHasTime) == "2026-11-11")
     }
 
+    /// Quarterly and half-yearly repeats, and "monatlich am 15." starting on the 15th.
+    @Test func monthsRepeatsAndADayOfTheMonth() {
+        let rent = CaptureFixture.parse("Miete überweisen monatlich am 15.")
+        #expect(rent.recurrence == .monthly)
+        #expect(rent.title == "Miete überweisen")
+        #expect(CaptureFixture.stamp(rent.due, hasTime: rent.dueHasTime) == "2026-11-15")
+        let early = CaptureFixture.parse("Pay rent monthly on the 3rd")
+        #expect(CaptureFixture.stamp(early.due, hasTime: early.dueHasTime) == "2026-12-03")
+        #expect(CaptureFixture.parse("Wartung vierteljährlich").recurrence == .everyMonths(3))
+        #expect(CaptureFixture.parse("Heizung prüfen halbjährlich").recurrence == .everyMonths(6))
+        #expect(CaptureFixture.parse("Report every 6 months").recurrence == .everyMonths(6))
+        #expect(CaptureFixture.parse("Zähler ablesen alle 2 Monate").recurrence == .everyMonths(2))
+        #expect(Recurrence(raw: Recurrence.everyMonths(3).raw) == .everyMonths(3))
+        #expect(Recurrence.everyMonths(3).title == "Every Quarter")
+        // The day it started on stays, also through short months.
+        let calendar = CaptureFixture.calendar
+        let jan31 = CaptureFixture.date(2026, 1, 31, 9)
+        let next = Recurrence.everyMonths(3).next(after: jan31, anchorDay: 31, calendar: calendar)
+        #expect(CaptureFixture.stamp(next, hasTime: true) == "2026-04-30 09:00")
+    }
+
     /// Typed on a Wednesday at 8: today's 7:00 has passed, so the first one is next Wednesday.
     /// Every weekday, added on a Saturday, starts on Monday.
     @Test func aRepeatNeverStartsInThePastOrOnAWeekend() {

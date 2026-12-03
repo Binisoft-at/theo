@@ -25,7 +25,7 @@ extension Recurrence {
     /// instead of drifting to the shortest month's last day for good.
     public var keepsDayOfMonth: Bool {
         switch self {
-        case .monthly, .yearly: true
+        case .monthly, .yearly, .everyMonths: true
         default: false
         }
     }
@@ -41,9 +41,14 @@ extension Recurrence {
         monthStart.month = parts.month
         monthStart.day = 1
         monthStart.hour = 12
-        let step: Calendar.Component = self == .monthly ? .month : .year
+        let months: Int
+        switch self {
+        case .everyMonths(let count): months = max(1, count)
+        case .yearly: months = 12
+        default: months = 1
+        }
         guard let first = calendar.date(from: monthStart),
-              let target = calendar.date(byAdding: step, value: 1, to: first),
+              let target = calendar.date(byAdding: .month, value: months, to: first),
               let days = calendar.range(of: .day, in: .month, for: target) else {
             return next(after: date, calendar: calendar)
         }
