@@ -121,7 +121,7 @@ struct ThaliaExchangeTests {
         #expect(info.app == "Theo")
         #expect(info.appVersion == "1.1.0")
         #expect(info.refs.allSatisfy { $0.kind == "group" })
-        #expect(info.refs.map(\.title) == ["Arbeit", "Arbeit/Kunden", "Haushalt", "Ohne Gruppe"])
+        #expect(info.refs.map(\.title) == ["Arbeit", "Arbeit/Kunden", "Haushalt", "Quick Entry (ohne Gruppe)"])
         #expect(info.refs.last?.id == "ohne-gruppe")
         // The JSON as the exchange writes it: no escaped slashes.
         #expect(String(decoding: source, as: UTF8.self).contains("Arbeit/Kunden"))
@@ -336,7 +336,7 @@ struct ThaliaExchangeTests {
             done("N2", "Aus gelöschter Gruppe", group: "gone", at: "2026-11-22T09:05:00+01:00"),
         ]
         let facts = try #require(TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-11-22", timeZone: vienna)["2026-11-22"])
-        #expect(facts.allSatisfy { $0.ref == "ohne-gruppe" && $0.refTitle == "Ohne Gruppe" && $0.thalia == nil })
+        #expect(facts.allSatisfy { $0.ref == "ohne-gruppe" && $0.refTitle == "Quick Entry (ohne Gruppe)" && $0.thalia == nil })
         #expect(facts.contains { $0.id == "ph-N1" && $0.value == 0.25 })
     }
 

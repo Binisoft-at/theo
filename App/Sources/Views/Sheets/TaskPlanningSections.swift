@@ -168,7 +168,8 @@ struct TaskPlanningSections: View {
             }
             HStack {
                 Stepper(value: $customMinutes, in: 5...10080, step: 5) {
-                    Text("\(customMinutes) min before")
+                    // "1 day before", "1 h 30 min before" (not "1440 min before").
+                    Text(Reminders.describe(customMinutes))
                         .rollingNumber(customMinutes)
                 }
                 #if os(iOS)

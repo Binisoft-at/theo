@@ -41,9 +41,28 @@ struct TaskListView<Header: View>: View {
 
     private var placement: NewTaskPlacement { NewTaskPlacement(rawValue: placementRaw) ?? .bottom }
 
+    /// A row to bring into view (a new line, a revealed task).
+    @State private var scrollTarget: String?
+
     var body: some View {
+        ScrollViewReader { proxy in
+            list
+                .onChange(of: scrollTarget) { _, id in
+                    guard let id else { return }
+                    Motion.animate(Motion.layout) { proxy.scrollTo(id) }
+                    scrollTarget = nil
+                }
+                .onChange(of: app.selectedRowIDs) { _, ids in
+                    // One row picked from elsewhere (In Theo zeigen, search, a banner): into view.
+                    guard ids.count == 1, let id = ids.first, rows.contains(where: { $0.id == id }) else { return }
+                    proxy.scrollTo(id)
+                }
+        }
+    }
+
+    private var list: some View {
         @Bindable var app = app
-        List(selection: $app.selectedRowIDs) {
+        return List(selection: $app.selectedRowIDs) {
             header()
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
@@ -320,6 +339,8 @@ struct TaskListView<Header: View>: View {
                         Motion.animate(Motion.list) { app.store.indent(task, by: -1) }
                     }
                 },
+                onDeleteEmpty: { deleteEmptyLine(task) },
+                onMoveFocus: { moveEditing(from: task, by: $0) },
                 onToggleSubtasks: {
                     Motion.animate(Motion.list) { app.toggleSubtasks(task) }
                 }
@@ -453,7 +474,7 @@ struct TaskListView<Header: View>: View {
                 Label("New Subgroup…", systemImage: "folder.badge.plus")
             }
             Button {
-                app.go(.group(group.uuid))
+                app.open(.group(group.uuid))
             } label: {
                 Label("Open as Page", systemImage: "arrow.up.forward.square")
             }
@@ -721,6 +742,8 @@ struct TaskListView<Header: View>: View {
         guard !app.isSelecting, !task.isDone else { return }
         let id = task.rowID
         pendingEditID = id
+        // A new line below the fold comes into view, so the cursor lands where it can be seen.
+        scrollTarget = id
         Task { @MainActor in
             try? await Task.sleep(for: delay)
             focusedID = id
@@ -902,6 +925,31 @@ struct TaskListView<Header: View>: View {
 
     /// The line a swipe right tucks this task under: the closest line above at the same level,
     /// in the same group.
+    /// ⌫ in an empty line: it goes, and the line above it (if any) takes the cursor.
+    private func deleteEmptyLine(_ task: TaskItem) {
+        let above = neighbourRow(of: task, by: -1)
+        Motion.animate(Motion.list) { app.store.purge([task]) }
+        if let above { beginEdit(above) } else { focusedID = nil }
+    }
+
+    /// ↑ / ↓ while typing: editing moves to the open line above or below.
+    private func moveEditing(from task: TaskItem, by step: Int) {
+        guard let next = neighbourRow(of: task, by: step) else { return }
+        app.store.applyInlineShortcuts(task)
+        beginEdit(next)
+    }
+
+    /// The nearest open task row above (-1) or below (1) on the page.
+    private func neighbourRow(of task: TaskItem, by step: Int) -> TaskItem? {
+        guard let index = rows.firstIndex(where: { $0.id == task.rowID }) else { return nil }
+        var j = index + step
+        while j >= 0 && j < rows.count {
+            if case .task(let other, _, _) = rows[j], !other.isDone { return other }
+            j += step
+        }
+        return nil
+    }
+
     private func lineAbove(_ task: TaskItem) -> TaskItem? {
         guard let index = rows.firstIndex(where: { $0.id == task.rowID }), case .task(_, let depth, _) = rows[index] else { return nil }
         var j = index - 1

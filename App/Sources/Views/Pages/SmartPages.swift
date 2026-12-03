@@ -491,7 +491,7 @@ struct SubgroupSwitches: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in app.go(.group(child.uuid)) })
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in app.open(.group(child.uuid)) })
         .sensoryFeedback(.selection, trigger: isOn)
         .accessibilityLabel(child.displayName)
         .accessibilityValue(isOn ? "On" : "Off")

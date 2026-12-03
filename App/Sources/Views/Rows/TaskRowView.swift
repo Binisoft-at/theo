@@ -17,6 +17,10 @@ struct TaskRowView: View {
     var onInfo: () -> Void
     /// Tab / Shift-Tab on a hardware keyboard.
     var onIndent: (Int) -> Void = { _ in }
+    /// ⌫ in an empty line: the line goes and editing moves to the one above (as in Notes).
+    var onDeleteEmpty: () -> Void = {}
+    /// ↑ / ↓ while typing: on to the line above or below.
+    var onMoveFocus: (Int) -> Void = { _ in }
     /// Folds or unfolds this line's subtasks.
     var onToggleSubtasks: () -> Void = {}
 
@@ -102,7 +106,7 @@ struct TaskRowView: View {
             }
         }
         // Subtasks step in by one circle's width per level: the hierarchy shows in the indent alone.
-        .padding(.leading, CGFloat(depth) * 30)
+        .padding(.leading, Self.indent(depth: depth))
         // The row has no insets of its own (see TaskListView), so its edges are the divider lines.
         .padding(.vertical, depth > 0 ? 6 : 9)
         // The divider starts where the text does and runs to the end, the same span the
@@ -154,6 +158,28 @@ struct TaskRowView: View {
                         focus.wrappedValue = Self.notesFocusID(task)
                         return .handled
                     }
+                    // Like a checklist in Notes: ⌫ in an empty line removes it, ↑ ↓ go to the
+                    // lines around it, ⌘] ⌘[ indent and outdent while typing.
+                    .onKeyPress(.delete, phases: .down) { _ in
+                        guard task.title.isEmpty else { return .ignored }
+                        onDeleteEmpty()
+                        return .handled
+                    }
+                    .onKeyPress(.upArrow, phases: .down) { press in
+                        guard press.modifiers.isDisjoint(with: [.shift, .option, .command]), !task.title.contains("\n") else { return .ignored }
+                        onMoveFocus(-1)
+                        return .handled
+                    }
+                    .onKeyPress(.downArrow, phases: .down) { press in
+                        guard press.modifiers.isDisjoint(with: [.shift, .option, .command]), !task.title.contains("\n") else { return .ignored }
+                        onMoveFocus(1)
+                        return .handled
+                    }
+                    .onKeyPress(characters: CharacterSet(charactersIn: "[]"), phases: .down) { press in
+                        guard press.modifiers.contains(.command) else { return .ignored }
+                        onIndent(press.characters == "]" ? 1 : -1)
+                        return .handled
+                    }
                     #if os(iOS)
                     .submitLabel(.next)
                     #elseif os(macOS)
@@ -175,7 +201,13 @@ struct TaskRowView: View {
     }
 
     /// Where a row's text (and its divider) starts: past the indent and the check circle.
-    static func textLeading(depth: Int) -> CGFloat { 34 + CGFloat(depth) * 30 }
+    static func textLeading(depth: Int) -> CGFloat { 34 + indent(depth: depth) }
+
+    /// One circle's width for the first level, less for each deeper one, so deep subtasks keep
+    /// room for their text on an iPhone.
+    static func indent(depth: Int) -> CGFloat {
+        depth <= 0 ? 0 : 30 + CGFloat(depth - 1) * 18
+    }
 
     /// Focus ID of a task's description field (the title's is `rowID`).
     static func notesFocusID(_ task: TaskItem) -> String { "n-" + task.uuid.uuidString }

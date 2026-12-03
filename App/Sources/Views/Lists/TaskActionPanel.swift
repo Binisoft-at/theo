@@ -132,7 +132,9 @@ struct TaskActionPanel: View {
                 app.move(tasks, toGroup: nil)
             }
             ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
-                chip(item.group.displayName, symbol: item.group.symbol, color: item.group.color.color,
+                // A subgroup says where it sits ("Work › Admin"), so two "Admin"s are told apart.
+                chip(item.level > 0 ? GroupTree.path(of: item.group, in: groups) : item.group.displayName,
+                     symbol: item.group.symbol, color: item.group.color.color,
                      on: tasks.allSatisfy { $0.groupID == item.group.uuid }) {
                     app.move(tasks, toGroup: item.group.uuid)
                 }

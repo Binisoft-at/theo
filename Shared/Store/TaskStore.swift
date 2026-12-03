@@ -152,6 +152,19 @@ struct TaskStore {
         task.setExtra(TheoExchange.doneContextKey, context.raw)
     }
 
+    /// A line that got a title under a finished task: the task is open again (there's work left).
+    func reopenParentIfNeeded(_ task: TaskItem) {
+        guard !task.isDone, task.deletedAt == nil, !task.trimmedTitle.isEmpty else { return }
+        let layout = self.layout(for: task.groupID)
+        guard let index = layout.index(of: task), let parentIndex = Checklist.parents(depths: layout.depths)[index] else { return }
+        let parent = layout.items[parentIndex]
+        guard parent.isDone, parent.loggedFor == nil else { return }
+        parent.isDone = false
+        parent.completedAt = nil
+        parent.touch()
+        save()
+    }
+
     /// A small fraction from the task's own ID (0 ..< 0.01), so two tasks given the same place
     /// on two devices still differ.
     static func tieBreaker(_ id: UUID) -> Double {
@@ -238,7 +251,9 @@ struct TaskStore {
         applyTraits(to: task, values: Self.typedValues(entry, task), propose: false)
         applyTypedReminder(entry, to: task)
         if entry.estimate == nil { startWithoutEstimateUnderEstimatedTask(task) }
-        if parent.isDone {
+        // Real work under a finished task reopens it; an empty line waiting to be typed into
+        // doesn't (it reopens it once it gets a title, `reopenParentIfNeeded`).
+        if parent.isDone, !entry.title.trimmingCharacters(in: .whitespaces).isEmpty {
             parent.isDone = false
             parent.completedAt = nil
             parent.touch()

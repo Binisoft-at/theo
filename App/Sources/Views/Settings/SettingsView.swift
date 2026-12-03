@@ -125,8 +125,11 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
 
-            Picker(selection: $textSizeRaw) {
-                ForEach(TextSizeChoice.allCases) { choice in
+            Picker(selection: Binding(get: {
+                TextSizeChoice.offered.contains { $0.rawValue == textSizeRaw } ? textSizeRaw : TextSizeChoice.standard.rawValue
+            }, set: { textSizeRaw = $0 })) {
+                // On the Mac "System" is the same size as "Standard": offered once.
+                ForEach(TextSizeChoice.offered) { choice in
                     Text(choice.title).tag(choice.rawValue)
                 }
             } label: {
@@ -423,7 +426,7 @@ struct SettingsView: View {
             }
             if let problem = thalia.unavailable ?? thalia.lastFailure {
                 Label {
-                    Text(problem)
+                    Text(german: problem)
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
@@ -443,7 +446,7 @@ struct SettingsView: View {
         } header: {
             Text("Thalia")
         } footer: {
-            Text("Erledigte Aufgaben und ihre Power-Hours gehen an Thalia, je Gruppe in die Thalia-Kategorie aus dem Gruppen-Editor. Der Schalter gilt auf allen Geräten. Thalia übernimmt die Werte, sobald Thalia auf diesem Gerät geöffnet wird. „Alles neu an Thalia senden“ schickt die letzten 62 Tage so, wie sie auf diesem Gerät stehen: am besten auf dem Gerät, das gerade alles hat.")
+            Text(german: "Erledigte Aufgaben und ihre Power-Hours gehen an Thalia, je Gruppe in die Thalia-Kategorie aus dem Gruppen-Editor. Der Schalter gilt auf allen Geräten. Thalia übernimmt die Werte, sobald Thalia auf diesem Gerät geöffnet wird. „Alles neu an Thalia senden“ schickt die letzten 62 Tage so, wie sie auf diesem Gerät stehen: am besten auf dem Gerät, das gerade alles hat.")
                 .theoFont(.footnote)
         }
     }

@@ -263,6 +263,19 @@ final class AppModel {
         if onIt { go(.today) }
     }
 
+    /// A page opened from inside another (a subgroup, "Open as Page"): on the iPhone's Lists tab
+    /// it goes on top of the pages there, so Back returns to the page it came from.
+    func open(_ item: SidebarItem) {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone, phoneTab == .lists, !phonePath.isEmpty {
+            selection = item
+            phonePath.append(item)
+            return
+        }
+        #endif
+        go(item)
+    }
+
     func go(_ item: SidebarItem) {
         detailPath = NavigationPath()
         searchText = ""
@@ -407,6 +420,31 @@ final class AppModel {
             collapsedTaskIDs.insert(task.uuid)
         }
         saveCollapsed()
+    }
+
+    /// Opens what hides a task: its folded group (and the groups it sits in) and folded tasks
+    /// above it, so a revealed or searched task can be seen.
+    func unfoldPath(to task: TaskItem) {
+        let groups = store.liveGroups()
+        var group = task.group
+        var seen = Set<UUID>()
+        while let current = group, current.deletedAt == nil, !seen.contains(current.uuid) {
+            if current.isCollapsed { store.setCollapsed(current, false) }
+            seen.insert(current.uuid)
+            group = current.parentUUID.flatMap { id in groups.first { $0.uuid == id } }
+        }
+        let layout = store.layout(for: task.groupID)
+        guard var index = layout.index(of: task) else { return }
+        let parents = Checklist.parents(depths: layout.depths)
+        var changed = false
+        while let parent = parents[index] {
+            if collapsedTaskIDs.contains(layout.items[parent].uuid) {
+                collapsedTaskIDs.remove(layout.items[parent].uuid)
+                changed = true
+            }
+            index = parent
+        }
+        if changed { saveCollapsed() }
     }
 
     private func saveCollapsed() {

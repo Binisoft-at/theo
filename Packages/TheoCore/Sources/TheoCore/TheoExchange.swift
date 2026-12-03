@@ -19,7 +19,8 @@ public enum TheoExchange {
     public static let source = BinisoftExchange.sourceID(appName)
     /// Tasks without a group.
     public static let noGroupRef = "ohne-gruppe"
-    public static let noGroupTitle = "Ohne Gruppe"
+    /// As Theo calls it (tasks without a group are in Quick Entry).
+    public static let noGroupTitle = "Quick Entry (ohne Gruppe)"
     /// Where a group keeps its Thalia category (its synced extras).
     public static let categoryKey = "thalia.category"
     public static let categoryTitleKey = "thalia.categoryTitle"
@@ -332,7 +333,7 @@ public enum TheoExchange {
         facts.sorted { ($0.at ?? "", $0.id) < ($1.at ?? "", $1.id) }
     }
 
-    /// Every group Bini can pick in Thalia, plus "Ohne Gruppe", for `source.json`.
+    /// Every group Bini can pick in Thalia, plus Quick Entry ("Quick Entry (ohne Gruppe)"), for `source.json`.
     public static func refs(groups: [GroupRecord]) -> [ExchangeRef] {
         let byID = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let refs = groups.map { ExchangeRef(id: groupRef($0.id), title: path(of: $0.id, in: byID), kind: "group") }

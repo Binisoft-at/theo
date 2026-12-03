@@ -341,17 +341,17 @@ struct GroupEditorView: View {
             Text("Thalia")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Erledigte Aufgaben und Power-Hours dieser Gruppe zählen in Thalia für diese Kategorie. Untergruppen ohne eigene Wahl übernehmen sie.")
+                Text(german: "Erledigte Aufgaben und Power-Hours dieser Gruppe zählen in Thalia für diese Kategorie. Untergruppen ohne eigene Wahl übernehmen sie.")
                 if let unavailable = ThaliaSettings.shared.unavailable {
                     // Opening Thalia wouldn't help here: say why nothing goes there.
-                    Text(unavailable)
+                    Text(german: unavailable)
                         .foregroundStyle(.orange)
                 } else if thaliaCatalogLoaded && thaliaCatalog == nil {
-                    Text("Thalias Katalog fehlt auf diesem Gerät – Thalia hier einmal öffnen.")
+                    Text(german: "Thalias Katalog fehlt auf diesem Gerät – Thalia hier einmal öffnen.")
                         .foregroundStyle(.orange)
                 } else if TheoExchange.state(category: thaliaCategory, categoryTitle: thaliaCategoryTitle,
                                              catalog: thaliaCatalog) == .check {
-                    Text("Zuordnung prüfen: Thalia hat diese Kategorie nicht mehr oder nennt sie anders.")
+                    Text(german: "Zuordnung prüfen: Thalia hat diese Kategorie nicht mehr oder nennt sie anders.")
                         .foregroundStyle(.orange)
                 }
             }

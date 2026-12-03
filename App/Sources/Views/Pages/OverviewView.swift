@@ -245,13 +245,22 @@ struct OverviewView: View {
                 groupHeader(group, stats: stats, nextDue: nextDue, today: today)
                 ShareBar(fraction: share, tint: group.color.color)
                 if !subgroups.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(subgroups, id: \.uuid) { sub in
-                            // Counted from every open task: a subgroup that's off keeps its
-                            // tasks, it only keeps them out of the lists. Shown dimmed.
-                            subgroupChip(sub, count: openAnywhere.filter { $0.groupID == sub.uuid }.count)
+                    // Scrolls sideways when there are more than fit; each opens its subgroup.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(subgroups, id: \.uuid) { sub in
+                                // Counted from every open task: a subgroup that's off keeps its
+                                // tasks, it only keeps them out of the lists. Shown dimmed.
+                                Button {
+                                    app.open(.group(sub.uuid))
+                                } label: {
+                                    subgroupChip(sub, count: openAnywhere.filter { $0.groupID == sub.uuid }.count)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
+                    .scrollClipDisabled()
                 }
             }
             .padding(12)

@@ -127,6 +127,7 @@ extension TaskStore {
     /// set a matching importance, so the line ranks the way it looks. Dates and repeats stay as
     /// typed: an inline line has no preview of what would be understood.
     func applyInlineShortcuts(_ task: TaskItem) {
+        reopenParentIfNeeded(task)
         guard task.deletedAt == nil, Self.mayHaveInlineShortcuts(task.title) else { return }
         let parsed = QuickParser.parse(task.title, groups: [], options: [.priority, .tags, .estimate, .ongoing])
         let found = parsed.priority != .normal || !parsed.tags.isEmpty || parsed.estimate != nil || parsed.ongoing || !parsed.notes.isEmpty

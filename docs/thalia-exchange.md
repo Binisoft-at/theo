@@ -12,7 +12,7 @@ Theo liest von Thalia nur den Katalog (Ziele und Kategorien). Kein Netz, kein Se
    - `task.done` je erledigter Aufgabe (auch Unteraufgaben und die erledigten Kopien laufender
      Aufgaben), im Kalendertag ihres Erledigt-Zeitpunkts in der Zeitzone des Geräts.
      `id` `task-<UUID der Aufgabe>`, `ref` `grp-<UUID der Gruppe>`, `refTitle` der Pfad der Gruppe
-     („Arbeit/Kunden“), ohne Gruppe `ohne-gruppe` / „Ohne Gruppe“.
+     („Arbeit/Kunden“), ohne Gruppe `ohne-gruppe` / „Quick Entry (ohne Gruppe)“.
    - `ph` je erledigter Aufgabe mit Power-Hours, `value` in PH, `unit` `"PH"`, `at` = erledigt am,
      `id` `ph-<UUID der Aufgabe>`. Gezählt wird genau wie im Tagesrückblick: Hat eine Unteraufgabe
      am selben Tag eigene PH, zählt die übergeordnete Aufgabe nicht noch einmal. Die Verschachtelung

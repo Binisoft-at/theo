@@ -111,15 +111,20 @@ struct MatrixBoard<Content: View>: View {
                 }
             }
             if !compact {
-                HStack {
-                    Text("Today")
-                    Spacer()
-                    Text("1 week")
-                    Spacer()
-                    Text("2 weeks")
-                    Spacer()
-                    Text("No date")
+                // Each label under its own column (today, in 7 days, in 14 days, no date).
+                GeometryReader { geo in
+                    let width = geo.size.width / CGFloat(Matrix.columns)
+                    let columns = [0, 7, 14, Matrix.columns - 1]
+                    let titles = ["Today", "1 week", "2 weeks", "No date"]
+                    ZStack(alignment: .leading) {
+                        ForEach(0..<4, id: \.self) { index in
+                            Text(titles[index])
+                                .fixedSize()
+                                .position(x: min(max((CGFloat(columns[index]) + 0.5) * width, 18), geo.size.width - 22), y: 7)
+                        }
+                    }
                 }
+                .frame(height: 14)
                 .theoFont(.caption2, weight: .medium)
                 .foregroundStyle(.secondary)
                 .padding(.leading, 20)

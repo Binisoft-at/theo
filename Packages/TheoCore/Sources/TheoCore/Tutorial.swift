@@ -144,7 +144,7 @@ public enum TutorialCatalog {
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
         title: "Welcome to Theo",
-        body: "Two minutes, hands on. This is a practice page, so nothing you do here touches your real tasks. Each step ticks itself off when you've tried it.",
+        body: "A few minutes, hands on (skip any step you know). This is a practice page, so nothing you do here touches your real tasks. Each step ticks itself off when you've tried it.",
         goal: .none
     )
 
@@ -284,8 +284,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "focus", since: 2, symbol: "scope",
             title: "Focus for a Power Hour",
-            body: "Touch and hold a task → Start Focus. 50 minutes of focus, then a break, and the time is booked on the task. Close the timer and it keeps running.",
-            macBody: "Select a task and press ⌥⌘F (or right-click → Focus). 50 minutes of focus, then a break, and the time is booked on the task.",
+            body: "Touch and hold a task → Start Focus. A focus stretch (50 minutes unless you change it in Settings), then a break, and the time is booked on the task. Close the timer and it keeps running.",
+            macBody: "Select a task and press ⌥⌘F (or right-click → Focus). A focus stretch (50 minutes unless you change it in Settings), then a break, and the time is booked on the task.",
             goal: .startFocus
         ),
         TutorialStep(

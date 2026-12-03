@@ -645,6 +645,19 @@ struct SubtaskLine: View {
                 }
         }
         .padding(.leading, CGFloat(depth) * 22)
+        // Its own details (deadline, plan, description …), and Delete without a swipe on the Mac.
+        .contextMenu {
+            Button {
+                app.showDetails(task)
+            } label: {
+                Label("Details…", systemImage: "info.circle")
+            }
+            Button(role: .destructive) {
+                Motion.animate(Motion.list) { app.delete([task]) }
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        }
         .swipeActions {
             Button(role: .destructive) {
                 Motion.animate(Motion.list) { app.delete([task]) }

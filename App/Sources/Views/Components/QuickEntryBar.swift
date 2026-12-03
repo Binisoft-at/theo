@@ -510,7 +510,12 @@ struct QuickEntryBar: View {
 
     /// Esc hides the picks until the text changes.
     private func hideSuggestions() -> KeyPress.Result {
-        guard !suggestions.isEmpty else { return .ignored }
+        // Nothing to hide: Esc leaves the bar, as everywhere on the Mac.
+        guard !suggestions.isEmpty else {
+            guard focused else { return .ignored }
+            focused = false
+            return .handled
+        }
         suggestionsHiddenFor = text
         return .handled
     }
@@ -751,9 +756,17 @@ struct QuickEntryBar: View {
             .animation(animation, value: isSubtask)
     }
 
+    #if os(iOS)
+    private static let dragThreshold: CGFloat = 14
+    #else
+    private static let dragThreshold: CGFloat = 6
+    #endif
+    /// How far above where it started the + has to be let go to add a line.
+    private static let dropLift: CGFloat = 36
+
     /// The + travelling with the finger over a list (see `insertHandle`).
     private var insertDrag: some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+        DragGesture(minimumDistance: Self.dragThreshold, coordinateSpace: .global)
             .onChanged { drag in
                 if app.insertDragLocation == nil {
                     let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -763,6 +776,9 @@ struct QuickEntryBar: View {
             }
             .onEnded { drag in
                 app.insertDragLocation = nil
+                // Let go on (or just above) the bar: nothing is added. A tap that wobbled a
+                // little isn't a drag at all.
+                guard drag.translation.height < -Self.dropLift else { return }
                 dropBetween(at: drag.location)
             }
     }

@@ -260,3 +260,13 @@ struct EmptyHint: View {
         .padding(.vertical, 40)
     }
 }
+
+extension Text {
+    /// German text in the English app (the Thalia parts): marked as German, so VoiceOver reads
+    /// it with a German voice.
+    init(german text: String) {
+        var attributed = AttributedString(text)
+        attributed.languageIdentifier = "de"
+        self.init(attributed)
+    }
+}

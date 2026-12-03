@@ -9,6 +9,15 @@ enum TextSizeChoice: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The sizes Settings offers: on the Mac "System" would be "Standard" again.
+    static var offered: [TextSizeChoice] {
+        #if os(macOS)
+        allCases.filter { $0 != .system }
+        #else
+        allCases
+        #endif
+    }
+
     var title: String {
         switch self {
         case .system: "System"

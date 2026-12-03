@@ -23,6 +23,7 @@ extension AppModel {
     /// Mac: Today (when it's planned for today) or its group's page, with the row selected in
     /// the list and the inspector open. iPhone and iPad: the details sheet.
     func reveal(_ task: TaskItem) {
+        unfoldPath(to: task)
         #if os(macOS)
         if isSandbox {
             detailTask = task
@@ -52,3 +53,4 @@ extension AppModel {
         #endif
     }
 }
+
