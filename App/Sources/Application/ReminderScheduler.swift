@@ -1,5 +1,6 @@
 import Foundation
 import CoreData
+import Observation
 import SwiftData
 import UserNotifications
 import TheoCore
@@ -9,18 +10,129 @@ import UIKit
 import AppKit
 #endif
 
+/// This device's reminder settings. Not synced: each device decides for itself.
+enum ReminderPrefs {
+    /// Settings → Reminders → "Remind on this device". Off: this device schedules no task
+    /// reminders (the others still do), so a reminder rings on the iPhone only, say, and not on
+    /// the Mac as well. On by default.
+    static let thisDeviceKey = "reminders.thisDevice"
+    /// The morning summary (off by default) and its time in minutes after midnight.
+    static let summaryKey = "summary.enabled"
+    static let summaryTimeKey = "summary.minutes"
+    static let defaultSummaryMinutes = 8 * 60
+
+    static var remindsOnThisDevice: Bool {
+        UserDefaults.standard.object(forKey: thisDeviceKey) as? Bool ?? true
+    }
+
+    static var summaryOn: Bool {
+        UserDefaults.standard.bool(forKey: summaryKey)
+    }
+
+    static var summaryMinutes: Int {
+        let stored = UserDefaults.standard.object(forKey: summaryTimeKey) as? Int ?? defaultSummaryMinutes
+        return min(max(stored, 0), 24 * 60 - 1)
+    }
+}
+
+/// Whether Theo may notify. The question is asked when something that needs it was just set up
+/// here (a reminder, the badge, the morning summary) with Theo in front, never out of the blue
+/// after a sync. `status` is kept current for Settings and the details sheet, which warn when
+/// notifications are off.
+@MainActor
+@Observable
+final class NotificationAccess {
+    static let shared = NotificationAccess()
+
+    /// nil until first read.
+    private(set) var status: UNAuthorizationStatus?
+    /// Theo has the Time Sensitive Notifications capability, so its reminders may come through
+    /// a Focus. Without it the level isn't used at all (the system might not deliver them).
+    private(set) var timeSensitiveAvailable = false
+
+    var isDenied: Bool { status == .denied }
+
+    func refresh() async {
+        apply(await UNUserNotificationCenter.current().notificationSettings())
+    }
+
+    /// Whether Theo may notify; asks first when Theo never asked and `ask` is set.
+    func isAllowed(asking ask: Bool) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        var settings = await center.notificationSettings()
+        if settings.authorizationStatus == .notDetermined && ask {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+            settings = await center.notificationSettings()
+        }
+        apply(settings)
+        let current = settings.authorizationStatus
+        #if os(iOS)
+        if current == .ephemeral { return true }
+        #endif
+        return current == .authorized || current == .provisional
+    }
+
+    private func apply(_ settings: UNNotificationSettings) {
+        let current = settings.authorizationStatus
+        if current != status { status = current }
+        let timeSensitive = settings.timeSensitiveSetting != .notSupported
+        if timeSensitive != timeSensitiveAvailable { timeSensitiveAvailable = timeSensitive }
+    }
+
+    /// `.timeSensitive` where Theo may use it, otherwise the usual level.
+    var urgentLevel: UNNotificationInterruptionLevel {
+        timeSensitiveAvailable ? .timeSensitive : .active
+    }
+
+    /// The system's notification settings for Theo.
+    static func openSystemSettings() {
+        #if os(iOS)
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
+        #elseif os(macOS)
+        let id = Bundle.main.bundleIdentifier ?? ""
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=" + id) {
+            NSWorkspace.shared.open(url)
+        }
+        #endif
+    }
+
+    /// Theo is in front, so whoever sees the question knows what it's for.
+    static var appIsActive: Bool {
+        #if os(iOS)
+        return UIApplication.shared.applicationState == .active
+        #elseif os(macOS)
+        return NSApp.isActive
+        #else
+        return false
+        #endif
+    }
+}
+
 /// Keeps local notifications in step with timed tasks: whenever the store saves (here or, through
-/// sync, on another device), the next reminders (at most 60, the system allows 64) are rebuilt
-/// from the tasks' deadlines and reminder offsets, and the snoozes and delivered banners of tasks
-/// that are done, deleted, without a time or in a switched-off group go away. It also keeps the
-/// optional app icon badge (today's open tasks) current. Banners offer Done, Snooze, 1 Hour and
-/// Tomorrow; "Still open" nudges offer Done, Tomorrow and Next Week.
+/// sync, on another device), the next reminders (at most 60 with the morning summaries, the
+/// system allows 64) are rebuilt from the tasks' deadlines and reminder offsets, and the snoozes
+/// and delivered banners of tasks that are done, deleted, without a time or in a switched-off
+/// group go away. It also keeps the optional app icon badge (today's open tasks) current and
+/// schedules the optional morning summary. Banners offer Done, Snooze, 1 Hour and Tomorrow;
+/// "Still open" nudges offer Done, Tomorrow and Next Week.
+///
+/// Each banner names where the task is ("SL-3 · Work › Admin · in: Plan the trip") and, once Theo
+/// has the Time Sensitive Notifications capability, comes through a Focus that allows those.
+/// With "Remind on this device" off, this device schedules no reminders.
 @MainActor
 final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     static let idPrefix = Reminders.idPrefix
     static let category = "theo.task"
     /// Follow-up nudges after the time ("Still open · was due …").
     static let lateCategory = "theo.task.late"
+    /// The morning summary: no buttons, a tap opens Today.
+    static let summaryCategory = "theo.summary"
+    /// "theo.summary.<day>": one morning summary per day.
+    nonisolated static let summaryPrefix = "theo.summary."
+    /// "theo.badge.<day>": the badge alone, set when the day starts (badge on, summary off).
+    nonisolated static let badgePrefix = "theo.badge."
     static let doneAction = "theo.done"
     static let snoozeAction = "theo.snooze"
     static let hourAction = "theo.snooze.hour"
@@ -28,6 +140,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     static let nextWeekAction = "theo.nextweek"
     /// Settings → App icon badge: "today" shows today's open tasks, "off" (the default) nothing.
     static let badgeModeKey = "badge.mode"
+    /// Pending requests Theo keeps: reminders plus the coming days' summaries (snoozes, one per
+    /// task, come on top; the system keeps 64).
+    private static let requestLimit = 60
+    /// Days ahead the morning summary (or the badge alone) is scheduled for: Theo needn't run
+    /// in between.
+    private static let morningDays = 4
 
     private let container: ModelContainer
     private var pending: Task<Void, Never>?
@@ -35,15 +153,20 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     /// Counts rebuilds, so an older one still waiting on the notification center stops
     /// instead of adding reminders a newer one already dropped.
     private var generation = 0
-    /// The badge as last set (nil until the first rebuild), so it is only set when it changes.
+    /// The badge as last set on the Mac's Dock (nil until the first rebuild).
     private var shownBadge: Int?
-    /// The badge setting and day start the last rebuild used; a change in Settings rebuilds.
+    /// The settings the last rebuild used; a change in Settings rebuilds.
     private var appliedSettings: String?
-    /// With the badge on: a rebuild when the next day starts, as "today" changes then.
+    /// With the badge or the summary on: a rebuild when the next day starts.
     private var dayChange: Task<Void, Never>?
+    /// Something was saved here (not synced in) since the last rebuild.
+    private var savedHere = false
     #if os(iOS)
     /// Keeps Theo running briefly after a banner action, so the change reaches iCloud.
     private var backgroundWork: UIBackgroundTaskIdentifier = .invalid
+    /// Keeps Theo running while the reminders are rebuilt as it leaves the screen.
+    private var leaveWork: UIBackgroundTaskIdentifier = .invalid
+    private var leaveRun = 0
     #endif
 
     init(container: ModelContainer) {
@@ -73,22 +196,37 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 intentIdentifiers: [],
                 options: []
             ),
+            UNNotificationCategory(identifier: Self.summaryCategory, actions: [], intentIdentifiers: [], options: []),
         ])
         let context = container.mainContext
         observers.append(NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
             guard (note.object as? ModelContext) === context else { return }
-            MainActor.assumeIsolated { self?.scheduleSoon() }
+            MainActor.assumeIsolated {
+                self?.savedHere = true
+                self?.scheduleSoon()
+            }
         })
         observers.append(NotificationCenter.default.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleSoon() }
         })
-        // Turning the badge on or off (or moving the day start) in Settings shows at once.
+        // A change in Settings (badge, day start, this device, the summary) shows at once.
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.appliedSettings != ReminderScheduler.settingsSignature else { return }
                 self.scheduleSoon()
             }
         })
+        #if os(iOS)
+        // A change made right before leaving Theo mustn't wait for the pause before a rebuild:
+        // iOS may suspend Theo first, and the old reminder would still ring.
+        for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.rescheduleOnLeave() }
+            })
+        }
+        #endif
+        // The permission and the time-sensitive level are known before the first rebuild.
+        Task { await NotificationAccess.shared.refresh() }
         scheduleSoon()
     }
 
@@ -102,7 +240,13 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private static var settingsSignature: String {
-        (UserDefaults.standard.string(forKey: badgeModeKey) ?? "off") + "|" + String(DayBoundary.storedStartHour)
+        [
+            UserDefaults.standard.string(forKey: badgeModeKey) ?? "off",
+            String(DayBoundary.storedStartHour),
+            ReminderPrefs.remindsOnThisDevice ? "here" : "elsewhere",
+            ReminderPrefs.summaryOn ? "summary" : "no-summary",
+            String(ReminderPrefs.summaryMinutes),
+        ].joined(separator: "|")
     }
 
     /// Rebuilds the reminders shortly, once a burst of saves has settled.
@@ -126,16 +270,24 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     private func reschedule(clearingDeliveredOf cleared: Set<UUID> = []) async {
         generation += 1
         let run = generation
-        appliedSettings = Self.settingsSignature
+        let settings = Self.settingsSignature
+        let settingsChanged = appliedSettings != nil && appliedSettings != settings
+        appliedSettings = settings
+        let editedHere = savedHere
+        savedHere = false
         let center = UNUserNotificationCenter.current()
         let now = Date()
         let context = container.mainContext
+        let store = TaskStore(context: context)
         // Tasks in switched-off groups stay quiet, as on every list.
-        let groups = TaskStore(context: context).liveGroups()
-        let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { task in
-            task.deletedAt == nil && task.isDone == false && task.dueHasTime == true
-        })
-        let tasks = ((try? context.fetch(descriptor)) ?? []).activeOnly(groups)
+        let groups = store.liveGroups()
+        var tasks: [TaskItem] = []
+        if ReminderPrefs.remindsOnThisDevice {
+            let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { task in
+                task.deletedAt == nil && task.isDone == false && task.dueHasTime == true
+            })
+            tasks = ((try? context.fetch(descriptor)) ?? []).activeOnly(groups)
+        }
 
         // Everything is read from the tasks before the first await: the store can change
         // while this waits on the notification center.
@@ -156,66 +308,77 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             }
         }
         upcoming.sort { $0.date < $1.date }
-        let requests = upcoming.prefix(60).map { item in
+        let badgeOn = Self.badgeShowsToday
+        let mornings = morningRequests(now: now, store: store, groups: groups, badgeOn: badgeOn)
+        let labels = ReminderLabels(store: store, groups: groups)
+        let requests = upcoming.prefix(max(0, Self.requestLimit - mornings.count)).map { item in
             UNNotificationRequest(
                 identifier: Reminders.identifier(task: item.task.uuid, offset: item.offset),
-                content: content(for: item.task, offset: item.offset, firing: item.date),
+                content: content(for: item.task, offset: item.offset, firing: item.date, subtitle: labels.subtitle(for: item.task)),
                 trigger: trigger(at: item.date)
             )
         }
-        let badgeOn = Self.badgeShowsToday
         let badge = badgeOn ? todayOpenCount(groups: groups) : 0
+        let todaySummary = Self.summaryPrefix + Self.dayKey(DayBoundary.current.start(of: now))
 
-        // Pending: the reminders are added again below; snoozes stay while their task is open.
+        // The permission question only for something just set up here, with Theo in front: a
+        // reminder on a task changed in the last two minutes, or the badge or the summary just
+        // turned on. Otherwise (a reminder that came with a sync, say) Settings offers it.
+        let reminderJustSet = editedHere && upcoming.contains { now.timeIntervalSince($0.task.modifiedAt) < 120 }
+        #if os(iOS)
+        let settingJustOn = settingsChanged && (badgeOn || ReminderPrefs.summaryOn)
+        #else
+        let settingJustOn = settingsChanged && ReminderPrefs.summaryOn
+        #endif
+        let mayAsk = (reminderJustSet || settingJustOn) && NotificationAccess.appIsActive
+
+        // Pending: the reminders and summaries are added again below; snoozes stay while their
+        // task is open (and this device reminds).
         let pendingIDs = await center.pendingNotificationRequests().map(\.identifier)
         guard run == generation else { return }
-        let removing = Reminders.pendingToRemove(pendingIDs, keep: keep)
+        var removing = Reminders.pendingToRemove(pendingIDs, keep: keep)
+        removing += pendingIDs.filter { $0.hasPrefix(Self.summaryPrefix) || $0.hasPrefix(Self.badgePrefix) }
         if !removing.isEmpty { center.removePendingNotificationRequests(withIdentifiers: removing) }
 
         // Delivered: banners of finished, deleted or untimed tasks leave Notification Center
-        // (on every device, as each one rebuilds after a sync).
-        let delivered = await center.deliveredNotifications().map { note in
-            (id: note.request.identifier, taskID: Reminders.taskID(in: note.request.identifier))
-        }
+        // (on every device, as each one rebuilds after a sync), and so do earlier days'
+        // summaries.
+        let deliveredIDs = await center.deliveredNotifications().map(\.request.identifier)
         guard run == generation else { return }
-        let stale = Reminders.staleIdentifiers(delivered, keep: keep.subtracting(cleared))
+        let delivered = deliveredIDs.map { (id: $0, taskID: Reminders.taskID(in: $0)) }
+        var stale = Reminders.staleIdentifiers(delivered, keep: keep.subtracting(cleared))
+        stale += deliveredIDs.filter { id in
+            (id.hasPrefix(Self.summaryPrefix) && id != todaySummary) || id.hasPrefix(Self.badgePrefix)
+        }
         if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
 
-        // Asks for permission the first time something needs it: a reminder, or on iPhone and
-        // iPad the badge (the Mac's Dock badge needs none).
+        // A reminder or summary, or on iPhone and iPad the badge, needs permission (the Mac's
+        // Dock badge needs none).
         #if os(iOS)
-        let needsPermission = !requests.isEmpty || badgeOn
+        let needsPermission = !requests.isEmpty || !mornings.isEmpty || badgeOn
         #else
-        let needsPermission = !requests.isEmpty
+        let needsPermission = !requests.isEmpty || !mornings.isEmpty
         #endif
         var allowed = false
         if needsPermission {
-            allowed = await isAuthorized(center)
+            allowed = await NotificationAccess.shared.isAllowed(asking: mayAsk)
+        } else {
+            await NotificationAccess.shared.refresh()
         }
         guard run == generation else { return }
         await updateBadge(badge)
-        refreshAtNextDay(badgeOn)
+        refreshAtNextDay(badgeOn || ReminderPrefs.summaryOn)
         guard allowed else { return }
-        for request in requests {
+        for request in mornings + requests {
             guard run == generation else { return }
             try? await center.add(request)
         }
     }
 
-    private func isAuthorized(_ center: UNUserNotificationCenter) async -> Bool {
-        let status = await center.notificationSettings().authorizationStatus
-        if status == .notDetermined {
-            return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-        }
-        #if os(iOS)
-        if status == .ephemeral { return true }
-        #endif
-        return status == .authorized || status == .provisional
-    }
-
-    private func content(for task: TaskItem, offset: Int, firing date: Date) -> UNMutableNotificationContent {
+    private func content(for task: TaskItem, offset: Int, firing date: Date, subtitle: String) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = task.trimmedTitle.isEmpty ? "Task" : task.trimmedTitle
+        if !subtitle.isEmpty { content.subtitle = subtitle }
         let time = Self.timeText(task.dueDate ?? date, firing: date)
         switch offset {
         case 0: content.body = "Now · \(time)"
@@ -223,6 +386,9 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         default: content.body = "Still open · was due \(time)"
         }
         content.sound = .default
+        // Reminders up to the time come through a Focus that lets time-sensitive notifications
+        // in; the "still open" nudges after it wait like other notifications.
+        content.interruptionLevel = offset < 0 ? .active : NotificationAccess.shared.urgentLevel
         content.categoryIdentifier = offset < 0 ? Self.lateCategory : Self.category
         content.threadIdentifier = task.uuid.uuidString
         content.userInfo = ["task": task.uuid.uuidString]
@@ -242,9 +408,10 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     /// One more reminder in `seconds` (10 minutes or an hour). One per task: a second snooze
     /// replaces the first, and the rebuild drops it once the task is done, deleted or untimed.
-    func snooze(taskID: UUID, title: String, due: Date?, seconds: TimeInterval) {
+    func snooze(taskID: UUID, title: String, subtitle: String = "", due: Date?, seconds: TimeInterval) {
         let content = UNMutableNotificationContent()
         content.title = title
+        if !subtitle.isEmpty { content.subtitle = subtitle }
         let fire = Date().addingTimeInterval(seconds)
         if let due {
             content.body = "Snoozed · due \(Self.timeText(due, firing: fire))"
@@ -252,6 +419,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             content.body = "Snoozed reminder"
         }
         content.sound = .default
+        content.interruptionLevel = NotificationAccess.shared.urgentLevel
         content.categoryIdentifier = Self.category
         content.threadIdentifier = taskID.uuidString
         content.userInfo = ["task": taskID.uuidString]
@@ -273,6 +441,120 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         ])
     }
 
+    /// Where a task is, for its banners: "SL-3 · Work › Admin · in: Plan the trip".
+    func subtitle(for task: TaskItem) -> String {
+        let store = TaskStore(context: container.mainContext)
+        return ReminderLabels(store: store, groups: store.liveGroups()).subtitle(for: task)
+    }
+
+    // MARK: - Morning summary
+
+    /// The morning summary for today (when its time is still ahead) and the next days:
+    /// "Today: 5 planned · 2 due · 3,5 PH", with the day's all-day deadlines by name (they get
+    /// no reminder of their own). With the badge on it also sets the app icon's number for that
+    /// morning. Summary off but badge on (iPhone and iPad): the badge alone, as each day starts,
+    /// so the icon doesn't show yesterday's number until Theo is opened.
+    private func morningRequests(now: Date, store: TaskStore, groups: [TaskGroup], badgeOn: Bool) -> [UNNotificationRequest] {
+        let summaryOn = ReminderPrefs.summaryOn
+        #if os(iOS)
+        let badgeAlone = badgeOn && !summaryOn
+        #else
+        let badgeAlone = false
+        #endif
+        guard summaryOn || badgeAlone else { return [] }
+        let boundary = DayBoundary.current
+        let calendar = Calendar.current
+        let live = store.liveTasks()
+        let sections = Dictionary(grouping: live, by: \.groupID)
+        let open = live.filter { !$0.isDone }.activeOnly(groups)
+        let order = Sections.pageOrder(groups)
+        let minutes = ReminderPrefs.summaryMinutes
+        let today = boundary.start(of: now)
+        var result: [UNNotificationRequest] = []
+        for offset in 0..<Self.morningDays {
+            let day = boundary.dayStart(byAdding: offset, to: today)
+            let planned = open.filter { $0.isPlanned(for: day) }
+            var fire = day
+            if summaryOn {
+                let midnight = calendar.startOfDay(for: day)
+                let chosen = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: midnight) ?? day
+                // A time before the new day starts ("New day starts at") waits for it.
+                fire = max(chosen, day)
+            }
+            guard fire > now else { continue }
+            let content = summaryOn
+                ? summaryContent(day: day, open: open, planned: planned, sections: sections, order: order)
+                : UNMutableNotificationContent()
+            #if os(iOS)
+            if badgeOn { content.badge = NSNumber(value: planned.count) }
+            #endif
+            let prefix = summaryOn ? Self.summaryPrefix : Self.badgePrefix
+            result.append(UNNotificationRequest(identifier: prefix + Self.dayKey(day), content: content, trigger: trigger(at: fire)))
+        }
+        return result
+    }
+
+    private func summaryContent(
+        day: Date,
+        open: [TaskItem],
+        planned: [TaskItem],
+        sections: [UUID?: [TaskItem]],
+        order: (TaskItem, TaskItem) -> Bool
+    ) -> UNMutableNotificationContent {
+        let due = open.filter { task in
+            guard let date = task.dueDate else { return false }
+            return DateText.dayDelta(date, today: day) == 0
+        }
+        let overdue = open.filter { task in
+            guard let date = task.dueDate else { return false }
+            return DateText.dayDelta(date, today: day) < 0
+        }.count
+        let hours = PageBuilder.estimateTotals(planned, fullSections: sections).open
+        var parts = [planned.isEmpty ? "nothing planned" : "\(planned.count) planned"]
+        if !due.isEmpty { parts.append("\(due.count) due") }
+        if overdue > 0 { parts.append("\(overdue) overdue") }
+        if hours > 0 { parts.append(PowerHours.format(hours)) }
+
+        let content = UNMutableNotificationContent()
+        content.title = "Today: " + parts.joined(separator: " · ")
+        let allDay = due.filter { !$0.dueHasTime }.sorted(by: order).map(\.trimmedTitle).filter { !$0.isEmpty }
+        if !allDay.isEmpty {
+            let named = allDay.prefix(4).joined(separator: ", ")
+            let more = allDay.count > 4 ? " +\(allDay.count - 4) more" : ""
+            content.body = "Due today: " + named + more
+        } else if let first = Self.topRanked(planned, order: order, day: day) {
+            content.body = "First up: " + first.trimmedTitle
+        } else {
+            content.body = "Plan your day in Theo."
+        }
+        content.sound = .default
+        content.interruptionLevel = .active
+        content.categoryIdentifier = Self.summaryCategory
+        content.threadIdentifier = Self.summaryCategory
+        content.userInfo = ["summary": Self.dayKey(day)]
+        return content
+    }
+
+    /// The open task Today ranks first: highest matrix score, equal scores in page order.
+    private static func topRanked(_ tasks: [TaskItem], order: (TaskItem, TaskItem) -> Bool, day: Date) -> TaskItem? {
+        var best: TaskItem?
+        var bestScore = -Double.infinity
+        for task in tasks.sorted(by: order) where !task.trimmedTitle.isEmpty {
+            let score = task.matrixScore(today: day)
+            if score > bestScore {
+                best = task
+                bestScore = score
+            }
+        }
+        return best
+    }
+
+    /// "2026-12-04" for the logical day starting at `dayStart`.
+    private static func dayKey(_ dayStart: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: dayStart)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
     // MARK: - App icon badge
 
     /// Open tasks on today's page in groups that are on: the number next to Today.
@@ -288,21 +570,23 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     /// iPhone and iPad: the app icon's badge. Mac: the Dock icon's. 0 clears it.
     private func updateBadge(_ count: Int) async {
-        guard count != shownBadge else { return }
-        shownBadge = count
         #if os(iOS)
+        // Every time: a morning summary or the day's badge may have changed it meanwhile.
+        shownBadge = count
         try? await UNUserNotificationCenter.current().setBadgeCount(count)
         #elseif os(macOS)
+        guard count != shownBadge else { return }
+        shownBadge = count
         NSApp.dockTile.badgeLabel = count > 0 ? String(count) : nil
         #endif
     }
 
-    /// The Mac stays open for days: with the badge on, rebuild when the next day starts. (On
-    /// iPhone, opening Theo or a sync rebuilds anyway.)
-    private func refreshAtNextDay(_ badgeOn: Bool) {
+    /// The Mac stays open for days: with the badge or the summary on, rebuild when the next day
+    /// starts. (On iPhone, opening Theo or a sync rebuilds anyway.)
+    private func refreshAtNextDay(_ needed: Bool) {
         dayChange?.cancel()
         dayChange = nil
-        guard badgeOn else { return }
+        guard needed else { return }
         let boundary = DayBoundary.current
         let next = boundary.end(ofDayStarting: boundary.start(of: Date()))
         let seconds = max(60, next.timeIntervalSinceNow + 5)
@@ -313,7 +597,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    // MARK: - Background time after a banner action
+    // MARK: - Background time
 
     #if os(iOS)
     /// A banner action can run while Theo is in the background; iOS may suspend it as soon as
@@ -335,31 +619,124 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         UIApplication.shared.endBackgroundTask(backgroundWork)
         backgroundWork = .invalid
     }
+
+    /// Theo leaves the screen: the reminders are rebuilt now (not after the usual pause), with
+    /// the background time that takes.
+    private func rescheduleOnLeave() {
+        if leaveWork == .invalid {
+            leaveWork = UIApplication.shared.beginBackgroundTask(withName: "Theo reminders") { [weak self] in
+                MainActor.assumeIsolated { self?.endLeaveWork() }
+            }
+        }
+        leaveRun += 1
+        let run = leaveRun
+        Task { @MainActor [weak self] in
+            await self?.rescheduleNow()
+            guard let self, run == self.leaveRun else { return }
+            self.endLeaveWork()
+        }
+    }
+
+    private func endLeaveWork() {
+        guard leaveWork != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(leaveWork)
+        leaveWork = .invalid
+    }
     #endif
 
     // MARK: - UNUserNotificationCenterDelegate
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        // The day's badge alone: only the number changes.
+        if notification.request.identifier.hasPrefix(ReminderScheduler.badgePrefix) { return [.badge] }
+        return [.banner, .sound, .list, .badge]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let action = response.actionIdentifier
         let content = response.notification.request.content
         let taskID = content.userInfo["task"] as? String
+        let isSummary = content.userInfo["summary"] != nil
         let title = content.title
         let delivered = response.notification.date
         await MainActor.run {
-            #if os(iOS)
-            if action != UNNotificationDefaultActionIdentifier { self.holdForSync() }
-            #endif
-            AppModel.shared?.handleNotification(action: action, taskID: taskID, title: title, delivered: delivered)
+            if isSummary {
+                // The morning summary opens Today.
+                if action == UNNotificationDefaultActionIdentifier {
+                    AppModel.shared?.openLink(WidgetLinks.today)
+                }
+            } else {
+                #if os(iOS)
+                if action != UNNotificationDefaultActionIdentifier { self.holdForSync() }
+                #endif
+                AppModel.shared?.handleNotification(action: action, taskID: taskID, title: title, delivered: delivered)
+            }
         }
         // Before returning, as Theo may be suspended right after: the task's other reminders
         // (and the next repeat's) are rebuilt now and its banners leave Notification Center.
         var cleared = Set<UUID>()
         if let taskID, let uuid = UUID(uuidString: taskID) { cleared.insert(uuid) }
         await rescheduleNow(clearingDeliveredOf: cleared)
+    }
+}
+
+/// Where a task is, for its reminder's subtitle: its ID, its group's path and, for a subtask,
+/// its parent ("SL-3 · Work › Admin · in: Plan the trip"). Sections are read only when a
+/// subtask needs its parent, and once per rebuild.
+@MainActor
+private final class ReminderLabels {
+    private let store: TaskStore
+    private let groups: [TaskGroup]
+    private var sections: [UUID?: [TaskItem]]?
+    private var layouts: [UUID?: SectionLayout] = [:]
+    private var known: [UUID: String] = [:]
+
+    init(store: TaskStore, groups: [TaskGroup]) {
+        self.store = store
+        self.groups = groups
+    }
+
+    func subtitle(for task: TaskItem) -> String {
+        if let text = known[task.uuid] { return text }
+        var parts: [String] = []
+        if let label = task.idLabel { parts.append(label) }
+        if let group = task.group, group.deletedAt == nil {
+            parts.append(GroupTree.path(of: group, in: groups))
+        }
+        if let parent = parentTitle(of: task) {
+            parts.append("in: " + parent)
+        }
+        let text = parts.joined(separator: " · ")
+        known[task.uuid] = text
+        return text
+    }
+
+    /// The line it's nested under on its page, as the lists nest it.
+    private func parentTitle(of task: TaskItem) -> String? {
+        guard task.indent > 0 else { return nil }
+        let key = task.groupID
+        let layout: SectionLayout
+        if let cached = layouts[key] {
+            layout = cached
+        } else {
+            if sections == nil {
+                sections = Dictionary(grouping: store.liveTasks(), by: \.groupID)
+            }
+            layout = SectionLayout(sections?[key] ?? [])
+            layouts[key] = layout
+        }
+        guard let index = layout.index(of: task) else { return nil }
+        let depth = layout.depths[index]
+        guard depth > 0 else { return nil }
+        var above = index - 1
+        while above >= 0 {
+            if layout.depths[above] < depth {
+                let title = layout.items[above].trimmedTitle
+                return title.isEmpty ? nil : title
+            }
+            above -= 1
+        }
+        return nil
     }
 }
 
@@ -384,9 +761,11 @@ extension AppModel {
             store.setDone([task], true)
             reminders?.cancelSnooze(taskID: uuid)
         case ReminderScheduler.snoozeAction:
-            reminders?.snooze(taskID: uuid, title: name, due: task.dueDate, seconds: 600)
+            let subtitle = reminders?.subtitle(for: task) ?? ""
+            reminders?.snooze(taskID: uuid, title: name, subtitle: subtitle, due: task.dueDate, seconds: 600)
         case ReminderScheduler.hourAction:
-            reminders?.snooze(taskID: uuid, title: name, due: task.dueDate, seconds: 3600)
+            let subtitle = reminders?.subtitle(for: task) ?? ""
+            reminders?.snooze(taskID: uuid, title: name, subtitle: subtitle, due: task.dueDate, seconds: 3600)
         case ReminderScheduler.tomorrowAction:
             pushFromNotification(task, days: 1, today: today)
             reminders?.cancelSnooze(taskID: uuid)
@@ -430,7 +809,53 @@ extension AppModel {
             self?.reveal(task)
         }
         #else
+        presentFromOutside(task)
+        #endif
+    }
+
+    /// Shows a task from outside the lists (a reminder, Siri, Spotlight). iPhone and iPad: its
+    /// details sheet, also while another sheet is open. SwiftUI can't put a sheet over another
+    /// one (it silently does nothing), so open sheets close first and the details follow once
+    /// they're gone. Mac: `reveal(_:)` (the row selected, the inspector open).
+    func presentFromOutside(_ task: TaskItem) {
+        #if os(iOS)
+        if detailTask === task { return }
+        guard hasOpenSheet else {
+            reveal(task)
+            return
+        }
+        closeSheets()
+        Task { @MainActor [weak self] in
+            // Long enough for the sheet's closing animation.
+            try? await Task.sleep(for: .milliseconds(700))
+            self?.reveal(task)
+        }
+        #else
         reveal(task)
         #endif
     }
+
+    #if os(iOS)
+    /// One of the sheets the window presents is up.
+    private var hasOpenSheet: Bool {
+        detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil
+            || dateBatch != nil || tagBatch != nil || groupEditor != nil || reviewDay != nil
+            || showImport || showFocus || showSettings
+    }
+
+    private func closeSheets() {
+        detailTask = nil
+        standTask = nil
+        standOverview = nil
+        moveBatch = nil
+        dateBatch = nil
+        tagBatch = nil
+        groupEditor = nil
+        reviewDay = nil
+        showImport = false
+        showFocus = false
+        showSettings = false
+        matrixTask = nil
+    }
+    #endif
 }
