@@ -60,7 +60,9 @@ struct TaskListView<Header: View>: View {
         }
     }
 
-    private var list: some View {
+    /// The list with what differs between iPhone/iPad and the Mac (split from `list`, so the
+    /// compiler checks two shorter chains instead of one very long one).
+    private var platformList: some View {
         @Bindable var app = app
         return List(selection: $app.selectedRowIDs) {
             header()
@@ -135,6 +137,10 @@ struct TaskListView<Header: View>: View {
         .onKeyPress(.rightArrow) { foldKey(unfold: true) }
         .onKeyPress(.leftArrow) { foldKey(unfold: false) }
         #endif
+    }
+
+    private var list: some View {
+        platformList
         .onChange(of: rows.map(\.id)) { oldIDs, newIDs in
             followSelection(from: oldIDs, to: newIDs)
         }
