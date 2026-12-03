@@ -162,6 +162,47 @@ public struct Backup: Codable, Sendable {
         return String(format: "Theo Backup %04ld-%02ld-%02ld %02ld%02ld.json", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
     }
 
+    /// When a backup was made, from its file name ("Theo Backup 2026-11-10 2130 2.json").
+    public static func date(ofFileName name: String, calendar: Calendar = .current) -> Date? {
+        guard name.hasPrefix("Theo Backup "), name.hasSuffix(".json") else { return nil }
+        let body = name.dropFirst("Theo Backup ".count).dropLast(".json".count)
+        let parts = body.split(separator: " ")
+        guard parts.count >= 2 else { return nil }
+        let day = parts[0].split(separator: "-").compactMap { Int($0) }
+        guard day.count == 3, parts[1].count == 4, let time = Int(parts[1]) else { return nil }
+        return calendar.date(from: DateComponents(year: day[0], month: day[1], day: day[2], hour: time / 100, minute: time % 100))
+    }
+
+    /// Which backups to delete, kept in steps so a mistake noticed weeks later can still be
+    /// undone: everything from the last two days, then the newest of each day for 30 days, of
+    /// each week for half a year, and of each month for two years.
+    public static func expiredTiered(_ names: [String], now: Date, calendar: Calendar = .current) -> [String] {
+        let dated = names.compactMap { name in date(ofFileName: name, calendar: calendar).map { (name: name, date: $0) } }
+            .sorted { ($0.date, $0.name) > ($1.date, $1.name) }
+        var keptKeys = Set<String>()
+        var expired: [String] = []
+        for file in dated {
+            let age = now.timeIntervalSince(file.date) / 86_400
+            let parts = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear, .year, .month, .day], from: file.date)
+            let key: String
+            if age < 2 {
+                continue
+            } else if age < 30 {
+                key = "d\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+            } else if age < 30 + 182 {
+                key = "w\(parts.yearForWeekOfYear ?? 0)-\(parts.weekOfYear ?? 0)"
+            } else if age < 30 + 182 + 730 {
+                key = "m\(parts.year ?? 0)-\(parts.month ?? 0)"
+            } else {
+                expired.append(file.name)
+                continue
+            }
+            // Newest first: the first of each day, week or month stays.
+            if keptKeys.contains(key) { expired.append(file.name) } else { keptKeys.insert(key) }
+        }
+        return expired
+    }
+
     /// Which of the existing backups (newest first) to delete so `keep` remain.
     public static func expired(_ names: [String], keep: Int) -> [String] {
         let sorted = names.filter { $0.hasPrefix("Theo Backup ") && $0.hasSuffix(".json") }.sorted(by: >)

@@ -48,10 +48,10 @@ enum Persistence {
         if let containerID = AppIdentifiers.appCloudKitContainer {
             do {
                 let config = ModelConfiguration(
-                    "Theo", schema: schema, groupContainer: .none, cloudKitDatabase: .private(containerID)
+                    cloudStoreName, schema: schema, groupContainer: .none, cloudKitDatabase: .private(containerID)
                 )
                 #if DEBUG && !os(watchOS)
-                initializeCloudKitSchemaIfNeeded(containerID: containerID, storeURL: config.url)
+                initializeCloudKitSchemaIfNeeded(containerID: containerID)
                 #endif
                 let container = try ModelContainer(for: schema, configurations: config)
                 storeKind = .cloud
@@ -75,11 +75,27 @@ enum Persistence {
         }
     }
 
+    /// Builds run from Xcode talk to iCloud's development environment: they keep their own data
+    /// file, so they never mix development records into the TestFlight build's tasks.
+    #if DEBUG
+    private static let cloudStoreName = "TheoDevelopment"
+    #else
+    private static let cloudStoreName = "Theo"
+    #endif
+
     #if DEBUG && !os(watchOS)
     /// Development builds push the *complete* CloudKit schema once (every record type and field,
     /// even ones no saved record has used yet), so "run a development build, then deploy the
-    /// schema to Production" never leaves fields missing in Production.
-    private static func initializeCloudKitSchemaIfNeeded(containerID: String, storeURL: URL) {
+    /// schema to Production" never leaves fields missing in Production. From a throwaway store
+    /// file, never the real one (that would re-upload or re-download everything and wait on the
+    /// network).
+    private static func initializeCloudKitSchemaIfNeeded(containerID: String) {
+        let storeURL = FileManager.default.temporaryDirectory.appendingPathComponent("TheoSchema-\(UUID().uuidString).store")
+        defer {
+            for suffix in ["", "-shm", "-wal"] {
+                try? FileManager.default.removeItem(at: URL(fileURLWithPath: storeURL.path + suffix))
+            }
+        }
         let key = "cloudKitSchemaInitialized.\(containerID)"
         guard !UserDefaults.standard.bool(forKey: key),
               let model = NSManagedObjectModel.makeManagedObjectModel(for: [TaskItem.self, TaskGroup.self, SavedView.self]) else { return }

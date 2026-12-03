@@ -179,7 +179,8 @@ struct TaskStats {
         for task in openTasks {
             guard let due = task.dueDate else { continue }
             let days = DateText.dayDelta(due, today: today)
-            if days < 0 { overdue += 1 } else if days <= 7 { dueSoon += 1 }
+            // "Due in 7 days": today and the six days after it (overdue ones count apart).
+            if days < 0 { overdue += 1 } else if days < 7 { dueSoon += 1 }
         }
         let doneNow = tasks.filter { task in
             guard task.isDone, let completed = task.completedAt else { return false }

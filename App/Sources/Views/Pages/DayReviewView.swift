@@ -206,7 +206,9 @@ struct DayReviewView: View {
     }
 
     private func summary(powerHours: Double, done: Int, open: Int, history: [DayReview.Day]) -> some View {
-        let average = DayReview.average(history)
+        // A usual day as Today's header counts it: the days that had work done (days off and
+        // the days before Theo don't pull it down).
+        let average = DayReview.activeAverage(history, minimumDays: 1)
         let ratio = DayReview.ratio(powerHours, average: average)
         let rank = DayReview.rank(of: powerHours, among: history)
         return VStack(alignment: .leading, spacing: 12) {
@@ -285,7 +287,7 @@ struct DayReviewView: View {
     /// it's behind. The arrow sits right before its words; a second line wraps under them.
     private func comparisonLine(delta: Double, average: Double) -> some View {
         let ahead = delta >= 0
-        let text = "\(DayReview.signed(delta)) against your \(compareDays)-day average of \(PowerHours.format((average * 100).rounded() / 100))"
+        let text = "\(DayReview.signed(delta)) against a usual day (\(PowerHours.format((average * 100).rounded() / 100)), the average of the days with work in the last \(compareDays)"
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: ahead ? "arrow.up.right" : "arrow.down.right")
                 .contentTransition(.symbolEffect(.replace))
@@ -309,7 +311,7 @@ struct DayReviewView: View {
 
     private func comparisonChart(today: DayReview.Day, history: [DayReview.Day]) -> some View {
         let days = (history.reversed() + [today])
-        let average = DayReview.average(history)
+        let average = DayReview.activeAverage(history, minimumDays: 1)
         // A week gets short weekday names (Tue and Thu look different, unlike "T" and "T");
         // 14 or 30 days get a date on every 7th day.
         let isWeek = days.count <= 8
@@ -334,7 +336,7 @@ struct DayReviewView: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                     .foregroundStyle(Color.secondary)
                     .annotation(position: .top, alignment: .leading) {
-                        Text("average")
+                        Text("usual day")
                             .theoFont(.caption2)
                             .foregroundStyle(.secondary)
                     }

@@ -95,7 +95,9 @@ struct OverviewView: View {
         let doneLabel: String = "done in 7 days · \(PowerHours.format(doneHours))"
         return LazyVGrid(columns: tiles, spacing: 12) {
             tile("\(stats.open)", number: Double(stats.open), label: "open tasks", symbol: "tray.full.fill", color: accent, opens: .allTasks)
+                .simultaneousGesture(TapGesture().onEnded { Self.showAllOpen() })
             tile(PowerHours.number(stats.openHours), number: stats.openHours, label: "PH left", symbol: "timer", color: Tint.powerHours, opens: .allTasks)
+                .simultaneousGesture(TapGesture().onEnded { Self.showAllOpen() })
             tile("\(stats.overdue)", number: Double(stats.overdue), label: "overdue", symbol: "exclamationmark.circle", color: overdueTint, opens: .upcoming)
             tile("\(stats.dueSoon)", number: Double(stats.dueSoon), label: "due in 7 days", symbol: "calendar", color: Tint.deadline, opens: .upcoming)
             tile("\(planned.count)", number: Double(planned.count), label: plannedLabel, symbol: "sun.max.fill", color: Tint.today, opens: .today)
@@ -105,6 +107,12 @@ struct OverviewView: View {
 
     /// One number, Reminders style: its symbol on a small disc in its colour, the number in
     /// rounded figures that roll when it changes, and what it counts below.
+    /// A tile that counts every open task opens All Tasks without the filter it had last, so
+    /// the list matches the number.
+    private static func showAllOpen() {
+        UserDefaults.standard.removeObject(forKey: Prefs.allTasksQuery)
+    }
+
     private func tile(_ value: String, number: Double, label: String, symbol: String, color: Color, opens page: SidebarItem) -> some View {
         DrillDown(page, hoverRadius: 16) {
             VStack(alignment: .leading, spacing: 12) {
@@ -160,7 +168,8 @@ struct OverviewView: View {
             let due = open.filter { task in
                 guard let date = task.dueDate else { return false }
                 let delta = DateText.dayDelta(date, today: today)
-                return offset == 0 ? delta <= 0 : delta == offset
+                // The next two weeks only: what's overdue has its own tile.
+                return delta == offset
             }
             return (day, due.count, PageBuilder.estimateTotals(due).open)
         }

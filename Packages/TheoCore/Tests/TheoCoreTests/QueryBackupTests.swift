@@ -97,6 +97,27 @@ struct BackupTests {
     @Test func keepsTheNewestFiles() {
         let names = ["Theo Backup 2026-11-01 0900.json", "Theo Backup 2026-11-03 0900.json", "Theo Backup 2026-11-02 0900.json", "other.txt"]
         #expect(Backup.expired(names, keep: 2) == ["Theo Backup 2026-11-01 0900.json"])
+    }
+
+    /// Every backup of the last two days; then one a day for a month, one a week for half a
+    /// year, one a month for two years.
+    @Test func backupsAreKeptInSteps() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 3, hour: 12))!
+        let names = [
+            "Theo Backup 2026-12-03 0900.json", "Theo Backup 2026-12-03 0800 2.json", // today: both stay
+            "Theo Backup 2026-11-20 2100.json", "Theo Backup 2026-11-20 0900.json",   // same day: newest stays
+            "Theo Backup 2026-09-02 0900.json", "Theo Backup 2026-09-01 0900.json",   // same week (Wed, Tue)
+            "Theo Backup 2025-06-20 0900.json", "Theo Backup 2025-06-02 0900.json",   // same month
+            "Theo Backup 2023-01-01 0900.json",                                       // too old
+            "notes.txt",
+        ]
+        let expired = Set(Backup.expiredTiered(names, now: now, calendar: calendar))
+        #expect(expired == ["Theo Backup 2026-11-20 0900.json", "Theo Backup 2026-09-01 0900.json",
+                            "Theo Backup 2025-06-02 0900.json", "Theo Backup 2023-01-01 0900.json"])
+        #expect(Backup.date(ofFileName: "Theo Backup 2026-12-03 0800 2.json", calendar: calendar)
+                == calendar.date(from: DateComponents(year: 2026, month: 12, day: 3, hour: 8)))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         #expect(Backup.fileName(for: Date(timeIntervalSince1970: 0), calendar: calendar) == "Theo Backup 1970-01-01 0000.json")

@@ -74,6 +74,12 @@ struct SettingsView: View {
         .onChange(of: dayStartHour) { _, _ in
             app.refreshDay()
         }
+        .onAppear {
+            // "Export Backup" shares what's there now, not a copy from this morning.
+            if let last = app.backups.lastBackup, Date().timeIntervalSince(last) > 3600 {
+                try? app.backups.backUpNow()
+            }
+        }
         .onChange(of: badgeMode) { _, mode in
             badgeModeChanged(mode)
         }
@@ -505,8 +511,10 @@ struct SettingsView: View {
                 ActionLabel("Back Up Now", symbol: "externaldrive.badge.plus")
             }
             if let latest = app.backups.files.first {
+                // Says how fresh it is; Settings makes a new one when the last is over an hour old.
+                let made = Backup.date(ofFileName: latest.lastPathComponent).map { $0.formatted(date: .abbreviated, time: .shortened) }
                 ShareLink(item: latest) {
-                    ActionLabel("Export Latest Backup…", symbol: "square.and.arrow.up")
+                    ActionLabel(LocalizedStringKey(made.map { "Export Backup from \($0)…" } ?? "Export Latest Backup…"), symbol: "square.and.arrow.up")
                 }
             }
             if !app.backups.files.isEmpty {

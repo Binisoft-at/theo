@@ -57,7 +57,12 @@ struct TaskInspector: View {
         let live = (openTasks + recentlyDone).activeOnly(groups)
         let planned = live.filter { PageBuilder.isOnToday($0, dayStart: today) }
         let stats = TaskStats(planned, today: today)
-        let upcoming = openTasks.activeOnly(groups).filter { $0.dueDate != nil }
+        // Overdue means the same here as in the sidebar and the Overview: every open task (in
+        // groups that are on) whose deadline day has passed.
+        let overdueCount = TaskStats(openTasks.activeOnly(groups), today: today).overdue
+        // Today and later (what's overdue has its own line above), soonest first.
+        let upcoming = openTasks.activeOnly(groups)
+            .filter { task in task.dueDate.map { DateText.dayDelta($0, today: today) >= 0 } ?? false }
             .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
             .prefix(8)
         return ScrollView {
@@ -70,9 +75,9 @@ struct TaskInspector: View {
                     GlanceFigure(title: "Done", symbol: "checkmark", tint: Tint.done, value: stats.doneToday,
                                  hours: stats.doneTodayHours, detail: PowerHours.format(stats.doneTodayHours))
                 }
-                if stats.overdue > 0 {
+                if overdueCount > 0 {
                     // Calm, like the lines themselves: they're at the top of their pages anyway.
-                    Label("\(stats.overdue) overdue", systemImage: "clock.arrow.circlepath")
+                    Label("\(overdueCount) overdue", systemImage: "clock.arrow.circlepath")
                         .theoFont(.subheadline, weight: .medium)
                         .foregroundStyle(Tint.overdue)
                         .transition(.opacity)

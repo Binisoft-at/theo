@@ -5,8 +5,8 @@ import TheoCore
 import AppKit
 #endif
 
-/// Daily safety copies of everything, on top of iCloud: a JSON file per day (the last 30 are
-/// kept) in Theo's Documents folder. On iPhone that's Files → On My iPhone → Theo → Backups
+/// Daily safety copies of everything, on top of iCloud: a JSON file per day (kept in steps:
+/// every day for a month, a week for half a year, a month for two years) in Theo's Documents folder. On iPhone that's Files → On My iPhone → Theo → Backups
 /// (and part of the phone's own iCloud backup); on the Mac, "Show in Finder" in Settings. Any
 /// copy can be shared, and restored, which replaces everything after saving one more copy of
 /// what's there now.
@@ -129,7 +129,7 @@ final class BackupManager {
 
     private func prune(_ folder: URL) {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return }
-        for name in Backup.expired(names, keep: Self.keep) {
+        for name in Backup.expiredTiered(names, now: Date()) {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
         }
     }
