@@ -11,30 +11,50 @@ extension TaskStore {
     /// device while its task was moved on another finds its way back.
     static let parentKey = "parent"
 
+    /// On a step a repeat's next occurrence brought along: the occurrence it belongs to.
+    static let stepOfKey = "stepOf"
+
     /// Two devices that checked off the same repeating task before syncing each filed the next
-    /// occurrence: the extra copies (same task, same day, still open, unchanged) go, with their
-    /// subtasks. The one the finished task points to stays. Returns whether something changed.
+    /// occurrence: the extra copies (of the same finished task, still open, unchanged) go with
+    /// their own steps. The one the finished task points to stays, with its steps. A copy someone
+    /// changed meanwhile stays too. Returns whether something changed.
     @discardableResult
     func mergeDuplicateRepeats(in tasks: [TaskItem]) -> Bool {
-        let calendar = Calendar.current
         var groups: [String: [TaskItem]] = [:]
         for task in tasks where task.deletedAt == nil && !task.isDone {
             guard let original = task.extras[Self.repeatOfKey] else { continue }
-            let day = task.dueLocal.map { calendar.startOfDay(for: $0).timeIntervalSince1970 } ?? 0
-            groups[original + "|" + String(day) + "|" + task.title, default: []].append(task)
+            groups[original, default: []].append(task)
         }
         let byUUID = Dictionary(tasks.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
         var changed = false
-        for copies in groups.values where copies.count > 1 {
-            let originalID = copies.first?.extras[Self.repeatOfKey].flatMap(UUID.init(uuidString:))
-            let pointed = originalID.flatMap { byUUID[$0]?.nextCopyID }
-            let keep = copies.first { $0.uuid == pointed }
-                ?? copies.min { ($0.createdAt, $0.uuid.uuidString) < ($1.createdAt, $1.uuid.uuidString) }
-            let extra = copies.filter { $0 !== keep }
+        for (key, copies) in groups where copies.count > 1 {
+            let original = UUID(uuidString: key).flatMap { byUUID[$0] }
+            let pointed = original?.nextCopyID
+            guard let keep = copies.first(where: { $0.uuid == pointed })
+                ?? copies.min(by: { ($0.createdAt, $0.uuid.uuidString) < ($1.createdAt, $1.uuid.uuidString) }) else { continue }
+            let model = original ?? keep
+            let extra = copies.filter { copy in
+                copy !== keep && copy.title == model.title && copy.notes == model.notes
+                    && copy.estimate == model.estimate && copy.priorityRaw == model.priorityRaw
+                    && copy.importance == model.importance && copy.tagsRaw == model.tagsRaw
+            }
             guard !extra.isEmpty else { continue }
-            _ = delete(extra)
+            let now = Date()
+            for copy in extra {
+                let id = copy.uuid.uuidString
+                let stamped = tasks.filter { $0.deletedAt == nil && $0.extras[Self.stepOfKey] == id }
+                // From before steps were stamped: the lines under it, but none another copy owns.
+                let steps = stamped.isEmpty
+                    ? layout(for: copy.groupID).block(of: copy).dropFirst().filter { $0.extras[Self.stepOfKey] == nil }
+                    : stamped
+                for item in [copy] + steps where item.deletedAt == nil {
+                    item.deletedAt = now
+                    item.touch()
+                }
+            }
             changed = true
         }
+        if changed { save() }
         return changed
     }
 

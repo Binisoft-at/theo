@@ -102,6 +102,7 @@ enum PageBuilder {
         var isDone: Bool { task.isDone }
         var completedAt: Date? { task.completedAt }
         var estimate: Double { task.estimate }
+        var tieKey: String { task.uuid.uuidString }
     }
 
     /// One section's lines (all of one group) as the page nests them; see `Options.fullSections`.

@@ -26,6 +26,7 @@ enum WatchPage {
         var isDone: Bool { task.isDone }
         var completedAt: Date? { task.completedAt }
         var estimate: Double { task.estimate }
+        var tieKey: String { task.uuid.uuidString }
     }
 
     /// A top-level line of Today with the lines nested under it.

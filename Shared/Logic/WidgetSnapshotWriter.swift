@@ -214,6 +214,7 @@ private struct SnapshotLine: ChecklistItem, Estimated {
     var isDone: Bool { task.isDone }
     var completedAt: Date? { task.completedAt }
     var estimate: Double { task.estimate }
+    var tieKey: String { task.uuid.uuidString }
 }
 
 // MARK: - Writing it

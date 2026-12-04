@@ -28,6 +28,9 @@ final class TaskNumbering {
     private var observers: [NSObjectProtocol] = []
     /// iCloud brought changes since the last pass: check the subtasks' places.
     private var importedSinceLastRun = false
+    /// The repairs are under way: their own saves mustn't record the places of subtasks they
+    /// haven't reached yet (that would make the wrong place look right).
+    private var repairing = false
     private static let parentsRecordedKey = "upkeep.parentsRecorded"
 
     static func start(app: AppModel) {
@@ -42,7 +45,7 @@ final class TaskNumbering {
         observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
             MainActor.assumeIsolated {
                 guard let self, let saved = note.object as? ModelContext, saved.container === self.container else { return }
-                self.recordParents(after: note, in: saved)
+                if !self.repairing { self.recordParents(after: note, in: saved) }
                 self.scheduleSoon()
             }
         })
@@ -110,10 +113,14 @@ final class TaskNumbering {
             changed = store.recordParents(in: store.liveTasks()) || changed
             UserDefaults.standard.set(true, forKey: Self.parentsRecordedKey)
         } else if importedSinceLastRun {
+            repairing = true
             changed = store.repairParents() || changed
+            repairing = false
         }
         if importedSinceLastRun {
+            repairing = true
             changed = store.mergeDuplicateRepeats(in: store.liveTasks()) || changed
+            repairing = false
         }
         importedSinceLastRun = false
         let groups = (try? context.fetch(FetchDescriptor<TaskGroup>())) ?? []

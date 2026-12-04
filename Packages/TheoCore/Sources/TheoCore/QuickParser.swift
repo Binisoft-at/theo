@@ -27,6 +27,9 @@ public struct ParsedEntry: Equatable, Sendable {
     /// The reminder words as typed, for the chip ("erinnere mich 1 Stunde vorher", "Remind me").
     /// `Reminders.describe(offsets:)` says the offsets in the app's words ("1 h before").
     public var reminderText: String?
+    /// The day a monthly repeat names ("monatlich am 31."): it stays that day after shorter
+    /// months instead of moving to the 30th for good. nil when no day was named.
+    public var repeatDay: Int? = nil
 
     public init(
         title: String,
@@ -202,6 +205,10 @@ public enum QuickParser {
             entry.recurrence = found.recurrence
             repeatFirstDue = found.firstDue
             let words = source[found.range].lowercased()
+            if found.recurrence == .monthly, found.firstDue != nil {
+                let digits = words.reversed().drop { !$0.isNumber }.prefix { $0.isNumber }
+                entry.repeatDay = Int(String(digits.reversed()))
+            }
             if words.contains("morning") || words.contains("morgen") {
                 repeatPart = .morning
             } else if words.contains("evening") || words.contains("abend") {
@@ -287,7 +294,7 @@ public enum QuickParser {
         if let recurrence = entry.recurrence, entry.dueHasTime, var due = entry.due, due <= clock {
             var steps = 0
             while due <= clock && steps < 400 {
-                due = recurrence.next(after: due, anchorDay: nil, calendar: calendar)
+                due = recurrence.next(after: due, anchorDay: entry.repeatDay, calendar: calendar)
                 steps += 1
             }
             entry.due = due

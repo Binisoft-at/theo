@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 13
+    public static let version = 14
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -217,6 +217,13 @@ public enum TutorialCatalog {
             title: "Write like in Notes",
             body: "While typing in a line: Return starts the next one, Return on an empty subtask steps out. Paste a list into a line and its indents become subtasks. With a keyboard, ⌫ in an empty line removes it, ↑ ↓ go to the lines around it and ⌘] ⌘[ indent.",
             macBody: "While typing in a line: Return starts the next one, ⌫ in an empty line removes it, ↑ ↓ go to the lines around it, ⌘] ⌘[ (or Tab, ⇧Tab) indent and outdent, Esc stops. Paste a list into a line and its indents become subtasks.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "copy-lines", since: 14, symbol: "doc.on.doc",
+            title: "Copy lines, paste them anywhere",
+            body: "Touch and hold a task → Copy: it goes out as text with its subtasks indented, for Notes, Mail or a message. Paste such a list into a line and it comes back as tasks. Dragging tasks into another app brings their text along.",
+            macBody: "Select tasks and press ⌘C: they go out as text with their subtasks indented, for Notes, Mail or a message. ⌘V in a list adds copied lines as tasks below the selection. Dragging a task into another app brings its text along.",
             goal: .none
         ),
         TutorialStep(

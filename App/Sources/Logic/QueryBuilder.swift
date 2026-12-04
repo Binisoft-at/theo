@@ -15,7 +15,7 @@ enum QueryBuilder {
         var parent: [ObjectIdentifier: TaskItem] = [:]
         var children: [ObjectIdentifier: [TaskItem]] = [:]
         for section in Dictionary(grouping: tasks, by: \.groupID).values {
-            let ordered = section.sorted { $0.sortOrder < $1.sortOrder }
+            let ordered = section.sorted { ($0.sortOrder, $0.tieKey) < ($1.sortOrder, $1.tieKey) }
             let depths = Checklist.depths(of: ordered)
             var stack: [TaskItem] = []
             for (index, task) in ordered.enumerated() {
@@ -61,7 +61,8 @@ enum QueryBuilder {
                 isOngoing: task.isOngoing,
                 estimate: task.estimate,
                 created: task.createdAt,
-                groupNames: path(task.groupID).compactMap { byID[$0]?.name }
+                groupNames: path(task.groupID).compactMap { byID[$0]?.name },
+                idLabels: query.search.isEmpty ? [] : task.idLabels
             )
             let key = ObjectIdentifier(task)
             facts[key] = fact

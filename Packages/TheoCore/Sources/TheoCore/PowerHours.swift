@@ -45,7 +45,7 @@ public enum PowerHours {
     /// subtasks has one; otherwise the subtasks are the plan, so totals written on parent lines
     /// aren't counted twice.
     public static func total<Item: ChecklistItem & Estimated>(_ items: [Item], where include: (Item) -> Bool = { _ in true }) -> Double {
-        let sorted = items.sorted { $0.sortOrder < $1.sortOrder }
+        let sorted = items.sorted { ($0.sortOrder, $0.tieKey) < ($1.sortOrder, $1.tieKey) }
         let counts = countsOwnEstimate(sorted)
         var sum = 0.0
         for index in sorted.indices where counts[index] && include(sorted[index]) {

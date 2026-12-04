@@ -119,6 +119,17 @@ extension TaskItem {
         get { extras["formerGroup"].flatMap(UUID.init(uuidString:)) }
         set { setExtra("formerGroup", newValue?.uuidString) }
     }
+
+    /// Where it stood in a group that was deleted since ("order|indent"), so Undo or Restore
+    /// puts the group back line for line.
+    var formerPlace: (order: Double, indent: Int)? {
+        get {
+            let parts = (extras["formerPlace"] ?? "").split(separator: "|")
+            guard parts.count == 2, let order = Double(parts[0]), let indent = Int(parts[1]) else { return nil }
+            return (order, indent)
+        }
+        set { setExtra("formerPlace", newValue.map { "\($0.order)|\($0.indent)" }) }
+    }
 }
 
 extension TaskGroup {

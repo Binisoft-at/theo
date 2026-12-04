@@ -162,4 +162,6 @@ extension TaskItem {
     }
 }
 
-extension TaskItem: ChecklistItem, Estimated {}
+extension TaskItem: ChecklistItem, Estimated {
+    var tieKey: String { uuid.uuidString }
+}

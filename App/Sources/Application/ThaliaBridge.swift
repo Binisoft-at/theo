@@ -492,8 +492,14 @@ final class ThaliaExchange {
 
     /// Off the main actor: build the days, write what changed, tell Thalia.
     /// `repair`: every day again, stamped with the time of writing (see `repairIfDue`).
+    /// One write at a time, also the one on quitting while a background write still runs: the
+    /// newer one goes second, so older data never lands last.
+    nonisolated private static let writeLock = NSLock()
+
     nonisolated private static func write(_ records: Records, deliver: Bool, appVersion: String?, now: Date,
                                           repair: Bool = false) -> Outcome {
+        writeLock.lock()
+        defer { writeLock.unlock() }
         guard let folder = ThaliaFolder.appFolder() else { return .unavailable }
         let groups = records.groups
         let today = ExchangeDate.day(now)

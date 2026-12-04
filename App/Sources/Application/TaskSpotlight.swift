@@ -26,6 +26,8 @@ final class TaskSpotlight {
     /// false until something was indexed on this device (or the record of it is lost): then
     /// the index is cleared once before everything is indexed again.
     private var hasRecord: Bool
+    /// Spotlight asks for everything again when it lost its index (a system update, a rebuild).
+    private let reindexer = SpotlightReindexer()
 
     static func start(app: AppModel) {
         guard shared == nil, !app.isSandbox, !Persistence.isDemo, Persistence.storeKind != .memory,
@@ -37,7 +39,9 @@ final class TaskSpotlight {
         self.container = container
         let record = Self.loadRecord()
         indexed = record ?? [:]
-        hasRecord = record != nil
+        // Once a week everything is sent again anyway, in case Spotlight dropped it unasked.
+        hasRecord = record != nil && Self.recordAge < 7 * 86_400
+        index.indexDelegate = reindexer
         let context = container.mainContext
         observers.append(NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
             guard (note.object as? ModelContext) === context else { return }
@@ -96,7 +100,22 @@ final class TaskSpotlight {
         }
     }
 
+    /// Everything again: Spotlight lost what it had.
+    fileprivate static func reindexAll() {
+        guard let shared else { return }
+        shared.hasRecord = false
+        shared.scheduleSoon(after: 1)
+    }
+
     // MARK: The record of what was indexed
+
+    /// Seconds since the record was last written (a large number without one).
+    private static var recordAge: TimeInterval {
+        guard let url = recordURL,
+              let written = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        else { return .greatestFiniteMagnitude }
+        return Date().timeIntervalSince(written)
+    }
 
     private static var recordURL: URL? {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
@@ -125,5 +144,21 @@ final class TaskSpotlight {
         } catch {
             print("Theo: Spotlight record not saved: \(error.localizedDescription)")
         }
+    }
+}
+
+/// Spotlight's request to index again, answered by sending every open task (on the main
+/// actor, where the store lives).
+private final class SpotlightReindexer: NSObject, CSSearchableIndexDelegate {
+    func searchableIndex(_ searchableIndex: CSSearchableIndex,
+                         reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping () -> Void) {
+        Task { @MainActor in TaskSpotlight.reindexAll() }
+        acknowledgementHandler()
+    }
+
+    func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexSearchableItemsWithIdentifiers identifiers: [String],
+                         acknowledgementHandler: @escaping () -> Void) {
+        Task { @MainActor in TaskSpotlight.reindexAll() }
+        acknowledgementHandler()
     }
 }

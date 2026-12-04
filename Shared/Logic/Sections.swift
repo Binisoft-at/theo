@@ -129,10 +129,10 @@ enum Sections {
 
     static func byGroup(_ tasks: [TaskItem], groups: [TaskGroup]) -> [LabeledSection] {
         var result: [LabeledSection] = []
-        let quick = tasks.filter { $0.groupID == nil }.sorted { $0.sortOrder < $1.sortOrder }
+        let quick = tasks.filter { $0.groupID == nil }.sorted { ($0.sortOrder, $0.tieKey) < ($1.sortOrder, $1.tieKey) }
         result.append((key: "quick", title: "Quick Entry", symbol: "tray.and.arrow.down.fill", color: .secondary, tasks: quick))
         for (group, _) in GroupTree.ordered(groups) {
-            let items = tasks.filter { $0.groupID == group.uuid }.sorted { $0.sortOrder < $1.sortOrder }
+            let items = tasks.filter { $0.groupID == group.uuid }.sorted { ($0.sortOrder, $0.tieKey) < ($1.sortOrder, $1.tieKey) }
             result.append((key: group.uuid.uuidString, title: GroupTree.path(of: group, in: groups), symbol: group.symbol, color: group.color.color, tasks: items))
         }
         return result

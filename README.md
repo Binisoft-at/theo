@@ -15,6 +15,27 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.4
+
+- **Copy and paste lines**: Copy (or ⌘C on the Mac) puts tasks out as text with their subtasks
+  indented, for Notes, Mail or a message; ⌘V in a list, or a list pasted into a line, brings them
+  back as tasks. Dragging tasks into another app carries their text.
+- **Tag pages add with the tag**: the bottom bar on a #tag page files new tasks with that tag.
+- **Mac Settings in tabs** (General, Reminders & Focus, Sync & Thalia, Backups & Help); the accent
+  colour changes live; ⌘] ⌘[ indent the line being edited.
+- **Reminders hold**: a rebuild never leaves a gap, finishes in the background on the iPhone,
+  keeps a deadline's moment when travelling and "1 day before" across clock changes.
+- **Widgets and watch**: a widget check-off counts at the time it was made; open subtasks of a
+  finished task move up a level; the watch keeps refreshing in the background and leaves a task's
+  page when a restored backup replaced it.
+- **Two devices, one list**: lines at the same place sort the same everywhere; a repeat checked
+  off on two devices keeps its own steps; deleting a group with "Keep Tasks" brings finished
+  subtasks along and Undo puts every line back where it was; reopening a task takes back the logs
+  of its ongoing subtasks; "monatlich am 31." stays on the 31st after shorter months.
+- **Smaller things**: saved views find tasks by ID; plans for later days don't count in a past
+  day's review; Spotlight rebuilds its index when asked; Plan, Focus and Dynamic Type layouts fit
+  larger text.
+
 ## New in 1.3
 
 - **Nothing finished gets lost or rewritten**: deleting a group keeps what was finished in it

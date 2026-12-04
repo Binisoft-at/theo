@@ -82,6 +82,7 @@ public enum TheoExchange {
         /// Where it was finished, kept from the moment it was checked off (`DoneContext`), so
         /// deleting, moving or remapping its group later doesn't rewrite past days in Thalia.
         public var doneContext: DoneContext?
+        public var tieKey: String { id }
 
         public init(id: String, title: String, groupID: String?, isDone: Bool, completedAt: Date?,
                     estimate: Double = 0, sortOrder: Double = 0, indent: Int = 0, idLabel: String? = nil,
@@ -196,6 +197,7 @@ public enum TheoExchange {
         var isDone: Bool { task.isDone }
         var completedAt: Date? { task.completedAt }
         var estimate: Double { task.estimate }
+        var tieKey: String { task.id }
     }
 
     /// The facts of the last `BinisoftExchange.keepDays` days up to `today` ("2026-11-22"), by day.

@@ -202,11 +202,14 @@ public struct TaskQuery: Codable, Equatable, Hashable, Sendable {
         public var created: Date
         /// The names of its group and the groups it sits in, for search.
         public var groupNames: [String]
+        /// Its IDs ("SL-12"), so a view's search finds a task by its ID as every search does.
+        public var idLabels: [String]
 
         public init(title: String, notes: String = "", isDone: Bool, groupPath: [UUID], tags: [String], level: Int,
                     daysUntilDue: Int?, plannedIn: Int?, isOngoing: Bool, estimate: Double, created: Date = .distantPast,
-                    groupNames: [String] = []) {
+                    groupNames: [String] = [], idLabels: [String] = []) {
             self.groupNames = groupNames
+            self.idLabels = idLabels
             self.title = title
             self.notes = notes
             self.isDone = isDone
@@ -252,7 +255,8 @@ public struct TaskQuery: Codable, Equatable, Hashable, Sendable {
         }
         if ongoingOnly, !task.isOngoing { return false }
         if let maxEstimate, task.estimate > maxEstimate + 0.0001 { return false }
-        if !TaskSearch.matches(search, title: task.title, notes: task.notes, tags: task.tags, groupNames: task.groupNames) { return false }
+        if !TaskSearch.matches(search, title: task.title, notes: task.notes, tags: task.tags,
+                               groupNames: task.groupNames, idLabels: task.idLabels) { return false }
         return true
     }
 

@@ -53,6 +53,12 @@ struct TaskQueryTests {
         #expect(query.matches(TaskQuery.Facts(title: "check the konto", isDone: false, groupPath: [], tags: [], level: 3,
                                               daysUntilDue: nil, plannedIn: nil, isOngoing: false, estimate: 0)))
         #expect(!query.matches(facts("other")))
+        // A task's ID finds it, as in every other search.
+        query.search = "sl-12"
+        #expect(query.matches(TaskQuery.Facts(title: "Water the plants", isDone: false, groupPath: [], tags: [], level: 3,
+                                              daysUntilDue: nil, plannedIn: nil, isOngoing: false, estimate: 0,
+                                              idLabels: ["SL-12"])))
+        #expect(!query.matches(facts("Water the plants")))
     }
 
     @Test func sortsByPriorityThenDeadline() {

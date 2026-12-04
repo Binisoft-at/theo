@@ -6,6 +6,13 @@ public protocol ChecklistItem {
     var indent: Int { get }
     var isDone: Bool { get }
     var completedAt: Date? { get }
+    /// Orders lines with the same `sortOrder` (two devices that added one at the same place)
+    /// the same way everywhere: a task's ID. Empty keeps the order they came in.
+    var tieKey: String { get }
+}
+
+extension ChecklistItem {
+    public var tieKey: String { "" }
 }
 
 /// Checklist rules shared by every page, like an Apple Notes checklist:
@@ -75,7 +82,7 @@ public enum Checklist {
     /// ones of the same level, most recently completed first. With `showCompleted == false`
     /// completed lines are left out together with their subtasks.
     public static func displayOrder<Item: ChecklistItem>(_ items: [Item], showCompleted: Bool, rank: ((Item) -> Double)? = nil) -> [(item: Item, depth: Int)] {
-        let sorted = items.sorted { $0.sortOrder < $1.sortOrder }
+        let sorted = items.sorted { ($0.sortOrder, $0.tieKey) < ($1.sortOrder, $1.tieKey) }
         let levels = Self.depths(of: sorted)
 
         func children(of parent: Int?) -> [Int] {
@@ -94,7 +101,7 @@ public enum Checklist {
                 open.sort { (scores[$0] ?? 0, -$0) > (scores[$1] ?? 0, -$1) }
             }
             let done = siblings.filter { sorted[$0].isDone }
-                .sorted { (sorted[$0].completedAt ?? .distantPast) > (sorted[$1].completedAt ?? .distantPast) }
+                .sorted { ((sorted[$0].completedAt ?? .distantPast), -$0) > ((sorted[$1].completedAt ?? .distantPast), -$1) }
             for index in open {
                 output.append((sorted[index], levels[index]))
                 visit(index)

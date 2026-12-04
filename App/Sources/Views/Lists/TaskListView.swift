@@ -1406,7 +1406,10 @@ struct TaskListView<Header: View>: View {
         if !entry.tags.isEmpty { new.tags = new.tags + entry.tags.filter { !new.tags.contains($0) } }
         if let estimate = entry.estimate { new.estimate = estimate }
         // A repeat needs a first date: without a deadline it starts today.
-        if entry.recurrence != nil { app.store.setRecurrence([new], entry.recurrence) }
+        if entry.recurrence != nil {
+            app.store.setRecurrence([new], entry.recurrence)
+            new.repeatAnchorDay = entry.repeatDay
+        }
         if entry.ongoing { new.isOngoing = true }
         if !entry.notes.isEmpty { new.notes = entry.notes }
         app.store.save()
