@@ -166,7 +166,7 @@ struct OverviewView: View {
         let days = (0...13).map { offset -> (day: Date, count: Int, hours: Double) in
             let day = DayBoundary.current.dayStart(byAdding: offset, to: today)
             let due = open.filter { task in
-                guard let date = task.dueDate else { return false }
+                guard let date = task.dueLocal else { return false }
                 let delta = DateText.dayDelta(date, today: today)
                 // The next two weeks only: what's overdue has its own tile.
                 return delta == offset
@@ -237,7 +237,7 @@ struct OverviewView: View {
         let mine = open.filter { $0.groupID.map { inside.contains($0) } ?? false }
         let stats = TaskStats(mine, today: today)
         // The next deadline still ahead; the overdue ones are counted on their own.
-        let nextDue = mine.compactMap(\.dueDate).filter { DateText.dayDelta($0, today: today) >= 0 }.min()
+        let nextDue = mine.compactMap(\.dueLocal).filter { DateText.dayDelta($0, today: today) >= 0 }.min()
         let subgroups = groups.filter { $0.parentUUID == group.uuid }
         let share: Double = stats.openHours / total
         return DrillDown(.group(group.uuid), hoverRadius: 12) {

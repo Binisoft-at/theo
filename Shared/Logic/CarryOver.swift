@@ -20,7 +20,7 @@ enum CarryOver {
     static func compute(open: [TaskItem], dayStart: Date, sections: [UUID?: [TaskItem]]? = nil) -> Result {
         let leftOver = open.filter { $0.isLeftOver(before: dayStart) }
         let due = open.filter { task in
-            guard task.plannedDay == nil, let date = task.dueDate else { return false }
+            guard task.plannedDay == nil, let date = task.dueLocal else { return false }
             return DateText.dayDelta(date, today: dayStart) <= 0
         }
         guard !leftOver.isEmpty || !due.isEmpty else { return Result() }

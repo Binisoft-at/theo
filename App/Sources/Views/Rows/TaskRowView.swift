@@ -303,7 +303,7 @@ struct TaskMetaLine: View {
     /// Anything to show besides the days carried over.
     private var hasContent: Bool {
         // Split up so the type checker doesn't have to solve one long chain of `!= nil`s.
-        if task.dueDate != nil || task.recurrence != nil || estimateText != nil { return true }
+        if task.dueLocal != nil || task.recurrence != nil || estimateText != nil { return true }
         if !task.tags.isEmpty || task.isOngoing || plannedToShow != nil { return true }
         if style.showGroup && task.group != nil { return true }
         return style.parentTitle != nil || task.traitProposalGroupID != nil
@@ -323,7 +323,7 @@ struct TaskMetaLine: View {
     /// The day it's planned for, unless that's also the deadline's day (the deadline says it).
     private var plannedToShow: Date? {
         guard style.showDeferred, !task.isDone, let planned = task.plannedDayLocal else { return nil }
-        if let due = task.dueDate, DateText.dayDelta(due, today: planned) == 0 { return nil }
+        if let due = task.dueLocal, DateText.dayDelta(due, today: planned) == 0 { return nil }
         return planned
     }
 
@@ -346,18 +346,18 @@ struct TaskMetaLine: View {
         let carried = carriedDays
         if carried >= 1 || hasContent {
             HStack(spacing: 10) {
-                if let due = task.dueDate {
+                if let due = task.dueLocal {
                     dueLabel(due)
                         .layoutPriority(2)
                 }
                 // With or without a deadline: a repeat is never invisible.
                 if let recurrence = task.recurrence {
-                    let title = recurrence.title(firstDue: task.dueDate)
+                    let title = recurrence.title(firstDue: task.dueLocal)
                     Image(systemName: "repeat")
                         .help(title)
                         .accessibilityLabel(title)
                 }
-                if task.dueDate != nil && task.dueHasTime && !task.isDone && !task.reminderOffsets.isEmpty {
+                if task.dueLocal != nil && task.dueHasTime && !task.isDone && !task.reminderOffsets.isEmpty {
                     Image(systemName: "bell.fill")
                         .accessibilityLabel("Reminder on")
                 }

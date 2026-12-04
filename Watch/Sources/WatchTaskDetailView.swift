@@ -99,7 +99,7 @@ struct WatchTaskDetailView: View {
                 ForEach([QuickDate.today, .tomorrow, .nextWeek]) { quick in
                     deadlineButton(quick)
                 }
-                if task.dueDate != nil {
+                if task.dueLocal != nil {
                     Button {
                         pickCount += 1
                         Motion.animate(Motion.tap) { store.setDue([task], nil) }
@@ -245,7 +245,7 @@ struct WatchTaskDetailView: View {
     }
 
     private func isDue(on date: Date) -> Bool {
-        guard let due = task.dueDate else { return false }
+        guard let due = task.dueLocal else { return false }
         return Calendar.current.isDate(due, inSameDayAs: date)
     }
 }

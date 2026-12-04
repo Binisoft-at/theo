@@ -56,7 +56,7 @@ enum QueryBuilder {
                 groupPath: path(task.groupID),
                 tags: task.tags,
                 level: task.importanceLevel,
-                daysUntilDue: task.isDone ? nil : Matrix.daysUntil(task.dueDate, today: today),
+                daysUntilDue: task.isDone ? nil : Matrix.daysUntil(task.dueLocal, today: today),
                 plannedIn: task.plannedDayLocal.map { DateText.dayDelta($0, today: today) },
                 isOngoing: task.isOngoing,
                 estimate: task.estimate,
@@ -183,7 +183,7 @@ struct TaskStats {
         total = tasks.count
         openHours = PageBuilder.estimateTotals(openTasks).open
         for task in openTasks {
-            guard let due = task.dueDate else { continue }
+            guard let due = task.dueLocal else { continue }
             let days = DateText.dayDelta(due, today: today)
             // "Due in 7 days": today and the six days after it (overdue ones count apart).
             if days < 0 { overdue += 1 } else if days < 7 { dueSoon += 1 }

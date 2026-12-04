@@ -347,7 +347,7 @@ final class AppModel {
     /// pages without one send the task to Today.
     func requestQuickEntry() {
         switch selection {
-        case .history, .trash, .matrix, .overview, .tag, .none: go(.today)
+        case .history, .trash, .matrix, .overview, .none: go(.today)
         default: if phonePath.isEmpty { go(selection ?? .today) }
         }
         // Search results have no bar: back to the page.

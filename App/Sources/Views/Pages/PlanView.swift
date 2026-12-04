@@ -152,7 +152,7 @@ struct PlanView: View {
         }, day: day)
         let earlierIDs = Set(missed.map(\.uuid)).union(ahead.map(\.uuid))
         let due = rankedTop(rest.filter { task in
-            guard !earlierIDs.contains(task.uuid), let date = task.dueDate else { return false }
+            guard !earlierIDs.contains(task.uuid), let date = task.dueLocal else { return false }
             return DateText.dayDelta(date, today: day) <= 0
         }, day: day)
         let suggested = earlierIDs.union(due.map(\.uuid))
@@ -389,7 +389,8 @@ struct PlanView: View {
             origin.pane = pane
             let selected = model.selectedTasks
             let ids: [UUID] = selected.count > 1 && selected.contains(where: { $0 === task }) ? selected.map(\.uuid) : [task.uuid]
-            return TaskDrag.itemProvider(for: ids)
+            // Other apps get this line's title (each dragged line hands over its own).
+            return TaskDrag.itemProvider(for: ids, text: TaskDrag.text([(task, 0)]))
         }
     }
     #endif
@@ -425,8 +426,8 @@ struct PlanView: View {
         .overlay {
             dropHighlight(shown, text: "Off Plan", symbol: "calendar.badge.minus", tint: Tint.offPlan)
         }
-        .dropDestination(for: String.self) { items, _ in
-            dropOffPlan(items, day: lists.day)
+        .dropDestination(for: TaskDragItem.self) { items, _ in
+            dropOffPlan(TaskDrag.payloads(items), day: lists.day)
         } isTargeted: { over in
             setTarget(.suggestions, over)
         }
@@ -464,8 +465,8 @@ struct PlanView: View {
         .overlay {
             dropHighlight(shown, text: "Plan for " + shortDay(lists.day), symbol: planSymbol(lists.day), tint: dayTint(lists.day))
         }
-        .dropDestination(for: String.self) { items, _ in
-            dropOnPlan(items, day: lists.day)
+        .dropDestination(for: TaskDragItem.self) { items, _ in
+            dropOnPlan(TaskDrag.payloads(items), day: lists.day)
         } isTargeted: { over in
             setTarget(.planned, over)
         }
@@ -827,19 +828,30 @@ struct PlanView: View {
 
     // MARK: - Browse All Tasks
 
-    /// Top-level lines among `tasks` (matching the search), with their block's numbers.
+    /// Top-level lines among `tasks` (matching the search), with their block's numbers. The
+    /// search follows the rule of every other search (`TaskSearch`: every word, in any order,
+    /// accents don't matter; title, description, tags, group, ID), and a line is found when one
+    /// of its subtasks is.
     private func browseData(_ tasks: [TaskItem], open: [TaskItem], needle: String) -> (shown: [TaskItem], styles: [UUID: RowStyle]) {
         var styles: [UUID: RowStyle] = [:]
         var roots: [TaskItem] = []
+        var found = Set<UUID>()
         for section in Dictionary(grouping: open, by: \.groupID).values {
+            var root: TaskItem?
             for row in PageBuilder.taskRows(section, options: PageBuilder.Options()) {
-                guard case .task(let task, let depth, let style) = row, depth == 0 else { continue }
-                styles[task.uuid] = style
-                roots.append(task)
+                guard case .task(let task, let depth, let style) = row else { continue }
+                if depth == 0 {
+                    styles[task.uuid] = style
+                    roots.append(task)
+                    root = task
+                }
+                if !needle.isEmpty, let root, !found.contains(root.uuid), PageBuilder.matches(task, search: needle) {
+                    found.insert(root.uuid)
+                }
             }
         }
         let wanted = Set(tasks.map(\.uuid))
-        let shown = roots.filter { wanted.contains($0.uuid) && (needle.isEmpty || $0.trimmedTitle.lowercased().contains(needle)) }
+        let shown = roots.filter { wanted.contains($0.uuid) && (needle.isEmpty || found.contains($0.uuid)) }
         return (shown, styles)
     }
 
@@ -1069,6 +1081,10 @@ struct DayStrip: View {
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
     /// Theo's text size on the Mac (1 elsewhere): the day chips grow with their text.
     @Environment(\.textScale) private var textScale
+    /// The chip's size, grown with the system's text size on iPhone and iPad (a large text
+    /// size no longer cuts off the date and the Power Hours).
+    @ScaledMetric(relativeTo: .title3) private var chipWidth: CGFloat = 54
+    @ScaledMetric(relativeTo: .title3) private var chipHeight: CGFloat = 64
     /// The day a task is dragged over.
     @State private var dropDay: Date?
     /// The day under the pointer (Mac, iPad with a pointer), for its deeper fill.
@@ -1203,7 +1219,7 @@ struct DayStrip: View {
             Motion.animate(Motion.tap) { onSelect(day) }
         } label: {
             chipLabel(offset: offset, day: day, planned: planned.count, estimate: estimate, isSelected: isSelected, onFill: onFill)
-                .frame(width: 54 * grow, height: 64 * grow)
+                .frame(width: chipWidth * grow, height: chipHeight * grow)
                 .background {
                     shape.fill(Color.secondary.opacity(wash))
                 }
@@ -1238,6 +1254,8 @@ struct DayStrip: View {
         return VStack(spacing: 2) {
             Text(weekday)
                 .theoFont(.caption, weight: .semibold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(weekdayColor)
             Text(day.formatted(.dateTime.day()))
                 .monospacedDigit()
@@ -1268,8 +1286,8 @@ struct DayStrip: View {
                         .allowsHitTesting(false)
                 }
                 .scaleEffect(isTarget ? 1.06 : 1)
-                .dropDestination(for: String.self) { items, _ in
-                    onDrop(day, items)
+                .dropDestination(for: TaskDragItem.self) { items, _ in
+                    onDrop(day, TaskDrag.payloads(items))
                 } isTargeted: { over in
                     target(day, over)
                 }
@@ -1312,7 +1330,7 @@ struct DayStrip: View {
             if let day = task.plannedDayLocal {
                 planned[calendar.startOfDay(for: day), default: []].append(task)
             }
-            if let date = task.dueDate {
+            if let date = task.dueLocal {
                 due[calendar.startOfDay(for: date), default: 0] += 1
             }
         }
@@ -1457,20 +1475,20 @@ struct PlanRow: View {
     @ViewBuilder
     private func dragSource<Content: View>(_ view: Content) -> some View {
         if let pane {
-            let text = PlanDragPayload.text(for: task)
+            let item = TaskDragItem(ids: [task.uuid], text: TaskDrag.text([(task, 0)]))
             let notify = onDragStart
             view
                 .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .draggable(Self.payload(text, from: pane, notify: notify))
+                .draggable(Self.payload(item, from: pane, notify: notify))
         } else {
             view
         }
     }
 
     /// Read as a drag starts: tells the page where it started.
-    private nonisolated static func payload(_ text: String, from pane: PlanPane, notify: (PlanPane) -> Void) -> String {
+    private nonisolated static func payload(_ item: TaskDragItem, from pane: PlanPane, notify: (PlanPane) -> Void) -> TaskDragItem {
         notify(pane)
-        return text
+        return item
     }
     #endif
 
@@ -1610,10 +1628,6 @@ enum PlanPane {
 /// ignored.
 enum PlanDragPayload {
     static let prefix = "theo-task:"
-
-    static func text(for task: TaskItem) -> String {
-        prefix + task.uuid.uuidString
-    }
 
     /// The task IDs a dropped text names (a list's drag can name several, comma-separated);
     /// none for text that isn't a Theo task drag.

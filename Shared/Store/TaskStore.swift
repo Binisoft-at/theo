@@ -758,7 +758,7 @@ struct TaskStore {
             if task.dueDate != before { task.repeatAnchorDay = nil }
         }
         guard let days else {
-            if let due = task.dueDate, (Matrix.daysUntil(due, today: today) ?? 0) <= Matrix.horizonDays {
+            if let due = task.dueLocal, (Matrix.daysUntil(due, today: today) ?? 0) <= Matrix.horizonDays {
                 task.dueDate = nil
                 task.dueHasTime = false
             }
@@ -1066,7 +1066,7 @@ struct TaskStore {
             estimate: task.estimate <= 0 || abs(task.estimate - PowerHours.defaultForNewTasks) < 0.001 ? nil : task.estimate,
             tags: task.tags,
             hasDeadline: task.dueDate != nil,
-            dueDays: Matrix.daysUntil(task.dueDate, today: today)
+            dueDays: Matrix.daysUntil(task.dueLocal, today: today)
         )
     }
 

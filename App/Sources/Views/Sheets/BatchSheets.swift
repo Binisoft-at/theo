@@ -193,7 +193,7 @@ struct DateSheet: View {
                         }
                     }
                 }
-                if batch.tasks.contains(where: { $0.dueDate != nil }) {
+                if batch.tasks.contains(where: { $0.dueLocal != nil }) {
                     Section {
                         Button(role: .destructive) {
                             // The selection stays, so more changes can follow.
@@ -219,7 +219,7 @@ struct DateSheet: View {
                 }
             }
             .onAppear {
-                if let existing = batch.tasks.first?.dueDate {
+                if let existing = batch.tasks.first?.dueLocal {
                     date = existing
                     withTime = batch.tasks.first?.dueHasTime ?? false
                 } else {
@@ -238,7 +238,7 @@ struct DateSheet: View {
     private func allDue(on day: Date) -> Bool {
         guard !batch.tasks.isEmpty else { return false }
         return batch.tasks.allSatisfy { task in
-            task.dueDate.map { Calendar.current.isDate($0, inSameDayAs: day) } ?? false
+            task.dueLocal.map { Calendar.current.isDate($0, inSameDayAs: day) } ?? false
         }
     }
 

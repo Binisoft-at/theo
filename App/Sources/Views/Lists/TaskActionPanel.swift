@@ -58,6 +58,7 @@ struct TaskActionPanel: View {
                 powerHoursRow
                 moveRow
             }
+            extrasRow
         }
         .padding(16)
         // A popover asks for its ideal width; the chip rows scroll within what's visible.
@@ -82,6 +83,44 @@ struct TaskActionPanel: View {
 
     // MARK: - Rows
 
+    /// What has no chip: tags, a copy of the line, the line as text, and the whole menu (on the
+    /// Mac a right-click opens this panel, so nothing needs a Control-click any more).
+    private var extrasRow: some View {
+        HStack(spacing: 8) {
+            Button {
+                onClose()
+                app.tagBatch = TaskBatch(tasks: tasks)
+            } label: {
+                Label("Tags…", systemImage: "number")
+            }
+            if let single {
+                Button {
+                    onClose()
+                    Motion.animate(Motion.list) { app.store.duplicate(single) }
+                } label: {
+                    Label("Duplicate", systemImage: "plus.square.on.square")
+                }
+            }
+            Button {
+                TaskClipboardBridge.copy(tasks.map { ($0, $0.indent) }, app: app)
+                onClose()
+            } label: {
+                Label("Copy", systemImage: "doc.on.doc")
+            }
+            Spacer(minLength: 0)
+            Menu {
+                TaskMenuItems(tasks: tasks)
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
+            .fixedSize()
+        }
+        .labelStyle(.titleAndIcon)
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .theoFont(.subheadline)
+    }
+
     private var priorityRow: some View {
         row("Priority", symbol: "exclamationmark", color: Tint.priority) {
             ForEach([Priority.normal, .low, .medium, .high]) { level in
@@ -105,7 +144,7 @@ struct TaskActionPanel: View {
                     app.store.setDue(tasks, date)
                 }
             }
-            chip("None", color: .secondary, on: tasks.allSatisfy { $0.dueDate == nil }, label: "No deadline") {
+            chip("None", color: .secondary, on: tasks.allSatisfy { $0.dueLocal == nil }, label: "No deadline") {
                 app.store.setDue(tasks, nil)
             }
         }
@@ -144,7 +183,7 @@ struct TaskActionPanel: View {
 
     /// Every task is due on that day.
     private func allDue(on date: Date) -> Bool {
-        tasks.allSatisfy { task in task.dueDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false }
+        tasks.allSatisfy { task in task.dueLocal.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false }
     }
 
     /// A row of chips under a small label whose symbol says, in its colour, what they set.

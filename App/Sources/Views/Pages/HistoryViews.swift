@@ -317,7 +317,7 @@ struct DayPageView: View {
 
     /// Its deadline had come by that day (a task due that day and still open at its end counts).
     private static func wasDue(_ task: TaskItem, by start: Date) -> Bool {
-        guard let due = task.dueDate else { return false }
+        guard let due = task.dueLocal else { return false }
         return DateText.dayDelta(due, today: start) <= 0
     }
 
@@ -327,7 +327,7 @@ struct DayPageView: View {
         let keyed = tasks.map { (task: $0, due: wasDue($0, by: start), score: $0.matrixScore(today: start)) }
         return keyed.sorted { a, b in
             if a.due != b.due { return a.due }
-            if a.due, let dueA = a.task.dueDate, let dueB = b.task.dueDate, dueA != dueB { return dueA < dueB }
+            if a.due, let dueA = a.task.dueLocal, let dueB = b.task.dueLocal, dueA != dueB { return dueA < dueB }
             if a.score != b.score { return a.score > b.score }
             return a.task.sortOrder < b.task.sortOrder
         }
@@ -405,7 +405,7 @@ struct HistoryTaskRow: View {
                 Text("Still open")
                     .foregroundStyle(.secondary)
             }
-            if dueByThen, let due = task.dueDate {
+            if dueByThen, let due = task.dueLocal {
                 HStack(spacing: 3) {
                     Image(systemName: "calendar")
                         .imageScale(.small)

@@ -16,7 +16,7 @@ enum TaskFilter: Hashable {
         case .priority:
             return task.priority != .normal
         case .due:
-            guard let due = task.dueDate else { return false }
+            guard let due = task.dueLocal else { return false }
             return DateText.dayDelta(due, today: today) <= 0
         case .tag(let tag):
             return task.tags.contains(tag)
@@ -59,7 +59,7 @@ enum Sections {
         var later: [TaskItem] = []
         var none: [TaskItem] = []
         for task in tasks {
-            guard let due = task.dueDate else {
+            guard let due = task.dueLocal else {
                 none.append(task)
                 continue
             }
@@ -73,8 +73,8 @@ enum Sections {
             }
         }
         let byDate: (TaskItem, TaskItem) -> Bool = { a, b in
-            let da = a.dueDate ?? .distantFuture
-            let db = b.dueDate ?? .distantFuture
+            let da = a.dueLocal ?? .distantFuture
+            let db = b.dueLocal ?? .distantFuture
             if da != db { return da < db }
             return order(a, b)
         }
@@ -96,7 +96,7 @@ enum Sections {
         let cal = Calendar.current
         let order = pageOrder(groups)
         func keyDate(_ task: TaskItem) -> Date? {
-            if let due = task.dueDate { return due }
+            if let due = task.dueLocal { return due }
             if let planned = task.plannedDayLocal, planned > today { return planned }
             return nil
         }

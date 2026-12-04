@@ -41,7 +41,7 @@ enum MatrixGeometry {
     }
 
     static func cell(of task: TaskItem, today: Date) -> Cell {
-        let days = task.isDone ? nil : Matrix.daysUntil(task.dueDate, today: today)
+        let days = task.isDone ? nil : Matrix.daysUntil(task.dueLocal, today: today)
         return Cell(column: Matrix.column(forDays: days), level: task.importanceLevel)
     }
 

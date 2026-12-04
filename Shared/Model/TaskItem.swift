@@ -104,7 +104,7 @@ extension TaskItem {
 
     /// Importance and urgency as the matrix ranks them; urgency comes from the deadline.
     func matrixPosition(today: Date) -> (urgency: Double, importance: Double) {
-        let days = isDone ? nil : Matrix.daysUntil(dueDate, today: today)
+        let days = isDone ? nil : Matrix.daysUntil(dueLocal, today: today)
         return (Matrix.urgency(daysUntilDue: days), importance)
     }
 
@@ -120,6 +120,15 @@ extension TaskItem {
     /// the evening before, so the nearest midnight is the day that was meant (Today stays full
     /// after a flight west, and with devices in different time zones).
     var plannedDayLocal: Date? { plannedDay.map(Self.nearestMidnight) }
+
+    /// The deadline as this device's calendar reads it. One with a time is that moment; one
+    /// without is a day, saved as midnight where it was set and read as the nearest midnight
+    /// here, so a trip across time zones doesn't move it to the day before or after (the rule
+    /// `plannedDayLocal` follows). Read days from this, not from `dueDate`.
+    var dueLocal: Date? {
+        guard let dueDate else { return nil }
+        return dueHasTime ? dueDate : Self.nearestMidnight(dueDate)
+    }
 
     static func nearestMidnight(_ date: Date) -> Date {
         let calendar = Calendar.current

@@ -620,7 +620,7 @@ enum ReviewExport {
                     CSV.number(task.estimate, format: format),
                     CSV.number((task.focusSeconds / 60).rounded(), format: format),
                     "\(task.importanceLevel)",
-                    task.dueDate.map { dayFormatter.string(from: $0) } ?? "",
+                    task.dueLocal.map { dayFormatter.string(from: $0) } ?? "",
                     task.tags.map { "#" + $0 }.joined(separator: " "),
                 ])
             }

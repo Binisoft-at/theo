@@ -26,7 +26,7 @@ struct SidebarView: View {
         let todayCount = openTasks.filter { PageBuilder.isOnToday($0, dayStart: today) }.count
         let tomorrowCount = openTasks.filter { $0.isPlanned(for: DayBoundary.current.dayStart(byAdding: 1, to: today)) }.count
         let dueCount = openTasks.filter { task in
-            guard let due = task.dueDate else { return false }
+            guard let due = task.dueLocal else { return false }
             return DateText.dayDelta(due, today: today) <= 0
         }.count
         let priorityCount = openTasks.filter { $0.priority != .normal }.count
@@ -361,8 +361,8 @@ struct TaskDropTarget: ViewModifier {
                 .contentShape(Rectangle())
                 .background { highlight }
                 .symbolEffect(.bounce, value: drops)
-                .dropDestination(for: String.self, action: { texts, _ in
-                    let took = onDrop(texts)
+                .dropDestination(for: TaskDragItem.self, action: { items, _ in
+                    let took = onDrop(TaskDrag.payloads(items))
                     if took { drops += 1 }
                     return took
                 }, isTargeted: { targeted in

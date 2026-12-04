@@ -351,13 +351,17 @@ struct TagView: View {
         Group {
             if rows.isEmpty {
                 PageEmptyState(title: "No Tasks", symbol: "number", color: TheoColor.forTag(tag).color,
-                               message: "No open tasks tagged #\(tag).")
+                               message: "No open tasks tagged #\(tag). Type one below and it gets the tag.")
             } else {
                 TaskListView(rows: rows, allowsReorder: false)
             }
         }
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("#" + tag)
+        // Typed here, a task gets the tag and shows up on this page.
+        .safeAreaInset(edge: .bottom) {
+            QuickEntryBar(defaultGroupID: nil, placeholder: "Add to #\(tag)", defaultTags: [tag])
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {

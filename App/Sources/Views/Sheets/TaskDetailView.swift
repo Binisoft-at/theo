@@ -442,7 +442,7 @@ struct TaskDetailView: View {
             Toggle(isOn: hasDueBinding) {
                 SheetRowLabel("Deadline", symbol: "calendar", color: isOverdue ? Tint.overdue : Tint.deadline)
             }
-            if task.dueDate != nil {
+            if task.dueLocal != nil {
                 DatePicker(selection: dueBinding, displayedComponents: task.dueHasTime ? [.date, .hourAndMinute] : [.date]) {
                     SheetRowLabel("Date")
                 }
@@ -455,12 +455,12 @@ struct TaskDetailView: View {
 
     /// Still open, and due on a day that has passed.
     private var isOverdue: Bool {
-        guard !task.isDone, let due = task.dueDate else { return false }
+        guard !task.isDone, let due = task.dueLocal else { return false }
         return DateText.dayDelta(due, today: app.dayStart) < 0
     }
 
     private func isDue(on date: Date) -> Bool {
-        guard let due = task.dueDate else { return false }
+        guard let due = task.dueLocal else { return false }
         return Calendar.current.isDate(due, inSameDayAs: date)
     }
 
@@ -555,7 +555,7 @@ struct TaskDetailView: View {
 
     private var hasDueBinding: Binding<Bool> {
         Binding(
-            get: { task.dueDate != nil },
+            get: { task.dueLocal != nil },
             set: { on in
                 // Like the quick buttons: off also ends a repeat (it has no day without a deadline).
                 Motion.animate(Motion.list) {
@@ -566,9 +566,9 @@ struct TaskDetailView: View {
     }
 
     private var dueBinding: Binding<Date> {
-        Binding(get: { task.dueDate ?? Date() }, set: { date in
+        Binding(get: { task.dueLocal ?? Date() }, set: { date in
             // A day picked here is the new day a monthly repeat keeps, as with the quick buttons.
-            if let old = task.dueDate, !Calendar.current.isDate(old, inSameDayAs: date) { task.repeatAnchorDay = nil }
+            if let old = task.dueLocal, !Calendar.current.isDate(old, inSameDayAs: date) { task.repeatAnchorDay = nil }
             task.dueDate = task.dueHasTime ? date : Calendar.current.startOfDay(for: date)
             task.touch()
         })
@@ -583,7 +583,7 @@ struct TaskDetailView: View {
             set: { on in
                 guard on != task.dueHasTime else { return }
                 Motion.animate(Motion.list) {
-                    if on, let due = task.dueDate {
+                    if on, let due = task.dueLocal {
                         let suggested = DeadlineTime.suggested(for: due, today: app.dayStart, now: Date())
                         if suggested != due { task.dueDate = suggested }
                     }

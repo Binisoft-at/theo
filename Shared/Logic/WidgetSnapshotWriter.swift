@@ -38,7 +38,7 @@ extension WidgetSnapshot {
         let totals = powerHours(visible, sections: sections)
         let openActive = active.filter { !$0.isDone }
         let overdue = openActive.filter { task in
-            guard let due = task.dueDate else { return false }
+            guard let due = task.dueLocal else { return false }
             return DateText.dayDelta(due, today: day) < 0
         }.count
 
@@ -74,7 +74,7 @@ extension WidgetSnapshot {
         return Line(
             id: task.uuid,
             title: title.isEmpty ? "New Task" : title,
-            due: task.dueDate,
+            due: task.dueLocal,
             dueHasTime: task.dueHasTime,
             priority: task.priority.rawValue,
             groupName: group?.displayName,

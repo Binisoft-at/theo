@@ -267,7 +267,7 @@ struct MenuBarView: View {
         let task = line.task
         let today = app.dayStart
         var parts: [Text] = []
-        if let due = task.dueDate {
+        if let due = task.dueLocal {
             let delta = DateText.dayDelta(due, today: today)
             let color: Color = task.isDone ? .secondary : (delta < 0 ? Tint.overdue : (delta == 0 ? Tint.today : .secondary))
             let label = DateText.due(due, hasTime: task.dueHasTime, today: today)
@@ -306,7 +306,7 @@ struct MenuBarView: View {
             line = Text("\(line) · \(PowerHours.number(hours)) PH left")
         }
         let overdue = today.filter { task in
-            task.dueDate.map { DateText.dayDelta($0, today: app.dayStart) < 0 } ?? false
+            task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) < 0 } ?? false
         }.count
         if overdue > 0 {
             let late = Text("\(overdue) overdue").foregroundStyle(Tint.overdue)
@@ -377,7 +377,7 @@ struct MenuBarView: View {
         let task = Motion.animate(Motion.list) { app.store.addTask(entry, defaultGroupID: nil, placement: placement) }
         // A global capture field: on today's plan unless the deadline is on a later day (read
         // from the task, so a repeat's first date counts).
-        let planned = task.dueDate.map { DateText.dayDelta($0, today: app.dayStart) <= 0 } ?? true
+        let planned = task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) <= 0 } ?? true
         if planned { app.store.plan([task], for: app.dayStart) }
         text = ""
         confirm(task, planned: planned)
@@ -389,7 +389,7 @@ struct MenuBarView: View {
         let group = task.group.flatMap { $0.deletedAt == nil ? $0 : nil }
         let understood = CaptureSummary.describe(
             groupName: group?.displayName ?? "Quick Entry",
-            due: task.dueDate,
+            due: task.dueLocal,
             dueHasTime: task.dueHasTime,
             today: app.dayStart,
             priority: task.priority,

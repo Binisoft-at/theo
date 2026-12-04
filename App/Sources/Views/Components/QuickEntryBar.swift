@@ -23,6 +23,8 @@ struct QuickEntryBar: View {
     var placeholder = "Add a task"
     /// New tasks are planned for this day (Today, Plan).
     var plansFor: Date?
+    /// Tags every new task gets (a tag's page adds its own tag).
+    var defaultTags: [String] = []
 
     @Environment(AppModel.self) private var app
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
@@ -791,6 +793,7 @@ struct QuickEntryBar: View {
         var entry = QuickParser.parse(source, groups: groupRefs, options: options.subtracting(.group), now: app.dayStart)
         entry.groupID = nil
         entry.groupName = nil
+        entry.tags += defaultTags.filter { !entry.tags.contains($0) }
         if let priorityChoice { entry.priority = priorityChoice }
         switch dueChoice {
         case .fromText:
@@ -1171,6 +1174,13 @@ struct QuickEntryBar: View {
             }
         }
         guard !created.isEmpty else { return }
+        if !defaultTags.isEmpty {
+            for task in created {
+                let missing = defaultTags.filter { !task.tags.contains($0) }
+                if !missing.isEmpty { task.tags = task.tags + missing }
+            }
+            app.store.save()
+        }
         for task in created {
             if let group = task.group, group.isCollapsed { app.store.setCollapsed(group, false) }
             if let matrixChoice {
@@ -1203,7 +1213,7 @@ struct QuickEntryBar: View {
         }
         let summary = CaptureSummary.describe(
             groupName: parent == nil ? groupName(task.groupID) : nil,
-            due: task.dueDate,
+            due: task.dueLocal,
             dueHasTime: task.dueHasTime,
             today: app.dayStart,
             priority: task.priority,
@@ -1222,7 +1232,7 @@ struct QuickEntryBar: View {
             message += " · 🔔 " + Reminders.describe(offsets: task.reminderOffsets)
         }
         let plansToday = plansFor.map { DateText.dayDelta($0, today: app.dayStart) == 0 } ?? false
-        let dueLater = task.dueDate.map { DateText.dayDelta($0, today: app.dayStart) > 0 } ?? false
+        let dueLater = task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) > 0 } ?? false
         let offersOffPlan = plansToday && dueLater
         if offersOffPlan { message += " · on today" }
         return Confirmation(message: message, tasks: created, showsReveal: true, offersOffPlan: offersOffPlan)

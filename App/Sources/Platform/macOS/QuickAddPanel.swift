@@ -379,7 +379,7 @@ final class QuickAddPanel {
                 }
                 let task = store.addTask(entry, defaultGroupID: nil, placement: placement)
                 // Read from the task, so a repeat's first date counts.
-                let planned = QuickAddCapture.plansToday(due: task.dueDate, today: today)
+                let planned = QuickAddCapture.plansToday(due: task.dueLocal, today: today)
                 if planned { store.plan([task], for: today) }
                 parents = [(task, planned)]
                 added.append(Added(task: task, planned: planned))
@@ -406,7 +406,7 @@ final class QuickAddPanel {
         let group = task.group.flatMap { $0.deletedAt == nil ? $0 : nil }
         let understood = CaptureSummary.describe(
             groupName: group?.displayName ?? "Quick Entry",
-            due: task.dueDate,
+            due: task.dueLocal,
             dueHasTime: task.dueHasTime,
             today: app.dayStart,
             priority: task.priority,

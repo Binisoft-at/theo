@@ -62,8 +62,8 @@ struct TaskInspector: View {
         let overdueCount = TaskStats(openTasks.activeOnly(groups), today: today).overdue
         // Today and later (what's overdue has its own line above), soonest first.
         let upcoming = openTasks.activeOnly(groups)
-            .filter { task in task.dueDate.map { DateText.dayDelta($0, today: today) >= 0 } ?? false }
-            .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+            .filter { task in task.dueLocal.map { DateText.dayDelta($0, today: today) >= 0 } ?? false }
+            .sorted { ($0.dueLocal ?? .distantFuture) < ($1.dueLocal ?? .distantFuture) }
             .prefix(8)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -154,7 +154,7 @@ private struct GlanceLine: View {
     @State private var isHovered = false
 
     private var dueColor: Color {
-        guard let due = task.dueDate else { return .secondary }
+        guard let due = task.dueLocal else { return .secondary }
         let delta = DateText.dayDelta(due, today: today)
         if delta < 0 { return Tint.overdue }
         return delta == 0 ? Tint.today : Color.secondary
@@ -167,7 +167,7 @@ private struct GlanceLine: View {
                     .lineLimit(1)
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
-                if let due = task.dueDate {
+                if let due = task.dueLocal {
                     // The date never shortens; the title gives way first.
                     Text(DateText.due(due, hasTime: task.dueHasTime, today: today))
                         .monospacedDigit()

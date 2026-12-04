@@ -2,6 +2,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UserNotifications
 import TheoCore
+#if os(macOS)
+import AppKit
+#endif
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
@@ -39,6 +42,14 @@ struct SettingsView: View {
     @State private var badgeBlocked = false
     /// "Alles neu an Thalia senden" was tapped (until Settings closes).
     @State private var resentToThalia = false
+    /// What the last backup action here did ("Backed up at 14:32", "Restored 84 tasks"), shown
+    /// in Settings itself: the toast is in the window (or under the sheet) behind it.
+    @State private var backupNote: (text: String, failed: Bool)?
+    #if os(macOS)
+    /// The Mac's Settings window has tabs, like other Mac apps.
+    enum Tab: Hashable { case general, reminders, sync, data }
+    @State private var tab: Tab = SettingsView.scrollsToThalia ? .sync : .general
+    #endif
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -51,14 +62,47 @@ struct SettingsView: View {
         }
     }
 
-    private var settingsForm: some View {
+    /// iPhone and iPad: one long list, like the Settings app. Mac: four tabs.
+    @ViewBuilder
+    private var settingsContent: some View {
+        #if os(macOS)
+        TabView(selection: $tab) {
+            tabForm {
+                appearanceSection
+                dailyPageSection
+                tasksSection
+                quickAddSection
+                badgeSection
+            }
+            .tabItem { Label("General", systemImage: "gearshape") }
+            .tag(Tab.general)
+            tabForm {
+                ReminderSettingsSection()
+                focusSection
+                reviewSection
+            }
+            .tabItem { Label("Reminders & Focus", systemImage: "bell.badge") }
+            .tag(Tab.reminders)
+            tabForm {
+                syncSection
+                thaliaSection
+            }
+            .tabItem { Label("Sync & Thalia", systemImage: "icloud") }
+            .tag(Tab.sync)
+            tabForm {
+                backupSection
+                dataSection
+                helpSection
+                versionSection
+            }
+            .tabItem { Label("Backups & Help", systemImage: "externaldrive") }
+            .tag(Tab.data)
+        }
+        #else
         Form {
             appearanceSection
             dailyPageSection
             tasksSection
-            #if os(macOS)
-            quickAddSection
-            #endif
             badgeSection
             ReminderSettingsSection()
             reviewSection
@@ -71,6 +115,24 @@ struct SettingsView: View {
             versionSection
         }
         .formStyle(.grouped)
+        #endif
+    }
+
+    #if os(macOS)
+    private func tabForm<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        Form { content() }
+            .formStyle(.grouped)
+    }
+
+    /// Settings steps aside (the Mac's Settings window closes) for what opens in the main
+    /// window: the tour, What's New, Import.
+    private func closeSettingsWindow() {
+        NSApp.keyWindow?.performClose(nil)
+    }
+    #endif
+
+    private var settingsForm: some View {
+        settingsContent
         .navigationTitle("Settings")
         .onChange(of: dayStartHour) { _, _ in
             app.refreshDay()
@@ -104,7 +166,7 @@ struct SettingsView: View {
             }
         }
         #else
-        .frame(width: 480)
+        .frame(width: 520)
         .frame(minHeight: 560)
         #endif
     }
@@ -493,6 +555,7 @@ struct SettingsView: View {
                     model.startTour()
                 }
                 #else
+                closeSettingsWindow()
                 app.startTour()
                 #endif
             } label: {
@@ -529,11 +592,19 @@ struct SettingsView: View {
                 do {
                     try app.backups.backUpNow()
                     app.show("Backed up", symbol: "externaldrive.fill.badge.checkmark")
+                    note("Backed up at \(Date().formatted(date: .omitted, time: .shortened))")
                 } catch {
                     app.show("Backup failed: \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill")
+                    note("Backup failed: \(error.localizedDescription)", failed: true)
                 }
             } label: {
                 ActionLabel("Back Up Now", symbol: "externaldrive.badge.plus")
+            }
+            if let backupNote {
+                Label(backupNote.text, systemImage: backupNote.failed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .theoFont(.footnote)
+                    .foregroundStyle(backupNote.failed ? Color.orange : Color.green)
+                    .transition(.opacity)
             }
             if let latest = app.backups.files.first {
                 // Says how fresh it is; Settings makes a new one when the last is over an hour old.
@@ -602,6 +673,8 @@ struct SettingsView: View {
             Button {
                 #if os(iOS)
                 app.showSettings = false
+                #else
+                closeSettingsWindow()
                 #endif
                 app.showImport = true
             } label: {
@@ -673,6 +746,7 @@ struct SettingsView: View {
             model.tour = TourRequest(steps: steps)
         }
         #else
+        closeSettingsWindow()
         app.tour = TourRequest(steps: steps)
         #endif
     }
@@ -711,9 +785,15 @@ struct SettingsView: View {
         do {
             let count = try app.backups.restore(from: url)
             app.show("Restored \(count) tasks", symbol: "clock.arrow.circlepath")
+            note("Restored \(count) tasks from “\(url.deletingPathExtension().lastPathComponent)”")
         } catch {
             app.show("Couldn't restore: \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill")
+            note("Couldn't restore: \(error.localizedDescription)", failed: true)
         }
+    }
+
+    private func note(_ text: String, failed: Bool = false) {
+        Motion.animate(Motion.list) { backupNote = (text, failed) }
     }
 
     private func hourLabel(_ hour: Int) -> String {

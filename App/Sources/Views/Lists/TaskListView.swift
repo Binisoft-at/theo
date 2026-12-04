@@ -3,6 +3,7 @@ import SwiftUI
 import AppKit
 #endif
 import SwiftData
+import UniformTypeIdentifiers
 import TheoCore
 
 /// The core list used by every page. It renders the flat row model (headings + tasks),
@@ -141,6 +142,7 @@ struct TaskListView<Header: View>: View {
 
     private var list: some View {
         platformList
+        .modifier(ListClipboard(copyText: selectionText, paste: paste))
         .onChange(of: rows.map(\.id)) { oldIDs, newIDs in
             followSelection(from: oldIDs, to: newIDs)
         }
@@ -293,7 +295,78 @@ struct TaskListView<Header: View>: View {
     private func dragProvider(for row: ListRow) -> (() -> NSItemProvider?)? {
         guard TaskDrag.isAvailable, let task = row.task, !isEditing(task) else { return nil }
         return {
-            TaskDrag.itemProvider(for: draggedIDs(task))
+            TaskDrag.itemProvider(for: draggedIDs(task), text: draggedText(task))
+        }
+    }
+
+    /// What another app (Notes, Mail) gets from the drag: the dragged lines as text. On the Mac
+    /// each selected line hands over its own line (the system collects one item per line); on
+    /// the iPad one drag carries them all.
+    private func draggedText(_ task: TaskItem) -> String {
+        #if os(macOS)
+        let ids: Set<UUID> = [task.uuid]
+        #else
+        let ids = Set(draggedIDs(task))
+        #endif
+        return TaskDrag.text(rows.compactMap { row -> (task: TaskItem, depth: Int)? in
+            guard case .task(let listed, let depth, _) = row, ids.contains(listed.uuid) else { return nil }
+            return (listed, depth)
+        })
+    }
+
+    /// ⌘C on the list (no line being edited): the selected lines as text, nested as shown.
+    private func selectionText() -> String {
+        let selected = app.selectedRowIDs
+        guard focusedID == nil, !selected.isEmpty else { return "" }
+        return TaskDrag.text(rows.compactMap { row -> (task: TaskItem, depth: Int)? in
+            guard case .task(let listed, let depth, _) = row, selected.contains(listed.rowID) else { return nil }
+            return (listed, depth)
+        })
+    }
+
+    /// ⌘V on the list (no line being edited): the clipboard's lines, read as the bottom bar reads
+    /// a pasted list, go below the last selected line, or to the end of the list when none is.
+    /// Indented lines become subtasks; marks, tags and dates typed in a line count; ticked-off
+    /// lines are left out. The toast offers Undo.
+    private func paste(_ text: String) {
+        let lines = QuickEntryBar.openLines(Composer.lines(text))
+        guard !lines.isEmpty else { return }
+        let selected = app.selectedRowIDs
+        var anchor: TaskItem? = rows.last(where: { row in
+            guard let listed = row.task else { return false }
+            return selected.contains(listed.rowID)
+        })?.task
+        let refs = GroupTree.ordered(app.store.liveGroups()).map { item in
+            QuickParser.GroupRef(id: item.group.uuid, name: item.group.displayName, parentID: item.group.parentUUID)
+        }
+        var parents: [TaskItem] = []
+        var created: [TaskItem] = []
+        Motion.animate(Motion.list) {
+            for line in lines {
+                var entry = QuickParser.parse(line.title, groups: refs, now: app.dayStart)
+                guard !entry.title.isEmpty else { continue }
+                let new: TaskItem
+                if line.level > 0, line.level <= parents.count {
+                    new = app.store.addSubtask(entry, to: parents[line.level - 1])
+                } else if let above = anchor, entry.groupID == nil || entry.groupID == above.groupID {
+                    new = app.store.insertSibling(after: above, title: entry.title)
+                    applyTyped(entry, to: new)
+                    anchor = new
+                } else {
+                    if entry.groupID == nil { entry.groupID = defaultGroupID }
+                    new = app.store.addTask(entry, defaultGroupID: defaultGroupID, placement: .bottom)
+                }
+                if line.level == 0, let plansFor { app.store.plan([new], for: plansFor) }
+                parents = Array(parents.prefix(line.level)) + [new]
+                created.append(new)
+            }
+            app.store.save()
+        }
+        guard !created.isEmpty else { return }
+        app.selectedRowIDs = Set(created.filter { $0.indent == 0 || created.count == 1 }.map(\.rowID))
+        let store = app.store
+        app.show(created.count == 1 ? "Pasted 1 line" : "Pasted \(created.count) lines", symbol: "doc.on.clipboard") {
+            Motion.animate(Motion.list) { store.purge(created) }
         }
     }
 
@@ -413,7 +486,7 @@ struct TaskListView<Header: View>: View {
                         }
                         .tint(.orange)
                     }
-                    if let due = task.dueDate, DateText.dayDelta(due, today: app.dayStart) < 0 {
+                    if let due = task.dueLocal, DateText.dayDelta(due, today: app.dayStart) < 0 {
                         Button {
                             Motion.animate(Motion.list) { app.store.postpone([task], days: 1, today: app.dayStart) }
                         } label: {
@@ -617,7 +690,7 @@ struct TaskListView<Header: View>: View {
             } label: {
                 Label("Choose Date…", systemImage: "calendar")
             }
-            if task.dueDate != nil {
+            if task.dueLocal != nil {
                 Button(role: .destructive) {
                     app.store.setDue([task], nil)
                 } label: {
@@ -625,7 +698,7 @@ struct TaskListView<Header: View>: View {
                 }
             }
         } label: {
-            Image(systemName: task.dueDate == nil ? "calendar" : "calendar.badge.checkmark")
+            Image(systemName: task.dueLocal == nil ? "calendar" : "calendar.badge.checkmark")
         }
         .accessibilityLabel("Deadline")
         Menu {
@@ -699,10 +772,10 @@ struct TaskListView<Header: View>: View {
     private var selectMenu: some View {
         Menu {
             selectPick("Overdue", symbol: "exclamationmark.circle") { task in
-                task.dueDate.map { DateText.dayDelta($0, today: app.dayStart) < 0 } ?? false
+                task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) < 0 } ?? false
             }
             selectPick("Due Today", symbol: "calendar") { task in
-                task.dueDate.map { DateText.dayDelta($0, today: app.dayStart) == 0 } ?? false
+                task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) == 0 } ?? false
             }
             selectPick("Unfinished from Earlier", symbol: "clock.arrow.circlepath") { task in
                 task.isLeftOver(before: app.dayStart)
@@ -1271,26 +1344,29 @@ struct TaskListView<Header: View>: View {
             if let days = rank.days { app.store.setDueDay(new, days: days, today: app.dayStart) }
             app.store.setImportance([new], rank.importance)
         }
-        if let entry {
-            if entry.priority != .normal { app.store.setPriority([new], entry.priority) }
-            if let due = entry.due { app.store.setDue([new], due, hasTime: entry.dueHasTime) }
-            // Added to the tags the group's traits gave it, so a group's own tag stays.
-            if !entry.tags.isEmpty { new.tags = new.tags + entry.tags }
-            if let estimate = entry.estimate { new.estimate = estimate }
-            // A repeat needs a first date: without a deadline it starts today.
-            if entry.recurrence != nil { app.store.setRecurrence([new], entry.recurrence) }
-            if entry.ongoing { new.isOngoing = true }
-            if !entry.notes.isEmpty { new.notes = entry.notes }
-            app.store.save()
-        }
+        if let entry { applyTyped(entry, to: new) }
         if let plansFor { app.store.plan([new], for: plansFor) }
         return new
+    }
+
+    /// What a typed or pasted line says beyond its title, on a line made from the title alone.
+    private func applyTyped(_ entry: ParsedEntry, to new: TaskItem) {
+        if entry.priority != .normal { app.store.setPriority([new], entry.priority) }
+        if let due = entry.due { app.store.setDue([new], due, hasTime: entry.dueHasTime) }
+        // Added to the tags the group's traits gave it, so a group's own tag stays.
+        if !entry.tags.isEmpty { new.tags = new.tags + entry.tags.filter { !new.tags.contains($0) } }
+        if let estimate = entry.estimate { new.estimate = estimate }
+        // A repeat needs a first date: without a deadline it starts today.
+        if entry.recurrence != nil { app.store.setRecurrence([new], entry.recurrence) }
+        if entry.ongoing { new.isOngoing = true }
+        if !entry.notes.isEmpty { new.notes = entry.notes }
+        app.store.save()
     }
 
     /// A neighbour's place in the ranking; finished tasks don't count.
     private func rankOf(_ task: TaskItem?) -> Matrix.Rank? {
         guard let task, !task.isDone else { return nil }
-        return Matrix.Rank(importance: task.importance, days: Matrix.daysUntil(task.dueDate, today: app.dayStart))
+        return Matrix.Rank(importance: task.importance, days: Matrix.daysUntil(task.dueLocal, today: app.dayStart))
     }
 
     /// Side insets of a task row. Its top and bottom have none, so the row's edge is the divider.
@@ -1663,3 +1739,28 @@ struct SelectionBar: View {
     }
 }
 #endif
+
+/// ⌘C / ⌘V on a Mac list while no line is being edited (inside a line the text field takes
+/// them): Copy puts the selected lines on the clipboard as text, Paste adds the clipboard's
+/// lines to the list. On iPhone and iPad, Copy is in a line's menu and a list pasted into a
+/// line or the bottom bar becomes lines.
+private struct ListClipboard: ViewModifier {
+    let copyText: () -> String
+    let paste: (String) -> Void
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content
+            .onCopyCommand {
+                let text = copyText()
+                return text.isEmpty ? [] : [NSItemProvider(object: text as NSString)]
+            }
+            .onPasteCommand(of: [.plainText, .utf8PlainText]) { _ in
+                if let text = NSPasteboard.general.string(forType: .string) { paste(text) }
+            }
+        #else
+        content
+        #endif
+    }
+}
+

@@ -20,7 +20,7 @@ extension TaskStore {
         var groups: [String: [TaskItem]] = [:]
         for task in tasks where task.deletedAt == nil && !task.isDone {
             guard let original = task.extras[Self.repeatOfKey] else { continue }
-            let day = task.dueDate.map { calendar.startOfDay(for: $0).timeIntervalSince1970 } ?? 0
+            let day = task.dueLocal.map { calendar.startOfDay(for: $0).timeIntervalSince1970 } ?? 0
             groups[original + "|" + String(day) + "|" + task.title, default: []].append(task)
         }
         let byUUID = Dictionary(tasks.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })

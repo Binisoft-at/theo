@@ -20,7 +20,7 @@ enum TextExport {
                 var line = "\(indent)- \(box) \(task.trimmedTitle)"
                 if task.priority != .normal { line += " \(task.priority.marks)" }
                 for tag in task.tags { line += " #\(tag)" }
-                if let due = task.dueDate {
+                if let due = task.dueLocal {
                     line += " (due \(DateText.due(due, hasTime: task.dueHasTime, today: Date())))"
                 }
                 lines.append(line)

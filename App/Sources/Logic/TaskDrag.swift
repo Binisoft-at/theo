@@ -1,12 +1,37 @@
 import SwiftUI
 import TheoCore
+import UniformTypeIdentifiers
 #if os(iOS)
 import UIKit
+#else
+import AppKit
 #endif
 
-/// Dragging task lines out of a list onto the sidebar (Mac and iPad). The drag carries plain
-/// text: "theo-task:" and the tasks' ids, separated by commas. Text without that start (an
-/// ordinary text drag) names no task, so dropping it on the sidebar does nothing.
+extension UTType {
+    /// Theo's own drag of task lines (declared in Info.plist), read only inside the app.
+    static let theoTasks = UTType(exportedAs: "at.binisoft.theo.tasks")
+}
+
+/// What a dragged task line carries. Inside Theo (sidebar, Plan, the day strip) it names the
+/// tasks; dropped in any other app (Notes, Mail, Messages) it's the lines' text, as Copy gives
+/// it (`TaskClipboard`), instead of an internal code.
+struct TaskDragItem: Codable, Transferable, Sendable {
+    var ids: [UUID]
+    var text: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: .theoTasks)
+        ProxyRepresentation(exporting: { (item: TaskDragItem) -> String in item.text })
+    }
+
+    /// The text the drop handlers read: "theo-task:" and the ids (see `TaskDrag.payload`).
+    var payload: String { TaskDrag.payload(ids) }
+}
+
+/// Dragging task lines out of a list onto the sidebar (Mac and iPad). Inside the app the drag
+/// names the tasks ("theo-task:" and their ids, separated by commas, see `TaskDragItem`).
+/// Text without that start (an ordinary text drag) names no task, so dropping it on the
+/// sidebar does nothing.
 enum TaskDrag {
     static let prefix = "theo-task:"
 
@@ -31,9 +56,26 @@ enum TaskDrag {
         return found
     }
 
-    /// What a list row hands to the system when it's dragged.
-    static func itemProvider(for ids: [UUID]) -> NSItemProvider {
-        NSItemProvider(object: payload(ids) as NSString)
+    /// What a list row hands to the system when it's dragged: the tasks for drops inside Theo,
+    /// `text` (their lines) for other apps.
+    static func itemProvider(for ids: [UUID], text: String) -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.register(TaskDragItem(ids: ids, text: text))
+        return provider
+    }
+
+    /// The drop handlers' texts for dropped items.
+    static func payloads(_ items: [TaskDragItem]) -> [String] {
+        items.map(\.payload)
+    }
+
+    /// Lines of these tasks as text (`TaskClipboard`): depths as listed, finished ones marked.
+    @MainActor
+    static func text(_ tasks: [(task: TaskItem, depth: Int)]) -> String {
+        TaskClipboard.text(tasks.map { entry in
+            TaskClipboard.Line(title: entry.task.trimmedTitle, depth: entry.depth, isDone: entry.task.isDone,
+                               priority: entry.task.priority, tags: entry.task.tags)
+        })
     }
 
     /// Lines can be dragged out where the sidebar sits next to the list: on the Mac and iPad.
@@ -90,3 +132,22 @@ enum TaskDrag {
         tasks.filter { !$0.isDone && !$0.isPlanned(for: day) }
     }
 }
+
+/// Copy (⌘C, Copy in a task's menu) and paste of task lines through the system clipboard.
+enum TaskClipboardBridge {
+    /// Puts these tasks on the clipboard as lines (`TaskClipboard`): Notes, Mail or a Theo list
+    /// takes them as text. The toast says how many.
+    @MainActor
+    static func copy(_ tasks: [(task: TaskItem, depth: Int)], app: AppModel) {
+        let text = TaskDrag.text(tasks)
+        guard !text.isEmpty else { return }
+        #if os(iOS)
+        UIPasteboard.general.string = text
+        #else
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #endif
+        app.show(tasks.count == 1 ? "Copied" : "Copied \(tasks.count) lines", symbol: "doc.on.doc")
+    }
+}
+

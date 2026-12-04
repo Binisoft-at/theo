@@ -92,7 +92,7 @@ struct TaskMenuItems: View {
             } label: {
                 Label("Choose Date…", systemImage: "calendar")
             }
-            if tasks.contains(where: { $0.dueDate != nil }) {
+            if tasks.contains(where: { $0.dueLocal != nil }) {
                 Divider()
                 Button(role: .destructive) {
                     Motion.animate(Motion.list) { app.store.setDue(tasks, nil) }
@@ -135,7 +135,7 @@ struct TaskMenuItems: View {
             Label("Estimate", systemImage: "timer")
         }
 
-        if tasks.allSatisfy({ $0.dueDate != nil }) {
+        if tasks.allSatisfy({ $0.dueLocal != nil }) {
             Menu {
                 ForEach(Recurrence.common, id: \.self) { recurrence in
                     Button {
@@ -297,6 +297,13 @@ struct TaskMenuItems: View {
             } label: {
                 Label("Duplicate", systemImage: "plus.square.on.square")
             }
+        }
+
+        // As text lines, for Notes, Mail or another Theo list (⌘V there adds them).
+        Button {
+            TaskClipboardBridge.copy(tasks.map { ($0, $0.indent) }, app: app)
+        } label: {
+            Label(tasks.count > 1 ? "Copy \(tasks.count) Lines" : "Copy", systemImage: "doc.on.doc")
         }
 
         Divider()

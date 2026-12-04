@@ -108,8 +108,8 @@ struct TaskEntityQuery: EntityStringQuery {
         let open = store.liveTasks().filter { !$0.isDone && $0.loggedFor == nil }.activeOnly(groups)
         let planned = open.filter { $0.isPlanned(for: today) }.sorted(by: Sections.pageOrder(groups))
         let dated = open
-            .filter { $0.dueDate != nil && !$0.isPlanned(for: today) }
-            .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+            .filter { $0.dueLocal != nil && !$0.isPlanned(for: today) }
+            .sorted { ($0.dueLocal ?? .distantFuture) < ($1.dueLocal ?? .distantFuture) }
         return (planned + dated).prefix(Self.limit).map { TaskEntity($0, groups: groups) }
     }
 }
@@ -260,7 +260,7 @@ struct AddTaskIntent: AppIntent {
         // The store gives a repeat without a date its first date (today), as everywhere else.
         let task = store.addTask(entry, defaultGroupID: nil, placement: placement)
         // As everywhere else: on today's plan unless it's due on a later day.
-        if planForToday || CaptureSummary.plansToday(due: task.dueDate, today: today) { store.plan([task], for: today) }
+        if planForToday || CaptureSummary.plansToday(due: task.dueLocal, today: today) { store.plan([task], for: today) }
 
         #if os(iOS)
         // Siri may have started Theo in the background just for this, and iOS suspends it as
@@ -272,7 +272,7 @@ struct AddTaskIntent: AppIntent {
 
         let place = task.group.map { GroupTree.path(of: $0, in: groups) } ?? "Quick Entry"
         var parts = ["Added “\(task.trimmedTitle)” to \(place)"]
-        if let due = task.dueDate {
+        if let due = task.dueLocal {
             parts.append("due " + DateText.dueInline(due, hasTime: task.dueHasTime, today: today))
         }
         if let recurrence = task.recurrence {

@@ -183,7 +183,7 @@ struct WatchTaskMeta: View {
             let day = DateText.due(planned, hasTime: false, today: today)
             parts.append(Text("\(Image(systemName: "arrow.uturn.forward")) \(day)").foregroundStyle(Tint.today))
         }
-        if let due = task.dueDate {
+        if let due = task.dueLocal {
             parts.append(dueText(due))
         }
         if !task.isDone, let planned = task.plannedDay, planned > today {
@@ -280,13 +280,13 @@ struct WatchAddTaskRow: View {
         let task: TaskItem = Motion.animate { () -> TaskItem in
             let task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
             // On Today: planned unless it's due on a later day (as on iPhone, Mac and with Siri).
-            if let plansFor, CaptureSummary.plansToday(due: task.dueDate, today: plansFor) { store.plan([task], for: plansFor) }
+            if let plansFor, CaptureSummary.plansToday(due: task.dueLocal, today: plansFor) { store.plan([task], for: plansFor) }
             return task
         }
         let group = task.group.flatMap { $0.deletedAt == nil ? $0 : nil }
         var summary = CaptureSummary.describe(
             groupName: group?.displayName ?? String(localized: "Quick Entry"),
-            due: task.dueDate, dueHasTime: task.dueHasTime, today: today, priority: task.priority,
+            due: task.dueLocal, dueHasTime: task.dueHasTime, today: today, priority: task.priority,
             estimate: task.estimate, defaultEstimate: store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: task.recurrence, ongoing: task.isOngoing)
         if let plansFor, task.isPlanned(for: plansFor) { summary += " · on today" }

@@ -294,7 +294,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         var keep = Set<UUID>()
         var upcoming: [(date: Date, task: TaskItem, offset: Int)] = []
         for task in tasks {
-            guard let due = task.dueDate else { continue }
+            guard let due = task.dueLocal else { continue }
             let offsets = task.reminderOffsets
             guard !offsets.isEmpty else { continue }
             // An ongoing task checked off for this deadline already: no more nudges for it.
@@ -379,7 +379,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = task.trimmedTitle.isEmpty ? "Task" : task.trimmedTitle
         if !subtitle.isEmpty { content.subtitle = subtitle }
-        let time = Self.timeText(task.dueDate ?? date, firing: date)
+        let time = Self.timeText(task.dueLocal ?? date, firing: date)
         switch offset {
         case 0: content.body = "Now · \(time)"
         case 1...: content.body = "\(Reminders.describe(offset).replacingOccurrences(of: " before", with: "")) left · \(time)"
@@ -502,11 +502,11 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         order: (TaskItem, TaskItem) -> Bool
     ) -> UNMutableNotificationContent {
         let due = open.filter { task in
-            guard let date = task.dueDate else { return false }
+            guard let date = task.dueLocal else { return false }
             return DateText.dayDelta(date, today: day) == 0
         }
         let overdue = open.filter { task in
-            guard let date = task.dueDate else { return false }
+            guard let date = task.dueLocal else { return false }
             return DateText.dayDelta(date, today: day) < 0
         }.count
         let hours = PageBuilder.estimateTotals(planned, fullSections: sections).open
@@ -762,10 +762,10 @@ extension AppModel {
             reminders?.cancelSnooze(taskID: uuid)
         case ReminderScheduler.snoozeAction:
             let subtitle = reminders?.subtitle(for: task) ?? ""
-            reminders?.snooze(taskID: uuid, title: name, subtitle: subtitle, due: task.dueDate, seconds: 600)
+            reminders?.snooze(taskID: uuid, title: name, subtitle: subtitle, due: task.dueLocal, seconds: 600)
         case ReminderScheduler.hourAction:
             let subtitle = reminders?.subtitle(for: task) ?? ""
-            reminders?.snooze(taskID: uuid, title: name, subtitle: subtitle, due: task.dueDate, seconds: 3600)
+            reminders?.snooze(taskID: uuid, title: name, subtitle: subtitle, due: task.dueLocal, seconds: 3600)
         case ReminderScheduler.tomorrowAction:
             pushFromNotification(task, days: 1, today: today)
             reminders?.cancelSnooze(taskID: uuid)
@@ -780,7 +780,7 @@ extension AppModel {
     /// Tomorrow / Next Week: on that day's plan, with the deadline moved there (keeping its
     /// time) unless it is already that late.
     private func pushFromNotification(_ task: TaskItem, days: Int, today: Date) {
-        if Reminders.pushesDeadline(task.dueDate, by: days, today: today) {
+        if Reminders.pushesDeadline(task.dueLocal, by: days, today: today) {
             store.postpone([task], days: days, today: today)
         }
         store.plan([task], for: DayBoundary.current.dayStart(byAdding: days, to: today))
