@@ -89,8 +89,10 @@ struct TodayView: View {
         let carry = CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: dayStart, sections: sections)
         let lastWeek = finishedLastWeek()
         // What a usual day gets done, the way the Day Review counts a day.
+        let lastWeekSections = PageBuilder.sections(containing: Array(lastWeek.values.joined()))
         let usual = DayReview.activeAverage(lastWeek.map {
-            DayReview.Day(start: $0.key, powerHours: PageBuilder.estimateTotals($0.value).done, done: $0.value.count)
+            DayReview.Day(start: $0.key, powerHours: PageBuilder.estimateTotals($0.value, fullSections: lastWeekSections).done,
+                          done: $0.value.count)
         })
 
         TaskListView(rows: rows, allowsReorder: grouping.allowsReorder && filter == .all, plansFor: dayStart, rankOnly: grouping == .ranked) {

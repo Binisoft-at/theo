@@ -60,7 +60,19 @@ extension TaskStore {
         // (also the subtasks this page doesn't show: done or folded ones), so they stay its own.
         let becomesSubtask = previous.map { previous in next.map { min($0.depth, previous.depth + 1) > previous.depth } ?? false } ?? false
         let targetLayout = SectionLayout(targetTasks)
-        if let previous, !becomesSubtask, let p = targetLayout.index(of: previous.task) {
+        if let previous, !becomesSubtask, var p = targetLayout.index(of: previous.task) {
+            // Coming out of a block (less deep than the line above, or at the very end): after
+            // the whole block of the line it lines up with, so that block keeps its other
+            // subtasks (finished, folded, or ranked lower on the page) instead of handing them
+            // to the dropped line.
+            let landing = next.map { min($0.depth, previous.depth + 1) } ?? 0
+            var levelsUp = previous.depth - landing
+            while levelsUp > 0 {
+                let depth = targetLayout.depths[p]
+                guard depth > 0, let parent = (0..<p).reversed().first(where: { targetLayout.depths[$0] < depth }) else { break }
+                p = parent
+                levelsUp -= 1
+            }
             let end = targetLayout.blockEnd(after: p)
             lower = targetLayout.items[end - 1].sortOrder
             upper = end < targetLayout.items.count ? targetLayout.items[end].sortOrder : nil
@@ -164,8 +176,11 @@ extension TaskStore {
         }
         var groupsByKey: [String: TaskGroup] = [:]
         for group in liveGroups() { groupsByKey[lookupKey(group.parentUUID, group.displayName)] = group }
-        // The tasks already there, by group and title.
-        let existingTitles = Set(liveTasks().map { ($0.groupID?.uuidString ?? "-") + "|" + TaskSearch.fold($0.trimmedTitle) })
+        // The open tasks already there, by group and title. A finished one (or an ongoing
+        // task's logged copy) with the same title doesn't keep an open line from coming in.
+        let existingTitles = Set(liveTasks().filter { !$0.isDone && $0.loggedFor == nil }.map {
+            ($0.groupID?.uuidString ?? "-") + "|" + TaskSearch.fold($0.trimmedTitle)
+        })
         var headings: [TaskGroup] = []
         var skippedBelow: Int?
         var currentGroup: TaskGroup?

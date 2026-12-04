@@ -92,6 +92,9 @@ struct StandSheet: View {
                 }
             }
             .onAppear(perform: load)
+            // What's been written isn't lost to a stray swipe: Cancel or Save close it.
+            .interactiveDismissDisabled(!worked.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                        || !open.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .onChange(of: doneHours) { _, done in
                 guard !openHoursPicked else { return }
                 openHours = TaskStand.remaining(estimate: task.estimate, done: done)

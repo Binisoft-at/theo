@@ -163,6 +163,8 @@ struct OverviewView: View {
     /// Today's orange, the others in the deadline blue. The bars grow and the total rolls as
     /// deadlines change.
     private func deadlineChart(_ open: [TaskItem], today: Date) -> some View {
+        // The groups' lines once for all fourteen days (each day's total reads them).
+        let full = PageBuilder.sections(containing: open)
         let days = (0...13).map { offset -> (day: Date, count: Int, hours: Double) in
             let day = DayBoundary.current.dayStart(byAdding: offset, to: today)
             let due = open.filter { task in
@@ -171,7 +173,7 @@ struct OverviewView: View {
                 // The next two weeks only: what's overdue has its own tile.
                 return delta == offset
             }
-            return (day, due.count, PageBuilder.estimateTotals(due).open)
+            return (day, due.count, PageBuilder.estimateTotals(due, fullSections: full).open)
         }
         let first: Date? = days.first?.day
         let counts: [Int] = days.map { $0.count }

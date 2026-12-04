@@ -638,8 +638,10 @@ struct PlanView: View {
             guard let finishedAt = task.completedAt, finishedAt >= weekStart, finishedAt < today else { continue }
             byDay[boundary.start(of: finishedAt), default: []].append(task)
         }
+        let full = PageBuilder.sections(containing: Array(byDay.values.joined()))
         let days: [DayReview.Day] = byDay.map { entry in
-            DayReview.Day(start: entry.key, powerHours: PageBuilder.estimateTotals(entry.value).done, done: entry.value.count)
+            DayReview.Day(start: entry.key, powerHours: PageBuilder.estimateTotals(entry.value, fullSections: full).done,
+                          done: entry.value.count)
         }
         return DayReview.activeAverage(days)
     }
@@ -1104,6 +1106,8 @@ struct DayStrip: View {
 
     var body: some View {
         let byDay = Self.index(tasks)
+        // The groups' lines once for all fifteen days (each chip's Power Hours read them).
+        let full = PageBuilder.sections(containing: tasks)
         // The chosen accent fills the selected day, with text that stays readable on it
         // (dark on Notes Yellow).
         let accentFill = (AccentChoice(rawValue: accentRaw) ?? .notes).color
@@ -1113,7 +1117,7 @@ struct DayStrip: View {
             HStack(spacing: 8) {
                 ForEach(0..<Self.length, id: \.self) { offset in
                     let day = date(at: offset)
-                    droppable(chip(offset: offset, day: day, byDay: byDay, onFill: onFill), day: day)
+                    droppable(chip(offset: offset, day: day, byDay: byDay, full: full, onFill: onFill), day: day)
                         .matchedGeometryEffect(id: offset, in: selection)
                 }
             }
@@ -1204,10 +1208,10 @@ struct DayStrip: View {
         (0..<Self.length).first { Calendar.current.isDate(date(at: $0), inSameDayAs: selected) }
     }
 
-    private func chip(offset: Int, day: Date, byDay: DayIndex, onFill: Color) -> some View {
+    private func chip(offset: Int, day: Date, byDay: DayIndex, full: [UUID?: [TaskItem]], onFill: Color) -> some View {
         let key = Calendar.current.startOfDay(for: day)
         let planned: [TaskItem] = byDay.planned[key] ?? []
-        let estimate: Double = PageBuilder.estimateTotals(planned).open
+        let estimate: Double = PageBuilder.estimateTotals(planned, fullSections: full).open
         let dueCount: Int = byDay.due[key] ?? 0
         let isSelected: Bool = Calendar.current.isDate(day, inSameDayAs: selected)
         // Unselected days sit on a soft fill, a little deeper under the pointer; the selected

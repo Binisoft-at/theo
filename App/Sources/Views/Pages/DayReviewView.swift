@@ -31,12 +31,14 @@ struct DayReviewView: View {
     var body: some View {
         let byDay = finishedByDay()
         let done = (byDay[day] ?? []).sorted { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) }
-        let powerHours = PageBuilder.estimateTotals(done).done
+        // The groups' lines once for the day and the days it's compared with.
+        let starts = (1...max(1, compareDays)).map { boundary.dayStart(byAdding: -$0, to: day) }
+        let full = PageBuilder.sections(containing: done + starts.flatMap { byDay[$0] ?? [] })
+        let powerHours = PageBuilder.estimateTotals(done, fullSections: full).done
         let open = stillOpen(done: done)
-        let history = (1...max(1, compareDays)).map { offset -> DayReview.Day in
-            let start = boundary.dayStart(byAdding: -offset, to: day)
+        let history = starts.map { start -> DayReview.Day in
             let items = byDay[start] ?? []
-            return DayReview.Day(start: start, powerHours: PageBuilder.estimateTotals(items).done, done: items.count)
+            return DayReview.Day(start: start, powerHours: PageBuilder.estimateTotals(items, fullSections: full).done, done: items.count)
         }
 
         List {
@@ -356,10 +358,11 @@ struct DayReviewView: View {
 
     /// Power Hours (and tasks) per top-level group.
     private func breakdown(_ done: [TaskItem]) -> some View {
+        let full = PageBuilder.sections(containing: done)
         let rows = Sections.byTopGroup(done, groups: groups)
             .filter { !$0.tasks.isEmpty }
             .map { GroupWork(id: $0.key, title: $0.title, color: $0.color, symbol: $0.symbol,
-                             powerHours: PageBuilder.estimateTotals($0.tasks).done, count: $0.tasks.count) }
+                             powerHours: PageBuilder.estimateTotals($0.tasks, fullSections: full).done, count: $0.tasks.count) }
             .sorted { ($0.powerHours, $0.count) > ($1.powerHours, $1.count) }
         let most = max(rows.map(\.powerHours).max() ?? 0, 0.01)
         return ForEach(rows) { row in

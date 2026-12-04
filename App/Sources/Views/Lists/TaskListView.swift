@@ -164,7 +164,8 @@ struct TaskListView<Header: View>: View {
             }
         }
         .onChange(of: app.pendingEditTaskID) { _, id in
-            guard let id, let task = app.store.task(id: id) else { return }
+            // Only the list on screen takes it (other tabs' lists stay alive on iPhone).
+            guard isVisible, let id, let task = app.store.task(id: id) else { return }
             app.pendingEditTaskID = nil
             beginEdit(task)
         }
@@ -612,8 +613,14 @@ struct TaskListView<Header: View>: View {
     @ViewBuilder
     private func selectionMenu(_ ids: Set<String>) -> some View {
         let tasks = ids.compactMap { lookupTask($0) }
-        if !tasks.isEmpty {
-            TaskMenuItems(tasks: tasks, onEdit: tasks.count == 1 ? { beginEdit(tasks[0]) } : nil)
+        if tasks.count == 1, let task = tasks.first {
+            // Move Up / Down and Indent by the lines shown, as on iPhone (ranked pages don't
+            // show the stored order).
+            TaskMenuItems(tasks: tasks, onEdit: { beginEdit(task) },
+                          onMove: { moveVisible(task, $0) }, onIndent: { makeSubtaskOfLineAbove(task) },
+                          showsEdgeMoves: allowsReorder && !rankOnly)
+        } else if !tasks.isEmpty {
+            TaskMenuItems(tasks: tasks)
         } else if let id = ids.first, let info = headerInfo(forRowID: id) {
             headerMenu(info)
         }
@@ -842,6 +849,17 @@ struct TaskListView<Header: View>: View {
         }
         let texts = rest.isEmpty ? [""] : rest
         let restIsEmpty = texts.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+        // A page that computes its lines (Upcoming, Priority, a search, a filtered list) has no
+        // place for a new one: it would be an invisible empty task. Return ends the line there,
+        // and text after the cursor stays in the title.
+        guard acceptsInserts else {
+            if !restIsEmpty {
+                task.title = ([task.title] + texts).joined(separator: " ")
+                task.touch()
+            }
+            focusedID = nil
+            return
+        }
         if task.trimmedTitle.isEmpty && restIsEmpty {
             // Return on an empty subtask steps out one level; on an empty top-level line it
             // ends editing. Same as leaving a checklist in Notes.
@@ -946,8 +964,10 @@ struct TaskListView<Header: View>: View {
         Motion.animate(Motion.list) {
             switch moved {
             case .task(let task, let depth, _):
-                // Lists are ranked: the task takes just enough importance to stay where it was put.
-                let neighbours = Self.neighbours(of: newIndex, depth: depth, in: newRows)
+                // Lists are ranked: the task takes just enough importance to stay where it was put,
+                // among the lines at the level it lands at (a ranked-only list keeps its nesting).
+                let landing = rankOnly ? depth : landingDepth(of: task, at: newIndex, in: newRows)
+                let neighbours = Self.neighbours(of: newIndex, depth: landing, in: newRows)
                 if rankOnly {
                     rerank(task, between: neighbours, movedUp: newIndex < from)
                 } else {
@@ -984,6 +1004,27 @@ struct TaskListView<Header: View>: View {
     }
 
     /// The nearest task rows at the same depth above and below `index`, within its section.
+    /// The level a dragged line lands at: the line below's, but at most one deeper than the
+    /// line above (the rule `TaskStore.drop` nests it by). Its own subtasks don't count.
+    private func landingDepth(of task: TaskItem, at index: Int, in rows: [ListRow]) -> Int {
+        let block = Set(app.store.layout(for: task.groupID).block(of: task).map(\.uuid))
+        func depth(_ indices: [Int]) -> Int? {
+            for i in indices {
+                switch rows[i] {
+                case .header: return nil
+                case .placeholder: continue
+                case .task(let other, let d, _):
+                    if block.contains(other.uuid) || other.isDone { continue }
+                    return d
+                }
+            }
+            return nil
+        }
+        let above = depth(Array((0..<index).reversed()))
+        guard index + 1 < rows.count, let below = depth(Array((index + 1)..<rows.count)) else { return 0 }
+        return min(below, (above ?? -1) + 1)
+    }
+
     private static func neighbours(of index: Int, depth: Int, in rows: [ListRow]) -> (above: TaskItem?, below: TaskItem?) {
         func scan(_ indices: [Int]) -> TaskItem? {
             for i in indices {
@@ -1007,7 +1048,14 @@ struct TaskListView<Header: View>: View {
     /// ⌫ in an empty line: it goes, and the line above it (if any) takes the cursor.
     private func deleteEmptyLine(_ task: TaskItem) {
         let above = neighbourRow(of: task, by: -1)
-        Motion.animate(Motion.list) { app.store.purge([task]) }
+        // A line that's only an empty title goes for good, as in Notes. One that still has a
+        // description, subtasks, a deadline, a repeat or reminders goes to Recently Deleted,
+        // with Undo in the toast.
+        if app.store.isDisposable(task) {
+            Motion.animate(Motion.list) { app.store.purge([task]) }
+        } else {
+            Motion.animate(Motion.list) { app.delete([task]) }
+        }
         if let above { beginEdit(above) } else { focusedID = nil }
     }
 

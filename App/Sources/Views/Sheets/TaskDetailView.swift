@@ -73,12 +73,15 @@ struct TaskDetailView: View {
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") {
+                                commitTyped()
                                 task.touch()
                                 app.store.save()
                                 dismiss()
                             }
                         }
                     }
+                    // Swiped away (or the Mac window closed) with text still in a field.
+                    .onDisappear { commitTyped() }
             }
             #if os(macOS)
             .frame(minWidth: 460, minHeight: 560)
@@ -524,9 +527,19 @@ struct TaskDetailView: View {
         }
     }
 
+    /// What's still typed in "Add subtask" or "Add tag" as the details close is added, not lost.
+    private func commitTyped() {
+        if !newSubtask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { addSubtask() }
+        if !Tags.clean(newTag).isEmpty { addTag() }
+    }
+
     private func addTag() {
         let tag = Tags.clean(newTag)
         guard !tag.isEmpty else { return }
+        guard !task.tags.contains(tag) else {
+            newTag = ""
+            return
+        }
         Motion.animate(Motion.tap) {
             task.tags = task.tags + [tag]
             task.touch()
