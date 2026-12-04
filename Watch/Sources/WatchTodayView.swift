@@ -15,6 +15,7 @@ struct WatchTodayView: View {
     @AppStorage("watch.showDoneToday") private var showDone = false
     /// Bumped each time a waiting task is put on today's plan, for the haptic (its row leaves).
     @State private var plannedCount = 0
+    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
 
     var body: some View {
         let active = tasks.activeOnly(groups)
@@ -67,6 +68,15 @@ struct WatchTodayView: View {
             }
         }
         .navigationTitle("Today")
+        // A glow of the accent from the top, like Apple's own watch apps.
+        .containerBackground(
+            LinearGradient(
+                colors: [(AccentChoice(rawValue: accentRaw) ?? .notes).color.opacity(0.45), .clear],
+                startPoint: .top,
+                endPoint: .center
+            ),
+            for: .navigation
+        )
         .sensoryFeedback(.selection, trigger: plannedCount)
         .onAppear {
             guard model.opensFirstTask, let first = rows.first?.task else { return }

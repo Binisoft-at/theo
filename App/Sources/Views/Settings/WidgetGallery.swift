@@ -82,11 +82,11 @@ private struct WidgetGalleryTile<Content: View>: View {
             .frame(width: width, height: height)
             .background {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    Rectangle()
                         .fill(.background)
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(.fill.tertiary)
+                    WidgetBackdrop()
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
     }
 }

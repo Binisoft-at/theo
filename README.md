@@ -15,6 +15,22 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.5: a new look
+
+- **Today at a glance**: the day sits on a card washed in your accent colour, with how much is
+  left in big rounded figures, a larger ring (a check once everything's done) and the day's Power
+  Hours as one bar against a usual day. Confetti when the last planned task gets done.
+- **Checking off feels good**: the check draws itself in one stroke and a small burst of sparks
+  goes off around it, on the iPhone, iPad, Mac and watch. Due today and overdue stand out as small
+  pills on a task's line.
+- **Focus like a stopwatch**: a dial with minute ticks and a glowing ring, the time in large
+  figures with when the phase ends, one big Pause / Go On button between Stop and +5 min, and a
+  soft wash of colour that rises as the phase runs.
+- **Lists on the iPhone**: Theo's own pages are cards with their counts, two by two, like the
+  smart lists in Reminders. Section headers on Today carry their group's icon on a tile.
+- **Calmer sheets**: the task's details have headings with a coloured symbol each; Plan, the day
+  review and the empty pages got larger titles; widgets glow faintly in Today's orange.
+
 ## New in 1.4
 
 - **Copy and paste lines**: Copy (or ⌘C on the Mac) puts tasks out as text with their subtasks

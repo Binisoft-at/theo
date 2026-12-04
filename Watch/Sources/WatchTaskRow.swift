@@ -136,6 +136,9 @@ struct WatchCheckCircle: View {
     let priority: Priority
     var diameter: CGFloat = 22
 
+    /// Goes up each time the circle gets checked, for the burst of sparks.
+    @State private var bursts = 0
+
     var body: some View {
         ZStack {
             Circle()
@@ -152,7 +155,11 @@ struct WatchCheckCircle: View {
                 .opacity(done ? 1 : 0)
         }
         .frame(width: diameter, height: diameter)
+        .overlay { CompletionBurst(trigger: bursts) }
         .animation(Motion.resolved(done ? Motion.celebrate : Motion.tap), value: done)
+        .onChange(of: done) { old, new in
+            if new && !old { bursts += 1 }
+        }
         .accessibilityHidden(true)
     }
 }

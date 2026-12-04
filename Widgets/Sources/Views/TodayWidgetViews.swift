@@ -423,10 +423,13 @@ struct TodayCountRing: View {
         let progress = CGFloat(WidgetStyle.progress(page))
         ZStack {
             Circle()
-                .stroke(WidgetTint.done.opacity(0.22), lineWidth: 5)
+                .stroke(WidgetTint.done.opacity(0.2), lineWidth: 5.5)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(WidgetTint.done, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .stroke(
+                    AngularGradient(colors: [WidgetTint.done.opacity(0.7), WidgetTint.done], center: .center, startAngle: .zero, endAngle: .degrees(360 * Double(max(progress, 0.001)))),
+                    style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
+                )
                 .rotationEffect(.degrees(-90))
                 .widgetAccentable()
             Text("\(page.open)")

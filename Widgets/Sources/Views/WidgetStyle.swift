@@ -35,6 +35,24 @@ enum WidgetTint {
     static let ongoing: Color = .teal
 }
 
+/// The Home Screen and desktop widget's ground: the system's own fill with a faint glow of
+/// Today's orange from the corner where the sun sits, like morning light on the page. The system
+/// takes it away where it tints or clears widgets.
+struct WidgetBackdrop: View {
+    var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(.fill.tertiary)
+            RadialGradient(
+                colors: [WidgetTint.today.opacity(0.2), WidgetTint.today.opacity(0)],
+                center: .topTrailing,
+                startRadius: 0,
+                endRadius: 240
+            )
+        }
+    }
+}
+
 enum WidgetStyle {
     /// A group's colour by its `TheoColor` name; Quick Entry (no group) is grey.
     static func groupColor(_ name: String?) -> Color {

@@ -20,7 +20,7 @@ struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetLinks.todayKind, provider: TodayWidgetProvider()) { entry in
             TodayWidgetEntryView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .containerBackground(for: .widget) { WidgetBackdrop() }
         }
         .configurationDisplayName("Today")
         .description("What's open on today's plan, the Power Hours left and what's next.")
