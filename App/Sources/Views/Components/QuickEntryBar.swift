@@ -102,9 +102,10 @@ struct QuickEntryBar: View {
     }
 
     /// The same test `add()` uses to tell a pasted list from one line.
-    /// One draft per page: its group, the day it plans for and its prompt tell pages apart.
+    /// One draft per page: its group, the day it plans for, its tags and its prompt tell pages apart.
     private var draftKey: String {
-        [defaultGroupID?.uuidString ?? "-", plansFor.map { String(Int($0.timeIntervalSince1970)) } ?? "-", placeholder].joined(separator: "|")
+        [defaultGroupID?.uuidString ?? "-", plansFor.map { String(Int($0.timeIntervalSince1970)) } ?? "-",
+         defaultTags.joined(separator: ","), placeholder].joined(separator: "|")
     }
 
     private var isMultiline: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).contains(where: \.isNewline) }

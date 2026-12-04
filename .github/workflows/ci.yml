@@ -119,10 +119,12 @@ jobs:
           shoot overview-light -TheoScreen overview
           shoot alltasks-light -TheoScreen alltasks
           shoot work-light -TheoScreen work
+          shoot tag-light -TheoScreen tag
           shoot details-light -TheoScreen today -TheoDetailFirst
           shoot radial-light -TheoScreen today -TheoRadialDemo
           shoot tour-light -TheoTour
           shoot tour-subtask-light -TheoTour -TheoTourStep subtask
+          shoot tour-copy-light -TheoTour -TheoTourStep copy-lines
           shoot widgets-light -TheoWidgetGallery
           # Thalia: the group editor's "Thalia-Kategorie" (with a sample catalog) and Settings → Thalia.
           shoot group-thalia-light -TheoScreen group-thalia -TheoThaliaCatalogDemo
@@ -206,6 +208,11 @@ jobs:
           sleep 12
           screencapture -x shots/mac-plan.png || true
           osascript -e 'tell application "System Events" to get {name, position, size} of every window of process "Theo"' > shots/mac-windows.txt 2>&1 || true
+          pkill -x Theo || true
+          sleep 2
+          open "$APP" --args -TheoDemo -TheoScreen settings
+          sleep 14
+          screencapture -x shots/mac-settings.png || true
           pkill -x Theo || true
           sleep 2
           open "$APP" --args -TheoDemo -TheoWidgetGallery

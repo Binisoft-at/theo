@@ -3,6 +3,8 @@ import SwiftData
 import TheoCore
 #if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
 
 enum SidebarItem: Hashable {
@@ -567,6 +569,19 @@ final class AppModel {
                 selection = nil
                 compactColumn = .sidebar
                 phoneTab = .lists
+            case "tag":
+                // The demo's most used tag, with its page's bottom bar.
+                var counts: [String: Int] = [:]
+                for task in store.liveTasks() where !task.isDone { for tag in task.tags { counts[tag, default: 0] += 1 } }
+                if let top = counts.max(by: { ($0.value, $1.key) < ($1.value, $0.key) })?.key { selection = .tag(top) }
+            case "settings":
+                #if os(macOS)
+                // The Settings window (its tabs), once the main window is up.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(3))
+                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+                }
+                #endif
             case "settings-thalia":
                 #if os(iOS)
                 showSettings = true
