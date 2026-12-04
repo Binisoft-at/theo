@@ -8,6 +8,8 @@ struct RootView: View {
     @Environment(\.undoManager) private var undoManager
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    #else
+    @Environment(\.openSettings) private var openSettings
     #endif
     @AppStorage(Prefs.appearance) private var appearanceRaw = AppearanceChoice.system.rawValue
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
@@ -195,6 +197,13 @@ struct RootView: View {
             app.offerTourIfNeeded()
             // The daily backup at launch (a scene's first phase sends no change).
             app.backups.backUpIfDue()
+            #if os(macOS)
+            if app.opensSettingsAtLaunch {
+                app.opensSettingsAtLaunch = false
+                try? await Task.sleep(for: .seconds(2))
+                openSettings()
+            }
+            #endif
         }
         .onReceive(clock) { _ in
             // A Mac window stays "active" for days: the new day, a focus phase that ran out and

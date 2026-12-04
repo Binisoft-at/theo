@@ -119,6 +119,10 @@ final class AppModel {
     var groupEditor: GroupEditorTarget?
     var showImport = false
     var showSettings = false
+    #if os(macOS)
+    /// `-TheoScreen settings` on the Mac: RootView opens the Settings window once it's up.
+    var opensSettingsAtLaunch = false
+    #endif
     var toast: Toast?
     var tour: TourRequest?
     /// The tour's practice-page model while the tour is open; menu commands go there.
@@ -576,11 +580,9 @@ final class AppModel {
                 if let top = counts.max(by: { ($0.value, $1.key) < ($1.value, $0.key) })?.key { selection = .tag(top) }
             case "settings":
                 #if os(macOS)
-                // The Settings window (its tabs), once the main window is up.
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(3))
-                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-                }
+                // The Settings window (its tabs), once the main window is up. RootView opens it:
+                // only SwiftUI's openSettings action can, the old menu selector does nothing now.
+                opensSettingsAtLaunch = true
                 #endif
             case "settings-thalia":
                 #if os(iOS)
