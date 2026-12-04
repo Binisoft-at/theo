@@ -222,8 +222,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "copy-lines", since: 14, symbol: "doc.on.doc",
             title: "Copy lines, paste them anywhere",
-            body: "Touch and hold a task → Copy: it goes out as text with its subtasks indented, for Notes, Mail or a message. Paste such a list into a line and it comes back as tasks. Dragging tasks into another app brings their text along.",
-            macBody: "Select tasks and press ⌘C: they go out as text with their subtasks indented, for Notes, Mail or a message. ⌘V in a list adds copied lines as tasks below the selection. Dragging a task into another app brings its text along.",
+            body: "Touch and hold a task → Copy: it goes out as text with its subtasks indented, ready to paste into Notes, Mail or a message. Paste such a list into a line and it comes back as tasks. Dragging tasks into another app brings their text along.",
+            macBody: "Select tasks and press ⌘C: they go out as text with their subtasks indented, ready to paste into Notes, Mail or a message. ⌘V in a list adds copied lines as tasks below the selection. Dragging a task into another app brings its text along.",
             goal: .none
         ),
         TutorialStep(

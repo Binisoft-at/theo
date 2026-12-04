@@ -152,7 +152,15 @@ struct TutorialTests {
         let steps = TutorialCatalog.steps(newerThan: 12)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["notes-keys", "focus-pick", "quarterly", "reminder-devices", "plan-keys", "widget-check"])
+        #expect(steps.filter { $0.since == 13 }.map(\.id) == ["notes-keys", "focus-pick", "quarterly", "reminder-devices", "plan-keys", "widget-check"])
+    }
+
+    /// Copying lines out as text and pasting them back.
+    @Test func whatsNewInVersion14() {
+        let steps = TutorialCatalog.steps(newerThan: 13)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["copy-lines"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.
