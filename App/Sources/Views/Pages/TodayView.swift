@@ -322,6 +322,13 @@ struct TodayHeader: View {
     @State private var dayCompletions = 0
     /// The pointer is over the ring (Mac, iPad): a faint disc shows it's a button.
     @State private var hoversRing = false
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    #if os(macOS)
+    @Environment(\.textScale) private var textScale
+    private var ringSide: CGFloat { 58 * textScale }
+    #else
+    @ScaledMetric(relativeTo: .title) private var ringSide: CGFloat = 60
+    #endif
 
     private var total: Int { open + done }
 
@@ -330,6 +337,7 @@ struct TodayHeader: View {
     /// Everything planned for the day is done.
     private var dayComplete: Bool { total > 0 && open == 0 }
 
+    /// The line under the big figures (which say how many are left).
     private var summary: String {
         if total == 0 { return extraDone > 0 ? "Nothing planned yet · \(extraDone) done" : "Nothing planned yet." }
         let extra = extraDone > 0 ? " · \(extraDone) more done" : ""
@@ -337,9 +345,9 @@ struct TodayHeader: View {
             // Never "all done" while earlier days left something open or something is due.
             if !carry.leftOver.isEmpty { return "All planned done · \(carry.leftOver.count) left from earlier" }
             if !carry.dueUnplanned.isEmpty { return "All planned done · \(carry.dueUnplanned.count) due by today" }
-            return "All done — enjoy your day ✨" + extra
+            return "Enjoy your day ✨" + extra
         }
-        return "\(open) to do · \(done) done" + extra
+        return "\(done) of \(total) done" + extra
     }
 
     private var isOverplanned: Bool {
@@ -365,28 +373,8 @@ struct TodayHeader: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                ring
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(DateText.pageTitle(date))
-                        .theoFont(.headline)
-                    Text(summary)
-                        .theoFont(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .modifier(RollingFigures(text: summary))
-                    if openEstimate > 0 || doneEstimate > 0 {
-                        estimateLine
-                            .transition(.opacity)
-                    }
-                }
-                Spacer(minLength: 0)
-                if let session = app.focus {
-                    FocusPill(session: session)
-                        .transition(.scale(scale: 0.92).combined(with: .opacity))
-                }
-            }
-            .animation(Motion.resolved(Motion.layout), value: app.focus != nil)
+        VStack(alignment: .leading, spacing: Space.m) {
+            summaryCard
             filterChips
             if showsCarryOver {
                 CarryOverStrip(date: date, carry: carry) {
@@ -395,33 +383,114 @@ struct TodayHeader: View {
                 .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Space.xs)
         .onChange(of: dayComplete) { _, complete in
             if complete { dayCompletions += 1 }
         }
     }
 
-    /// The day's progress, done over planned, with the count in the middle; a tap opens the day
-    /// review. When the last planned task gets done, the ring closes and bounces once.
+    /// The day at a glance, on a card washed in the accent: the date, how much is left in big
+    /// rounded figures, the ring, and the day's Power Hours as one bar against a usual day.
+    /// Confetti when the last planned task gets done.
+    private var summaryCard: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(alignment: .center, spacing: Space.l) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(DateText.pageTitle(date))
+                        .theoFont(.caption, weight: .bold)
+                        .textCase(.uppercase)
+                        .tracking(0.8)
+                        .foregroundStyle(.tint)
+                        .lineLimit(1)
+                    headline
+                    Text(summary)
+                        .theoFont(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .modifier(RollingFigures(text: summary))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                ring
+            }
+            if openEstimate > 0 || doneEstimate > 0 {
+                VStack(alignment: .leading, spacing: 6) {
+                    PowerMeter(done: doneEstimate, open: openEstimate, usual: usual, warns: isOverplanned)
+                    estimateLine
+                }
+                .transition(.opacity)
+            }
+            if let session = app.focus {
+                FocusPill(session: session)
+                    .transition(.scale(scale: 0.92, anchor: .leading).combined(with: .opacity))
+            }
+        }
+        .theoCard(tint: accent)
+        .overlay { ConfettiBurst(trigger: dayCompletions) }
+        .animation(Motion.resolved(Motion.layout), value: app.focus != nil)
+    }
+
+    /// How much is left, in big rounded figures: "3 to do", or a word when there's nothing.
+    @ViewBuilder
+    private var headline: some View {
+        if total == 0 {
+            Text("A fresh day")
+                .theoFont(.title, weight: .bold, design: .rounded)
+        } else if open == 0 {
+            Text("All done")
+                .theoFont(.title, weight: .bold, design: .rounded)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(open)")
+                    .theoFont(.largeTitle, weight: .bold, design: .rounded)
+                    .rollingNumber(open)
+                Text("to do")
+                    .theoFont(.title3, weight: .semibold, design: .rounded)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// The accent chosen in Settings, for the card's wash.
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+
+    /// The day's progress, done over planned, with the count in the middle (a check once it's
+    /// all done); a tap opens the day review. When the last planned task gets done, the ring
+    /// closes and bounces once.
     private var ring: some View {
         let lift: CGFloat = reduceMotion ? 1 : 1.1
         return Button {
             app.reviewDay = DayRef(start: date)
         } label: {
             ZStack {
-                ProgressRing(progress: progress)
-                Text("\(done)")
-                    .theoFont(.subheadline, weight: .bold, design: .rounded)
-                    .rollingNumber(done)
+                ProgressRing(progress: progress, lineWidth: 7)
+                if dayComplete {
+                    Image(systemName: "checkmark")
+                        .theoFont(.title2, weight: .bold, design: .rounded)
+                        .foregroundStyle(.tint)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
+                } else {
+                    VStack(spacing: 0) {
+                        Text("\(done)")
+                            .theoFont(.title3, weight: .bold, design: .rounded)
+                            .rollingNumber(done)
+                        if total > 0 {
+                            Text("of \(total)")
+                                .theoFont(.caption2, weight: .medium, design: .rounded)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, 8)
+                }
             }
-            .frame(width: 44, height: 44)
+            .frame(width: ringSide, height: ringSide)
             .background {
                 Circle().fill(Color.secondary.opacity(hoversRing ? 0.1 : 0))
             }
             .animation(Motion.hover, value: hoversRing)
+            .animation(Motion.resolved(Motion.celebrate), value: dayComplete)
             .phaseAnimator([false, true], trigger: dayCompletions) { content, raised in
                 content.scaleEffect(raised ? lift : 1)
             } animation: { _ in
@@ -648,13 +717,21 @@ struct PlanPrompt: View {
         let leftOver = carry.leftOver
         let due = carry.dueUnplanned
         VStack(spacing: 12) {
-            Image(systemName: "calendar.badge.plus")
-                .font(.system(size: 38, weight: .regular))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.tint)
+            ZStack {
+                Circle().fill(.tint.opacity(0.1))
+                Circle()
+                    .strokeBorder(.tint.opacity(0.16), lineWidth: 1)
+                    .padding(-10)
+                Image(systemName: "sun.horizon.fill")
+                    .font(.system(size: 34, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.tint)
+            }
+            .frame(width: 84, height: 84)
+            .padding(.vertical, Space.s)
             VStack(spacing: 6) {
                 Text("Pick what today is for")
-                    .theoFont(.headline)
+                    .theoFont(.title3, weight: .bold, design: .rounded)
                 Text("Today only shows the tasks you plan for it. Choose them in Plan, or add one below.")
                     .theoFont(.subheadline)
                     .foregroundStyle(.secondary)

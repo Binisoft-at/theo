@@ -72,7 +72,7 @@ struct TaskPlanningSections: View {
                 }
             }
         } header: {
-            Text("Estimate · Power Hours")
+            SectionHeading("Estimate · Power Hours", symbol: "bolt.fill", color: Tint.powerHours)
         } footer: {
             Text("1 PH = 50 minutes of focused work. Focus time is booked on the task.")
         }
@@ -147,7 +147,7 @@ struct TaskPlanningSections: View {
                 .foregroundStyle(.secondary)
             }
         } header: {
-            Text("Repeat & Reminders")
+            SectionHeading("Repeat & Reminders", symbol: "repeat", color: Tint.planned)
         } footer: {
             if task.recurrence != nil {
                 Text(task.isOngoing

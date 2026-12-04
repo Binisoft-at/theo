@@ -454,7 +454,7 @@ struct TaskMetaLine: View {
                 Button("No Deadline", role: .destructive) { app.store.setDue([task], nil) }
             } label: {
                 Label("was due " + DateText.dueInline(due, hasTime: false, today: today), systemImage: "clock.arrow.circlepath")
-                    .foregroundStyle(Color.orange.opacity(0.85))
+                    .modifier(MetaPill(color: Tint.overdue))
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
@@ -463,10 +463,17 @@ struct TaskMetaLine: View {
             .accessibilityHint("Move the deadline")
         } else {
             let lateToday = !task.isDone && delta == 0 && task.dueHasTime && due < Date()
-            let color: Color = task.isDone ? .secondary : (delta == 0 ? .orange : .secondary)
-            Label(DateText.due(due, hasTime: task.dueHasTime, today: today), systemImage: lateToday ? "clock.badge.exclamationmark" : "calendar")
-                .foregroundStyle(color)
-                .fixedSize()
+            let label = Label(DateText.due(due, hasTime: task.dueHasTime, today: today), systemImage: lateToday ? "clock.badge.exclamationmark" : "calendar")
+            if !task.isDone && delta == 0 {
+                // Due today stands out as a small pill, the one thing on the line to see first.
+                label
+                    .modifier(MetaPill(color: Tint.today))
+                    .fixedSize()
+            } else {
+                label
+                    .foregroundStyle(task.isDone ? Color.secondary : Tint.deadline.opacity(0.9))
+                    .fixedSize()
+            }
         }
     }
 }
@@ -595,3 +602,18 @@ struct TraitProposalMenu: View {
         return result.count > 1 ? result : []
     }
 }
+
+/// A word on a task's line that needs to be seen first (due today, overdue): its colour on a
+/// faint capsule of the same colour.
+struct MetaPill: ViewModifier {
+    let color: Color
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1.5)
+            .background(Capsule().fill(color.opacity(0.13)))
+    }
+}
+

@@ -694,7 +694,7 @@ struct PlanView: View {
             dayBadge(day)
             VStack(alignment: .leading, spacing: 2) {
                 Text(DateText.pageTitle(day))
-                    .theoFont(.headline)
+                    .theoFont(.title3, weight: .bold, design: .rounded)
                     .contentTransition(.numericText(value: day.timeIntervalSinceReferenceDate))
                 Text(detail)
                     .monospacedDigit()
@@ -715,13 +715,14 @@ struct PlanView: View {
     /// and a later day's calendar in the planned indigo. The symbol morphs as the day changes.
     private func dayBadge(_ day: Date) -> some View {
         Image(systemName: daySymbol(day))
-            .font(.system(size: 17, weight: .semibold))
+            .font(.system(size: 19, weight: .semibold))
             .foregroundStyle(.white)
             .contentTransition(.symbolEffect(.replace))
-            .frame(width: 34, height: 34)
+            .frame(width: 40, height: 40)
             .background {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.control - 1, style: .continuous)
                     .fill(dayTint(day).gradient)
+                    .shadow(color: dayTint(day).opacity(0.3), radius: 6, y: 3)
             }
             .accessibilityHidden(true)
     }
@@ -981,13 +982,13 @@ private struct UsualDayBar: View {
             let filled: CGFloat = proxy.size.width * CGFloat(min(max(fraction, 0), 1))
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.secondary.opacity(0.14))
+                    .fill(Palette.track)
                 Capsule()
-                    .fill(tint)
+                    .fill(tint.gradient)
                     .frame(width: fraction > 0 ? max(filled, proxy.size.height) : 0)
             }
         }
-        .frame(height: 6)
+        .frame(height: 7)
         .animation(Motion.resolved(Motion.layout), value: fraction)
         .accessibilityHidden(true)
     }

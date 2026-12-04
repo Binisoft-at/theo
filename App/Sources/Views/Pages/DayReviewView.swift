@@ -24,6 +24,9 @@ struct DayReviewView: View {
     @AppStorage(Prefs.reviewTasks) private var showTasks = true
     @AppStorage(Prefs.reviewCompareDays) private var compareDays = 7
     @State private var savingRange: ReviewExport.Range?
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
 
     private var boundary: DayBoundary { DayBoundary.current }
     private var isToday: Bool { Calendar.current.isDate(day, inSameDayAs: app.dayStart) }
@@ -44,6 +47,11 @@ struct DayReviewView: View {
         List {
             Section {
                 summary(powerHours: powerHours, done: done.count, open: open.count, history: history)
+                    // Washed in the accent, like Today's summary card.
+                    .listRowBackground(
+                        LinearGradient(colors: [accent.opacity(0.18), accent.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .background(Palette.card)
+                    )
             }
             if showComparison {
                 Section {
@@ -322,7 +330,7 @@ struct DayReviewView: View {
             ? Date.FormatStyle().weekday(.abbreviated)
             : Date.FormatStyle().day().month(.defaultDigits)
         // The day itself in the accent the user picked, the days before it quiet.
-        let todayStyle = AnyShapeStyle(TintShapeStyle.tint)
+        let todayStyle = AnyShapeStyle(accent.gradient)
         let otherStyle = AnyShapeStyle(Color.secondary.opacity(0.3))
         return Chart {
             ForEach(days, id: \.start) { item in
@@ -331,7 +339,7 @@ struct DayReviewView: View {
                     y: .value("Power Hours", showPowerHours ? item.powerHours : Double(item.done))
                 )
                 .foregroundStyle(item.start == today.start ? todayStyle : otherStyle)
-                .cornerRadius(4)
+                .cornerRadius(6)
             }
             if average > 0, showPowerHours {
                 RuleMark(y: .value("Average", average))

@@ -34,11 +34,18 @@ private struct FocusHaptics: ViewModifier {
 struct FocusView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.self) private var environment
 
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     @State private var now = Date()
     /// Stopped to switch to something else: the task's stand, to note where it was left.
     @State private var standTask: TaskItem?
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+
+    /// The phase's colour: the accent while focusing, green for a break.
+    private var phaseColor: Color {
+        app.focus?.phase == .rest ? Tint.done : (AccentChoice(rawValue: accentRaw) ?? .notes).color
+    }
 
     private var runState: FocusRunState {
         guard let focus = app.focus else { return .idle }
@@ -66,6 +73,14 @@ struct FocusView: View {
                     .theoStoredTextSize()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                FocusBackdrop(
+                    progress: app.focus.map { FocusPhaseClock.progress(of: $0, at: now) } ?? 0,
+                    dimmed: app.focus?.isPaused ?? true,
+                    color: phaseColor
+                )
+                .ignoresSafeArea()
+            }
             .navigationTitle("Focus")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -79,7 +94,7 @@ struct FocusView: View {
         .onReceive(clock) { tick($0) }
         .modifier(FocusHaptics(state: runState, rounds: app.focus?.rounds ?? 0))
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 560)
+        .frame(minWidth: 420, minHeight: 620)
         #else
         .presentationDetents([.large])
         #endif
@@ -119,50 +134,65 @@ struct FocusView: View {
         }
     }
 
-    /// "Focus" in the tint, "Break" in green, and what's being focused on.
+    /// What's running, as a small capsule in the phase's colour ("Focus · Round 2", "Break"),
+    /// over what's being focused on in large type.
     private func header(_ session: FocusSession, isRest: Bool) -> some View {
         let phase: String = isRest ? "Break" : (session.isPaused && session.rounds > 0 ? "Ready for the next round" : "Focus")
-        return VStack(spacing: 4) {
-            Text(phase)
-                .theoFont(.headline)
-                .foregroundStyle(.tint)
-                .contentTransition(.opacity)
-                .animation(Motion.resolved(Motion.layout), value: phase)
-                .tint(isRest ? Color.green : nil)
+        let round: String = isRest || session.rounds == 0 ? "" : " · Round \(session.rounds + 1)"
+        return VStack(spacing: Space.s) {
+            HStack(spacing: Space.xs) {
+                Image(systemName: isRest ? "cup.and.saucer.fill" : "scope")
+                Text(phase + round)
+                    .contentTransition(.opacity)
+            }
+            .theoFont(.caption, weight: .bold)
+            .textCase(.uppercase)
+            .tracking(0.6)
+            .foregroundStyle(phaseColor)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, 5)
+            .background(phaseColor.opacity(0.14), in: Capsule())
+            .animation(Motion.resolved(Motion.layout), value: phase)
             Text(session.title)
-                .theoFont(.title3, weight: .semibold)
+                .theoFont(.title2, weight: .bold, design: .rounded)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
         }
     }
 
-    /// The big ring fills in the tint as the phase runs (green for a break), around the time
-    /// left in rounded figures that roll down second by second. Paused, the figures recede.
+    /// The dial: a bezel of minute ticks around a thick ring that fills in the phase's colour,
+    /// glowing softly, with a bright head where the time is. In the middle the time left in
+    /// large light figures that roll down second by second, and when the phase ends.
     private func ring(_ session: FocusSession, remaining: TimeInterval, progress: Double, isRest: Bool) -> some View {
         let seconds = Int(remaining.rounded(.up))
         let time = Self.clockText(remaining)
         let figures: Color = session.isPaused ? Color.secondary : Color.primary
+        let ends = now.addingTimeInterval(remaining).formatted(date: .omitted, time: .shortened)
         return ZStack {
-            ProgressRing(progress: progress, lineWidth: 14)
-            VStack(spacing: 4) {
-                // A display figure sized for the fixed ring, like a glyph: it doesn't follow
+            FocusDial(progress: progress, color: phaseColor, glowing: !session.isPaused)
+            VStack(spacing: 2) {
+                // A display figure sized for the fixed dial, like a glyph: it doesn't follow
                 // the text size.
                 Text(time)
-                    .font(.system(size: 56, weight: .semibold, design: .rounded))
+                    .font(.system(size: 64, weight: .light, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(figures)
                     .contentTransition(.numericText(countsDown: true))
                     .animation(Motion.resolved(Motion.tap), value: seconds)
-                if session.isPaused {
-                    Text("Paused")
-                        .theoFont(.subheadline, weight: .medium)
-                        .foregroundStyle(.secondary)
-                        .transition(.opacity)
+                Group {
+                    if session.isPaused {
+                        Label("Paused", systemImage: "pause.fill")
+                    } else {
+                        Label("Ends \(ends)", systemImage: isRest ? "cup.and.saucer" : "bell")
+                    }
                 }
+                .labelStyle(.titleAndIcon)
+                .theoFont(.subheadline, weight: .medium)
+                .foregroundStyle(.secondary)
+                .contentTransition(.opacity)
             }
         }
-        .tint(isRest ? Color.green : nil)
-        .frame(width: 260, height: 260)
+        .frame(width: FocusDial.side, height: FocusDial.side)
         .animation(Motion.resolved(Motion.layout), value: session.isPaused)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(isRest ? "Break" : "Focus")
@@ -184,38 +214,62 @@ struct FocusView: View {
     @ViewBuilder
     private func roundDot(done: Bool) -> some View {
         if done {
-            Circle()
-                .fill(.tint)
-                .frame(width: 8, height: 8)
+            Capsule()
+                .fill(phaseColor)
+                .frame(width: 18, height: 6)
         } else {
-            Circle()
-                .fill(Color.secondary.opacity(0.25))
-                .frame(width: 8, height: 8)
+            Capsule()
+                .fill(Palette.track)
+                .frame(width: 18, height: 6)
         }
     }
 
-    /// Pause or go on (its symbol morphs between the two), and five minutes more.
+    /// The controls of a stopwatch: one big round Pause / Go On (its symbol morphs between the
+    /// two) between Stop and five minutes more.
     private func mainControls(_ session: FocusSession, isRest: Bool) -> some View {
         let paused = session.isPaused
         let title: String = paused ? (session.rounds > 0 && !isRest ? "Start" : "Resume") : "Pause"
-        return HStack(spacing: 12) {
+        return HStack(spacing: Space.xl) {
+            roundButton("Stop", symbol: "stop.fill", role: .destructive) {
+                app.stopFocus()
+            }
             Button {
                 Motion.animate(Motion.tap) { togglePause(paused) }
             } label: {
-                Label(title, systemImage: paused ? "play.fill" : "pause.fill")
+                Image(systemName: paused ? "play.fill" : "pause.fill")
+                    .font(.system(size: 30, weight: .semibold))
                     .contentTransition(.symbolEffect(.replace))
-                    .frame(minWidth: 110)
+                    .frame(width: 84, height: 84)
+                    .contentShape(Circle())
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
-
-            Button {
+            .buttonStyle(.plain)
+            .foregroundStyle(phaseColor.onFillForeground(in: environment))
+            .glassEffect(.regular.tint(phaseColor).interactive(), in: Circle())
+            .shadow(color: phaseColor.opacity(0.35), radius: 18, y: 8)
+            .accessibilityLabel(title)
+            roundButton("+5 min", symbol: "goforward.5") {
                 Motion.animate(Motion.tap) { addFiveMinutes() }
-            } label: {
-                Label("+5 min", systemImage: "plus")
             }
-            .buttonStyle(.glass)
-            .controlSize(.large)
+        }
+    }
+
+    /// A round glass button with its name under it, like the Clock app's.
+    private func roundButton(_ title: String, symbol: String, role: ButtonRole? = nil, action: @escaping () -> Void) -> some View {
+        VStack(spacing: Space.xs) {
+            Button(role: role, action: action) {
+                Image(systemName: symbol)
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(width: 58, height: 58)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(role == .destructive ? Color.red : Color.primary)
+            .glassEffect(.regular.interactive(), in: Circle())
+            .accessibilityLabel(title)
+            Text(title)
+                .theoFont(.caption, weight: .medium)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
         }
     }
 
@@ -238,10 +292,9 @@ struct FocusView: View {
     }
 
     /// Skip Break while resting, a task to book the time on (`bookable`: the timer runs on
-    /// nothing in particular), Task Done, Stand, and Stop.
+    /// nothing in particular), Task Done and Stand.
     private func moreControls(task: TaskItem?, bookable: Bool, isRest: Bool) -> some View {
-        // In one row where they fit (with Skip Break, Task Done, Stand and Stop they don't on
-        // an iPhone), else one under the other.
+        // In one row where they fit, else one under the other.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
                 moreButtons(task: task, bookable: bookable, isRest: isRest)
@@ -286,25 +339,27 @@ struct FocusView: View {
                 .buttonStyle(.glass)
                 .help("Stop and note what you worked on and what's still open")
             }
-            Button(role: .destructive) {
-                app.stopFocus()
-            } label: {
-                Label("Stop", systemImage: "stop.fill")
-            }
-            .buttonStyle(.glass)
     }
 
     /// Not running: what a round is, today's top tasks to focus on (the time is booked on the one
     /// picked), and a start on nothing in particular.
     private var idle: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                Image(systemName: "timer")
-                    .font(.system(size: 48))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.tint)
+            VStack(spacing: Space.l) {
+                ZStack {
+                    Circle()
+                        .fill(phaseColor.opacity(0.14))
+                    Circle()
+                        .strokeBorder(phaseColor.opacity(0.25), lineWidth: 1)
+                        .padding(-10)
+                    Image(systemName: "timer")
+                        .font(.system(size: 40, weight: .medium))
+                        .foregroundStyle(phaseColor)
+                }
+                .frame(width: 96, height: 96)
+                .padding(.top, Space.l)
                 Text("Focus for one Power Hour")
-                    .theoFont(.title3, weight: .semibold)
+                    .theoFont(.title2, weight: .bold, design: .rounded)
                 Text("\(Int(app.focusMinutes)) minutes of focus, then a \(Int(app.breakMinutes))-minute break. Pick a task to book the time on it.")
                     .theoFont(.subheadline)
                     .foregroundStyle(.secondary)
@@ -349,6 +404,89 @@ struct FocusView: View {
     static func clockText(_ seconds: TimeInterval) -> String {
         let total = Int(seconds.rounded(.up))
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+/// The timer's dial: a bezel of sixty minute ticks around a thick ring that fills in the
+/// phase's colour (a little deeper towards its head), glowing softly while it runs, with a bright
+/// dot at its head where the time is.
+private struct FocusDial: View {
+    let progress: Double
+    let color: Color
+    let glowing: Bool
+
+    static let side: CGFloat = 272
+    private static let lineWidth: CGFloat = 16
+    /// From the dial's edge to the middle of the ring: room for the ticks outside it.
+    private static let inset: CGFloat = 26
+
+    var body: some View {
+        let shown = min(max(progress, 0), 1)
+        let end = max(shown, 0.0001)
+        ZStack {
+            ForEach(0..<60, id: \.self) { index in
+                tick(major: index % 5 == 0)
+                    .rotationEffect(.degrees(Double(index) * 6))
+            }
+            Circle()
+                .stroke(Palette.track, lineWidth: Self.lineWidth)
+                .padding(Self.inset)
+            Circle()
+                .trim(from: 0, to: end)
+                .stroke(
+                    AngularGradient(colors: [color.opacity(0.55), color], center: .center, startAngle: .zero, endAngle: .degrees(360 * end)),
+                    style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+                .padding(Self.inset)
+                .shadow(color: color.opacity(glowing ? 0.45 : 0), radius: 12)
+            Circle()
+                .fill(.white)
+                .frame(width: 7, height: 7)
+                .shadow(color: .black.opacity(0.25), radius: 1)
+                .offset(y: -(Self.side / 2 - Self.inset))
+                .rotationEffect(.degrees(360 * shown))
+                .opacity(shown > 0.004 ? 1 : 0)
+        }
+        .frame(width: Self.side, height: Self.side)
+        .animation(Motion.resolved(Motion.layout), value: shown)
+        .animation(Motion.resolved(Motion.layout), value: glowing)
+    }
+
+    /// One minute mark on the bezel; every fifth is longer.
+    private func tick(major: Bool) -> some View {
+        Capsule()
+            .fill(Color.primary.opacity(major ? 0.32 : 0.13))
+            .frame(width: major ? 2 : 1.2, height: major ? 8 : 4)
+            .offset(y: -(Self.side / 2 - 5))
+    }
+}
+
+/// The timer's room: a soft wash of the phase's colour over the page. Its light rises as the
+/// phase runs, like the sun through a window, and dims while paused.
+private struct FocusBackdrop: View {
+    let progress: Double
+    let dimmed: Bool
+    let color: Color
+
+    var body: some View {
+        let lift = Float(min(max(progress, 0), 1))
+        let strength: Double = dimmed ? 0.12 : 0.3
+        let left: Float = 0.6 - 0.2 * lift
+        let middle: Float = 0.78 - 0.42 * lift
+        let right: Float = 0.5 - 0.15 * lift
+        let points: [SIMD2<Float>] = [
+            [0, 0], [0.5, 0], [1, 0],
+            [0, left], [0.5, middle], [1, right],
+            [0, 1], [0.5, 1], [1, 1],
+        ]
+        let weights: [Double] = [0.5, 0, 0.3, 0.08, 1, 0.12, 0.4, 0.75, 0.55]
+        let colors: [Color] = weights.map { color.opacity(strength * $0) }
+        ZStack {
+            Palette.canvas
+            MeshGradient(width: 3, height: 3, points: points, colors: colors)
+        }
+        .animation(Motion.resolved(Motion.layout), value: dimmed)
     }
 }
 

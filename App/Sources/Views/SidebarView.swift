@@ -40,6 +40,35 @@ struct SidebarView: View {
         let favoriteViews = views.filter(\.isFavorite)
 
         sidebarList(selection: usesSelection ? $app.selection : nil) {
+            if !showsDayPages {
+                Section {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.m), GridItem(.flexible(), spacing: Space.m)],
+                              spacing: Space.m) {
+                        NavigationLink(value: SidebarItem.allTasks) {
+                            SmartListCard(title: "All Tasks", symbol: "tray.full.fill", color: .blue, count: openTasks.count)
+                        }
+                        NavigationLink(value: SidebarItem.upcoming) {
+                            SmartListCard(title: "Upcoming", symbol: "calendar", color: .red, count: dueCount, alert: dueCount > 0)
+                        }
+                        NavigationLink(value: SidebarItem.priority) {
+                            SmartListCard(title: "Priority", symbol: "exclamationmark.3", color: .pink, count: priorityCount)
+                        }
+                        NavigationLink(value: SidebarItem.quickEntry) {
+                            SmartListCard(title: "Quick Entry", symbol: "tray.and.arrow.down.fill", color: .teal, count: quickCount)
+                                .modifier(taskDrop(on: .quickEntry))
+                        }
+                        NavigationLink(value: SidebarItem.matrix) {
+                            SmartListCard(title: "Matrix", symbol: "square.grid.3x3.fill", color: .purple, count: nil)
+                        }
+                        NavigationLink(value: SidebarItem.history) {
+                            SmartListCard(title: "History", symbol: "clock.arrow.circlepath", color: .indigo, count: nil)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
+                    .listRowBackground(Color.clear)
+                }
+            }
             if !favoriteGroups.isEmpty || !favoriteViews.isEmpty {
                 Section("Favorites") {
                     ForEach(favoriteGroups, id: \.uuid) { group in
@@ -66,7 +95,9 @@ struct SidebarView: View {
                 }
             }
             // Theo's own pages: rounded-square tiles, each in its page's colour. What you made
-            // (groups, views, tags) gets round ones below, like the lists in Reminders.
+            // (groups, views, tags) gets round ones below, like the lists in Reminders. On the
+            // iPhone they're cards with their counts, two by two, like Reminders' smart lists.
+            if showsDayPages {
             Section {
                 if showsDayPages {
                     NavigationLink(value: SidebarItem.today) {
@@ -101,6 +132,7 @@ struct SidebarView: View {
                 NavigationLink(value: SidebarItem.priority) {
                     SidebarRow(title: "Priority", symbol: "exclamationmark.3", color: .pink, count: priorityCount, shortcut: "⌘8")
                 }
+            }
             }
 
             Section("Groups") {
@@ -213,8 +245,10 @@ struct SidebarView: View {
             }
 
             Section {
-                NavigationLink(value: SidebarItem.history) {
-                    SidebarRow(title: "History", symbol: "clock.arrow.circlepath", color: .indigo, count: 0, shortcut: "⌘6")
+                if showsDayPages {
+                    NavigationLink(value: SidebarItem.history) {
+                        SidebarRow(title: "History", symbol: "clock.arrow.circlepath", color: .indigo, count: 0, shortcut: "⌘6")
+                    }
                 }
                 NavigationLink(value: SidebarItem.trash) {
                     SidebarRow(title: "Recently Deleted", symbol: "trash", color: .gray, count: 0, shortcut: "⌘7")
@@ -452,6 +486,48 @@ struct SidebarRow: View {
     }
 }
 
+/// One of Theo's own pages as a card on the iPhone's Lists page, like the smart lists in
+/// Reminders: its icon and how many open tasks it has, big, with its name under them.
+struct SmartListCard: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    /// nil: a page that isn't a count of tasks (Matrix, History).
+    let count: Int?
+    var alert = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .top) {
+                IconTile(symbol: symbol, color: color, kind: .circle, size: 1.05)
+                Spacer(minLength: Space.xs)
+                if let count {
+                    Text("\(count)")
+                        .theoFont(.title2, weight: .bold, design: .rounded)
+                        .rollingNumber(count)
+                        .foregroundStyle(alert ? Tint.overdue : Color.primary)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .theoFont(.footnote, weight: .semibold)
+                        .foregroundStyle(.tertiary)
+                        .padding(.top, 6)
+                }
+            }
+            Text(title)
+                .theoFont(.subheadline, weight: .semibold)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(shape.fill(Palette.card))
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// An icon on a small tile of its colour with the symbol in white, like the Settings app's: the
 /// sidebar's pages and groups and the settings. Round for what you made, a rounded square for
 /// Theo's own pages and settings; `bare` is the accent's symbol on its own, for an action in the
@@ -464,6 +540,8 @@ struct IconTile: View {
     let symbol: String
     let color: Color
     let kind: Kind
+    /// Smaller or larger than a sidebar's tile (a section heading's is a little smaller).
+    var size: CGFloat = 1
 
     #if os(macOS)
     @Environment(\.textScale) private var scale
@@ -471,19 +549,20 @@ struct IconTile: View {
     @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 29
     #endif
 
-    init(symbol: String, color: Color = .accentColor, kind: Kind = .square) {
+    init(symbol: String, color: Color = .accentColor, kind: Kind = .square, size: CGFloat = 1) {
         self.symbol = symbol
         self.color = color
         self.kind = kind
+        self.size = size
     }
 
     /// The Settings app's 29 pt on iPhone and iPad; System Settings' 20 pt on the Mac, times
     /// Theo's text size.
     private var side: CGFloat {
         #if os(macOS)
-        20 * scale
+        20 * scale * size
         #else
-        scaledSide
+        scaledSide * size
         #endif
     }
 

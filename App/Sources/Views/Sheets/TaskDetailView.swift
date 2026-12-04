@@ -150,7 +150,7 @@ struct TaskDetailView: View {
                     }
                 }
             } header: {
-                Text("Stand")
+                SectionHeading("Stand", symbol: "flag.checkered", color: Tint.ongoing)
             } footer: {
                 if !task.hasStand {
                     Text("Stopping before it's done? Note what you worked on and what's still open. With Power Hours done, the finished part is split off and checked off.")
@@ -167,7 +167,7 @@ struct TaskDetailView: View {
                     Motion.animate(Motion.tap) { app.check(task) }
                 }
                 TextField("Title", text: $task.title, axis: .vertical)
-                    .theoFont(.title3, weight: .semibold)
+                    .theoFont(.title3, weight: .bold, design: .rounded)
                     .textFieldStyle(.plain)
                     .onChange(of: task.title) { _, title in
                         guard title.contains(where: \.isNewline) else { return }
@@ -317,7 +317,7 @@ struct TaskDetailView: View {
                     .transition(.opacity)
             }
         } header: {
-            Text("Plan")
+            SectionHeading("Plan", symbol: "calendar", color: Tint.today)
         } footer: {
             if let age = planAge {
                 Text(age)
@@ -382,12 +382,13 @@ struct TaskDetailView: View {
 
     /// "Subtasks", and once there are some, a ring and "2/5" like the line's own badge.
     private func subtaskHeader(done: Int, total: Int) -> some View {
-        HStack(spacing: 6) {
-            Text("Subtasks")
+        SectionHeading("Subtasks", symbol: "checklist", color: accent) {
             if total > 0 {
                 MiniRing(fraction: Double(done) / Double(total), tint: accent, lineWidth: max(1.5, ringSize * 0.15))
                     .frame(width: ringSize, height: ringSize)
                 Text("\(done)/\(total)")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
                     .rollingNumber(done * 1000 + total)
             }
         }
@@ -414,7 +415,7 @@ struct TaskDetailView: View {
     // MARK: - Priority and deadline
 
     private var prioritySection: some View {
-        Section("Priority") {
+        Section {
             Picker("Priority", selection: priorityBinding) {
                 ForEach(Priority.allCases) { priority in
                     Text(priority == .normal ? "None" : priority.marks).tag(priority)
@@ -422,13 +423,15 @@ struct TaskDetailView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+        } header: {
+            SectionHeading("Priority", symbol: "exclamationmark.2", color: Tint.priority)
         }
     }
 
     /// Quick days, or a date (and a time) of its own. The calendar turns orange once the day
     /// has passed, like the line's "was due".
     private var deadlineSection: some View {
-        Section("Deadline") {
+        Section {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(QuickDate.allCases) { quick in
@@ -453,6 +456,8 @@ struct TaskDetailView: View {
                     SheetRowLabel("Time", symbol: "clock", color: Tint.deadline)
                 }
             }
+        } header: {
+            SectionHeading("Deadline", symbol: "flag", color: isOverdue ? Tint.overdue : Tint.deadline)
         }
     }
 
@@ -487,7 +492,7 @@ struct TaskDetailView: View {
     }
 
     private var organizeSection: some View {
-        Section("Organize") {
+        Section {
             Picker(selection: groupBinding) {
                 Label("Quick Entry", systemImage: "tray.and.arrow.down").tag(UUID?.none)
                 ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
@@ -497,6 +502,8 @@ struct TaskDetailView: View {
                 SheetRowLabel("Group", symbol: "folder", color: Tint.move)
             }
             tagsRow
+        } header: {
+            SectionHeading("Organize", symbol: "square.stack.3d.up", color: Tint.move)
         }
     }
 

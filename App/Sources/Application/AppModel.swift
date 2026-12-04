@@ -597,6 +597,18 @@ final class AppModel {
             case "focus":
                 selection = .today
                 showFocus = true
+            case "focus-running":
+                // The timer running on today's first task, a third of the way through.
+                selection = .today
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1))
+                    let planned = store.liveTasks().filter { !$0.isDone && $0.isPlanned(for: dayStart) }
+                    startFocus(on: planned.first)
+                    if var session = focus {
+                        session.startedAt = Date().addingTimeInterval(-session.duration / 3)
+                        focus = session
+                    }
+                }
             case "stand", "stand-overview":
                 // Today's top task (and the next one) with a few stands, the stand or the overview open.
                 selection = .today

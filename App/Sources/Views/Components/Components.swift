@@ -2,36 +2,45 @@ import Foundation
 import SwiftUI
 import TheoCore
 
-/// The round checkbox, Notes-style: a hollow ring when open; checked, the fill blooms out from
-/// the centre with a little spring and the check settles into it. The ring picks up the
-/// priority colour. It gives way under the finger like a real button.
+/// The round checkbox, Notes-style: a hollow ring when open (with a faint wash of its colour
+/// for a priority); checked, the fill blooms out from the centre, the check draws itself in one
+/// stroke and a small burst of sparks goes off around it. It gives way under the finger like a
+/// real button.
 struct CheckCircle: View {
     let done: Bool
     let priority: Priority
     var size: CGFloat = 22
     let action: () -> Void
 
+    /// Goes up each time the circle gets checked, for the burst.
+    @State private var bursts = 0
+
     private var ringColor: Color {
-        priority == .normal ? Color.secondary.opacity(0.55) : priority.color
+        priority == .normal ? Color.secondary.opacity(0.5) : priority.color
     }
 
     var body: some View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .strokeBorder(ringColor, lineWidth: 1.6)
+                    .fill(priority == .normal ? Color.clear : priority.color.opacity(0.1))
+                    .opacity(done ? 0 : 1)
+                Circle()
+                    .strokeBorder(ringColor, lineWidth: priority == .normal ? 1.6 : 1.9)
                     .opacity(done ? 0 : 1)
                 Circle()
                     .fill(.tint)
                     .scaleEffect(done ? 1 : 0.3)
                     .opacity(done ? 1 : 0)
-                Image(systemName: "checkmark")
-                    .font(.system(size: size * 0.48, weight: .bold))
-                    .foregroundStyle(.white)
-                    .scaleEffect(done ? 1 : 0.5)
-                    .opacity(done ? 1 : 0)
+                CheckmarkShape()
+                    .trim(from: 0, to: done ? 1 : 0)
+                    .stroke(.white, style: StrokeStyle(lineWidth: max(1.8, size * 0.1), lineCap: .round, lineJoin: .round))
+                    .frame(width: size * 0.46, height: size * 0.36)
+                    .offset(y: size * 0.01)
+                    .animation(Motion.resolved(.easeOut(duration: 0.28).delay(done ? 0.08 : 0)), value: done)
             }
             .frame(width: size, height: size)
+            .overlay { CompletionBurst(trigger: bursts) }
             .animation(Motion.resolved(Motion.celebrate), value: done)
             .padding(4)
             .contentShape(Rectangle())
@@ -41,6 +50,20 @@ struct CheckCircle: View {
         .buttonStyle(.borderless)
         .accessibilityLabel(done ? "Mark as not done" : "Mark as done")
         .sensoryFeedback(.success, trigger: done) { old, new in new && !old }
+        .onChange(of: done) { old, new in
+            if new && !old { bursts += 1 }
+        }
+    }
+}
+
+/// A check mark drawn as one stroke (short leg, then the long one), so it can draw itself in.
+struct CheckmarkShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.55))
+        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.36, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        return path
     }
 }
 
@@ -95,6 +118,46 @@ struct ProgressRing: View {
                 .rotationEffect(.degrees(-90))
                 .animation(Motion.resolved(Motion.layout), value: progress)
         }
+    }
+}
+
+/// The day's Power Hours as one bar: what's done in the tint, what's still planned in a lighter
+/// tint, and a usual day as a small mark. A plan clearly bigger than a usual day shows its
+/// open part in Today's orange.
+struct PowerMeter: View {
+    let done: Double
+    let open: Double
+    var usual: Double = 0
+    var warns = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            let scale = max(done + open, usual * 1.08, 0.0001)
+            let width = geometry.size.width
+            let height = geometry.size.height
+            ZStack(alignment: .leading) {
+                Capsule().fill(Palette.track)
+                Capsule()
+                    .fill(warns ? AnyShapeStyle(Tint.today.opacity(0.45)) : AnyShapeStyle(TintShapeStyle.tint.opacity(0.32)))
+                    .frame(width: width * (done + open) / scale)
+                Capsule()
+                    .fill(.tint)
+                    .frame(width: width * done / scale)
+                if usual > 0 {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.55))
+                        .frame(width: 2, height: height + 6)
+                        .offset(x: min(width - 2, max(0, width * usual / scale - 1)))
+                }
+            }
+            .frame(height: height)
+        }
+        .frame(height: 7)
+        .animation(Motion.resolved(Motion.layout), value: done)
+        .animation(Motion.resolved(Motion.layout), value: open)
+        .accessibilityElement()
+        .accessibilityLabel("Power Hours")
+        .accessibilityValue("\(PowerHours.format(done)) done, \(PowerHours.format(open)) left")
     }
 }
 
@@ -244,20 +307,42 @@ struct EmptyHint: View {
     let title: String
     let message: String
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
     var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: symbol)
-                .font(.system(size: 38, weight: .regular))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.tint)
-            Text(title).theoFont(.headline)
+        VStack(spacing: Space.m) {
+            ZStack {
+                Circle()
+                    .fill(.tint.opacity(0.1))
+                Circle()
+                    .strokeBorder(.tint.opacity(0.16), lineWidth: 1)
+                    .padding(-10)
+                    .opacity(appeared ? 1 : 0)
+                    .scaleEffect(appeared ? 1 : 0.85)
+                Image(systemName: symbol)
+                    .font(.system(size: 34, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.tint)
+                    .symbolEffect(.bounce, value: appeared)
+            }
+            .frame(width: 84, height: 84)
+            .padding(.bottom, Space.s)
+            Text(title)
+                .theoFont(.title3, weight: .bold, design: .rounded)
+                .multilineTextAlignment(.center)
             Text(message)
                 .theoFont(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
+        .padding(.vertical, 44)
+        .onAppear {
+            guard !appeared else { return }
+            if reduceMotion { appeared = true } else { Motion.animate(Motion.layout) { appeared = true } }
+        }
     }
 }
 
@@ -268,5 +353,43 @@ extension Text {
         var attributed = AttributedString(text)
         attributed.languageIdentifier = "de"
         self.init(attributed)
+    }
+}
+
+/// A form section's heading: a small symbol in the colour of what the section is about, and its
+/// name in bold, in sentence case, the way Apple's Fitness and Health title their sections.
+struct SectionHeading<Trailing: View>: View {
+    private let title: String
+    private let symbol: String
+    private let color: Color
+    private let trailing: Trailing
+
+    init(_ title: String, symbol: String, color: Color = .secondary, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.symbol = symbol
+        self.color = color
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: symbol)
+                .foregroundStyle(color)
+                .imageScale(.medium)
+                .frame(minWidth: 18)
+            Text(title)
+                .foregroundStyle(.primary)
+            trailing
+        }
+        .theoFont(.subheadline, weight: .semibold, design: .rounded)
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension SectionHeading where Trailing == EmptyView {
+    init(_ title: String, symbol: String, color: Color = .secondary) {
+        self.init(title, symbol: symbol, color: color) { EmptyView() }
     }
 }

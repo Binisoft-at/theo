@@ -132,6 +132,7 @@ jobs:
           shoot stand-light -TheoScreen stand
           shoot stand-overview-light -TheoScreen stand-overview
           shoot focus-light -TheoScreen focus
+          shoot focus-running-light -TheoScreen focus-running
           # The insert motion, recorded: -TheoInsertDemo adds a blank line between two tasks four
           # seconds after the page shows (TaskListView), as dragging the + there would.
           xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true

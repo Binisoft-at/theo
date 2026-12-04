@@ -26,10 +26,17 @@ struct SectionHeaderRow: View {
 
     private var color: Color {
         switch info.kind {
-        case .quickEntry: .secondary
+        case .quickEntry: .gray
         case .group(let group): group.color.color
         case .label(_, _, _, let color): color
         }
+    }
+
+    /// Round for a group (something you made), a rounded square for Theo's own sections, as
+    /// in the sidebar.
+    private var tileKind: IconTile.Kind {
+        if case .group = info.kind { return .circle }
+        return .square
     }
 
     private var project: TaskGroup? {
@@ -50,11 +57,8 @@ struct SectionHeaderRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .theoFont(.headline)
-                    .foregroundStyle(color)
-                    .frame(minWidth: 22)
+            HStack(spacing: 10) {
+                IconTile(symbol: symbol, color: color, kind: tileKind, size: info.level == 0 ? 0.9 : 0.76)
                 Text(title)
                     .theoFont(info.level == 0 ? .title3 : .headline, weight: info.level == 0 ? .bold : .semibold)
                     .foregroundStyle(.primary)
