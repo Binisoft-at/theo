@@ -272,9 +272,7 @@ struct TaskPlanningSections: View {
                         .contentShape(Rectangle())
                         .onTapGesture { location in
                             let target = MatrixGeometry.cell(at: location, in: size)
-                            Motion.animate(Motion.tap) {
-                                app.store.placeOnMatrix(task, days: target.days, level: target.level, today: app.dayStart)
-                            }
+                            app.placeOnMatrix(task, at: target)
                         }
                 }
                 .frame(height: 170)

@@ -209,6 +209,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         observers.append(NotificationCenter.default.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleSoon() }
         })
+        // Another time zone (travelling) or a clock change: the reminders are set again.
+        for name in [Notification.Name.NSSystemTimeZoneDidChange, Notification.Name.NSSystemClockDidChange] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scheduleSoon() }
+            })
+        }
         // A change in Settings (badge, day start, this device, the summary) shows at once.
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -268,6 +274,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func reschedule(clearingDeliveredOf cleared: Set<UUID> = []) async {
+        #if os(iOS)
+        // A rebuild started while Theo is in the background (a change arriving from iCloud)
+        // gets to finish before iOS suspends Theo.
+        let work = BackgroundWork.begin("Theo reminders rebuild")
+        defer { work.end() }
+        #endif
         generation += 1
         let run = generation
         let settings = Self.settingsSignature
@@ -303,7 +315,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 && Reminders.isSettled(lastDone: task.lastDoneAt, due: due, offsets: offsets) { continue }
             keep.insert(task.uuid)
             for offset in offsets {
-                let date = due.addingTimeInterval(-Double(offset) * 60)
+                let date = Reminders.fireDate(due: due, offset: offset, calendar: .current)
                 if date > now { upcoming.append((date, task, offset)) }
             }
         }
@@ -315,7 +327,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             UNNotificationRequest(
                 identifier: Reminders.identifier(task: item.task.uuid, offset: item.offset),
                 content: content(for: item.task, offset: item.offset, firing: item.date, subtitle: labels.subtitle(for: item.task)),
-                trigger: trigger(at: item.date)
+                trigger: trigger(at: item.date, fixed: true)
             )
         }
         let badge = badgeOn ? todayOpenCount(groups: groups) : 0
@@ -334,10 +346,16 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
         // Pending: the reminders and summaries are added again below; snoozes stay while their
         // task is open (and this device reminds).
+        // Only what's no longer wanted goes: a request added again under the same identifier
+        // replaces the pending one, so no reminder is ever missing between the two steps (iOS
+        // may suspend Theo right in between).
+        let wanted = Set((mornings + requests).map(\.identifier))
         let pendingIDs = await center.pendingNotificationRequests().map(\.identifier)
         guard run == generation else { return }
-        var removing = Reminders.pendingToRemove(pendingIDs, keep: keep)
-        removing += pendingIDs.filter { $0.hasPrefix(Self.summaryPrefix) || $0.hasPrefix(Self.badgePrefix) }
+        var removing = Reminders.pendingToRemove(pendingIDs, keep: keep).filter { !wanted.contains($0) }
+        removing += pendingIDs.filter { id in
+            (id.hasPrefix(Self.summaryPrefix) || id.hasPrefix(Self.badgePrefix)) && !wanted.contains(id)
+        }
         if !removing.isEmpty { center.removePendingNotificationRequests(withIdentifiers: removing) }
 
         // Delivered: banners of finished, deleted or untimed tasks leave Notification Center
@@ -401,8 +419,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         return due.formatted(date: sameDay ? .omitted : .abbreviated, time: .shortened)
     }
 
-    private func trigger(at date: Date) -> UNCalendarNotificationTrigger {
-        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+    /// `fixed`: at that moment wherever the device is (a 15:00 deadline set in Vienna reminds at
+    /// 09:00 in New York). Otherwise at that clock time in the zone the device is in (the
+    /// morning summary).
+    private func trigger(at date: Date, fixed: Bool = false) -> UNCalendarNotificationTrigger {
+        var parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        if fixed { parts.timeZone = TimeZone.current }
         return UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
     }
 
@@ -859,3 +881,26 @@ extension AppModel {
     }
     #endif
 }
+
+#if os(iOS)
+/// Time iOS grants to finish a piece of work after Theo leaves the screen.
+@MainActor
+final class BackgroundWork {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    static func begin(_ name: String) -> BackgroundWork {
+        let work = BackgroundWork()
+        work.id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak work] in
+            MainActor.assumeIsolated { work?.end() }
+        }
+        return work
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+#endif
+

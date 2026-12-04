@@ -58,7 +58,9 @@ public enum Reminders {
         offsets.map { fireDate(due: due, offset: $0, calendar: calendar) }.filter { $0 > now }.sorted()
     }
 
-    static func fireDate(due: Date, offset minutes: Int, calendar: Calendar) -> Date {
+    /// When a reminder `minutes` before `due` fires: whole days count on the calendar ("1 day
+    /// before" keeps the time across a clock change), the rest in minutes.
+    public static func fireDate(due: Date, offset minutes: Int, calendar: Calendar) -> Date {
         let days = minutes / 1440
         let rest = minutes - days * 1440
         let day = days == 0 ? due : (calendar.date(byAdding: .day, value: -days, to: due) ?? due.addingTimeInterval(-Double(days) * 86_400))

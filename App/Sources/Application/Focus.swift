@@ -184,7 +184,8 @@ extension AppModel {
         let end = session.startedAt.addingTimeInterval(seconds)
         if !isSandbox { FocusLog.add(seconds, on: end) }
         let store = self.store
-        guard let id = session.taskID, let task = store.task(id: id) else { return }
+        // A task deleted while the timer ran gets nothing booked in Recently Deleted.
+        guard let id = session.taskID, let task = store.task(id: id), task.deletedAt == nil else { return }
         var cursor = session.startedAt
         // `lastDoneAt` keeps whole seconds only, hence the second of slack; the copies'
         // `completedAt` is exact.
@@ -214,6 +215,7 @@ extension AppModel {
         guard !isSandbox else { return }
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.focusNotificationID, Self.breakNotificationID])
+        FocusNotificationRun.current += 1
         guard let session = focus, !session.isPaused else { return }
         let left = max(1, session.remaining(at: Date()))
         var requests: [UNNotificationRequest] = []
@@ -230,11 +232,14 @@ extension AppModel {
             requests.append(breakOverRequest(after: left))
         }
         let pending = requests
-        Task {
+        let run = FocusNotificationRun.current
+        Task { @MainActor [weak self] in
             let settings = await center.notificationSettings()
             if settings.authorizationStatus == .notDetermined {
                 _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
             }
+            // Ended, paused or rescheduled while the permission was asked: these are stale.
+            guard run == FocusNotificationRun.current, let self, let now = self.focus, !now.isPaused else { return }
             for request in pending { try? await center.add(request) }
         }
     }
@@ -247,4 +252,11 @@ extension AppModel {
         return UNNotificationRequest(identifier: Self.breakNotificationID, content: content,
                                      trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false))
     }
+}
+
+/// Counts the focus notification rebuilds, so one that waited for the permission doesn't add
+/// requests a later one (or the end of the session) already replaced.
+@MainActor
+private enum FocusNotificationRun {
+    static var current = 0
 }

@@ -104,7 +104,7 @@ struct HoldSlidePicker<Label: View>: View {
             } action: { center = $0 }
             .onTapGesture(perform: onTap)
             .highPriorityGesture(
-                LongPressGesture(minimumDuration: 0.18)
+                LongPressGesture(minimumDuration: Self.holdDuration)
                     .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
                     .onChanged { value in
                         guard case .second(true, let drag) = value else { return }
@@ -123,6 +123,16 @@ struct HoldSlidePicker<Label: View>: View {
                 if pickID != nil, app.radialPick?.id == pickID { app.radialPick = nil }
                 pickID = nil
             }
+    }
+
+    /// How long a press waits before the choices open. A click on a Mac trackpad often lasts
+    /// longer than a tap on glass, so a slow click still counts as a click there.
+    private static var holdDuration: Double {
+        #if os(macOS)
+        0.4
+        #else
+        0.18
+        #endif
     }
 
     private func start() {

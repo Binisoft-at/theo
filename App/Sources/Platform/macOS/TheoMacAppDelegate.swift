@@ -216,6 +216,8 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
             app.refreshDay()
             app.backups.backUpIfDue()
             app.reminders?.scheduleSoon()
+            // Back from System Settings → Login Items: the switch shows what was decided there.
+            OpenAtLogin.shared.refresh()
         }
     }
 

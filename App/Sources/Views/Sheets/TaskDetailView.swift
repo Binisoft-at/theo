@@ -313,7 +313,7 @@ struct TaskDetailView: View {
             }
             .scrollClipDisabled()
             if picksDay || choice == .other {
-                DatePicker("Plan for", selection: pickedDayBinding, in: min(task.plannedDay ?? todayKey, todayKey)..., displayedComponents: [.date])
+                DatePicker("Plan for", selection: pickedDayBinding, in: min(task.plannedDayLocal ?? todayKey, todayKey)..., displayedComponents: [.date])
                     .transition(.opacity)
             }
         } header: {
@@ -338,10 +338,10 @@ struct TaskDetailView: View {
     /// plans the task for it.
     private var pickedDayBinding: Binding<Date> {
         Binding(
-            get: { task.plannedDay ?? todayKey },
+            get: { task.plannedDayLocal ?? todayKey },
             set: { day in
                 let key = Calendar.current.startOfDay(for: day)
-                guard key != task.plannedDay else { return }
+                guard key != task.plannedDayLocal else { return }
                 Motion.animate(Motion.list) { app.plan([task], for: key) }
             }
         )

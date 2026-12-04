@@ -26,7 +26,11 @@ struct WatchTaskDetailView: View {
     private var tomorrow: Date { DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart) }
 
     var body: some View {
-        if deleted.isEmpty {
+        if task.modelContext == nil || task.isDeleted {
+            // Gone from the store (a restored backup replaced every task): back to the list.
+            ContentUnavailableView("Task gone", systemImage: "questionmark.circle")
+                .onAppear { dismiss() }
+        } else if deleted.isEmpty {
             details
         } else {
             deletedNote

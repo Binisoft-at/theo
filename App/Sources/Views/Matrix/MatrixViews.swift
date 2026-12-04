@@ -65,6 +65,11 @@ struct MatrixBoard<Content: View>: View {
     var compact = false
     /// Drawn on top of the grid, in the grid's own coordinates.
     @ViewBuilder var content: (CGSize) -> Content
+    /// The axis labels' room grows with the text size, so large text doesn't spill onto the grid.
+    @ScaledMetric(relativeTo: .caption2) private var labelColumn: CGFloat = 16
+    @ScaledMetric(relativeTo: .caption2) private var labelRow: CGFloat = 14
+    /// Theo's own text size on the Mac (1 elsewhere).
+    @Environment(\.textScale) private var textScale
 
     var body: some View {
         VStack(spacing: 4) {
@@ -81,7 +86,7 @@ struct MatrixBoard<Content: View>: View {
                     }
                     .theoFont(.caption2, weight: .medium)
                     .foregroundStyle(.secondary)
-                    .frame(width: 16)
+                    .frame(width: labelColumn * max(1, textScale))
                 }
                 GeometryReader { geo in
                     ZStack {
@@ -120,14 +125,15 @@ struct MatrixBoard<Content: View>: View {
                         ForEach(0..<4, id: \.self) { index in
                             Text(titles[index])
                                 .fixedSize()
-                                .position(x: min(max((CGFloat(columns[index]) + 0.5) * width, 18), geo.size.width - 22), y: 7)
+                                .position(x: min(max((CGFloat(columns[index]) + 0.5) * width, 18), geo.size.width - 22),
+                                          y: labelRow * max(1, textScale) / 2)
                         }
                     }
                 }
-                .frame(height: 14)
+                .frame(height: labelRow * max(1, textScale))
                 .theoFont(.caption2, weight: .medium)
                 .foregroundStyle(.secondary)
-                .padding(.leading, 20)
+                .padding(.leading, labelColumn * max(1, textScale) + 4)
             }
         }
     }
@@ -291,9 +297,7 @@ struct MatrixPlacementOverlay: View {
                                 .onChanged { value in cell = MatrixGeometry.cell(at: value.location, in: size) }
                                 .onEnded { value in
                                     let target = MatrixGeometry.cell(at: value.location, in: size)
-                                    Motion.animate(Motion.list) {
-                                        app.store.placeOnMatrix(task, days: target.days, level: target.level, today: app.dayStart)
-                                    }
+                                    app.placeOnMatrix(task, at: target)
                                     close()
                                 }
                         )
@@ -427,38 +431,8 @@ struct MatrixPageView: View {
         }
     }
 
-    /// Moves a task to another cell: the deadline only when the column changed (an overdue task
-    /// moved up or down keeps its date), the importance only when the row changed (its finer
-    /// value stays otherwise). Undo puts both back.
     private func place(_ task: TaskItem, at target: MatrixGeometry.Cell) {
-        let current = MatrixGeometry.cell(of: task, today: app.dayStart)
-        guard current != target else { return }
-        let before = (due: task.dueDate, hasTime: task.dueHasTime, anchor: task.repeatAnchorDay,
-                      importance: task.importance, priority: task.priorityRaw)
-        let store = app.store
-        let today = app.dayStart
-        Motion.animate(Motion.list) {
-            if current.column != target.column {
-                store.setDueDay(task, days: target.days, today: today)
-                task.touch()
-            }
-            if current.level != target.level {
-                store.setImportance([task], Matrix.importance(forLevel: target.level))
-            }
-            store.save()
-        }
-        let title = task.trimmedTitle.isEmpty ? String(localized: "Task") : task.trimmedTitle
-        app.show("Moved “\(title)”", symbol: "square.grid.3x3.fill") {
-            Motion.animate(Motion.list) {
-                task.dueDate = before.due
-                task.dueHasTime = before.hasTime
-                task.repeatAnchorDay = before.anchor
-                task.importance = before.importance
-                task.priorityRaw = before.priority
-                task.touch()
-                store.save()
-            }
-        }
+        app.placeOnMatrix(task, at: target)
     }
 
     /// The grid itself: with a task picked in the strip a tap places it, and a task from the
@@ -782,5 +756,42 @@ struct MatrixClusterBubble: View {
             .overlay(Circle().strokeBorder(color, lineWidth: 3))
             .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
             .contentShape(Circle())
+    }
+}
+
+extension AppModel {
+    /// Moves a task to another cell: the deadline only when the column changed (an overdue task
+    /// moved up or down keeps its date), the importance only when the row changed (its finer
+    /// value stays otherwise). Undo puts both back; put back where it was, nothing changes. The
+    /// Matrix page, Place in Matrix… and the details all place a task this way.
+    func placeOnMatrix(_ task: TaskItem, at target: MatrixGeometry.Cell) {
+        let current = MatrixGeometry.cell(of: task, today: dayStart)
+        guard current != target else { return }
+        let before = (due: task.dueDate, hasTime: task.dueHasTime, anchor: task.repeatAnchorDay,
+                      importance: task.importance, priority: task.priorityRaw)
+        let store = self.store
+        let today = dayStart
+        Motion.animate(Motion.list) {
+            if current.column != target.column {
+                store.setDueDay(task, days: target.days, today: today)
+                task.touch()
+            }
+            if current.level != target.level {
+                store.setImportance([task], Matrix.importance(forLevel: target.level))
+            }
+            store.save()
+        }
+        let title = task.trimmedTitle.isEmpty ? String(localized: "Task") : task.trimmedTitle
+        show("Moved “\(title)”", symbol: "square.grid.3x3.fill") {
+            Motion.animate(Motion.list) {
+                task.dueDate = before.due
+                task.dueHasTime = before.hasTime
+                task.repeatAnchorDay = before.anchor
+                task.importance = before.importance
+                task.priorityRaw = before.priority
+                task.touch()
+                store.save()
+            }
+        }
     }
 }

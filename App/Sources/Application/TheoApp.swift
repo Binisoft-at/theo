@@ -63,7 +63,7 @@ struct TheoApp: App {
             SettingsView()
                 .environment(app)
                 .modelContainer(app.container)
-                .tint((AccentChoice(rawValue: UserDefaults.standard.string(forKey: Prefs.accent) ?? "") ?? .notes).color)
+                .modifier(LiveAccentTint())
                 // The rows at Theo's text size too (inside the size, which they read).
                 .theoBodyFont()
                 .theoStoredTextSize()
@@ -102,6 +102,20 @@ struct TheoCommands: Commands {
     /// it opens the timer, which offers today's top tasks).
     private var nothingSelected: Bool {
         target.selectedTasks.isEmpty
+    }
+
+    /// ⌘] / ⌘[: the line being typed in, else the first selected line, one level in or out.
+    /// (On the Mac the menu gets the keys before the line, so it passes them on to the line.)
+    private func indent(by delta: Int) {
+        #if os(macOS)
+        if isEditingText {
+            if let id = target.editingTaskID { target.indentRequest = IndentRequest(taskID: id, delta: delta) }
+            return
+        }
+        #endif
+        run { target in
+            if let task = target.selectedTasks.first { target.indentRequest = IndentRequest(taskID: task.uuid, delta: delta) }
+        }
     }
 
     /// Runs a Task command on the selected tasks. On the Mac a ⌘ shortcut reaches the menu before
@@ -227,19 +241,15 @@ struct TheoCommands: Commands {
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Make Subtask of Line Above") {
-                run { target in
-                    if let task = target.selectedTasks.first { target.indentRequest = IndentRequest(taskID: task.uuid, delta: 1) }
-                }
+                indent(by: 1)
             }
             .keyboardShortcut("]")
-            .disabled(noSelection)
+            .disabled(noSelection && target.editingTaskID == nil)
             Button("Outdent") {
-                run { target in
-                    if let task = target.selectedTasks.first { target.indentRequest = IndentRequest(taskID: task.uuid, delta: -1) }
-                }
+                indent(by: -1)
             }
             .keyboardShortcut("[")
-            .disabled(noSelection)
+            .disabled(noSelection && target.editingTaskID == nil)
             Divider()
             Menu("Priority") {
                 ForEach(Priority.allCases.reversed()) { priority in
@@ -333,3 +343,15 @@ struct TheoCommands: Commands {
         }
     }
 }
+
+#if os(macOS)
+/// The accent as a tint that follows the setting (picked in Settings or arriving from another
+/// device), for the Settings window, which sits outside the main window's tint.
+private struct LiveAccentTint: ViewModifier {
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+
+    func body(content: Content) -> some View {
+        content.tint((AccentChoice(rawValue: accentRaw) ?? .notes).color)
+    }
+}
+#endif

@@ -8,7 +8,11 @@ struct TutorialView: View {
     let steps: [TutorialStep]
     let onFinish: () -> Void
 
-    @State private var sandbox = TutorialSandbox()
+    /// The practice store, made once. (A `@State` initial value is evaluated every time the view
+    /// is re-created, so the sandbox itself, which wipes the practice settings, isn't one: only
+    /// this cheap holder is, and it makes the sandbox on first use.)
+    @State private var holder = TutorialSandboxHolder()
+    private var sandbox: TutorialSandbox { holder.sandbox }
     /// The real app's model (this view sits outside the sandbox environment).
     @Environment(AppModel.self) private var hostApp
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
@@ -26,6 +30,11 @@ struct TutorialView: View {
             .onAppear { hostApp.tourModel = sandbox.app }
             .onDisappear { hostApp.tourModel = nil }
     }
+}
+
+@MainActor
+final class TutorialSandboxHolder {
+    lazy var sandbox = TutorialSandbox()
 }
 
 /// An in-memory store seeded with a few tasks, its own app model and its own settings.
@@ -205,7 +214,7 @@ struct TutorialStage: View {
         snapshot.prioritizedCount = tasks.filter { $0.priority != .normal }.count
         snapshot.datedCount = tasks.filter { $0.dueDate != nil }.count
         snapshot.subtaskCount = tasks.filter { $0.indent > 0 }.count
-        snapshot.deferredCount = tasks.filter { ($0.plannedDay ?? .distantPast) > app.todayKey }.count
+        snapshot.deferredCount = tasks.filter { ($0.plannedDayLocal ?? .distantPast) > app.todayKey }.count
         snapshot.plannedCount = tasks.filter { !$0.isDone && $0.isPlanned(for: app.dayStart) }.count
         snapshot.deletedCount = deletedTasks.count
         snapshot.groupCount = groups.count

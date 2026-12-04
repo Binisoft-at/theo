@@ -150,8 +150,19 @@ extension WidgetSnapshot {
             if a.groupOrder != b.groupOrder { return a.groupOrder < b.groupOrder }
             return a.order < b.order
         }
-        let lines: [RankedLine] = blocks.flatMap { $0.lines }
-        return (lines.filter { !$0.task.isDone }, hidden)
+        // Finished lines are left out; an open line that sat under one moves up a level instead
+        // of looking like a step of the line above it (as on the watch).
+        var open: [RankedLine] = []
+        for block in blocks {
+            var ancestors: [(depth: Int, open: Bool)] = []
+            for line in block.lines {
+                while let last = ancestors.last, last.depth >= line.depth { ancestors.removeLast() }
+                let isOpen = !line.task.isDone
+                if isOpen { open.append(RankedLine(task: line.task, depth: ancestors.filter(\.open).count)) }
+                ancestors.append((depth: line.depth, open: isOpen))
+            }
+        }
+        return (open, hidden)
     }
 
     @MainActor
@@ -181,7 +192,7 @@ extension WidgetSnapshot {
         guard let first = tasks.first, let full = sections[first.groupID] else { return stored }
         let sectionID = first.groupID
         guard tasks.allSatisfy({ $0.groupID == sectionID }) else { return stored }
-        let ordered = full.sorted { $0.sortOrder < $1.sortOrder }
+        let ordered = full.sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
         let shown = Set(tasks.map(\.uuid))
         let depths = Checklist.visibleDepths(ordered: ordered) { shown.contains(ordered[$0].uuid) }
         var placed: [UUID: Int] = [:]
@@ -329,13 +340,13 @@ final class WidgetSnapshotWriter {
         let entries = WidgetCheckOffs.pending()
         guard !entries.isEmpty else { return }
         let store = TaskStore(context: container.mainContext)
-        var finish: [TaskItem] = []
-        for entry in entries {
+        // Each at the moment it was checked off in the widget (History and the day it counts
+        // for), not when Theo got to it.
+        for entry in entries.sorted(by: { $0.at < $1.at }) {
             guard let task = store.task(id: entry.id), task.deletedAt == nil, !task.isDone else { continue }
             if task.isOngoing, let last = task.lastDoneAt, last >= entry.at { continue }
-            finish.append(task)
+            store.setDone([task], true, at: entry.at)
         }
-        if !finish.isEmpty { store.setDone(finish, true) }
         WidgetCheckOffs.remove(Set(entries.map(\.id)))
         // The widget already changed the file itself: write the real snapshot in any case.
         written = nil

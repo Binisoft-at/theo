@@ -334,22 +334,25 @@ struct TaskStore {
     /// Checks tasks off or reopens them. Checking off a parent closes its open subtasks and
     /// remembers that, a repeating task files its next occurrence, an ongoing one is logged.
     /// Reopening undoes what the check did: the subtasks it closed open again and a next
-    /// occurrence nobody has changed yet is taken back (the task gets its repeat back).
-    func setDone(_ tasks: [TaskItem], _ done: Bool) {
-        let now = Date()
+    /// occurrence nobody has changed yet is taken back (the task gets its repeat back), and so
+    /// are the logs of ongoing subtasks it made. `at`: when it was checked off (a widget's
+    /// check-off is applied later, at its own time).
+    func setDone(_ tasks: [TaskItem], _ done: Bool, at when: Date = Date()) {
+        let now = min(when, Date())
         var touched = Set<ObjectIdentifier>()
+        var logs: [ObjectIdentifier: TaskItem] = [:]
         let exchangeGroups = done ? liveGroups().map(\.exchangeRecord) : []
         func apply(_ task: TaskItem) {
             guard !touched.contains(ObjectIdentifier(task)) else { return }
             touched.insert(ObjectIdentifier(task))
             // An ongoing task is never finished: checking it off logs a finished copy.
             if done && task.isOngoing && !task.isDone {
-                logOngoing(task, at: now)
+                logs[ObjectIdentifier(task)] = logOngoing(task, at: now)
                 return
             }
-            // Unchecking a logged copy takes the log back.
+            // Unchecking a logged copy takes the log back (once).
             if !done && task.isDone, let original = task.loggedFor {
-                unlog(task, original: original)
+                if task.deletedAt == nil { unlog(task, original: original) }
                 return
             }
             guard task.isDone != done else { return }
@@ -379,8 +382,11 @@ struct TaskStore {
                 for child in layout(for: task.groupID).block(of: task).dropFirst() {
                     let wasOpen = !child.isDone && !child.isOngoing
                     let repeats = wasOpen && child.recurrence != nil
+                    let logsHere = child.isOngoing && !child.isDone && !touched.contains(ObjectIdentifier(child))
                     apply(child)
                     if wasOpen && child.isDone { child.doneWith = task.uuid }
+                    // The log an ongoing subtask got goes away again when the parent reopens.
+                    if logsHere, let log = logs[ObjectIdentifier(child)] { log.doneWith = task.uuid }
                     if repeats && child.isDone { repeatingSteps.append(child) }
                 }
                 if !wasDone { scheduleNextOccurrence(of: task, now: now) }
@@ -394,6 +400,9 @@ struct TaskStore {
                 for child in layout(for: task.groupID).block(of: task).dropFirst() where child.isDone && child.doneWith == task.uuid {
                     apply(child)
                     takeBackNextCopy(of: child, at: now)
+                }
+                for log in sectionTasks(task.groupID) where log.isDone && log.doneWith == task.uuid {
+                    if let original = log.loggedFor { unlog(log, original: original) }
                 }
                 takeBackNextCopy(of: task, at: now)
             }
@@ -413,7 +422,8 @@ struct TaskStore {
     /// open. With a repeat whose day has come, its deadline moves to the next occurrence and it's
     /// planned for that day, so it comes back on its own. Otherwise, planned for that day or
     /// earlier, it comes off the plan: the copy shows there as done.
-    private func logOngoing(_ task: TaskItem, at now: Date) {
+    @discardableResult
+    private func logOngoing(_ task: TaskItem, at now: Date) -> TaskItem {
         let order = (sectionTasks(task.groupID).map(\.sortOrder).max() ?? 0) + 1
         let log = TaskItem(title: task.title, sortOrder: order)
         context.insert(log)
@@ -449,6 +459,7 @@ struct TaskStore {
             task.plannedSince = nil
         }
         task.touch()
+        return log
     }
 
     /// Takes a log back: the copy goes away and the ongoing task is planned again where it was.

@@ -60,8 +60,10 @@ final class TheoWatchDelegate: NSObject, WKApplicationDelegate {
         for task in backgroundTasks {
             if let refresh = task as? WKApplicationRefreshBackgroundTask {
                 Task { @MainActor in
-                    await WatchBackground.catchUp()
+                    // The next one is booked first: if watchOS ends this one early, the chain
+                    // of refreshes doesn't break.
                     WatchBackground.scheduleNext()
+                    await WatchBackground.catchUp()
                     refresh.setTaskCompletedWithSnapshot(false)
                 }
             } else {

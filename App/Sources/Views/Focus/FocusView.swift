@@ -97,15 +97,25 @@ struct FocusView: View {
         // it was.
         let progress = FocusPhaseClock.progress(of: session, at: now)
         let isRest = session.phase == .rest
-        let task = session.taskID.flatMap { app.store.task(id: $0) }
-        return VStack(spacing: 22) {
+        // A task deleted meanwhile (here or on another device) is no task: the time can be
+        // booked on another one.
+        let task = session.taskID.flatMap { app.store.task(id: $0) }.flatMap { $0.deletedAt == nil ? $0 : nil }
+        let content = VStack(spacing: 22) {
             header(session, isRest: isRest)
             ring(session, remaining: remaining, progress: progress, isRest: isRest)
             roundDots(session.rounds)
             mainControls(session, isRest: isRest)
-            moreControls(task: task, bookable: session.taskID == nil, isRest: isRest)
+            moreControls(task: task, bookable: task == nil, isRest: isRest)
             totals(task: task)
             Spacer(minLength: 0)
+        }
+        // On a small screen or at a large text size it scrolls instead of being cut off.
+        return ViewThatFits(in: .vertical) {
+            content
+            ScrollView {
+                content
+                    .padding(.bottom, 16)
+            }
         }
     }
 
@@ -230,7 +240,20 @@ struct FocusView: View {
     /// Skip Break while resting, a task to book the time on (`bookable`: the timer runs on
     /// nothing in particular), Task Done, Stand, and Stop.
     private func moreControls(task: TaskItem?, bookable: Bool, isRest: Bool) -> some View {
-        HStack(spacing: 12) {
+        // In one row where they fit (with Skip Break, Task Done, Stand and Stop they don't on
+        // an iPhone), else one under the other.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                moreButtons(task: task, bookable: bookable, isRest: isRest)
+            }
+            VStack(spacing: 10) {
+                moreButtons(task: task, bookable: bookable, isRest: isRest)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func moreButtons(task: TaskItem?, bookable: Bool, isRest: Bool) -> some View {
             if isRest {
                 Button("Skip Break") {
                     Motion.animate(Motion.layout) { app.skipBreak() }
@@ -269,7 +292,6 @@ struct FocusView: View {
                 Label("Stop", systemImage: "stop.fill")
             }
             .buttonStyle(.glass)
-        }
     }
 
     /// Not running: what a round is, today's top tasks to focus on (the time is booked on the one

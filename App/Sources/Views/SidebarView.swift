@@ -222,6 +222,10 @@ struct SidebarView: View {
             }
         }
         .navigationTitle("Theo")
+        // A group deleted on another device: its page goes, like one deleted here.
+        .onChange(of: groups.map(\.uuid)) { _, ids in
+            if case .group(let id)? = app.selection, !ids.contains(id) { app.leaveDeletedGroup(id) }
+        }
         #if os(macOS)
         .safeAreaInset(edge: .bottom) {
             // On its own background, so the list never shows through it; the legend folds away

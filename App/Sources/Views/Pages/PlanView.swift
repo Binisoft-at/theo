@@ -65,8 +65,13 @@ struct PlanView: View {
         let others: [TaskItem]
     }
 
-    /// Logical start of the selected day (defaults to today).
-    private var day: Date { selected ?? app.dayStart }
+    /// Logical start of the selected day (defaults to today). A day picked earlier that's no
+    /// longer ahead (Plan left open overnight, the Today chip tapped yesterday) is today again,
+    /// so nothing is planned for a day that's over.
+    private var day: Date {
+        if let selected, DateText.dayDelta(selected, today: app.dayStart) > 0 { return selected }
+        return app.dayStart
+    }
 
     /// The folded "Already planned earlier" section's key in `expanded`.
     private static let earlierKey = "plan.earlier"
@@ -147,7 +152,7 @@ struct PlanView: View {
         let missed = rankedTop(rest.filter { $0.isLeftOver(before: app.dayStart) }, day: day)
         // Planning ahead: what's already on today's plan or a later day's before the selected one.
         let ahead = aheadOrder(rest.filter { task in
-            guard let plannedDay = task.plannedDay, plannedDay >= todayKey, plannedDay < dayKey else { return false }
+            guard let plannedDay = task.plannedDayLocal, plannedDay >= todayKey, plannedDay < dayKey else { return false }
             return !isDoneForToday(task)
         }, day: day)
         let earlierIDs = Set(missed.map(\.uuid)).union(ahead.map(\.uuid))
@@ -1528,7 +1533,7 @@ struct PlanRow: View {
                 }
             }
             Spacer(minLength: 0)
-            if let plannedDay = task.plannedDay, !isPlanned {
+            if let plannedDay = task.plannedDayLocal, !isPlanned {
                 plannedDayTag(plannedDay)
             }
         }

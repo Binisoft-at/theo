@@ -200,10 +200,20 @@ final class BackupManager {
         let backupTaskIDs = Set(backup.tasks.map(\.uuid))
         let backupGroupIDs = Set(backup.groups.map(\.uuid))
         let backupViewIDs = Set(backup.views.map(\.uuid))
-        for task in (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []
-            where task.deletedAt == nil || backupTaskIDs.contains(task.uuid) { context.delete(task) }
+        var keptInTrash: [(task: TaskItem, groupID: UUID)] = []
+        for task in (try? context.fetch(FetchDescriptor<TaskItem>())) ?? [] {
+            if task.deletedAt == nil || backupTaskIDs.contains(task.uuid) {
+                context.delete(task)
+            } else if let groupID = task.group?.uuid {
+                keptInTrash.append((task, groupID))
+            }
+        }
+        var removedGroupIDs = Set<UUID>()
         for group in (try? context.fetch(FetchDescriptor<TaskGroup>())) ?? []
-            where group.deletedAt == nil || backupGroupIDs.contains(group.uuid) { context.delete(group) }
+            where group.deletedAt == nil || backupGroupIDs.contains(group.uuid) {
+            removedGroupIDs.insert(group.uuid)
+            context.delete(group)
+        }
         for view in (try? context.fetch(FetchDescriptor<SavedView>())) ?? []
             where view.deletedAt == nil || backupViewIDs.contains(view.uuid) { context.delete(view) }
         var groupsByID: [UUID: TaskGroup] = [:]
@@ -225,6 +235,11 @@ final class BackupManager {
             group.extrasRaw = item.extrasRaw
             context.insert(group)
             groupsByID[item.uuid] = group
+        }
+        // What stays in Recently Deleted keeps its group: brought back later, it goes there,
+        // not to Quick Entry.
+        for entry in keptInTrash where removedGroupIDs.contains(entry.groupID) {
+            entry.task.group = groupsByID[entry.groupID]
         }
         for item in backup.tasks {
             let task = TaskItem(title: item.title, sortOrder: item.sortOrder, indent: item.indent)

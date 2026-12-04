@@ -153,6 +153,9 @@ final class AppModel {
     @ObservationIgnored var insertHandlerOwner: UUID?
     /// Swipe-style indent / outdent requested from the menu bar; the list on screen resolves it.
     var indentRequest: IndentRequest?
+    /// The task whose line is being typed in (set by the list on screen), so ⌘] / ⌘[ in the
+    /// Mac's menu can indent it: the menu gets those keys before the line does.
+    var editingTaskID: UUID?
 
     /// Where menu-bar commands act: the practice page during the tour, otherwise this model.
     var commandTarget: AppModel { tourModel ?? self }
@@ -348,6 +351,8 @@ final class AppModel {
     func requestQuickEntry() {
         switch selection {
         case .history, .trash, .matrix, .overview, .none: go(.today)
+        // A group that's gone (deleted on another device) has no bar: Today.
+        case .group(let id) where store.group(id: id) == nil: go(.today)
         default: if phonePath.isEmpty { go(selection ?? .today) }
         }
         // Search results have no bar: back to the page.
@@ -504,7 +509,17 @@ final class AppModel {
             guard id.hasPrefix("t-") else { return nil }
             return UUID(uuidString: String(id.dropFirst(2)))
         }
-        return ids.compactMap { store.task(id: $0) }
+        guard !ids.isEmpty else { return [] }
+        // A fetch each for a few lines; with many selected (⌘A) one fetch for all of them,
+        // instead of one per line on every redraw of the inspector and the menus.
+        let found: [TaskItem]
+        if ids.count <= 3 {
+            found = ids.compactMap { store.task(id: $0) }
+        } else {
+            let wanted = Set(ids)
+            found = store.liveTasks().filter { wanted.contains($0.uuid) }
+        }
+        return found
             .filter { $0.deletedAt == nil }
             .sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
     }

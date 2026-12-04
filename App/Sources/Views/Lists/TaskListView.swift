@@ -148,6 +148,7 @@ struct TaskListView<Header: View>: View {
         }
         .onChange(of: focusedID) { oldValue, newValue in
             if let newValue, newValue == pendingEditID { pendingEditID = nil }
+            if isVisible { app.editingTaskID = newValue.flatMap(lookupTask)?.uuid }
             if let oldValue, oldValue != newValue, let task = lookupTask(oldValue) {
                 // Between a line's title and its description it's still the same line.
                 let staysOnLine = newValue.flatMap(lookupTask)?.uuid == task.uuid
