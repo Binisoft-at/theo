@@ -297,7 +297,7 @@ struct DayReviewView: View {
     /// it's behind. The arrow sits right before its words; a second line wraps under them.
     private func comparisonLine(delta: Double, average: Double) -> some View {
         let ahead = delta >= 0
-        let text = "\(DayReview.signed(delta)) against a usual day (\(PowerHours.format((average * 100).rounded() / 100)), the average of the days with work in the last \(compareDays)"
+        let text = "\(DayReview.signed(delta)) against a usual day (\(PowerHours.format((average * 100).rounded() / 100)), the average of the days with work in the last \(compareDays) days)"
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: ahead ? "arrow.up.right" : "arrow.down.right")
                 .contentTransition(.symbolEffect(.replace))

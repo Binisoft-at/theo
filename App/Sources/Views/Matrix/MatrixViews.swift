@@ -116,18 +116,25 @@ struct MatrixBoard<Content: View>: View {
                 }
             }
             if !compact {
-                // Each label under its own column (today, in 7 days, in 14 days, no date).
+                // Each label under its own column (today, in 7 days, in 14 days); "No date" ends
+                // flush with the grid. On a narrow grid "2 weeks" would run into it, so it waits
+                // for room (the iPhone shows Today, 1 week and No date).
                 GeometryReader { geo in
                     let width = geo.size.width / CGFloat(Matrix.columns)
-                    let columns = [0, 7, 14, Matrix.columns - 1]
-                    let titles = ["Today", "1 week", "2 weeks", "No date"]
+                    let roomForTwoWeeks = width * CGFloat(Matrix.columns - 1 - 14) >= 64 * max(1, textScale)
+                    let columns = roomForTwoWeeks ? [0, 7, 14] : [0, 7]
+                    let titles = ["Today", "1 week", "2 weeks"]
+                    let row = labelRow * max(1, textScale) / 2
                     ZStack(alignment: .leading) {
-                        ForEach(0..<4, id: \.self) { index in
+                        ForEach(columns.indices, id: \.self) { index in
                             Text(titles[index])
                                 .fixedSize()
-                                .position(x: min(max((CGFloat(columns[index]) + 0.5) * width, 18), geo.size.width - 22),
-                                          y: labelRow * max(1, textScale) / 2)
+                                .position(x: max((CGFloat(columns[index]) + 0.5) * width, 18), y: row)
                         }
+                        Text("No date")
+                            .fixedSize()
+                            .frame(width: geo.size.width, alignment: .trailing)
+                            .position(x: geo.size.width / 2, y: row)
                     }
                 }
                 .frame(height: labelRow * max(1, textScale))

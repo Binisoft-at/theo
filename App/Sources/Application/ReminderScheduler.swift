@@ -60,7 +60,8 @@ final class NotificationAccess {
     func isAllowed(asking ask: Bool) async -> Bool {
         let center = UNUserNotificationCenter.current()
         var settings = await center.notificationSettings()
-        if settings.authorizationStatus == .notDetermined && ask {
+        // The demo (`-TheoDemo`, the screenshots) never asks: its prompt covered the pages.
+        if settings.authorizationStatus == .notDetermined && ask && !Persistence.isDemo {
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
             settings = await center.notificationSettings()
         }

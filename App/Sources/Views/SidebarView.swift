@@ -41,26 +41,28 @@ struct SidebarView: View {
 
         sidebarList(selection: usesSelection ? $app.selection : nil) {
             if !showsDayPages {
+                // Buttons, not NavigationLinks: a link in a list row gets the row's chevron,
+                // which stood beside each card. They push onto the Lists tab's stack the same way.
                 Section {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.m), GridItem(.flexible(), spacing: Space.m)],
                               spacing: Space.m) {
-                        NavigationLink(value: SidebarItem.allTasks) {
+                        Button { app.phonePath.append(SidebarItem.allTasks) } label: {
                             SmartListCard(title: "All Tasks", symbol: "tray.full.fill", color: .blue, count: openTasks.count)
                         }
-                        NavigationLink(value: SidebarItem.upcoming) {
+                        Button { app.phonePath.append(SidebarItem.upcoming) } label: {
                             SmartListCard(title: "Upcoming", symbol: "calendar", color: .red, count: dueCount, alert: dueCount > 0)
                         }
-                        NavigationLink(value: SidebarItem.priority) {
+                        Button { app.phonePath.append(SidebarItem.priority) } label: {
                             SmartListCard(title: "Priority", symbol: "exclamationmark.3", color: .pink, count: priorityCount)
                         }
-                        NavigationLink(value: SidebarItem.quickEntry) {
+                        Button { app.phonePath.append(SidebarItem.quickEntry) } label: {
                             SmartListCard(title: "Quick Entry", symbol: "tray.and.arrow.down.fill", color: .teal, count: quickCount)
                                 .modifier(taskDrop(on: .quickEntry))
                         }
-                        NavigationLink(value: SidebarItem.matrix) {
+                        Button { app.phonePath.append(SidebarItem.matrix) } label: {
                             SmartListCard(title: "Matrix", symbol: "square.grid.3x3.fill", color: .purple, count: nil)
                         }
-                        NavigationLink(value: SidebarItem.history) {
+                        Button { app.phonePath.append(SidebarItem.history) } label: {
                             SmartListCard(title: "History", symbol: "clock.arrow.circlepath", color: .indigo, count: nil)
                         }
                     }

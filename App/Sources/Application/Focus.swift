@@ -235,7 +235,7 @@ extension AppModel {
         let run = FocusNotificationRun.current
         Task { @MainActor [weak self] in
             let settings = await center.notificationSettings()
-            if settings.authorizationStatus == .notDetermined {
+            if settings.authorizationStatus == .notDetermined && !Persistence.isDemo {
                 _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
             }
             // Ended, paused or rescheduled while the permission was asked: these are stale.
