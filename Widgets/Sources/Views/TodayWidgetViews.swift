@@ -246,10 +246,11 @@ struct TodayTitleText: View {
                     .foregroundStyle(WidgetStyle.priorityColor(line.priority))
                     .widgetAccentable()
             }
-            // Primary on purpose: inside a Link it took the app's accent in the widget gallery.
+            // The label colour on purpose: inside a Link, `.primary` is the link's tint, and the
+            // titles took the app's accent in the widget gallery.
             Text(line.title)
                 .font(font)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.primary)
                 .lineLimit(maxLines)
             if line.isOngoing {
                 Image(systemName: "infinity")
