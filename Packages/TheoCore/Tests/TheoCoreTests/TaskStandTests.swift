@@ -47,7 +47,7 @@ struct TaskStandTests {
         let older = StandEntry(at: at(10), worked: "Outline", open: "")
         #expect(TaskStand.focusSinceLastStand(focusSeconds: 65 * 60, entries: [kept, older]) == 0)
         let decoded = TaskStand.decode(TaskStand.encode([kept]))
-        #expect(decoded.first?.focusSeconds == 25 * 60)
+        #expect(decoded.first?.focusSeconds == Double(25 * 60))
     }
 
     @Test func onlyTheNewestAreKept() {
