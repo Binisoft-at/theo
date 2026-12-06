@@ -453,6 +453,15 @@ struct TaskListView<Header: View>: View {
                     .tint(.gray)
                 }
                 #endif
+                // Where it was left, one swipe away.
+                if !task.isDone {
+                    Button {
+                        app.standTask = task
+                    } label: {
+                        Label("Stand", systemImage: "flag.checkered")
+                    }
+                    .tint(.orange)
+                }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: Self.fullSwipeLeft(depth: depth)) {
                 #if os(macOS)

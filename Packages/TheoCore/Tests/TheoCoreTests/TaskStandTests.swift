@@ -36,6 +36,20 @@ struct TaskStandTests {
         #expect(TaskStand.remaining(estimate: 0.5, done: 1) == 0)
     }
 
+    @Test func focusSinceTheLastStandStartsTheHoursDone() {
+        // 50 minutes are one Power Hour.
+        #expect(TaskStand.focusSinceLastStand(focusSeconds: 50 * 60, entries: []) == 1)
+        #expect(TaskStand.focusSinceLastStand(focusSeconds: 0, entries: []) == 0)
+        var kept = StandEntry(at: at(0), worked: "Draft", open: "")
+        kept.focusSeconds = 25 * 60
+        #expect(TaskStand.focusSinceLastStand(focusSeconds: 65 * 60, entries: [kept]) == 0.8)
+        #expect(TaskStand.focusSinceLastStand(focusSeconds: 10 * 60, entries: [kept]) == 0)
+        let older = StandEntry(at: at(10), worked: "Outline", open: "")
+        #expect(TaskStand.focusSinceLastStand(focusSeconds: 65 * 60, entries: [kept, older]) == 0)
+        let decoded = TaskStand.decode(TaskStand.encode([kept]))
+        #expect(decoded.first?.focusSeconds == 25 * 60)
+    }
+
     @Test func onlyTheNewestAreKept() {
         let many = (0..<(TaskStand.limit + 5)).map { StandEntry(id: "\($0)", at: at(Double($0)), worked: "x", open: "") }
         let kept = TaskStand.decode(TaskStand.encode(many))

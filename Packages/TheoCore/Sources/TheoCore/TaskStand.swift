@@ -16,6 +16,9 @@ public struct StandEntry: Codable, Equatable, Sendable, Identifiable {
     public var powerHoursDone: Double
     /// The Power Hours estimated as still open after it, nil when not given.
     public var powerHoursOpen: Double?
+    /// The task's focus time when the stand was noted (seconds), so the next stand knows what
+    /// was focused since. nil on stands from before it was kept.
+    public var focusSeconds: Double?
 
     public init(id: String = UUID().uuidString, at: Date, worked: String, open: String,
                 powerHoursDone: Double = 0, powerHoursOpen: Double? = nil) {
@@ -87,6 +90,21 @@ public enum TaskStand {
     /// The Power Hours left after booking `done` of `estimate` (never below 0).
     public static func remaining(estimate: Double, done: Double) -> Double {
         max(0, ((estimate - done) * 100).rounded() / 100)
+    }
+
+    /// Focus time booked on the task since its last stand, in Power Hours rounded to 0,05: what
+    /// a new stand's "done" starts with. 0 when the last stand didn't keep the focus time (it
+    /// can't be told what came after it).
+    public static func focusSinceLastStand(focusSeconds: Double, entries: [StandEntry]) -> Double {
+        let before: Double
+        if let last = entries.max(by: { $0.at < $1.at }) {
+            guard let seconds = last.focusSeconds else { return 0 }
+            before = seconds
+        } else {
+            before = 0
+        }
+        let hours = max(0, focusSeconds - before) / (PowerHours.minutesPerPH * 60)
+        return (hours * 20).rounded() / 20
     }
 
     /// The entries recorded during the day from `start` to `end`.

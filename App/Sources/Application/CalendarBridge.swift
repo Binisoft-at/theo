@@ -1,0 +1,351 @@
+import Foundation
+import EventKit
+import Observation
+import TheoCore
+
+/// Theo's side of the calendar (`CalendarAssign`): reads the appointments of the calendars the
+/// device's Calendar app has (a Google account added under Settings → Calendar → Accounts shows
+/// up there, so does iCloud or Exchange), asks what the finished ones were, and turns the work
+/// among them into finished tasks with their hours as Power Hours.
+///
+/// Per device: whether it's on and which calendars it reads (calendar IDs differ per device).
+/// In iCloud: the remembered answers (rules) and which appointments were answered (the
+/// ledger), so a Mac and an iPhone ask once between them.
+@MainActor
+@Observable
+final class CalendarBridge {
+    enum Access: Equatable {
+        case notAsked, granted, denied
+    }
+
+    static let enabledKey = "calendar.enabled"
+    static let calendarsKey = "calendar.calendars"
+    static let daysKey = "calendar.days"
+    private static let rulesKey = "calendar.rules"
+    private static let ledgerKey = "calendar.ledger"
+    /// How far back Theo asks, unless Settings says otherwise.
+    static let defaultDays = 7
+
+    /// Finished appointments nobody answered yet, oldest first.
+    private(set) var pending: [CalendarAssign.Event] = []
+    private(set) var rules: [CalendarAssign.Rule] = []
+    private(set) var access: Access = .notAsked
+    /// Theo asks about appointments on this device (Settings → Calendar).
+    private(set) var isEnabled: Bool
+
+    func setEnabled(_ on: Bool) {
+        guard !inert, isEnabled != on else { return }
+        isEnabled = on
+        UserDefaults.standard.set(on, forKey: Self.enabledKey)
+        refresh()
+    }
+
+    /// The practice page and the in-memory fallback: never reads or writes anything.
+    private let inert: Bool
+    private let isDemo: Bool
+    private let eventStore = EKEventStore()
+    @ObservationIgnored private var ledger = CalendarAssign.Ledger()
+    @ObservationIgnored private weak var app: AppModel?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    /// Appointments a rule answered and Undo took back: asked about instead while Theo runs.
+    @ObservationIgnored private var askInstead: Set<String> = []
+    @ObservationIgnored private var lastLook: Date?
+
+    init(inert: Bool) {
+        self.inert = inert
+        self.isDemo = Persistence.isDemo && !inert
+        self.isEnabled = !inert && (Persistence.isDemo || UserDefaults.standard.bool(forKey: Self.enabledKey))
+    }
+
+    /// Starts listening (calendar changes, iCloud) and looks once.
+    func start(app: AppModel) {
+        guard !inert, observers.isEmpty else { return }
+        self.app = app
+        if isDemo {
+            access = .granted
+            refresh()
+            return
+        }
+        access = Self.currentAccess()
+        let cloud = NSUbiquitousKeyValueStore.default
+        rules = CalendarAssign.decodeRules(cloud.string(forKey: Self.rulesKey))
+        ledger = CalendarAssign.Ledger(encoded: cloud.string(forKey: Self.ledgerKey))
+        observers.append(NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+                                                                object: cloud, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pullFromCloud() }
+        })
+        refresh()
+    }
+
+    // MARK: - Access
+
+    private static func currentAccess() -> Access {
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .fullAccess: .granted
+        case .notDetermined: .notAsked
+        default: .denied
+        }
+    }
+
+    /// Asks for the calendar (once; after a no, only Settings can change it).
+    func requestAccess() async {
+        guard !inert, !isDemo else { return }
+        let granted = (try? await eventStore.requestFullAccessToEvents()) ?? false
+        access = granted ? .granted : Self.currentAccess()
+        refresh()
+    }
+
+    // MARK: - Calendars
+
+    /// The calendars of one account (iCloud, Google, …) on this device.
+    struct Account: Identifiable {
+        let name: String
+        let calendars: [EKCalendar]
+        var id: String { name }
+    }
+
+    /// The calendars that can hold appointments, by account.
+    func calendarsByAccount() -> [Account] {
+        guard !inert, !isDemo, access == .granted else { return [] }
+        let calendars = eventStore.calendars(for: .event)
+        let grouped = Dictionary(grouping: calendars) { $0.source?.title ?? "" }
+        return grouped.keys.sorted().map { name in
+            Account(name: name, calendars: grouped[name, default: []].sorted {
+                $0.title.localizedStandardCompare($1.title) == .orderedAscending
+            })
+        }
+    }
+
+    /// Picked by hand in Settings, or else every calendar but birthdays and subscribed ones
+    /// (holidays).
+    func isRead(_ calendar: EKCalendar) -> Bool {
+        if let picked = UserDefaults.standard.stringArray(forKey: Self.calendarsKey) {
+            return picked.contains(calendar.calendarIdentifier)
+        }
+        return calendar.type != .birthday && calendar.type != .subscription
+    }
+
+    func setRead(_ calendar: EKCalendar, _ read: Bool) {
+        var picked = Set(eventStore.calendars(for: .event).filter(isRead).map(\.calendarIdentifier))
+        if read { picked.insert(calendar.calendarIdentifier) } else { picked.remove(calendar.calendarIdentifier) }
+        UserDefaults.standard.set(Array(picked).sorted(), forKey: Self.calendarsKey)
+        refresh()
+    }
+
+    /// How many days back Theo asks about.
+    var days: Int {
+        let stored = UserDefaults.standard.integer(forKey: Self.daysKey)
+        return stored > 0 ? stored : Self.defaultDays
+    }
+
+    func setDays(_ value: Int) {
+        UserDefaults.standard.set(min(max(value, 1), 31), forKey: Self.daysKey)
+        refresh()
+    }
+
+    // MARK: - Looking
+
+    /// `refresh()` unless Theo looked in the last five minutes (the 30-second clock calls this).
+    func refreshIfStale() {
+        if let lastLook, Date().timeIntervalSince(lastLook) < 300 { return }
+        refresh()
+    }
+
+    /// Reads the appointments again, answers what the rules know, and keeps the rest to ask.
+    func refresh() {
+        guard !inert else { return }
+        lastLook = Date()
+        guard isEnabled, access == .granted || isDemo else {
+            if !pending.isEmpty { pending = [] }
+            return
+        }
+        let now = Date()
+        let events = isDemo ? Self.demoEvents(now: now) : readEvents(now: now)
+        let open = CalendarAssign.pending(events, ledger: ledger, now: now)
+        let automatic = isDemo ? [] : CalendarAssign.automatic(open.filter { !askInstead.contains($0.key) }, rules: rules)
+        guard !automatic.isEmpty else {
+            // Only a real change redraws the pages that show the count.
+            if pending != open { pending = open }
+            return
+        }
+        // What the rules answer is done at once, all in one go with one Undo.
+        var changes: [Change] = []
+        for (target, items) in Dictionary(grouping: automatic, by: { $0.target }) {
+            changes.append(record(items.map { $0.event }, as: target))
+        }
+        persist()
+        pending = CalendarAssign.pending(events, ledger: ledger, now: now)
+        announce(changes, byRule: true, rulesBefore: rules)
+    }
+
+    private func readEvents(now: Date) -> [CalendarAssign.Event] {
+        let calendars = eventStore.calendars(for: .event).filter(isRead)
+        guard !calendars.isEmpty else { return [] }
+        let start = Calendar.current.date(byAdding: .day, value: -days, to: Calendar.current.startOfDay(for: now)) ?? now
+        let predicate = eventStore.predicateForEvents(withStart: start, end: now, calendars: calendars)
+        return eventStore.events(matching: predicate).compactMap { event in
+            guard event.status != .canceled else { return nil }
+            // Declined invitations weren't work.
+            if let me = event.attendees?.first(where: \.isCurrentUser), me.participantStatus == .declined { return nil }
+            return CalendarAssign.Event(
+                key: CalendarAssign.key(serverID: event.calendarItemExternalIdentifier, localID: event.calendarItemIdentifier,
+                                        start: event.startDate),
+                title: event.title ?? "",
+                start: event.startDate,
+                end: event.endDate,
+                isAllDay: event.isAllDay,
+                notes: event.notes ?? "",
+                location: event.location ?? "",
+                calendar: event.calendar?.title ?? ""
+            )
+        }
+    }
+
+    // MARK: - Answering
+
+    /// What the appointments were: work for a group (finished tasks there) or not work.
+    /// `remember`: words to answer later appointments the same way. Shows what happened, with
+    /// Undo.
+    func assign(_ events: [CalendarAssign.Event], as target: CalendarAssign.Target, remember keyword: String?) {
+        guard !inert, !events.isEmpty else { return }
+        let rulesBefore = rules
+        var events = events
+        if let keyword, !CalendarAssign.words(keyword).isEmpty {
+            rules = CalendarAssign.remembering(keyword, as: target, in: rules)
+            // Others waiting that the new rule answers come along, under the same Undo.
+            let picked = Set(events.map(\.key))
+            events += pending.filter { !picked.contains($0.key) && CalendarAssign.matches($0.title, keyword: keyword)
+                && CalendarAssign.rule(for: $0.title, in: rules)?.target == target }
+        }
+        let change = record(events, as: target)
+        persist()
+        refreshWithoutRules()
+        announce([change], byRule: false, rulesBefore: rulesBefore)
+    }
+
+    /// One answer: the appointments, what they were, and the tasks made for them.
+    private struct Change {
+        let events: [CalendarAssign.Event]
+        let target: CalendarAssign.Target
+        let made: [TaskItem]
+    }
+
+    /// Notes the answer in the ledger and makes the tasks (saved).
+    private func record(_ events: [CalendarAssign.Event], as target: CalendarAssign.Target) -> Change {
+        var made: [TaskItem] = []
+        if case .group(let groupID) = target, let store = app?.store {
+            made = events.compactMap { store.addCalendarWork($0, groupID: groupID) }
+            store.save()
+        }
+        for event in events { ledger.set(target, for: event) }
+        return Change(events: events, target: target, made: made)
+    }
+
+    /// The toast, with Undo: the tasks go, the appointments are asked about again (also those a
+    /// rule answered: they aren't answered again right away) and a rule just made is forgotten.
+    private func announce(_ changes: [Change], byRule: Bool, rulesBefore: [CalendarAssign.Rule]) {
+        guard let app, !changes.isEmpty else { return }
+        let store = app.store
+        let message: String
+        if changes.count == 1, let change = changes.first {
+            message = (byRule ? "From your calendar: " : "") + Self.message(for: change.events, target: change.target, store: store)
+        } else {
+            message = "From your calendar: \(changes.reduce(0) { $0 + $1.events.count }) appointments assigned"
+        }
+        let symbol = changes.allSatisfy { $0.target == .ignore } ? "calendar.badge.minus" : "calendar.badge.checkmark"
+        app.show(message, symbol: symbol) { [weak self] in
+            guard let self else { return }
+            for task in changes.flatMap(\.made) {
+                task.deletedAt = Date()
+                task.touch()
+            }
+            store.save()
+            for event in changes.flatMap(\.events) { self.ledger.set(nil, for: event) }
+            if byRule { self.askInstead.formUnion(changes.flatMap(\.events).map(\.key)) }
+            self.rules = rulesBefore
+            self.persist()
+            self.refreshWithoutRules()
+        }
+    }
+
+    /// After Undo: the appointments come back to be asked, not answered by a rule again.
+    private func refreshWithoutRules() {
+        guard isEnabled, access == .granted || isDemo else { return }
+        let now = Date()
+        let events = isDemo ? Self.demoEvents(now: now) : readEvents(now: now)
+        pending = CalendarAssign.pending(events, ledger: ledger, now: now)
+    }
+
+    /// "3 appointments → Nachhilfe · 3,5 PH" (or "… · not work").
+    private static func message(for events: [CalendarAssign.Event], target: CalendarAssign.Target, store: TaskStore) -> String {
+        let count = events.count == 1 ? "“\(events[0].shownTitle)”" : "\(events.count) appointments"
+        switch target {
+        case .ignore:
+            return count + " · not work"
+        case .group(let id):
+            let name = store.group(id: id)?.displayName ?? "Quick Entry"
+            let hours = PowerHours.format(events.reduce(0) { $0 + $1.powerHours })
+            return count + " → " + name + " · " + hours
+        }
+    }
+
+    /// A rule made in Settings: waiting appointments it answers are assigned right away.
+    func addRule(_ keyword: String, as target: CalendarAssign.Target) {
+        guard !inert, !CalendarAssign.words(keyword).isEmpty else { return }
+        rules = CalendarAssign.remembering(keyword, as: target, in: rules)
+        persist()
+        refresh()
+    }
+
+    /// Forgets a remembered answer (Settings).
+    func forget(_ rule: CalendarAssign.Rule) {
+        rules.removeAll { $0.id == rule.id }
+        persist()
+    }
+
+    // MARK: - iCloud
+
+    private func persist() {
+        guard !isDemo else { return }
+        // Answers older than the window plus a month are no longer needed.
+        if let cutoff = Calendar.current.date(byAdding: .day, value: -(days + 31), to: Date()) {
+            ledger.prune(before: cutoff)
+        }
+        let cloud = NSUbiquitousKeyValueStore.default
+        cloud.set(CalendarAssign.encode(rules), forKey: Self.rulesKey)
+        cloud.set(ledger.encoded, forKey: Self.ledgerKey)
+        cloud.synchronize()
+    }
+
+    private func pullFromCloud() {
+        let cloud = NSUbiquitousKeyValueStore.default
+        rules = CalendarAssign.decodeRules(cloud.string(forKey: Self.rulesKey))
+        ledger = ledger.merged(with: CalendarAssign.Ledger(encoded: cloud.string(forKey: Self.ledgerKey)))
+        app?.store.removeDuplicateCalendarWork()
+        refresh()
+    }
+
+    // MARK: - Demo
+
+    /// Made-up appointments for the screenshots (`-TheoDemo`).
+    static func demoEvents(now: Date) -> [CalendarAssign.Event] {
+        let today = Calendar.current.startOfDay(for: now)
+        func at(_ day: Int, _ hour: Double) -> Date {
+            (Calendar.current.date(byAdding: .day, value: day, to: today) ?? today).addingTimeInterval(hour * 3600)
+        }
+        return [
+            CalendarAssign.Event(key: "demo-1", title: "Tutoring Max", start: at(-2, 15), end: at(-2, 16),
+                                 notes: "Fractions, homework sheet 4", calendar: "Work"),
+            CalendarAssign.Event(key: "demo-2", title: "Tutoring Anna", start: at(-1, 14), end: at(-1, 14.83),
+                                 notes: "Essay outline", calendar: "Work"),
+            CalendarAssign.Event(key: "demo-3", title: "Team sync", start: at(-1, 9), end: at(-1, 9.5), calendar: "Work"),
+            CalendarAssign.Event(key: "demo-4", title: "Dentist", start: at(-1, 11), end: at(-1, 12), calendar: "Home"),
+            CalendarAssign.Event(key: "demo-5", title: "Tutoring Max", start: now.addingTimeInterval(-3 * 3600),
+                                 end: now.addingTimeInterval(-2 * 3600), notes: "Fractions, test prep", location: "Library",
+                                 calendar: "Work"),
+        ].filter { $0.end <= now }
+    }
+}

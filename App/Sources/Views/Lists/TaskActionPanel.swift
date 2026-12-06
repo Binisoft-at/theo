@@ -267,7 +267,7 @@ private struct QuickActionPanelChip: View {
 }
 
 /// The round, coloured one-click actions: Done, Today (Off Plan once it's on today), Tomorrow,
-/// Subtask, Ongoing, Focus, Details and Delete. One row when there's room, otherwise rows of
+/// Plan…, Subtask, Ongoing, Focus, Stand, Details and Delete. One row when there's room, otherwise rows of
 /// four (iPhone, the Mac's narrow inspector). Used by the panel and above the Mac inspector's
 /// form for a single selected task.
 struct TaskQuickActions: View {
@@ -326,6 +326,12 @@ struct TaskQuickActions: View {
                 pickTick += 1
                 Motion.animate(Motion.list) { app.deferToTomorrow(tasks) }
             }
+            if !done {
+                QuickActionRoundButton(title: "Plan…", symbol: "calendar.badge.plus", color: Tint.planned, compact: compact) {
+                    onClose()
+                    app.planBatch = TaskBatch(tasks: tasks)
+                }
+            }
         }
         if let single {
             QuickActionRoundButton(title: "Subtask", symbol: "arrow.turn.down.right", color: .gray, compact: compact) {
@@ -343,6 +349,10 @@ struct TaskQuickActions: View {
             QuickActionRoundButton(title: "Focus", symbol: "scope", color: .pink, compact: compact) {
                 onClose()
                 app.startFocus(on: single)
+            }
+            QuickActionRoundButton(title: "Stand", symbol: "flag.checkered", color: .orange, compact: compact) {
+                onClose()
+                app.standTask = single
             }
         }
         if showsDetails, let single {

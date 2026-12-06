@@ -15,6 +15,23 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.6: calendar, quicker stands, planning with the whole task
+
+- **Appointments become Power Hours**: Settings → Calendar → Ask About Appointments. Theo reads
+  the calendars on the device (Google, iCloud or Exchange, as added in the system's settings)
+  and asks what each finished appointment was: work for a group, or not work. One answer can go
+  to all alike ("All 4 Tutoring…"), and "Always" remembers it, so the next ones are assigned on
+  their own. Work becomes a finished task on its day, with its length as Power Hours and its
+  description as notes; every answer has Undo. Answers and rules are the same on every device.
+- **A stand in seconds**: swipe right → Stand (⌥⌘S on the Mac, also in the quick actions). The
+  cursor waits in the first field, "Did what was open" takes over last time's open point, Power
+  Hours are one tap and start with the focus time since the last stand; Save sits above the
+  keyboard and ⌘Return saves.
+- **Planning with the whole task**: in Plan, a line's list button (≡ 3 ›) opens all its
+  subtasks, each with its own circle; sections have clear headings, "Add to today" marks where
+  picking starts. Today, Tomorrow and Plan… are at the top of every task's menu; Plan… (also in
+  the quick actions, ⌥⌘K on the Mac) shows the next two weeks with what each day holds already.
+
 ## New in 1.5: a new look
 
 - **Today at a glance**: the day sits on a card washed in your accent colour, with how much is
@@ -37,7 +54,7 @@
   indented, for Notes, Mail or a message; ⌘V in a list, or a list pasted into a line, brings them
   back as tasks. Dragging tasks into another app carries their text.
 - **Tag pages add with the tag**: the bottom bar on a #tag page files new tasks with that tag.
-- **Mac Settings in tabs** (General, Reminders & Focus, Sync & Thalia, Backups & Help); the accent
+- **Mac Settings in tabs** (General, Reminders & Focus, Connections, Backups & Help); the accent
   colour changes live; ⌘] ⌘[ indent the line being edited.
 - **Reminders hold**: a rebuild never leaves a gap, finishes in the background on the iPhone,
   keeps a deadline's moment when travelling and "1 day before" across clock changes.

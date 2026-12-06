@@ -272,6 +272,13 @@ struct TheoCommands: Commands {
                 run { target in target.startFocus(on: target.selectedTasks.first) }
             }
             .keyboardShortcut("f", modifiers: [.command, .option])
+            Button("Record Stand…") {
+                run { target in
+                    if let task = target.selectedTasks.first, !task.isDone { target.standTask = task }
+                }
+            }
+            .keyboardShortcut("s", modifiers: [.command, .option])
+            .disabled(noSelection)
             Button("Place in Matrix…") {
                 run { target in
                     if let task = target.selectedTasks.first { target.matrixTask = task }
@@ -317,6 +324,14 @@ struct TheoCommands: Commands {
                 run { target in target.deferToTomorrow(target.selectedTasks) }
             }
             .keyboardShortcut("l", modifiers: [.command, .option])
+            .disabled(noSelection)
+            Button("Plan for…") {
+                run { target in
+                    let tasks = target.selectedTasks.filter { !$0.isDone }
+                    if !tasks.isEmpty { target.planBatch = TaskBatch(tasks: tasks) }
+                }
+            }
+            .keyboardShortcut("k", modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Move to…") {
                 run { target in

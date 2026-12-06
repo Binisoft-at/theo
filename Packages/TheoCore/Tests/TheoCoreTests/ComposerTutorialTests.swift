@@ -160,7 +160,15 @@ struct TutorialTests {
         let steps = TutorialCatalog.steps(newerThan: 13)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["copy-lines"])
+        #expect(steps.filter { $0.since == 14 }.map(\.id) == ["copy-lines"])
+    }
+
+    /// The calendar's appointments, quicker stands, and planning with the whole task tree.
+    @Test func whatsNewInVersion15() {
+        let steps = TutorialCatalog.steps(newerThan: 14)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["stand-quick", "calendar", "plan-tree"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

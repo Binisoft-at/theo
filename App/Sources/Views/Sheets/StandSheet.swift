@@ -7,6 +7,10 @@ import TheoCore
 /// Power Hours. With Power Hours done the finished part is split off as a task of its own,
 /// checked off now (it counts on today's plan, in the day review and in Thalia); the task stays
 /// open with the Power Hours still open as its new estimate. Earlier stands below.
+///
+/// Made to be quick: the cursor waits in the first field, "Did what was open" takes over last
+/// time's open point, the hours are one tap (focus time since the last stand is picked already),
+/// and ⌘Return or the button above the keyboard saves.
 struct StandSheet: View {
     let task: TaskItem
 
@@ -15,6 +19,8 @@ struct StandSheet: View {
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
 
+    private enum Field { case worked, open }
+
     @State private var worked = ""
     @State private var open = ""
     @State private var doneHours: Double = 0
@@ -22,8 +28,18 @@ struct StandSheet: View {
     /// The Power Hours still open were picked by hand: they no longer follow the done ones.
     @State private var openHoursPicked = false
     @State private var loaded = false
+    @FocusState private var field: Field?
+
+    /// The one-tap Power Hours.
+    private static let quickHours: [Double] = [0.25, 0.5, 1, 1.5, 2, 3]
 
     private var entries: [StandEntry] { task.standEntries }
+    /// Focus time on the task since its last stand, in Power Hours.
+    private var focusHours: Double { TaskStand.focusSinceLastStand(focusSeconds: task.focusSeconds, entries: entries) }
+    /// What was open last time, to take over as done in one tap.
+    private var lastOpen: String {
+        (entries.last?.open ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     private var canSave: Bool {
         !StandEntry(at: Date(), worked: worked, open: open, powerHoursDone: doneHours).isEmpty
@@ -45,22 +61,24 @@ struct StandSheet: View {
                 }
                 Section {
                     TextField("What did you work on or finish?", text: $worked, axis: .vertical)
-                        .lineLimit(2...6)
+                        .lineLimit(1...6)
+                        .focused($field, equals: .worked)
+                    if !lastOpen.isEmpty {
+                        tookOverChip
+                    }
                     TextField("What's still open?", text: $open, axis: .vertical)
-                        .lineLimit(2...6)
+                        .lineLimit(1...6)
+                        .focused($field, equals: .open)
                 } header: {
                     Text("New Stand")
                 }
                 Section {
-                    Picker("Power Hours done", selection: $doneHours) {
-                        ForEach(choices(including: doneHours), id: \.self) { value in
-                            Text(value == 0 ? "None" : PowerHours.format(value)).tag(value)
-                        }
+                    hoursRow("Done", value: doneHours, choices: doneChoices, focus: focusHours) { value in
+                        doneHours = value
                     }
-                    Picker("Still open", selection: Binding(get: { openHours }, set: { openHours = $0; openHoursPicked = true })) {
-                        ForEach(choices(including: openHours), id: \.self) { value in
-                            Text(value == 0 ? "None" : PowerHours.format(value)).tag(value)
-                        }
+                    hoursRow("Still open", value: openHours, choices: openChoices, focus: 0) { value in
+                        openHours = value
+                        openHoursPicked = true
                     }
                 } header: {
                     Text("Power Hours")
@@ -88,20 +106,38 @@ struct StandSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
+                        .keyboardShortcut(.return, modifiers: .command)
                         .disabled(!canSave)
                 }
+                #if os(iOS)
+                // Right above the keyboard: on to the next field, or save without reaching up.
+                ToolbarItemGroup(placement: .keyboard) {
+                    if field == .worked {
+                        Button("Still Open") { field = .open }
+                    }
+                    Spacer()
+                    Button("Save", action: save)
+                        .fontWeight(.semibold)
+                        .disabled(!canSave)
+                }
+                #endif
             }
             .onAppear(perform: load)
+            .task {
+                // The cursor waits in the first field, once the sheet is up.
+                try? await Task.sleep(for: .milliseconds(450))
+                if field == nil { field = .worked }
+            }
             // What's been written isn't lost to a stray swipe: Cancel or Save close it.
             .interactiveDismissDisabled(!worked.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                        || !open.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                        || open.trimmingCharacters(in: .whitespacesAndNewlines) != lastOpen)
             .onChange(of: doneHours) { _, done in
                 guard !openHoursPicked else { return }
                 openHours = TaskStand.remaining(estimate: task.estimate, done: done)
             }
         }
         #if os(macOS)
-        .frame(minWidth: 420, idealWidth: 480, minHeight: 460, idealHeight: 620)
+        .frame(minWidth: 440, idealWidth: 500, minHeight: 460, idealHeight: 620)
         #endif
     }
 
@@ -141,6 +177,84 @@ struct StandSheet: View {
         }
     }
 
+    /// "Did what was open": last time's open point becomes what was done, nothing is open.
+    /// Tapped again, it goes back.
+    private var tookOverChip: some View {
+        let on = worked.trimmingCharacters(in: .whitespacesAndNewlines) == lastOpen
+        return ScrollView(.horizontal, showsIndicators: false) {
+            ChipButton(title: on ? "Did what was open" : "Did: \(lastOpen.replacingOccurrences(of: "\n", with: " "))",
+                       symbol: "checkmark", color: Tint.done, isOn: on) {
+                Motion.animate(Motion.tap) {
+                    if on {
+                        worked = ""
+                        open = lastOpen
+                    } else {
+                        worked = lastOpen
+                        open = ""
+                        if !openHoursPicked && doneHours == 0 { openHours = 0 }
+                    }
+                }
+                field = .open
+            }
+            .lineLimit(1)
+        }
+        .accessibilityHint("Takes what was open last time as done")
+    }
+
+    /// A label and its Power Hours as one-tap chips; "…" offers the rest.
+    private func hoursRow(_ title: String, value: Double, choices: [Double], focus: Double,
+                          pick: @escaping (Double) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(value == 0 ? "None" : PowerHours.format(value))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ChipButton(title: "None", color: .gray, isOn: value == 0) { tap { pick(0) } }
+                    if focus > 0 {
+                        ChipButton(title: "Focus " + PowerHours.format(focus), symbol: "scope", color: .pink,
+                                   isOn: abs(value - focus) < 0.001) { tap { pick(focus) } }
+                    }
+                    ForEach(choices, id: \.self) { choice in
+                        ChipButton(title: PowerHours.format(choice), color: Tint.powerHours,
+                                   isOn: abs(value - choice) < 0.001) { tap { pick(choice) } }
+                    }
+                    Menu {
+                        ForEach(allChoices(including: value), id: \.self) { choice in
+                            Button(choice == 0 ? "None" : PowerHours.format(choice)) { tap { pick(choice) } }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .frame(width: 28, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.borderless)
+                    .menuIndicator(.hidden)
+                    .accessibilityLabel("More " + title)
+                }
+                .padding(.vertical, 1)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func tap(_ change: () -> Void) {
+        Motion.animate(Motion.tap, change)
+    }
+
+    /// The quick ones, plus the value at hand when it isn't one of them.
+    private var doneChoices: [Double] { Self.quickHours.with(doneHours, unless: focusHours) }
+    /// The quick ones, plus what's left of the estimate and the value at hand.
+    private var openChoices: [Double] {
+        Self.quickHours.with(TaskStand.remaining(estimate: task.estimate, done: doneHours), unless: 0).with(openHours, unless: 0)
+    }
+
     private var footer: String {
         guard doneHours > 0 else {
             return "Without Power Hours done the stand is only noted. With them, the finished part becomes a task of its own, checked off now, and this one stays open with what's left."
@@ -151,7 +265,7 @@ struct StandSheet: View {
     }
 
     /// The usual Power Hours plus the value at hand (an estimate like 2,5 that isn't a preset).
-    private func choices(including value: Double) -> [Double] {
+    private func allChoices(including value: Double) -> [Double] {
         var values = Set([0, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8])
         values.insert((value * 100).rounded() / 100)
         values.insert((task.estimate * 100).rounded() / 100)
@@ -162,11 +276,16 @@ struct StandSheet: View {
         guard !loaded else { return }
         loaded = true
         // What was open last time is where most stands start.
-        open = entries.last?.open ?? ""
-        openHours = (task.estimate * 100).rounded() / 100
+        open = lastOpen
+        // Focus time since the last stand is what was done, most of the time.
+        doneHours = focusHours
+        openHours = focusHours > 0
+            ? TaskStand.remaining(estimate: task.estimate, done: focusHours)
+            : (task.estimate * 100).rounded() / 100
     }
 
     private func save() {
+        guard canSave else { return }
         let estimate = task.estimate
         let part = Motion.animate(Motion.list) {
             app.store.recordStand(task, worked: worked, open: open, powerHoursDone: doneHours,
@@ -181,6 +300,16 @@ struct StandSheet: View {
             Motion.animate(Motion.list) { store.undoStand(standTask, entryID: entryID, part: part, estimate: estimate) }
         }
         dismiss()
+    }
+}
+
+private extension Array where Element == Double {
+    /// The values with `value` added in order (rounded to 0,01) unless it's 0, `unless`, or
+    /// there already.
+    func with(_ value: Double, unless skip: Double) -> [Double] {
+        let value = (value * 100).rounded() / 100
+        guard value > 0, abs(value - skip) > 0.001, !contains(where: { abs($0 - value) < 0.001 }) else { return self }
+        return (self + [value]).sorted()
     }
 }
 

@@ -28,6 +28,30 @@ struct TaskMenuItems: View {
                 Label("Quick Edit…", systemImage: "slider.horizontal.3")
             }
         }
+        // Planning first, one tap each: Today (Off Plan once it's on today), Tomorrow, and
+        // Plan… for any day with what each one holds.
+        if !allDone {
+            let onToday = tasks.allSatisfy { $0.isPlanned(for: app.dayStart) }
+            ControlGroup {
+                Button {
+                    Motion.animate(Motion.list) { app.plan(tasks, for: onToday ? nil : app.dayStart) }
+                } label: {
+                    Label(onToday ? "Off Plan" : "Today", systemImage: onToday ? "calendar.badge.minus" : "sun.max.fill")
+                }
+                Button {
+                    Motion.animate(Motion.list) { app.deferToTomorrow(tasks) }
+                } label: {
+                    Label("Tomorrow", systemImage: "moon.zzz.fill")
+                }
+                Button {
+                    app.planBatch = TaskBatch(tasks: tasks)
+                } label: {
+                    Label("Plan…", systemImage: "calendar.badge.plus")
+                }
+            } label: {
+                Label("Plan", systemImage: "calendar")
+            }
+        }
         // One tap from the menu: ! / !! / !!!. Tapping the current level clears it.
         ControlGroup {
             ForEach([Priority.low, .medium, .high]) { level in
@@ -216,40 +240,6 @@ struct TaskMenuItems: View {
             Label("Tags…", systemImage: "number")
         }
 
-        if !allDone {
-            Divider()
-            if tasks.allSatisfy({ $0.isPlanned(for: app.dayStart) }) {
-                Button {
-                    Motion.animate(Motion.list) { app.deferToTomorrow(tasks) }
-                } label: {
-                    Label("Plan for Tomorrow", systemImage: "moon.zzz.fill")
-                }
-            } else {
-                Button {
-                    Motion.animate(Motion.list) { app.plan(tasks, for: app.dayStart) }
-                } label: {
-                    Label("Do Today", systemImage: "sun.max.fill")
-                }
-            }
-            Menu {
-                ForEach(1..<8, id: \.self) { offset in
-                    let day = DayBoundary.current.dayStart(byAdding: offset, to: app.dayStart)
-                    Button(offset == 1 ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide).day().month())) {
-                        Motion.animate(Motion.list) { app.plan(tasks, for: day) }
-                    }
-                }
-                if tasks.contains(where: { $0.plannedDay != nil }) {
-                    Divider()
-                    Button(role: .destructive) {
-                        Motion.animate(Motion.list) { app.plan(tasks, for: nil) }
-                    } label: {
-                        Label("Off Plan", systemImage: "calendar.badge.minus")
-                    }
-                }
-            } label: {
-                Label("Plan for…", systemImage: "calendar.badge.plus")
-            }
-        }
 
         if let single {
             Divider()

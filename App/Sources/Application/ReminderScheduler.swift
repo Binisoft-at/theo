@@ -862,8 +862,8 @@ extension AppModel {
     /// One of the sheets the window presents is up.
     private var hasOpenSheet: Bool {
         detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil
-            || dateBatch != nil || tagBatch != nil || groupEditor != nil || reviewDay != nil
-            || showImport || showFocus || showSettings
+            || dateBatch != nil || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil
+            || showImport || showFocus || showSettings || showCalendar
     }
 
     private func closeSheets() {
@@ -873,11 +873,13 @@ extension AppModel {
         moveBatch = nil
         dateBatch = nil
         tagBatch = nil
+        planBatch = nil
         groupEditor = nil
         reviewDay = nil
         showImport = false
         showFocus = false
         showSettings = false
+        showCalendar = false
         matrixTask = nil
     }
     #endif

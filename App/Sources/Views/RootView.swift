@@ -299,6 +299,11 @@ struct AppChrome: ViewModifier {
                     .tint(accent)
                     .theoStoredTextSize()
             }
+            .sheet(item: $app.planBatch) { batch in
+                PlanForSheet(batch: batch)
+                    .tint(accent)
+                    .theoStoredTextSize()
+            }
             .sheet(item: $app.groupEditor) { target in
                 GroupEditorView(target: target)
                     .tint(accent)
@@ -306,6 +311,11 @@ struct AppChrome: ViewModifier {
             }
             .sheet(isPresented: $app.showImport) {
                 ImportView()
+                    .tint(accent)
+                    .theoStoredTextSize()
+            }
+            .sheet(isPresented: $app.showCalendar) {
+                CalendarAssignSheet()
                     .tint(accent)
                     .theoStoredTextSize()
             }

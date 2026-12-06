@@ -48,16 +48,16 @@ struct SettingsView: View {
     #if os(macOS)
     /// The Mac's Settings window has tabs, like other Mac apps.
     enum Tab: Hashable { case general, reminders, sync, data }
-    @State private var tab: Tab = SettingsView.scrollsToThalia ? .sync : .general
+    @State private var tab: Tab = SettingsView.launchSection == nil ? .general : .sync
     #endif
 
     var body: some View {
         ScrollViewReader { proxy in
             settingsForm
                 .task {
-                    guard Self.scrollsToThalia else { return }
+                    guard let section = Self.launchSection else { return }
                     try? await Task.sleep(for: .milliseconds(800))
-                    proxy.scrollTo(Self.thaliaSectionID, anchor: .top)
+                    proxy.scrollTo(section, anchor: .top)
                 }
         }
     }
@@ -86,8 +86,10 @@ struct SettingsView: View {
             tabForm {
                 syncSection
                 thaliaSection
+                CalendarSettingsSection()
+                    .id(Self.calendarSectionID)
             }
-            .tabItem { Label("Sync & Thalia", systemImage: "icloud") }
+            .tabItem { Label("Connections", systemImage: "icloud") }
             .tag(Tab.sync)
             tabForm {
                 backupSection
@@ -109,6 +111,8 @@ struct SettingsView: View {
             focusSection
             syncSection
             thaliaSection
+            CalendarSettingsSection()
+                .id(Self.calendarSectionID)
             helpSection
             backupSection
             dataSection
@@ -536,11 +540,17 @@ struct SettingsView: View {
     }
 
     static let thaliaSectionID = "settings.thalia"
-    /// `-TheoScreen settings-thalia` (screenshots): Settings opened at the Thalia section.
-    static var scrollsToThalia: Bool {
+    static let calendarSectionID = "settings.calendar"
+    /// `-TheoScreen settings-thalia` / `settings-calendar` (screenshots): the section Settings
+    /// opens at.
+    static var launchSection: String? {
         let args = ProcessInfo.processInfo.arguments
-        guard let index = args.firstIndex(of: "-TheoScreen"), index + 1 < args.count else { return false }
-        return args[index + 1] == "settings-thalia"
+        guard let index = args.firstIndex(of: "-TheoScreen"), index + 1 < args.count else { return nil }
+        switch args[index + 1] {
+        case "settings-thalia": return thaliaSectionID
+        case "settings-calendar": return calendarSectionID
+        default: return nil
+        }
     }
 
     private var helpSection: some View {

@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 14
+    public static let version = 15
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -317,6 +317,20 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "stand-quick", since: 15, symbol: "flag.checkered",
+            title: "A stand in seconds",
+            body: "Swipe a task to the right → Stand, or tap Stand in its quick actions. The cursor is already in the first field, \u{201C}Did what was open\u{201D} takes over last time's open point, and the Power Hours are one tap; time from the focus timer since the last stand is picked already. Save sits right above the keyboard.",
+            macBody: "Select a task and press ⌥⌘S (or right-click → Stand). The cursor is already in the first field, \u{201C}Did what was open\u{201D} takes over last time's open point, and the Power Hours are one click; time from the focus timer since the last stand is picked already. ⌘Return saves.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "calendar", since: 15, symbol: "calendar.badge.clock",
+            title: "Your appointments, as Power Hours",
+            body: "Settings → Calendar → Ask About Appointments. Theo reads the calendars on this iPhone (a Google account added in the Calendar settings shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike (\u{201C}All 4 Nachhilfe…\u{201D}): each becomes a finished task on its day, with its hours as Power Hours and its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
+            macBody: "Settings → Connections → Calendar → Ask About Appointments. Theo reads the calendars on this Mac (a Google account added in System Settings → Internet Accounts shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike: each becomes a finished task on its day, with its hours as Power Hours and its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "reminder", since: 2, symbol: "bell.badge",
             title: "Never miss a time",
             body: "Add \u{201C}call the bank tomorrow 9am\u{201D}. Tasks with a time remind you, and the reminder's buttons check it off, snooze it or move it to tomorrow. In a task's details you can add earlier reminders, follow-ups and repeats like \u{201C}every week\u{201D}.",
@@ -373,6 +387,13 @@ public enum TutorialCatalog {
             title: "Plan with the keyboard",
             body: "Plan shows how full the day is next to a usual day, on the iPhone too. On a Mac or an iPad with a keyboard, Plan's lists work like the others.",
             macBody: "Plan works like every list now: click a task (⇧ or ⌘ for several, ↑ ↓ to move), Space plans or unplans them, Return opens the details, ⌫ deletes. Right-click opens the quick actions, ‹ › in the day strip reach all fifteen days.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "plan-tree", since: 15, symbol: "list.bullet.indent",
+            title: "Plan with the whole task",
+            body: "In Plan, the list button on a line (≡ 3 ›) opens its subtasks at every level, each with its own circle, so you can put just one part on the day. Touch and hold any task: Today, Tomorrow and Plan… are at the top of the menu. Plan… shows the next two weeks with what each day holds already.",
+            macBody: "In Plan, the list button on a line (≡ 3 ›) opens its subtasks at every level, each with its own circle, so you can put just one part on the day. Right-click any task: Today, Tomorrow and Plan… are at the top of the menu; ⌥⌘K opens Plan…, with the next two weeks and what each day holds already.",
             goal: .none
         ),
         TutorialStep(

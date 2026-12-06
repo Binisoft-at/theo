@@ -49,6 +49,13 @@ struct PlanView: View {
         var pane: PlanPane?
     }
 
+    /// The nesting of every group with open tasks, made with the page's lists (a plain box, so
+    /// filling it redraws nothing), for the task trees the lines open.
+    final class TreeIndex {
+        var layouts: [UUID?: SectionLayout] = [:]
+    }
+    @State private var trees = TreeIndex()
+
     /// Everything the page lists for the selected day.
     private struct PageLists {
         let day: Date
@@ -96,6 +103,11 @@ struct PlanView: View {
     private static let dropHintDetail = "Or tap one on the left. Drag a planned task back to the left to take it off."
     #endif
     private static let dragBackHint = "Drag a task back to the left to take it off this day."
+    #if os(macOS)
+    private static let addHint = "Click ⊕ to put a task on the day (its subtasks come along). The list button on the right shows its subtasks, each with its own ⊕."
+    #else
+    private static let addHint = "Tap a task to put it on the day (its subtasks come along). The list button on the right shows its subtasks, each to plan on its own."
+    #endif
 
     var body: some View {
         let lists = pageLists(for: day)
@@ -106,6 +118,7 @@ struct PlanView: View {
             }
             .sensoryFeedback(.selection, trigger: planTicks)
             .sensoryFeedback(.impact(weight: .light), trigger: dropTicks)
+            .onAppear(perform: openTreesForScreenshot)
             #if os(macOS)
             // The window the lists are in: the right-click watcher only takes clicks there.
             .background(ListWindowReader(monitor: rightClick))
@@ -165,7 +178,9 @@ struct PlanView: View {
         let ongoing = rankedTop(rest.filter { $0.isOngoing && !suggested.contains($0.uuid) }, day: day)
         let important = Array(rankedTop(rest.filter { !suggested.contains($0.uuid) && $0.plannedDay == nil && !$0.isOngoing }, day: day).prefix(5))
         let shownAbove = suggested.union(important.map(\.uuid)).union(ongoing.map(\.uuid))
-        let layouts = PlanBlocks.layouts(for: [planned, missed, ahead, due, ongoing, important].flatMap { $0 }, live: live)
+        // Every group with open tasks (Browse lists them all), for the lines' task trees too.
+        let layouts = PlanBlocks.layouts(for: openTasks, live: live)
+        trees.layouts = layouts
         // A planned parent counts its subtasks planned for the day, finished ones too.
         let plannedBlocks = PlanBlocks.make(planned, layouts: layouts) { $0.isPlanned(for: day) }
         let missedBlocks = PlanBlocks.make(missed, layouts: layouts)
@@ -216,7 +231,7 @@ struct PlanView: View {
                         row(block, isPlanned: true, day: lists.day, pane: nil)
                     }
                 } header: {
-                    Text(dayTitle(lists.day))
+                    SectionHeading(dayTitle(lists.day), symbol: daySymbol(lists.day), color: dayTint(lists.day))
                 }
                 suggestions(lists, pane: nil)
             }
@@ -233,26 +248,51 @@ struct PlanView: View {
     /// `pane`: with two panes, the lines can be dragged across (nil = one list, no dragging).
     @ViewBuilder
     private func suggestions(_ lists: PageLists, pane: PlanPane?) -> some View {
+        addHeading(day: lists.day)
         if !lists.missedBlocks.isEmpty {
-            section("Unfinished from earlier", blocks: lists.missedBlocks, day: lists.day, pane: pane)
+            section("Unfinished from earlier", symbol: "arrow.uturn.forward", color: Tint.overdue,
+                    blocks: lists.missedBlocks, day: lists.day, pane: pane)
         }
         if lists.delta == 1 && !lists.aheadBlocks.isEmpty {
             // The evening carry-over: what's left of today, one tap onto tomorrow.
-            section("Still open today", blocks: lists.aheadBlocks, day: lists.day, pane: pane)
+            section("Still open today", symbol: "sun.max", color: Tint.today,
+                    blocks: lists.aheadBlocks, day: lists.day, pane: pane)
         }
         if lists.delta > 1 && !lists.aheadBlocks.isEmpty {
             earlierSection(lists.aheadBlocks, day: lists.day, pane: pane)
         }
         if !lists.dueBlocks.isEmpty {
-            section("Due by then", blocks: lists.dueBlocks, day: lists.day, pane: pane)
+            section("Due by then", symbol: "flag.fill", color: Tint.deadline,
+                    blocks: lists.dueBlocks, day: lists.day, pane: pane)
         }
         if !lists.ongoingBlocks.isEmpty {
-            section("Ongoing", blocks: lists.ongoingBlocks, day: lists.day, pane: pane)
+            section("Ongoing", symbol: "infinity", color: Tint.ongoing,
+                    blocks: lists.ongoingBlocks, day: lists.day, pane: pane)
         }
         if !lists.importantBlocks.isEmpty {
-            section("Most important", blocks: lists.importantBlocks, day: lists.day, pane: pane)
+            section("Most important", symbol: "exclamationmark.2", color: Tint.priority,
+                    blocks: lists.importantBlocks, day: lists.day, pane: pane)
         }
         browseSections(lists.others, open: lists.openTasks, day: lists.day, pane: pane)
+    }
+
+    /// Where the day's plan ends and picking begins: "Add to today", and how.
+    private func addHeading(day: Date) -> some View {
+        Section {
+        } header: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Add to " + shortDay(day))
+                    .theoFont(.title3, weight: .bold, design: .rounded)
+                    .foregroundStyle(.primary)
+                Text(Self.addHint)
+                    .theoFont(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .textCase(nil)
+            .padding(.top, 10)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+        }
     }
 
     // MARK: - Lists, selection and keys
@@ -487,7 +527,7 @@ struct PlanView: View {
                 row(block, isPlanned: true, day: lists.day, pane: .planned)
             }
         } header: {
-            Text(dayTitle(lists.day))
+            SectionHeading(dayTitle(lists.day), symbol: daySymbol(lists.day), color: dayTint(lists.day))
         } footer: {
             if !lists.plannedBlocks.isEmpty {
                 Text(Self.dragBackHint)
@@ -635,8 +675,12 @@ struct PlanView: View {
     /// Power Hours a usual day gets done: the last seven days before today, counted the way
     /// Today and the Day Review count them (0 until two of those days had something done).
     private func usualDay() -> Double {
+        Self.usualDay(allLive, today: app.dayStart)
+    }
+
+    /// `usualDay()` for any page that has the live lines (the Plan… sheet).
+    static func usualDay(_ allLive: [TaskItem], today: Date) -> Double {
         let boundary = DayBoundary.current
-        let today = app.dayStart
         let weekStart = boundary.dayStart(byAdding: -7, to: today)
         var byDay: [Date: [TaskItem]] = [:]
         for task in allLive where task.isDone {
@@ -741,11 +785,47 @@ struct PlanView: View {
     }
 
     /// `pane`: with two panes, the pane the line sits in (it can be dragged to the other).
+    /// A line with subtasks opens its whole task tree below it, each line with its own circle.
+    @ViewBuilder
     private func row(_ block: PlanBlock, isPlanned: Bool, day: Date, pane: PlanPane?) -> some View {
+        let tree = PlanTree.lines(below: block.task, layouts: trees.layouts)
+        let key = Self.treeKey(block.task)
+        let isOpen = !tree.isEmpty && expanded.contains(key)
+        blockLine(block, isPlanned: isPlanned, day: day, pane: pane, treeCount: tree.count, isOpen: isOpen) {
+            Motion.animate(Motion.list) { toggleExpanded(key) }
+        }
+        if isOpen {
+            ForEach(tree, id: \.task.uuid) { line in
+                PlanTreeRow(task: line.task, depth: line.depth, day: day) {
+                    planTicks += 1
+                }
+            }
+        }
+    }
+
+    /// `-TheoPlanTree` (screenshots): the task trees of the day's plan and of the most
+    /// important lines open.
+    private func openTreesForScreenshot() {
+        guard ProcessInfo.processInfo.arguments.contains("-TheoPlanTree") else { return }
+        let lists = pageLists(for: day)
+        let lines = Array(lists.plannedBlocks.prefix(4)) + Array(lists.importantBlocks.prefix(4))
+        for block in lines where !PlanTree.lines(below: block.task, layouts: trees.layouts).isEmpty {
+            expanded.insert(Self.treeKey(block.task))
+        }
+    }
+
+    /// A line's task tree in `expanded`.
+    private static func treeKey(_ task: TaskItem) -> String {
+        "plan.tree." + task.uuid.uuidString
+    }
+
+    private func blockLine(_ block: PlanBlock, isPlanned: Bool, day: Date, pane: PlanPane?, treeCount: Int, isOpen: Bool,
+                           onTree: @escaping () -> Void) -> some View {
         let origin = dragOrigin
         let line = PlanRow(
             task: block.task, isPlanned: isPlanned, day: day, style: block.style, parentTitle: block.parentTitle,
-            actionTaskID: $actionTaskID, pane: pane, onDragStart: { origin.pane = $0 }, onToggle: { planTicks += 1 }
+            actionTaskID: $actionTaskID, pane: pane, onDragStart: { origin.pane = $0 }, onToggle: { planTicks += 1 },
+            treeCount: treeCount, isTreeOpen: isOpen, onTree: onTree
         )
         #if os(macOS)
         return macRow(line, task: block.task, pane: pane)
@@ -754,21 +834,31 @@ struct PlanView: View {
         #endif
     }
 
-    private func section(_ title: String, blocks: [PlanBlock], day: Date, pane: PlanPane?) -> some View {
+    private func section(_ title: String, symbol: String, color: Color, blocks: [PlanBlock], day: Date, pane: PlanPane?) -> some View {
         Section {
             ForEach(blocks) { block in
                 row(block, isPlanned: false, day: day, pane: pane)
             }
         } header: {
-            HStack {
-                Text(title)
+            SectionHeading(title, symbol: symbol, color: color) {
+                Text("\(blocks.count)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
                 Spacer()
-                Button("Add All") {
+                Button {
                     Motion.animate(Motion.list) { app.plan(blocks.map(\.task), for: day) }
                     planTicks += 1
+                } label: {
+                    Label("Add All", systemImage: "plus")
+                        .labelStyle(CompactLabelStyle())
                 }
                 .theoFont(.caption, weight: .semibold)
-                .buttonStyle(.borderless)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.mini)
+                .tint(dayTint(day))
+                .accessibilityLabel("Add all \(blocks.count) to \(shortDay(day))")
             }
         }
     }
@@ -788,9 +878,10 @@ struct PlanView: View {
             Button {
                 Motion.animate(Motion.list) { toggleExpanded(Self.earlierKey) }
             } label: {
-                HStack(spacing: 8) {
-                    Text("Already planned earlier · \(blocks.count)")
+                SectionHeading("Already planned earlier", symbol: "calendar", color: Tint.planned) {
+                    Text("\(blocks.count)")
                         .monospacedDigit()
+                        .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
                     Spacer()
                     chevron(isOpen)
@@ -893,9 +984,12 @@ struct PlanView: View {
             .pickerStyle(.segmented)
             TextField("Search all tasks", text: $browseSearch)
         } header: {
-            Text("Browse All Tasks · \(data.shown.count)")
-                .monospacedDigit()
-                .contentTransition(.numericText())
+            SectionHeading("Browse All Tasks", symbol: "square.stack.3d.up", color: .secondary) {
+                Text("\(data.shown.count)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+            }
         } footer: {
             Text(hint)
         }
@@ -1379,6 +1473,11 @@ struct PlanRow: View {
     /// Called once a tap, a click on the circle or a double-click planned the line or took it
     /// off (the page gives a light tick for it).
     var onToggle: () -> Void = {}
+    /// Lines in its task tree (subtasks at every level), 0 for none.
+    var treeCount = 0
+    var isTreeOpen = false
+    /// Opens or folds the task tree.
+    var onTree: () -> Void = {}
 
     @Environment(AppModel.self) private var app
     @State private var hovering = false
@@ -1413,9 +1512,11 @@ struct PlanRow: View {
         return hovering ? "plus.circle.fill" : "plus.circle"
     }
 
+    /// Planned: the day's colour. Not yet: the day's colour too, lighter, so the circle reads
+    /// as "add to this day".
     private var iconColor: Color {
         if isPlanned { return hovering ? Tint.offPlan : dayTint }
-        return hovering ? dayTint : Color.secondary
+        return hovering ? dayTint : dayTint.opacity(0.75)
     }
 
     var body: some View {
@@ -1456,10 +1557,41 @@ struct PlanRow: View {
             .accessibilityLabel(isPlanned ? "Take off this day" : "Plan for this day")
             content
                 .accessibilityHint("Select it to see it in the details; Space or a double-click plans it")
+            treeButton
         }
         #else
-        dragSource(tappableLine)
+        HStack(alignment: .top, spacing: 6) {
+            dragSource(tappableLine)
+            treeButton
+        }
         #endif
+    }
+
+    /// The task tree's button: "≡ 3 ›", turning down while the subtasks show below.
+    @ViewBuilder
+    private var treeButton: some View {
+        if treeCount > 0 {
+            Button(action: onTree) {
+                HStack(spacing: 4) {
+                    Image(systemName: "list.bullet.indent")
+                    Text("\(treeCount)")
+                        .monospacedDigit()
+                    Image(systemName: "chevron.right")
+                        .imageScale(.small)
+                        .rotationEffect(.degrees(isTreeOpen ? 90 : 0))
+                }
+                .theoFont(.caption, weight: .semibold)
+                .foregroundStyle(isTreeOpen ? Color.accentColor : Color.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.secondary.opacity(isTreeOpen ? 0.16 : 0.1)))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 2)
+            .help(isTreeOpen ? "Hide the subtasks" : "Show the subtasks")
+            .accessibilityLabel(isTreeOpen ? "Hide subtasks" : "Show \(treeCount) subtasks")
+        }
     }
 
     #if !os(macOS)

@@ -206,6 +206,13 @@ struct TodayView: View {
             } label: {
                 Label("Stand Overview", systemImage: "flag.checkered")
             }
+            if !app.isSandbox {
+                Button {
+                    app.showCalendar = true
+                } label: {
+                    Label("Calendar Appointments…", systemImage: "calendar.badge.clock")
+                }
+            }
             Button {
                 app.groupEditor = .new
             } label: {
@@ -382,7 +389,22 @@ struct TodayHeader: View {
                 }
                 .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
             }
+            // Finished appointments from the calendar nobody answered yet (Settings → Calendar).
+            if !app.isSandbox, !app.calendar.pending.isEmpty {
+                let count = app.calendar.pending.count
+                CarryOverCapsule(
+                    text: count == 1 ? "1 appointment: what was it?" : "\(count) appointments: what were they?",
+                    symbol: "calendar.badge.clock",
+                    color: Tint.planned,
+                    buttonTitle: "Answer",
+                    onText: { app.showCalendar = true }
+                ) {
+                    app.showCalendar = true
+                }
+                .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+            }
         }
+        .animation(Motion.resolved(Motion.list), value: app.calendar.pending.isEmpty)
         .padding(.vertical, Space.xs)
         .onChange(of: dayComplete) { _, complete in
             if complete { dayCompletions += 1 }
@@ -657,6 +679,8 @@ private struct CarryOverCapsule: View {
     let symbol: String
     let color: Color
     let buttonTitle: String
+    /// What the words do (nil: open Plan).
+    var onText: (() -> Void)?
     let perform: () -> Void
 
     @Environment(AppModel.self) private var app
@@ -665,7 +689,7 @@ private struct CarryOverCapsule: View {
     var body: some View {
         HStack(spacing: 8) {
             Button {
-                app.go(.plan)
+                if let onText { onText() } else { app.go(.plan) }
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: symbol)
@@ -682,7 +706,7 @@ private struct CarryOverCapsule: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens Plan")
+            .accessibilityHint(onText == nil ? "Opens Plan" : "Shows the appointments")
             Button {
                 Motion.animate(Motion.list) { perform() }
             } label: {

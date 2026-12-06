@@ -1,0 +1,202 @@
+import SwiftUI
+import SwiftData
+import TheoCore
+
+/// "Plan…" from any task (its menu, the quick actions, ⌥⌘K on the Mac): which day it's for,
+/// picked with an eye on what each day holds already. Today, Tomorrow, Next Week and Off Plan
+/// are one tap; the next two weeks show their planned Power Hours (a blue dot: something is
+/// due); any later day is in the calendar. Subtasks come along, with Undo.
+struct PlanForSheet: View {
+    let batch: TaskBatch
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
+    private var allLive: [TaskItem]
+
+    @State private var otherDay = Date()
+    @State private var showsCalendar = false
+
+    private var tasks: [TaskItem] { batch.tasks.filter { !$0.isDone && $0.deletedAt == nil } }
+
+    /// The day every one of them is planned for (nil: none, or different days).
+    private var commonDay: Date? {
+        let days = Set(tasks.map(\.plannedDayLocal))
+        guard days.count == 1, let day = days.first else { return nil }
+        return day
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    header
+                }
+                Section {
+                    quickRow
+                        .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+                }
+                Section {
+                    PlanDayPicker(selected: commonDay) { day in
+                        pick(day)
+                    }
+                    .listRowInsets(EdgeInsets())
+                } header: {
+                    SectionHeading("Next Two Weeks", symbol: "calendar", color: Tint.planned)
+                } footer: {
+                    Text(loadFooter)
+                }
+                Section {
+                    DisclosureGroup("Another Day", isExpanded: $showsCalendar) {
+                        DatePicker("Day", selection: $otherDay, in: app.dayStart..., displayedComponents: [.date])
+                            .datePickerStyle(.graphical)
+                        Button {
+                            pick(Calendar.current.startOfDay(for: otherDay))
+                        } label: {
+                            Label("Plan for " + otherDay.formatted(.dateTime.weekday(.wide).day().month()), systemImage: "calendar.badge.plus")
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Plan")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        #else
+        .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 620)
+        #endif
+    }
+
+    /// The task (or how many), its subtasks that come along, and where it's planned now.
+    private var header: some View {
+        let lines = blockLines
+        let subtasks = lines.count - tasks.count
+        let hours = PowerHours.total(lines, where: { !$0.isDone })
+        var detail: [String] = []
+        if subtasks > 0 { detail.append(subtasks == 1 ? "with 1 subtask" : "with \(subtasks) subtasks") }
+        if hours > 0 { detail.append(PowerHours.format(hours)) }
+        if let day = commonDay { detail.append("planned for " + DateText.due(day, hasTime: false, today: app.dayStart)) }
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(tasks.count == 1 ? (tasks[0].trimmedTitle.isEmpty ? "New Task" : tasks[0].trimmedTitle) : "\(tasks.count) tasks")
+                .theoFont(.headline)
+            if !detail.isEmpty {
+                Text(detail.joined(separator: " · "))
+                    .theoFont(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// The tasks with every open line below them (what planning takes along).
+    private var blockLines: [TaskItem] {
+        var seen = Set<ObjectIdentifier>()
+        var result: [TaskItem] = []
+        var layouts: [UUID?: SectionLayout] = [:]
+        for task in tasks {
+            let layout = layouts[task.groupID] ?? app.store.layout(for: task.groupID)
+            layouts[task.groupID] = layout
+            for line in layout.block(of: task) where line.loggedFor == nil && !seen.contains(ObjectIdentifier(line)) {
+                seen.insert(ObjectIdentifier(line))
+                result.append(line)
+            }
+        }
+        return result
+    }
+
+    private var quickRow: some View {
+        let today = app.dayStart
+        let tomorrow = DayBoundary.current.dayStart(byAdding: 1, to: today)
+        let nextWeek = QuickDate.nextWeek.date(from: today)
+        return HStack(spacing: 8) {
+            PlanQuickTile(title: "Today", symbol: "sun.max.fill", color: Tint.today, isOn: isCommon(today)) {
+                pick(today)
+            }
+            PlanQuickTile(title: "Tomorrow", symbol: "moon.zzz.fill", color: Tint.tomorrow, isOn: isCommon(tomorrow)) {
+                pick(tomorrow)
+            }
+            PlanQuickTile(title: QuickDate.nextWeek.title, symbol: QuickDate.nextWeek.symbol, color: Tint.planned, isOn: isCommon(nextWeek)) {
+                pick(nextWeek)
+            }
+            PlanQuickTile(title: "Off Plan", symbol: "calendar.badge.minus", color: Tint.offPlan,
+                          isOn: tasks.allSatisfy { $0.plannedDay == nil }) {
+                pick(nil)
+            }
+        }
+    }
+
+    private func isCommon(_ day: Date) -> Bool {
+        guard let commonDay else { return false }
+        return Calendar.current.isDate(commonDay, inSameDayAs: day)
+    }
+
+    /// "A usual day: 4 PH": what the figures are measured against.
+    private var loadFooter: String {
+        let usual = PlanView.usualDay(allLive, today: app.dayStart)
+        let base = "Each day shows the Power Hours planned for it already; a blue dot means something is due."
+        return usual > 0 ? base + " A usual day of yours: " + PowerHours.format(usual) + "." : base
+    }
+
+    private func pick(_ day: Date?) {
+        let picked = tasks
+        guard !picked.isEmpty else { return dismiss() }
+        Motion.animate(Motion.list) { app.plan(picked, for: day) }
+        dismiss()
+    }
+}
+
+/// One of the sheet's big one-tap days: its symbol on a round tile, its name below; the day
+/// it's planned for now is filled.
+private struct PlanQuickTile: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(isOn ? Color.white : color)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(isOn ? AnyShapeStyle(color.gradient) : AnyShapeStyle(color.opacity(0.14))))
+                Text(title)
+                    .theoFont(.caption, weight: .medium)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// The next two weeks as Plan's day strip: each day with the Power Hours planned for it and a
+/// dot when something is due, to pick the day to plan for (the Plan… sheet, a task's details).
+struct PlanDayPicker: View {
+    /// The day it's planned for now (filled), nil for none.
+    let selected: Date?
+    let onPick: (Date) -> Void
+
+    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false }, sort: \TaskItem.sortOrder)
+    private var open: [TaskItem]
+    @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
+    private var groups: [TaskGroup]
+
+    var body: some View {
+        DayStrip(selected: selected ?? .distantPast, tasks: open.activeOnly(groups), onSelect: onPick)
+    }
+}

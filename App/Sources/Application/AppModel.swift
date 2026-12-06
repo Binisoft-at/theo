@@ -116,9 +116,13 @@ final class AppModel {
     var moveBatch: TaskBatch?
     var dateBatch: TaskBatch?
     var tagBatch: TaskBatch?
+    /// "Plan…": the day for these tasks, with each day's load (`PlanForSheet`).
+    var planBatch: TaskBatch?
     var groupEditor: GroupEditorTarget?
     var showImport = false
     var showSettings = false
+    /// "What were these appointments?" (`CalendarAssignSheet`).
+    var showCalendar = false
     #if os(macOS)
     /// `-TheoScreen settings` on the Mac: RootView opens the Settings window once it's up.
     var opensSettingsAtLaunch = false
@@ -141,6 +145,8 @@ final class AppModel {
     let reminders: ReminderScheduler?
     /// Daily safety copies of everything (Settings → Backups).
     let backups: BackupManager
+    /// Appointments from the calendar that become work (Settings → Calendar).
+    let calendar: CalendarBridge
 
     /// The composer's + being dragged over a list (global position), to insert a task there.
     var insertDragLocation: CGPoint?
@@ -210,6 +216,8 @@ final class AppModel {
         let realStore = !isSandbox && !Persistence.isDemo && Persistence.storeKind != .memory
         self.reminders = realStore ? ReminderScheduler(container: container) : nil
         self.backups = BackupManager(container: container, enabled: !isSandbox && !Persistence.isDemo)
+        // Not on the practice page, nor on the empty fallback store (its tasks would be lost).
+        self.calendar = CalendarBridge(inert: isSandbox || (!Persistence.isDemo && Persistence.storeKind == .memory))
         guard !isSandbox else { return }
         focus = Self.loadFocus()
         // One-time repairs only on the real store: on the in-memory fallback they would mark
@@ -234,12 +242,15 @@ final class AppModel {
         applyLaunchArguments()
         if let selection, selection != .today { go(selection) }
         AppModel.shared = self
+        calendar.start(app: self)
     }
 
     var store: TaskStore { TaskStore(context: container.mainContext) }
 
     func refreshDay() {
         let start = DayBoundary.current.start(of: Date())
+        // Appointments that ended since the last look (at most every five minutes).
+        calendar.refreshIfStale()
         guard start != dayStart else { return }
         dayStart = start
         // A Mac can stay open for days without its window ever going inactive, so the new day
@@ -536,12 +547,16 @@ final class AppModel {
     private func seedDemoStands(_ task: TaskItem, second: TaskItem?) {
         guard Persistence.isDemo, !task.hasStand else { return }
         let now = Date()
+        var latest = StandEntry(at: now.addingTimeInterval(-50 * 60), worked: "Section two drafted, numbers checked",
+                                open: "Summary and a last read-through", powerHoursDone: 0, powerHoursOpen: 1)
+        latest.focusSeconds = task.focusSeconds
         task.standEntries = [
             StandEntry(at: now.addingTimeInterval(-26 * 3600), worked: "Outline and first section written",
                        open: "Numbers for section two, then the summary", powerHoursDone: 0.5, powerHoursOpen: 1.5),
-            StandEntry(at: now.addingTimeInterval(-50 * 60), worked: "Section two drafted, numbers checked",
-                       open: "Summary and a last read-through", powerHoursDone: 0, powerHoursOpen: 1),
+            latest,
         ]
+        // A focus stretch since: the new stand starts with it as done.
+        task.focusSeconds += 40 * 60
         if let second, !second.hasStand {
             second.standEntries = [StandEntry(at: now.addingTimeInterval(-3 * 3600), worked: "Called twice, left a message",
                                               open: "Wait for the call back, then confirm by mail")]
@@ -584,7 +599,7 @@ final class AppModel {
                 // only SwiftUI's openSettings action can, the old menu selector does nothing now.
                 opensSettingsAtLaunch = true
                 #endif
-            case "settings-thalia":
+            case "settings-thalia", "settings-calendar":
                 #if os(iOS)
                 showSettings = true
                 #endif
@@ -610,6 +625,20 @@ final class AppModel {
                         session.startedAt = Date().addingTimeInterval(-session.duration / 3)
                         focus = session
                     }
+                }
+            case "planfor":
+                // "Plan…" for today's top task: the day with what each one holds.
+                selection = .today
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if let task = self.topTaskPlannedToday() { self.planBatch = TaskBatch(tasks: [task]) }
+                }
+            case "calendar":
+                // The demo's made-up appointments, waiting to be answered.
+                selection = .today
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1))
+                    self.showCalendar = true
                 }
             case "stand", "stand-overview":
                 // Today's top task (and the next one) with a few stands, the stand or the overview open.

@@ -313,6 +313,12 @@ struct TaskDetailView: View {
             }
             .scrollClipDisabled()
             if picksDay || choice == .other {
+                // The next two weeks with what each holds already, then any day.
+                PlanDayPicker(selected: task.plannedDayLocal) { day in
+                    planChip { app.plan([task], for: day) }
+                }
+                .listRowInsets(EdgeInsets())
+                .transition(.opacity)
                 DatePicker("Plan for", selection: pickedDayBinding, in: min(task.plannedDayLocal ?? todayKey, todayKey)..., displayedComponents: [.date])
                     .transition(.opacity)
             }

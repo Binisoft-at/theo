@@ -13,8 +13,9 @@ extension TaskStore {
                      powerHoursOpen: Double?, now: Date = Date()) -> TaskItem? {
         let worked = worked.trimmingCharacters(in: .whitespacesAndNewlines)
         let open = open.trimmingCharacters(in: .whitespacesAndNewlines)
-        let entry = StandEntry(at: now, worked: worked, open: open, powerHoursDone: max(0, powerHoursDone),
+        var entry = StandEntry(at: now, worked: worked, open: open, powerHoursDone: max(0, powerHoursDone),
                                powerHoursOpen: powerHoursOpen.map { max(0, $0) })
+        entry.focusSeconds = task.focusSeconds
         guard !entry.isEmpty || powerHoursOpen != nil else { return nil }
         var part: TaskItem?
         if entry.powerHoursDone > 0 {

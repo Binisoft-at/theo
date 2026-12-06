@@ -20,6 +20,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Theo asks what your finished appointments were and adds the work as finished tasks, with their hours as Power Hours.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
