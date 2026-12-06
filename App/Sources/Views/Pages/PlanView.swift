@@ -1661,7 +1661,8 @@ struct PlanRow: View {
                     parentLine(parentTitle)
                 }
                 TaskMetaLine(task: task, style: rowStyle, today: app.dayStart, showAge: false)
-                if let style, style.subtaskCount > 0 {
+                // The tree button counts the subtasks and shows them; without it, the line does.
+                if let style, style.subtaskCount > 0, treeCount == 0 {
                     subtaskLine(style)
                 }
             }

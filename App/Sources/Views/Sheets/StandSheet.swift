@@ -125,6 +125,8 @@ struct StandSheet: View {
             .onAppear(perform: load)
             .task {
                 // The cursor waits in the first field, once the sheet is up.
+                // (`-TheoNoAutoFocus`: a screenshot of the whole sheet, without the keyboard.)
+                guard !ProcessInfo.processInfo.arguments.contains("-TheoNoAutoFocus") else { return }
                 try? await Task.sleep(for: .milliseconds(450))
                 if field == nil { field = .worked }
             }

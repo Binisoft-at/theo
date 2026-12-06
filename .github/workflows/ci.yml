@@ -132,6 +132,7 @@ jobs:
           shoot group-thalia-light -TheoScreen group-thalia -TheoThaliaCatalogDemo
           shoot settings-thalia-light -TheoScreen settings-thalia
           shoot stand-light -TheoScreen stand
+          shoot stand-chips-light -TheoScreen stand -TheoNoAutoFocus
           shoot stand-overview-light -TheoScreen stand-overview
           shoot focus-light -TheoScreen focus
           shoot focus-running-light -TheoScreen focus-running
