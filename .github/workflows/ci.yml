@@ -280,6 +280,8 @@ jobs:
           cat "$out/status.txt"
           grep -h -E "error:" mac-build.log ios-build.log 2>/dev/null | sort -u | head -200 > "$out/errors.txt" || true
           [ -f test.log ] && tail -150 test.log > "$out/test-tail.txt"
+          # Which expectation failed, and where (the tail only has the suites' summaries).
+          [ -f test.log ] && { grep -E -A4 "recorded an issue|Expectation failed|error:|✘ Test " test.log | head -120 > "$out/test-failures.txt" || true; }
           for log in mac-build.log ios-build.log; do [ -f "$log" ] && gzip -c "$log" > "$out/$log.gz"; done
           cp -R shots "$out/" 2>/dev/null || true
           scripts/ci/publish-ci-output.sh "$out" "ci ${{ github.run_id }}: ${{ job.status }}"
@@ -317,6 +319,7 @@ jobs:
           cat "$out/status.txt"
           grep -h -E "error:" linux-test.log 2>/dev/null | sort -u | head -200 > "$out/errors.txt" || true
           [ -f linux-test.log ] && tail -200 linux-test.log > "$out/test-tail.txt"
+          [ -f linux-test.log ] && { grep -E -A4 "recorded an issue|Expectation failed|✘ Test " linux-test.log | head -120 > "$out/test-failures.txt" || true; }
           scripts/ci/publish-ci-output.sh "$out" "linux ${{ github.run_id }}: ${{ steps.tests.outcome }}" ci-linux
 
       - name: Fail when the tests failed
