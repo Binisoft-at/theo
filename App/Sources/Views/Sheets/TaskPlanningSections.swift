@@ -198,8 +198,9 @@ struct TaskPlanningSections: View {
         .id(Self.remindersID)
     }
 
-    /// The reminders row, for scrolling to it.
+    /// The reminders row and its custom amount, for scrolling to them.
     static let remindersID = "task-reminders"
+    static let customReminderID = "task-reminders-custom"
 
     private var recurrenceBinding: Binding<Recurrence?> {
         Binding(
@@ -243,6 +244,7 @@ struct TaskPlanningSections: View {
                 .sensoryFeedback(.decrease, trigger: customAmount) { old, new in new < old }
                 #endif
         }
+        .id(Self.customReminderID)
         Picker("Unit", selection: $customUnit.animation(Motion.resolved(Motion.tap))) {
             ForEach(Reminders.Unit.allCases) { unit in
                 Text(unit.title).tag(unit)

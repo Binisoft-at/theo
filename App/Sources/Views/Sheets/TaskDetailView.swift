@@ -115,7 +115,7 @@ struct TaskDetailView: View {
                     // The screenshot of a custom reminder: the reminders in view.
                     guard ProcessInfo.processInfo.arguments.contains("-TheoRemindersOpen") else { return }
                     try? await Task.sleep(for: .milliseconds(600))
-                    proxy.scrollTo(TaskPlanningSections.remindersID, anchor: .top)
+                    proxy.scrollTo(TaskPlanningSections.customReminderID, anchor: .center)
                 }
         }
     }
