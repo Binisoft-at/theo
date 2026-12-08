@@ -229,11 +229,13 @@ struct TaskPlanningSections: View {
         let offset = Reminders.offset(customAmount, customUnit)
         HStack(spacing: 10) {
             SheetRowLabel("Custom", symbol: "slider.horizontal.3", color: Tint.planned)
+                .lineLimit(1)
+                .fixedSize()
             Spacer(minLength: 8)
             TextField("Amount", value: $customAmount, format: .number)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
-                .frame(maxWidth: 64)
+                .frame(width: 52)
                 #if os(iOS)
                 .keyboardType(.numberPad)
                 #endif
