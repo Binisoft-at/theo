@@ -7,11 +7,14 @@ public enum DayReview {
         public var start: Date
         public var powerHours: Double
         public var done: Int
+        /// The part of `powerHours` done during tutoring (WITL); the rest are focus hours.
+        public var witl: Double
 
-        public init(start: Date, powerHours: Double, done: Int) {
+        public init(start: Date, powerHours: Double, done: Int, witl: Double = 0) {
             self.start = start
             self.powerHours = powerHours
             self.done = done
+            self.witl = witl
         }
     }
 

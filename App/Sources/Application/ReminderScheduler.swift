@@ -669,20 +669,27 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: - UNUserNotificationCenterDelegate
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    // The completion-handler forms, answered on the main thread. The `async` forms hand the
+    // answer back on a background thread once they return, and opening Theo from a banner
+    // then crashed: the system goes on with the app's window from that answer.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         // The day's badge alone: only the number changes.
-        if notification.request.identifier.hasPrefix(ReminderScheduler.badgePrefix) { return [.badge] }
-        return [.banner, .sound, .list, .badge]
+        let options: UNNotificationPresentationOptions = notification.request.identifier.hasPrefix(ReminderScheduler.badgePrefix)
+            ? [.badge] : [.banner, .sound, .list, .badge]
+        MainThreadCompletion { completionHandler(options) }.call()
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
         let action = response.actionIdentifier
         let content = response.notification.request.content
         let taskID = content.userInfo["task"] as? String
         let isSummary = content.userInfo["summary"] != nil
         let title = content.title
         let delivered = response.notification.date
-        await MainActor.run {
+        let done = MainThreadCompletion(completionHandler)
+        Task { @MainActor in
             if isSummary {
                 // The morning summary opens Today.
                 if action == UNNotificationDefaultActionIdentifier {
@@ -694,12 +701,37 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 #endif
                 AppModel.shared?.handleNotification(action: action, taskID: taskID, title: title, delivered: delivered)
             }
+            // Before answering, as Theo may be suspended right after: the task's other
+            // reminders (and the next repeat's) are rebuilt now and its banners leave
+            // Notification Center.
+            var cleared = Set<UUID>()
+            if let taskID, let uuid = UUID(uuidString: taskID) { cleared.insert(uuid) }
+            await self.rescheduleNow(clearingDeliveredOf: cleared)
+            done.call()
         }
-        // Before returning, as Theo may be suspended right after: the task's other reminders
-        // (and the next repeat's) are rebuilt now and its banners leave Notification Center.
-        var cleared = Set<UUID>()
-        if let taskID, let uuid = UUID(uuidString: taskID) { cleared.insert(uuid) }
-        await rescheduleNow(clearingDeliveredOf: cleared)
+    }
+}
+
+/// The system's completion handler, called once, always on the main thread.
+private final class MainThreadCompletion: @unchecked Sendable {
+    private var handler: (() -> Void)?
+
+    init(_ handler: @escaping () -> Void) {
+        self.handler = handler
+    }
+
+    func call() {
+        if Thread.isMainThread {
+            fire()
+        } else {
+            DispatchQueue.main.async { self.fire() }
+        }
+    }
+
+    private func fire() {
+        let handler = self.handler
+        self.handler = nil
+        handler?()
     }
 }
 

@@ -413,7 +413,8 @@ final class QuickAddPanel {
             estimate: task.estimate,
             defaultEstimate: app.store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: task.recurrence,
-            ongoing: task.isOngoing
+            ongoing: task.isOngoing,
+            witl: task.isWITL
         )
         return "Added to " + understood + (first.planned ? " · on today" : "")
     }
@@ -790,7 +791,8 @@ private struct QuickAddPanelView: View {
             estimate: entry.estimate,
             defaultEstimate: app.store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: entry.recurrence,
-            ongoing: entry.ongoing
+            ongoing: entry.ongoing,
+            witl: entry.witl
         )
         for tag in entry.tags {
             detail += " · #" + tag

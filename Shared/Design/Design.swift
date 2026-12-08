@@ -53,7 +53,7 @@ enum Motion {
 
 /// Theo's colours for what things mean. The same meaning always gets the same colour, on every
 /// page and device: Today is orange, Tomorrow and anything planned indigo, deadlines blue, Power
-/// Hours teal, done green, deleting red, Off Plan grey.
+/// Hours teal (the ones done during tutoring, WITL, pink), done green, deleting red, Off Plan grey.
 enum Tint {
     static let today: Color = .orange
     static let tomorrow: Color = .indigo
@@ -63,6 +63,8 @@ enum Tint {
     /// A deadline that has passed. Calm, not alarming: it's ranked at the top anyway.
     static let overdue: Color = .orange
     static let powerHours: Color = .teal
+    /// Power Hours done during tutoring (WITL).
+    static let witl: Color = .pink
     static let done: Color = .green
     static let delete: Color = .red
     static let move: Color = .brown

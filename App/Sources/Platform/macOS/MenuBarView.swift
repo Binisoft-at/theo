@@ -396,7 +396,8 @@ struct MenuBarView: View {
             estimate: task.estimate,
             defaultEstimate: app.store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: task.recurrence,
-            ongoing: task.isOngoing
+            ongoing: task.isOngoing,
+            witl: task.isWITL
         )
         let message = "Added to " + understood + (planned ? " · on today" : "")
         let id = UUID()

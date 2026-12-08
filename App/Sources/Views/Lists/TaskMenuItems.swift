@@ -147,6 +147,13 @@ struct TaskMenuItems: View {
                     Label("Custom…", systemImage: "slider.horizontal.3")
                 }
             }
+            Divider()
+            // WITL: the Power Hours were done during tutoring (they count, listed on their own).
+            Toggle(isOn: Binding(get: { !tasks.isEmpty && tasks.allSatisfy(\.isWITL) }, set: { on in
+                Motion.animate(Motion.tap) { app.store.setWITL(tasks, on) }
+            })) {
+                Label("WITL (During Tutoring)", systemImage: "graduationcap")
+            }
             if tasks.contains(where: { $0.estimate > 0 }) {
                 Divider()
                 Button(role: .destructive) {

@@ -125,7 +125,8 @@ struct TheoCommands: Commands {
         #if os(macOS)
         guard !isEditingText else { return }
         #endif
-        action(target)
+        // A priority, deadline or plan from the menu re-ranks the line: it glides there.
+        Motion.animate(Motion.list) { action(target) }
     }
 
     var body: some Commands {
@@ -228,14 +229,14 @@ struct TheoCommands: Commands {
             Divider()
             Button("Move Up") {
                 run { target in
-                    if let task = target.selectedTasks.first { withAnimation(.snappy) { target.store.move(task, .up) } }
+                    if let task = target.selectedTasks.first { target.moveRequest = MoveRequest(taskID: task.uuid, up: true) }
                 }
             }
             .keyboardShortcut(.upArrow, modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Move Down") {
                 run { target in
-                    if let task = target.selectedTasks.first { withAnimation(.snappy) { target.store.move(task, .down) } }
+                    if let task = target.selectedTasks.first { target.moveRequest = MoveRequest(taskID: task.uuid, up: false) }
                 }
             }
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])

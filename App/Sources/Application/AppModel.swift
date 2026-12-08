@@ -31,6 +31,14 @@ struct IndentRequest: Equatable {
     let delta: Int
 }
 
+/// Move Up / Move Down (⌥⌘↑/↓): one place in the list as it's shown (ranked), not in the
+/// stored order, which no page shows.
+struct MoveRequest: Equatable {
+    let id = UUID()
+    let taskID: UUID
+    let up: Bool
+}
+
 /// iPhone tab bar.
 enum PhoneTab: Hashable {
     case today, plan, overview, lists, search
@@ -165,6 +173,7 @@ final class AppModel {
     @ObservationIgnored var insertHandlerOwner: UUID?
     /// Swipe-style indent / outdent requested from the menu bar; the list on screen resolves it.
     var indentRequest: IndentRequest?
+    var moveRequest: MoveRequest?
     /// The task whose line is being typed in (set by the list on screen), so ⌘] / ⌘[ in the
     /// Mac's menu can indent it: the menu gets those keys before the line does.
     var editingTaskID: UUID?
@@ -661,7 +670,10 @@ final class AppModel {
         if selectFirst || detailFirst {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2))
-                guard let task = topTaskPlannedToday() else { return }
+                // With -TheoRemindersOpen: a task with a time, whose reminders can be shown.
+                let timed = args.contains("-TheoRemindersOpen")
+                    ? store.liveTasks().first { !$0.isDone && $0.dueHasTime && $0.dueDate != nil } : nil
+                guard let task = timed ?? topTaskPlannedToday() else { return }
                 if detailFirst {
                     detailTask = task
                 } else {

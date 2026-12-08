@@ -160,6 +160,18 @@ enum DemoData {
             if reviews.plannedSince == nil { reviews.plannedSince = todayKey }
             reviews.traitProposalGroupID = work.uuid
         }
+        // Done during tutoring (WITL): counted like any Power Hours, listed on their own in
+        // Today's header and the Day Review. One today, one yesterday for the chart.
+        for (title, hours, daysAgo) in [("Sort the worksheets", 0.5, 0), ("Mark the practice tests", 1.0, 1)] {
+            let tutoring = store.addTask(ParsedEntry(title: title), defaultGroupID: work.uuid, placement: .bottom)
+            tutoring.estimate = hours
+            tutoring.isWITL = true
+            tutoring.isDone = true
+            tutoring.completedAt = daysAgo == 0 ? Date().addingTimeInterval(-2 * 3600)
+                : cal.date(byAdding: .day, value: -daysAgo, to: Date())
+            tutoring.plannedDay = calendarDay(-daysAgo)
+            tutoring.plannedSince = tutoring.plannedDay
+        }
         store.save()
     }
 }

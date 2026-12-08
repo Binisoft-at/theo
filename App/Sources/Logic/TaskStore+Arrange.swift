@@ -134,7 +134,7 @@ extension TaskStore {
 
     // MARK: - Inline shortcuts
 
-    /// "!!", "#tag", "0,5PH", "∞" (or "laufend", "ongoing", "andauernd") and " // description"
+    /// "!!", "#tag", "0,5PH" (or "0,5 witl"), "∞" (or "laufend", "ongoing", "andauernd") and " // description"
     /// typed into a line take effect once you leave the line, like in the composer. The marks
     /// set a matching importance, so the line ranks the way it looks. Dates and repeats stay as
     /// typed: an inline line has no preview of what would be understood.
@@ -150,7 +150,10 @@ extension TaskStore {
             task.priority = parsed.priority
         }
         if !parsed.tags.isEmpty { task.tags = task.tags + parsed.tags }
-        if let estimate = parsed.estimate { task.estimate = estimate }
+        if let estimate = parsed.estimate {
+            task.estimate = estimate
+            task.isWITL = parsed.witl
+        }
         if parsed.ongoing { task.isOngoing = true }
         if !parsed.notes.isEmpty { task.notes = task.notes.isEmpty ? parsed.notes : task.notes + "\n" + parsed.notes }
         task.touch()
@@ -160,7 +163,7 @@ extension TaskStore {
     /// A cheap check before parsing: does the title hold anything `applyInlineShortcuts` reads?
     private static func mayHaveInlineShortcuts(_ title: String) -> Bool {
         if title.contains("!") || title.contains("#") || title.contains(" // ") || title.contains("∞") { return true }
-        if title.range(of: #"\d\s*ph\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
+        if PowerHours.mentionsEstimate(title) { return true }
         return title.range(of: #"\b(?:laufend|ongoing|andauernd)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
@@ -254,6 +257,7 @@ extension TaskStore {
             let underEstimate = !estimatedAbove.isEmpty
             task.estimate = parsed.estimate ?? (line.done || underEstimate ? 0 : PowerHours.defaultForNewTasks)
             if parsed.estimate != nil { estimatedAbove.append(line.indent) }
+            if parsed.witl, parsed.estimate != nil { task.isWITL = true }
             if parsed.ongoing { task.isOngoing = true }
             if !parsed.notes.isEmpty { task.notes = parsed.notes }
             lastTask = task

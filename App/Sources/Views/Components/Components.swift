@@ -287,7 +287,8 @@ struct ToastView: View {
                 .lineLimit(1)
             if let undo = toast.undo {
                 Button("Undo") {
-                    undo()
+                    // What comes back (a deleted line, a plan, a move) glides into place.
+                    Motion.animate(Motion.list) { undo() }
                     dismiss()
                 }
                 .theoFont(.subheadline, weight: .semibold)

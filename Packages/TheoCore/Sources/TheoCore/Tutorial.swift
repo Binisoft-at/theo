@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 15
+    public static let version = 16
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -289,6 +289,13 @@ public enum TutorialCatalog {
             goal: .estimate
         ),
         TutorialStep(
+            id: "witl", since: 16, symbol: "graduationcap.fill",
+            title: "Hours done while tutoring",
+            body: "Type \u{201C}0,5 witl\u{201D} instead of \u{201C}0,5ph\u{201D} for work done during tutoring (WITL). It counts like any Power Hours, and the totals list it on its own: Today's header, the Day Review (focus hours and WITL, a pink part on each bar) and the CSV. To change a task: touch and hold → Estimate → WITL, or the switch in its details.",
+            macBody: "Type \u{201C}0,5 witl\u{201D} instead of \u{201C}0,5ph\u{201D} for work done during tutoring (WITL). It counts like any Power Hours, and the totals list it on its own: Today's header, the Day Review (focus hours and WITL, a pink part on each bar) and the CSV. To change a task: right-click → Estimate → WITL, or the switch in its details.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "matrix", since: 3, symbol: "square.grid.3x3",
             title: "Urgent and important",
             body: "Drag the ⊞ handle at the right of the bottom bar onto the grid: left is due today, right is 14 days out (or no date), up is more important (1–10). It snaps into place, and the task shows up ranked everywhere. For an existing task: touch and hold → Place in Matrix. On the Matrix page, tap a dot to see its name and tap it again to open it.",
@@ -340,6 +347,13 @@ public enum TutorialCatalog {
             id: "typed-reminders", since: 12, symbol: "bell.and.waves.left.and.right",
             title: "Say when to remind you",
             body: "Type the reminder with the task: \u{201C}Zahnarzt morgen 10 Uhr erinnere mich 1 Stunde vorher\u{201D} or \u{201C}Call the bank Friday 3pm remind me\u{201D}. The bell chip shows it; with only a day, the reminder comes at 9:00. Dates read better too: \u{201C}15. Dezember um 10\u{201D}, \u{201C}um 3\u{201D} (15:00), \u{201C}heute Abend\u{201D}, \u{201C}morgen bis 17 Uhr\u{201D}.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "custom-reminder", since: 16, symbol: "alarm",
+            title: "Reminders at any distance",
+            body: "In a task's details → Reminders → Custom: type or step the amount, pick Minutes, Hours, Days or Weeks, and tap Add. \u{201C}3 days before\u{201D} or \u{201C}2 weeks before\u{201D} come at the deadline's time of day. Opening Theo from a reminder now always lands on the task.",
+            macBody: "In a task's details → Reminders → Custom: type or step the amount, pick Minutes, Hours, Days or Weeks, and click Add. \u{201C}3 days before\u{201D} or \u{201C}2 weeks before\u{201D} come at the deadline's time of day. Opening Theo from a reminder now always lands on the task.",
             goal: .none
         ),
         TutorialStep(

@@ -30,6 +30,7 @@ extension TaskStore {
             finished.isDone = true
             finished.completedAt = now
             finished.estimate = entry.powerHoursDone
+            if task.isWITL { finished.isWITL = true }
             finished.priorityRaw = task.priorityRaw
             finished.importance = task.importance
             finished.urgency = task.urgency

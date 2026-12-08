@@ -47,6 +47,7 @@ struct TaskRowView: View {
                 if isEditing {
                     // The description, right under the title while the line is being edited.
                     TextField("Description", text: notesBinding, axis: .vertical)
+                        .transition(.opacity)
                         .textFieldStyle(.plain)
                         .theoFont(.subheadline)
                         .foregroundStyle(.secondary)
@@ -254,7 +255,8 @@ struct TaskRowView: View {
     private func tapCheck() {
         if task.isDone || checkedPreview {
             checkedPreview = false
-            if task.isDone { onToggle() }
+            // Reopened, it glides back up to where it ranks.
+            if task.isDone { Motion.animate(Motion.list) { onToggle() } }
             return
         }
         // Show the check first, then let the line glide to the bottom (like Notes).
@@ -328,18 +330,33 @@ struct TaskMetaLine: View {
     }
 
     /// "0,5 PH", or "0,2 / 0,5 PH" once focus time has been booked on it. A line with
-    /// subtasks shows the total of everything still open in it: "Σ 1,5 PH".
+    /// subtasks shows the total of everything still open in it: "Σ 1,5 PH". Power Hours done
+    /// during tutoring read "0,5 WITL".
     private var estimateText: String? {
-        if style.subtaskCount > 0, style.blockEstimate > 0, !task.isDone {
+        if showsBlockTotal {
             return "Σ " + PowerHours.format(style.blockEstimate)
         }
         let focused = task.focusSeconds / (PowerHours.minutesPerPH * 60)
         switch (task.estimate > 0, focused >= 0.05) {
-        case (true, true): return PowerHours.number(focused) + " / " + PowerHours.format(task.estimate)
-        case (true, false): return PowerHours.format(task.estimate)
+        case (true, true): return PowerHours.number(focused) + " / " + PowerHours.format(task.estimate, witl: task.isWITL)
+        case (true, false): return PowerHours.format(task.estimate, witl: task.isWITL)
         case (false, true): return PowerHours.format(focused) + " focused"
         case (false, false): return nil
         }
+    }
+
+    private var showsBlockTotal: Bool {
+        style.subtaskCount > 0 && style.blockEstimate > 0 && !task.isDone
+    }
+
+    /// Its own Power Hours are tutoring hours (not a block total).
+    private var showsWITL: Bool {
+        task.isWITL && task.estimate > 0 && !showsBlockTotal
+    }
+
+    private var estimateColor: Color {
+        if task.estimate > 0 && task.focusSeconds / 60 >= task.estimate * PowerHours.minutesPerPH { return .green }
+        return showsWITL ? Tint.witl : .secondary
     }
 
     var body: some View {
@@ -367,8 +384,9 @@ struct TaskMetaLine: View {
                         .help("Ongoing: checking it off logs it for the day, the task stays")
                 }
                 if let estimateText {
-                    Label(estimateText, systemImage: "timer")
-                        .foregroundStyle(task.estimate > 0 && task.focusSeconds / 60 >= task.estimate * PowerHours.minutesPerPH ? Color.green : Color.secondary)
+                    Label(estimateText, systemImage: showsWITL ? "graduationcap" : "timer")
+                        .foregroundStyle(estimateColor)
+                        .help(showsWITL ? "WITL: Power Hours done during tutoring" : "")
                         .fixedSize()
                         .layoutPriority(2)
                 }
@@ -440,18 +458,23 @@ struct TaskMetaLine: View {
         }
     }
 
+    /// A new deadline re-ranks the line: it glides there.
+    private func postpone(_ days: Int) {
+        Motion.animate(Motion.list) { app.store.postpone([task], days: days, today: today) }
+    }
+
     /// Overdue stays calm: "was due Mon" with a tap to move it, ranked at the top anyway.
     @ViewBuilder
     private func dueLabel(_ due: Date) -> some View {
         let delta = DateText.dayDelta(due, today: today)
         if !task.isDone && delta < 0 {
             Menu {
-                Button("Today") { app.store.postpone([task], days: 0, today: today) }
-                Button("Tomorrow") { app.store.postpone([task], days: 1, today: today) }
-                Button("In 3 Days") { app.store.postpone([task], days: 3, today: today) }
-                Button("Next Week") { app.store.postpone([task], days: 7, today: today) }
+                Button("Today") { postpone(0) }
+                Button("Tomorrow") { postpone(1) }
+                Button("In 3 Days") { postpone(3) }
+                Button("Next Week") { postpone(7) }
                 Divider()
-                Button("No Deadline", role: .destructive) { app.store.setDue([task], nil) }
+                Button("No Deadline", role: .destructive) { Motion.animate(Motion.list) { app.store.setDue([task], nil) } }
             } label: {
                 Label("was due " + DateText.dueInline(due, hasTime: false, today: today), systemImage: "clock.arrow.circlepath")
                     .modifier(MetaPill(color: Tint.overdue))

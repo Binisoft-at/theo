@@ -13,6 +13,8 @@ public struct ParsedEntry: Equatable, Sendable {
     public var groupName: String?
     /// Power Hours ("(0,25PH)").
     public var estimate: Double?
+    /// The estimate was written in tutoring hours ("0,5 witl"): Power Hours done during tutoring.
+    public var witl: Bool = false
     public var recurrence: Recurrence?
     /// An ongoing task ("∞", "laufend", "ongoing"): never finished, each check-off is logged.
     public var ongoing: Bool
@@ -80,7 +82,8 @@ public struct ParsedEntry: Equatable, Sendable {
 ///   "15. Dezember um 10 Uhr", "Dec 15 at 3pm", "morgen bis 17 Uhr", "tonight at 8") become the
 ///   deadline (see `RelativeDate`; Apple's date detector catches the rest)
 /// - `📅 2026-11-04` or `due:2026-11-04` set an exact deadline (also understood by Import)
-/// - `0,5PH` / `(1PH)` set the estimate in Power Hours
+/// - `0,5PH` / `(1PH)` set the estimate in Power Hours; `0,5 witl` sets it too and marks it as
+///   done during tutoring (WITL)
 /// - `daily`, `weekly`, `every 3 days`, `täglich`, `jeden Montag`, `alle 2 Wochen` ... make it
 ///   repeat ("every Monday" also makes the next Monday the deadline)
 /// - `∞`, `laufend`, `ongoing` or `andauernd` make it an ongoing task
@@ -195,6 +198,7 @@ public enum QuickParser {
         }
         if options.contains(.estimate), let found = PowerHours.find(in: source) {
             entry.estimate = found.value
+            entry.witl = found.isWITL
             source.replaceSubrange(found.range, with: " ")
         }
         // "every Monday": the first one is the deadline unless the text names another date.

@@ -86,6 +86,7 @@ struct TodayView: View {
         let done = visible.filter { $0.isDone && $0.isPlanned(for: dayStart) }.count
         let extraDone = visible.count - open - done
         let estimates = PageBuilder.estimateTotals(visible, fullSections: sections)
+        let splits = PageBuilder.estimateSplits(visible, fullSections: sections)
         let carry = CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: dayStart, sections: sections)
         let lastWeek = finishedLastWeek()
         // What a usual day gets done, the way the Day Review counts a day.
@@ -103,6 +104,8 @@ struct TodayView: View {
                 extraDone: extraDone,
                 openEstimate: estimates.open,
                 doneEstimate: estimates.done,
+                openWITL: splits.open.witl,
+                doneWITL: splits.done.witl,
                 usual: usual,
                 carry: carry,
                 offersCarryOver: open + done > 0,
@@ -311,6 +314,9 @@ struct TodayHeader: View {
     var extraDone: Int = 0
     var openEstimate: Double = 0
     var doneEstimate: Double = 0
+    /// The parts of them done during tutoring (WITL), named on their own.
+    var openWITL: Double = 0
+    var doneWITL: Double = 0
     /// Power Hours a usual day gets done (0 until there's enough history to tell).
     var usual: Double = 0
     var carry = CarryOver.Result()
@@ -361,9 +367,13 @@ struct TodayHeader: View {
         DayReview.isOverplanned(planned: openEstimate + doneEstimate, average: usual)
     }
 
-    /// "3,5 PH left · 0,75 done · usually ~3 PH".
+    /// "3,5 PH left · 0,75 done · usually ~3 PH"; tutoring hours in brackets: "1,5 done
+    /// (0,5 WITL)".
     private var estimateText: String {
-        var text = "\(PowerHours.number(openEstimate)) PH left · \(PowerHours.number(doneEstimate)) done"
+        var text = "\(PowerHours.number(openEstimate)) PH left"
+        if openWITL > 0.0001 { text += " (" + PowerHours.formatWITL(openWITL) + ")" }
+        text += " · \(PowerHours.number(doneEstimate)) done"
+        if doneWITL > 0.0001 { text += " (" + PowerHours.formatWITL(doneWITL) + ")" }
         if usual > 0 {
             // A usual day to the nearest quarter (a very small one as it is).
             let quarter = (usual * 4).rounded() / 4
@@ -797,11 +807,13 @@ struct PlanPrompt: View {
             .buttonBorderShape(.capsule)
             .padding(.top, 4)
             if !doneYesterday.isEmpty {
-                let powerHours = PageBuilder.estimateTotals(doneYesterday).done
+                let split = PageBuilder.estimateSplits(doneYesterday).done
+                let powerHours = split.total
+                let witl = split.witl > 0.0001 ? " (" + PowerHours.formatWITL(split.witl) + ")" : ""
                 Button {
                     app.reviewDay = DayRef(start: DayBoundary.current.dayStart(byAdding: -1, to: dayStart))
                 } label: {
-                    Label("Yesterday: \(doneYesterday.count) done" + (powerHours > 0 ? " · " + PowerHours.format(powerHours) : "") + " · Review",
+                    Label("Yesterday: \(doneYesterday.count) done" + (powerHours > 0 ? " · " + PowerHours.format(powerHours) + witl : "") + " · Review",
                           systemImage: "chart.bar.xaxis")
                         .theoFont(.footnote, weight: .medium)
                 }

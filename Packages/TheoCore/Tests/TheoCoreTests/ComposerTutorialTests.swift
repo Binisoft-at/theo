@@ -168,7 +168,15 @@ struct TutorialTests {
         let steps = TutorialCatalog.steps(newerThan: 14)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["stand-quick", "calendar", "plan-tree"])
+        #expect(steps.filter { $0.since == 15 }.map(\.id) == ["stand-quick", "calendar", "plan-tree"])
+    }
+
+    /// Tutoring hours (WITL) and reminders at any distance.
+    @Test func whatsNewInVersion16() {
+        let steps = TutorialCatalog.steps(newerThan: 15)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["witl", "custom-reminder"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

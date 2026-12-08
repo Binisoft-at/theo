@@ -102,6 +102,7 @@ enum PageBuilder {
         var isDone: Bool { task.isDone }
         var completedAt: Date? { task.completedAt }
         var estimate: Double { task.estimate }
+        var isWITL: Bool { task.isWITL }
         var tieKey: String { task.uuid.uuidString }
     }
 
@@ -423,6 +424,22 @@ enum PageBuilder {
             let lines = displayLines(section, fullSections: fullSections)
             open += PowerHours.total(lines, where: { !$0.isDone })
             done += PowerHours.total(lines, where: { $0.isDone })
+        }
+        return (open, done)
+    }
+
+    /// `estimateTotals` told apart into focus hours and Power Hours done during tutoring (WITL),
+    /// by the same rule.
+    static func estimateSplits(_ tasks: [TaskItem], fullSections: [UUID?: [TaskItem]]? = nil)
+        -> (open: PowerHours.Split, done: PowerHours.Split) {
+        guard !tasks.isEmpty else { return (PowerHours.Split(), PowerHours.Split()) }
+        let fullSections = fullSections ?? sections(containing: tasks)
+        var open = PowerHours.Split()
+        var done = PowerHours.Split()
+        for section in Dictionary(grouping: tasks, by: \.groupID).values {
+            let lines = displayLines(section, fullSections: fullSections)
+            open = open + PowerHours.split(lines, isWITL: \.isWITL, where: { !$0.isDone })
+            done = done + PowerHours.split(lines, isWITL: \.isWITL, where: { $0.isDone })
         }
         return (open, done)
     }

@@ -15,6 +15,22 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.7: tutoring hours, reminders at any distance, calmer lists
+
+- **WITL (work-induced tutoring lessons)**: write "0,5 witl" instead of "0,5ph" for work done
+  during tutoring. It counts like any Power Hours; the totals also list it on its own, the rest
+  are focus hours: Today's header ("1,5 done (0,5 WITL)"), the Day Review (focus hours and WITL,
+  a pink part on each bar), its groups and the CSV ("Of It WITL"). A task's menu → Estimate →
+  WITL, the switch in its details, or the PH chip in the bottom bar change it.
+- **Reminders at any distance**: in a task's details → Reminders → Custom, type or step an
+  amount, pick Minutes, Hours, Days or Weeks and tap Add ("3 days before", "2 weeks before").
+- **Opening Theo from a reminder no longer crashes.**
+- **Calmer lists**: tapping from line to line opens and closes them in one smooth step; a task
+  dropped between two equal ones stays there (and says so when its deadline won't let it);
+  priority, deadline and plan changes, deletes, Undo and new tasks glide into place instead of
+  jumping, and the list follows the line being typed in. On the Mac, ⌥⌘↑/↓ move a task one
+  place in the list as shown.
+
 ## New in 1.6: calendar, quicker stands, planning with the whole task
 
 - **Appointments become Power Hours**: Settings → Calendar → Ask About Appointments. Theo reads

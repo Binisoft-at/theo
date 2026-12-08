@@ -31,12 +31,16 @@ public enum Reminders {
         return (1...count).map { -$0 * minutes }
     }
 
-    /// "At time", "15 min before", "1 h 30 min before", "1 day before", "10 min after".
+    /// "At time", "15 min before", "1 h 30 min before", "1 day before", "2 weeks before",
+    /// "10 min after".
     public static func describe(_ minutes: Int) -> String {
         if minutes == 0 { return "At time" }
         let amount = abs(minutes)
         let text: String
-        if amount % 1440 == 0 {
+        if amount % 10080 == 0 {
+            let weeks = amount / 10080
+            text = weeks == 1 ? "1 week" : "\(weeks) weeks"
+        } else if amount % 1440 == 0 {
             let days = amount / 1440
             text = days == 1 ? "1 day" : "\(days) days"
         } else if amount >= 60 {
@@ -45,6 +49,57 @@ public enum Reminders {
             text = "\(amount) min"
         }
         return text + (minutes > 0 ? " before" : " after")
+    }
+
+    /// The units a reminder can be set in by hand (a task's details): any amount of minutes,
+    /// hours, days or weeks before the time.
+    public enum Unit: Int, CaseIterable, Identifiable, Sendable {
+        case minutes = 1
+        case hours = 60
+        case days = 1440
+        case weeks = 10080
+
+        public var id: Int { rawValue }
+
+        /// Minutes in one of it.
+        public var minutes: Int { rawValue }
+
+        /// "Minutes", "Hours", "Days", "Weeks" (the unit picker).
+        public var title: String {
+            switch self {
+            case .minutes: "Minutes"
+            case .hours: "Hours"
+            case .days: "Days"
+            case .weeks: "Weeks"
+            }
+        }
+
+        /// How many of it can be picked: up to 12 weeks ahead (a deadline that far off still
+        /// gets its reminder; 90 days and 2000 hours are as far).
+        public var range: ClosedRange<Int> {
+            switch self {
+            case .minutes: 1...600
+            case .hours: 1...2000
+            case .days: 1...90
+            case .weeks: 1...12
+            }
+        }
+    }
+
+    /// An offset in minutes as the largest unit that fits it whole: 120 → (2, .hours),
+    /// 10080 → (1, .weeks), 90 → (90, .minutes). Picks the controls for a custom reminder.
+    public static func amountAndUnit(_ minutes: Int) -> (amount: Int, unit: Unit) {
+        let amount = abs(minutes)
+        guard amount > 0 else { return (0, .minutes) }
+        for unit in Unit.allCases.reversed() where amount % unit.minutes == 0 {
+            return (amount / unit.minutes, unit)
+        }
+        return (amount, .minutes)
+    }
+
+    /// `amount` of `unit` as an offset in minutes, kept within the unit's range.
+    public static func offset(_ amount: Int, _ unit: Unit) -> Int {
+        min(max(amount, unit.range.lowerBound), unit.range.upperBound) * unit.minutes
     }
 
     /// Several offsets for one chip, earliest first: "1 day before, 1 h before"; "At time" for [0].

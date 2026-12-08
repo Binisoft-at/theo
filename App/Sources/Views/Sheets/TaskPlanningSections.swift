@@ -12,7 +12,11 @@ struct TaskPlanningSections: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var customEstimate = ""
-    @State private var customMinutes = 45
+    /// A reminder of any length: an amount and its unit (minutes, hours, days, weeks).
+    @State private var customAmount = 2
+    @State private var customUnit: Reminders.Unit = .hours
+    /// The reminders start folded (open for the screenshot of a custom reminder).
+    @State private var showsReminders = ProcessInfo.processInfo.arguments.contains("-TheoRemindersOpen")
     /// Ranking is set less often than the rest, so it starts folded.
     @State private var showsRanking = false
     /// Counts taps on the Power Hours chips, for the iPhone's selection tick.
@@ -58,6 +62,9 @@ struct TaskPlanningSections: View {
             .sensoryFeedback(.selection, trigger: estimateTick)
             #endif
             customEstimateRow
+            Toggle(isOn: witlBinding) {
+                SheetRowLabel("WITL · During Tutoring", symbol: "graduationcap.fill", color: Tint.witl)
+            }
             if task.focusSeconds >= 60 {
                 LabeledContent {
                     Text(PowerHours.format(task.focusSeconds / (PowerHours.minutesPerPH * 60)))
@@ -74,8 +81,14 @@ struct TaskPlanningSections: View {
         } header: {
             SectionHeading("Estimate · Power Hours", symbol: "bolt.fill", color: Tint.powerHours)
         } footer: {
-            Text("1 PH = 50 minutes of focused work. Focus time is booked on the task.")
+            Text("1 PH = 50 minutes of focused work. Focus time is booked on the task. WITL: the Power Hours were done during tutoring; they count like the others and totals list them on their own.")
         }
+    }
+
+    private var witlBinding: Binding<Bool> {
+        Binding(get: { task.isWITL }, set: { on in
+            Motion.animate(Motion.tap) { app.store.setWITL([task], on) }
+        })
     }
 
     /// Any other amount, typed: it applies as soon as it reads as a number.
@@ -160,30 +173,14 @@ struct TaskPlanningSections: View {
     /// Reminders before the time and nudges after it, folded behind one row that says how
     /// many there are.
     private var remindersGroup: some View {
-        DisclosureGroup {
+        DisclosureGroup(isExpanded: $showsReminders.animation(Motion.resolved(Motion.list))) {
             ForEach(Reminders.presets, id: \.self) { offset in
                 Toggle(Reminders.describe(offset), isOn: reminderBinding(offset))
             }
             ForEach(customOffsets, id: \.self) { offset in
                 Toggle(Reminders.describe(offset), isOn: reminderBinding(offset))
             }
-            HStack {
-                Stepper(value: $customMinutes, in: 5...10080, step: 5) {
-                    // "1 day before", "1 h 30 min before" (not "1440 min before").
-                    Text(Reminders.describe(customMinutes))
-                        .rollingNumber(customMinutes)
-                }
-                #if os(iOS)
-                .sensoryFeedback(.increase, trigger: customMinutes) { old, new in new > old }
-                .sensoryFeedback(.decrease, trigger: customMinutes) { old, new in new < old }
-                #endif
-                Button("Add") {
-                    Motion.animate(Motion.list) {
-                        app.store.setReminders(task, task.reminderOffsets + [customMinutes])
-                    }
-                }
-                .buttonStyle(.borderless)
-            }
+            customReminderRows
             Picker("After the time", selection: nudgeBinding) {
                 ForEach(Self.nudgeOptions.indices, id: \.self) { index in
                     Text(Self.nudgeOptions[index].title).tag(index)
@@ -198,7 +195,11 @@ struct TaskPlanningSections: View {
                 SheetRowLabel("Reminders", symbol: "bell")
             }
         }
+        .id(Self.remindersID)
     }
+
+    /// The reminders row, for scrolling to it.
+    static let remindersID = "task-reminders"
 
     private var recurrenceBinding: Binding<Recurrence?> {
         Binding(
@@ -218,6 +219,51 @@ struct TaskPlanningSections: View {
                 Motion.animate(Motion.list) { app.store.setReminders(task, offsets) }
             }
         )
+    }
+
+    /// Any other reminder: an amount (typed, or ± one) and its unit, then Add. "3 days",
+    /// "2 weeks", "90 minutes" before the time.
+    @ViewBuilder
+    private var customReminderRows: some View {
+        let offset = Reminders.offset(customAmount, customUnit)
+        HStack(spacing: 10) {
+            SheetRowLabel("Custom", symbol: "slider.horizontal.3", color: Tint.planned)
+            Spacer(minLength: 8)
+            TextField("Amount", value: $customAmount, format: .number)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(maxWidth: 64)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+            Stepper("Amount", value: $customAmount, in: customUnit.range)
+                .labelsHidden()
+                #if os(iOS)
+                .sensoryFeedback(.increase, trigger: customAmount) { old, new in new > old }
+                .sensoryFeedback(.decrease, trigger: customAmount) { old, new in new < old }
+                #endif
+        }
+        Picker("Unit", selection: $customUnit.animation(Motion.resolved(Motion.tap))) {
+            ForEach(Reminders.Unit.allCases) { unit in
+                Text(unit.title).tag(unit)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .onChange(of: customUnit) { _, unit in
+            customAmount = min(max(customAmount, unit.range.lowerBound), unit.range.upperBound)
+        }
+        Button {
+            Motion.animate(Motion.list) {
+                app.store.setReminders(task, task.reminderOffsets + [offset])
+            }
+        } label: {
+            // "Add: 3 days before" (not "4320 min before").
+            Label("Add: " + Reminders.describe(offset), systemImage: "bell.badge.fill")
+                .contentTransition(.numericText())
+                .animation(Motion.resolved(Motion.tap), value: offset)
+        }
+        .disabled(task.reminderOffsets.contains(offset))
     }
 
     /// Reminders before the time that aren't one of the presets.

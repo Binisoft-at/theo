@@ -123,6 +123,7 @@ jobs:
           shoot work-light -TheoScreen work
           shoot tag-light -TheoScreen tag
           shoot details-light -TheoScreen today -TheoDetailFirst
+          shoot reminders-custom-light -TheoScreen today -TheoDetailFirst -TheoRemindersOpen
           shoot radial-light -TheoScreen today -TheoRadialDemo
           shoot tour-light -TheoTour
           shoot tour-subtask-light -TheoTour -TheoTourStep subtask

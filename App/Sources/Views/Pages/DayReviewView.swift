@@ -37,16 +37,19 @@ struct DayReviewView: View {
         // The groups' lines once for the day and the days it's compared with.
         let starts = (1...max(1, compareDays)).map { boundary.dayStart(byAdding: -$0, to: day) }
         let full = PageBuilder.sections(containing: done + starts.flatMap { byDay[$0] ?? [] })
-        let powerHours = PageBuilder.estimateTotals(done, fullSections: full).done
+        let split = PageBuilder.estimateSplits(done, fullSections: full).done
+        let powerHours = split.total
         let open = stillOpen(done: done)
         let history = starts.map { start -> DayReview.Day in
             let items = byDay[start] ?? []
-            return DayReview.Day(start: start, powerHours: PageBuilder.estimateTotals(items, fullSections: full).done, done: items.count)
+            let itemSplit = PageBuilder.estimateSplits(items, fullSections: full).done
+            return DayReview.Day(start: start, powerHours: itemSplit.total, done: items.count, witl: itemSplit.witl)
         }
+        let reviewed = DayReview.Day(start: day, powerHours: powerHours, done: done.count, witl: split.witl)
 
         List {
             Section {
-                summary(powerHours: powerHours, done: done.count, open: open.count, history: history)
+                summary(powerHours: powerHours, split: split, done: done.count, open: open.count, history: history)
                     // Washed in the accent, like Today's summary card.
                     .listRowBackground(
                         LinearGradient(colors: [accent.opacity(0.18), accent.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -55,7 +58,7 @@ struct DayReviewView: View {
             }
             if showComparison {
                 Section {
-                    comparisonChart(today: DayReview.Day(start: day, powerHours: powerHours, done: done.count), history: history)
+                    comparisonChart(today: reviewed, history: history)
                 } header: {
                     sectionTitle("Compared with the \(compareDays) days before")
                 }
@@ -187,12 +190,14 @@ struct DayReviewView: View {
                 CloseLine(task: full[line.index], depth: line.depth, finished: line.finished, counts: line.counts)
             }
             let group = key.flatMap { id in groups.first { $0.uuid == id } }
+            let split = PageBuilder.estimateSplits(finishedHere).done
             result.append(CloseGroup(
                 id: key?.uuidString ?? "quick",
                 title: group.map { GroupTree.path(of: $0, in: groups) } ?? String(localized: "Quick Entry"),
                 symbol: group?.symbol ?? "tray.and.arrow.down.fill",
                 color: group?.color.color ?? .secondary,
-                powerHours: PageBuilder.estimateTotals(finishedHere).done,
+                powerHours: split.total,
+                witl: split.witl,
                 count: finishedHere.count,
                 lines: lines
             ))
@@ -215,7 +220,7 @@ struct DayReviewView: View {
             .modifier(RollingFigures(text: title))
     }
 
-    private func summary(powerHours: Double, done: Int, open: Int, history: [DayReview.Day]) -> some View {
+    private func summary(powerHours: Double, split: PowerHours.Split, done: Int, open: Int, history: [DayReview.Day]) -> some View {
         // A usual day as Today's header counts it: the days that had work done (days off and
         // the days before Theo don't pull it down).
         let average = DayReview.activeAverage(history, minimumDays: 1)
@@ -231,6 +236,9 @@ struct DayReviewView: View {
                 if showShare, done + open > 0 {
                     shareRing(DayReview.share(done: done, open: open))
                 }
+            }
+            if showPowerHours, split.witl > 0.0001 {
+                splitLine(split)
             }
             if showComparison, showPowerHours, average > 0 {
                 comparisonLine(delta: powerHours - average, average: average)
@@ -257,6 +265,19 @@ struct DayReviewView: View {
                 .theoFont(.caption)
                 .foregroundStyle(.secondary)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The day's Power Hours told apart: focus hours, and the ones done during tutoring (WITL).
+    private func splitLine(_ split: PowerHours.Split) -> some View {
+        HStack(spacing: 14) {
+            Label(PowerHours.number(split.focus) + " PH focus", systemImage: "scope")
+                .foregroundStyle(Tint.powerHours)
+            Label(PowerHours.formatWITL(split.witl) + " · tutoring", systemImage: "graduationcap.fill")
+                .foregroundStyle(Tint.witl)
+        }
+        .theoFont(.subheadline, weight: .semibold)
+        .monospacedDigit()
         .accessibilityElement(children: .combine)
     }
 
@@ -332,14 +353,24 @@ struct DayReviewView: View {
         // The day itself in the accent the user picked, the days before it quiet.
         let todayStyle = AnyShapeStyle(accent.gradient)
         let otherStyle = AnyShapeStyle(Color.secondary.opacity(0.3))
+        // Tutoring hours (WITL) sit on top of each day's bar, in their own colour.
+        let showsWITL = showPowerHours && days.contains { $0.witl > 0.0001 }
         return Chart {
             ForEach(days, id: \.start) { item in
                 BarMark(
                     x: .value("Day", item.start, unit: .day),
-                    y: .value("Power Hours", showPowerHours ? item.powerHours : Double(item.done))
+                    y: .value("Power Hours", showPowerHours ? (showsWITL ? item.powerHours - item.witl : item.powerHours) : Double(item.done))
                 )
                 .foregroundStyle(item.start == today.start ? todayStyle : otherStyle)
                 .cornerRadius(6)
+                if showsWITL, item.witl > 0.0001 {
+                    BarMark(
+                        x: .value("Day", item.start, unit: .day),
+                        y: .value("Power Hours", item.witl)
+                    )
+                    .foregroundStyle(item.start == today.start ? AnyShapeStyle(Tint.witl.gradient) : AnyShapeStyle(Tint.witl.opacity(0.35)))
+                    .cornerRadius(6)
+                }
             }
             if average > 0, showPowerHours {
                 RuleMark(y: .value("Average", average))
@@ -369,8 +400,11 @@ struct DayReviewView: View {
         let full = PageBuilder.sections(containing: done)
         let rows = Sections.byTopGroup(done, groups: groups)
             .filter { !$0.tasks.isEmpty }
-            .map { GroupWork(id: $0.key, title: $0.title, color: $0.color, symbol: $0.symbol,
-                             powerHours: PageBuilder.estimateTotals($0.tasks, fullSections: full).done, count: $0.tasks.count) }
+            .map { item -> GroupWork in
+                let split = PageBuilder.estimateSplits(item.tasks, fullSections: full).done
+                return GroupWork(id: item.key, title: item.title, color: item.color, symbol: item.symbol,
+                                 powerHours: split.total, witl: split.witl, count: item.tasks.count)
+            }
             .sorted { ($0.powerHours, $0.count) > ($1.powerHours, $1.count) }
         let most = max(rows.map(\.powerHours).max() ?? 0, 0.01)
         return ForEach(rows) { row in
@@ -381,7 +415,8 @@ struct DayReviewView: View {
     /// One group's share of the day: its icon in its colour, its name in the text colour, the
     /// figures, and a bar in its colour on a faint track.
     private func breakdownRow(_ row: GroupWork, most: Double) -> some View {
-        let figures = (showPowerHours ? PowerHours.format(row.powerHours) + " · " : "") + "\(row.count) done"
+        let witl = row.witl > 0.0001 ? " (" + PowerHours.formatWITL(row.witl) + ")" : ""
+        let figures = (showPowerHours ? PowerHours.format(row.powerHours) + witl + " · " : "") + "\(row.count) done"
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label {
@@ -469,6 +504,8 @@ private struct GroupWork: Identifiable {
     let color: Color
     let symbol: String
     let powerHours: Double
+    /// The part done during tutoring (WITL).
+    var witl: Double = 0
     let count: Int
 }
 
@@ -481,6 +518,8 @@ private struct CloseGroup: Identifiable {
     let symbol: String
     let color: Color
     let powerHours: Double
+    /// The part done during tutoring (WITL).
+    let witl: Double
     let count: Int
     let lines: [CloseLine]
 }
@@ -501,7 +540,8 @@ private struct CloseGroupRow: View {
     let showsPowerHours: Bool
 
     var body: some View {
-        let figures = (showsPowerHours && group.powerHours > 0 ? PowerHours.format(group.powerHours) + " · " : "") + "\(group.count) done"
+        let witl = group.witl > 0.0001 ? " (" + PowerHours.formatWITL(group.witl) + ")" : ""
+        let figures = (showsPowerHours && group.powerHours > 0 ? PowerHours.format(group.powerHours) + witl + " · " : "") + "\(group.count) done"
         HStack {
             Label {
                 Text(group.title)
@@ -558,10 +598,10 @@ private struct FinishedRow: View {
             }
             Spacer(minLength: 0)
             if line.counts && task.estimate > 0 {
-                Text(PowerHours.format(task.estimate))
+                Text(PowerHours.format(task.estimate, witl: task.isWITL))
                     .theoFont(.caption, weight: .semibold, design: .rounded)
                     .monospacedDigit()
-                    .foregroundStyle(Tint.powerHours)
+                    .foregroundStyle(task.isWITL ? Tint.witl : Tint.powerHours)
             }
         }
         .padding(.leading, CGFloat(line.depth) * 22)
@@ -629,6 +669,7 @@ enum ReviewExport {
                     task.trimmedTitle,
                     task.group.flatMap { $0.deletedAt == nil ? GroupTree.path(of: $0, in: groups) : nil } ?? "Quick Entry",
                     CSV.number(task.estimate, format: format),
+                    task.isWITL ? CSV.number(task.estimate, format: format) : "",
                     CSV.number((task.focusSeconds / 60).rounded(), format: format),
                     "\(task.importanceLevel)",
                     task.dueLocal.map { dayFormatter.string(from: $0) } ?? "",
@@ -636,7 +677,7 @@ enum ReviewExport {
                 ])
             }
         }
-        let header = ["Day", "Finished", "Task", "Group", "Power Hours", "Focus Minutes", "Importance", "Deadline", "Tags"]
+        let header = ["Day", "Finished", "Task", "Group", "Power Hours", "Of It WITL", "Focus Minutes", "Importance", "Deadline", "Tags"]
         // The byte order mark makes Excel read umlauts right; Numbers doesn't mind it.
         return "\u{FEFF}" + CSV.document(header: header, rows: rows, format: format)
     }

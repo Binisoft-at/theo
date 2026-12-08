@@ -107,6 +107,7 @@ struct TaskStore {
         task.dueHasTime = entry.dueHasTime
         task.tags = entry.tags
         task.estimate = entry.estimate ?? PowerHours.defaultForNewTasks
+        if entry.witl, entry.estimate != nil { task.isWITL = true }
         task.recurrence = entry.recurrence
         task.repeatAnchorDay = entry.recurrence == nil ? nil : entry.repeatDay
         task.importance = Matrix.importance(for: entry.priority, current: Matrix.defaultImportance)
@@ -251,6 +252,7 @@ struct TaskStore {
         task.dueHasTime = entry.dueHasTime
         task.tags = entry.tags
         task.estimate = entry.estimate ?? PowerHours.defaultForNewTasks
+        if entry.witl, entry.estimate != nil { task.isWITL = true }
         task.recurrence = entry.recurrence
         task.repeatAnchorDay = entry.recurrence == nil ? nil : entry.repeatDay
         task.importance = Matrix.importance(for: entry.priority, current: Matrix.defaultImportance)
@@ -281,6 +283,7 @@ struct TaskStore {
         copy.priorityRaw = task.priorityRaw
         copy.importance = task.importance
         copy.estimate = task.estimate
+        if task.isWITL { copy.isWITL = true }
         copy.dueDate = task.dueDate
         copy.dueHasTime = task.dueHasTime
         copy.tagsRaw = task.tagsRaw
@@ -314,6 +317,7 @@ struct TaskStore {
             child.group = copy.group
             child.notes = line.notes
             child.estimate = line.estimate
+            if line.isWITL { child.isWITL = true }
             child.priorityRaw = line.priorityRaw
             child.importance = line.importance
             child.tagsRaw = line.tagsRaw
@@ -435,6 +439,7 @@ struct TaskStore {
         log.isDone = true
         log.completedAt = now
         log.estimate = task.estimate
+        if task.isWITL { log.isWITL = true }
         log.focusSeconds = task.focusSeconds
         log.importance = task.importance
         log.priorityRaw = task.priorityRaw
@@ -522,6 +527,7 @@ struct TaskStore {
         copy.priorityRaw = task.priorityRaw
         copy.tagsRaw = task.tagsRaw
         copy.estimate = task.estimate
+        if task.isWITL { copy.isWITL = true }
         copy.urgency = task.urgency
         copy.importance = task.importance
         copy.recurrenceRaw = task.recurrenceRaw
@@ -810,8 +816,13 @@ struct TaskStore {
     }
 
     /// After dragging a task between two others: only its importance changes, just enough to
-    /// rank between them. Its deadline stays.
-    func rank(_ task: TaskItem, between above: TaskItem?, and below: TaskItem?, today: Date) {
+    /// rank between them. Its deadline stays. Two neighbours that rank the same are told apart
+    /// by their group's order and then their stored order, so the task also takes the stored
+    /// place between them (`settleTie`): a drop between two equal tasks stays there instead of
+    /// gliding back. Returns false when it can't rank there (its deadline ranks it higher or
+    /// lower than any importance can make up for).
+    @discardableResult
+    func rank(_ task: TaskItem, between above: TaskItem?, and below: TaskItem?, today: Date) -> Bool {
         let scoreAbove = above?.matrixScore(today: today)
         let scoreBelow = below?.matrixScore(today: today)
         let target: Double
@@ -819,9 +830,52 @@ struct TaskStore {
         case let (a?, b?): target = (a + b) / 2
         case let (a?, nil): target = a - 0.03
         case let (nil, b?): target = b + 0.03
-        case (nil, nil): return
+        case (nil, nil): return true
         }
         setImportance([task], Matrix.importance(toReach: target, urgency: task.matrixPosition(today: today).urgency))
+        let score = task.matrixScore(today: today)
+        if let a = scoreAbove, let b = scoreBelow, abs(a - b) < 1e-9, abs(score - a) < 1e-9 {
+            return settleTie(task, above: above, below: below)
+        }
+        let fitsUnderAbove = scoreAbove.map { score <= $0 + 1e-9 } ?? true
+        let fitsOverBelow = scoreBelow.map { score >= $0 - 1e-9 } ?? true
+        return fitsUnderAbove && fitsOverBelow
+    }
+
+    /// A task now ranks the same as both its new neighbours: it takes the stored place right
+    /// before the one below (or right after the one above) when that one is a top-level task of
+    /// its own group, which puts it between them in every ranked list. Returns false when
+    /// neither is (then the groups' order decides).
+    @discardableResult
+    func settleTie(_ task: TaskItem, above: TaskItem?, below: TaskItem?) -> Bool {
+        let layout = self.layout(for: task.groupID)
+        guard let index = layout.index(of: task), layout.depths[index] == 0 else { return false }
+        let block = layout.block(of: task)
+        let blockIDs = Set(block.map(ObjectIdentifier.init))
+        func topLevelIndex(_ other: TaskItem?) -> Int? {
+            guard let other, other.groupID == task.groupID, !blockIDs.contains(ObjectIdentifier(other)),
+                  let found = layout.index(of: other), layout.depths[found] == 0 else { return nil }
+            return found
+        }
+        if let belowIndex = topLevelIndex(below) {
+            // Already right before it.
+            if index < belowIndex, layout.blockEnd(after: index) == belowIndex { return true }
+            var lowerIndex = belowIndex - 1
+            while lowerIndex >= 0, blockIDs.contains(ObjectIdentifier(layout.items[lowerIndex])) { lowerIndex -= 1 }
+            assignOrders(block, lower: lowerIndex >= 0 ? layout.items[lowerIndex].sortOrder : nil, upper: layout.items[belowIndex].sortOrder)
+        } else if let aboveIndex = topLevelIndex(above) {
+            let end = layout.blockEnd(after: aboveIndex)
+            if end == index { return true }
+            var upperIndex = end
+            while upperIndex < layout.items.count, blockIDs.contains(ObjectIdentifier(layout.items[upperIndex])) { upperIndex += 1 }
+            assignOrders(block, lower: layout.items[end - 1].sortOrder,
+                         upper: upperIndex < layout.items.count ? layout.items[upperIndex].sortOrder : nil)
+        } else {
+            return false
+        }
+        normalizeIfNeeded(groupID: task.groupID)
+        save()
+        return true
     }
 
     /// Moves deadlines `days` after today (keeping the time), e.g. to push something overdue.
@@ -920,6 +974,15 @@ struct TaskStore {
     func setEstimate(_ tasks: [TaskItem], _ powerHours: Double) {
         for task in tasks {
             task.estimate = max(0, powerHours)
+            task.touch()
+        }
+        save()
+    }
+
+    /// Marks tasks' Power Hours as done during tutoring (WITL) or as focus hours.
+    func setWITL(_ tasks: [TaskItem], _ on: Bool) {
+        for task in tasks where task.isWITL != on {
+            task.isWITL = on
             task.touch()
         }
         save()

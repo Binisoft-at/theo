@@ -66,6 +66,13 @@ extension TaskItem {
         set { setExtra("ongoing", newValue ? "1" : nil) }
     }
 
+    /// WITL: its Power Hours are done during tutoring ("0,5 witl"). They count like any others;
+    /// totals list them on their own, the rest are focus hours.
+    var isWITL: Bool {
+        get { extras["witl"] == "1" }
+        set { setExtra("witl", newValue ? "1" : nil) }
+    }
+
     /// When an ongoing task was last checked off.
     var lastDoneAt: Date? {
         get { Extras.date(extras["lastDone"]) }

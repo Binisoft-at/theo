@@ -109,6 +109,18 @@ struct TaskDetailView: View {
 
     /// Every field of the task, editable in place.
     private var form: some View {
+        ScrollViewReader { proxy in
+            formContent
+                .task {
+                    // The screenshot of a custom reminder: the reminders in view.
+                    guard ProcessInfo.processInfo.arguments.contains("-TheoRemindersOpen") else { return }
+                    try? await Task.sleep(for: .milliseconds(600))
+                    proxy.scrollTo(TaskPlanningSections.remindersID, anchor: .top)
+                }
+        }
+    }
+
+    private var formContent: some View {
         Form {
             titleSection
             planSection

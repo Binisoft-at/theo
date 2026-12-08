@@ -26,6 +26,10 @@ struct TaskListView<Header: View>: View {
     @AppStorage(Prefs.quickEntryCollapsed) private var quickCollapsed = false
     @FocusState private var focusedID: String?
     @State private var pendingEditID: String?
+    /// The one line shown in its editing shape (description field, ⓘ). It changes in one
+    /// animated step: going from line to line, the old one closes as the new one opens, and the
+    /// lines between glide instead of jumping twice.
+    @State private var editingRowID: String?
     @State private var groupPendingDelete: TaskGroup?
     @State private var lastSplit: (id: String, time: Date)?
     /// Row frames in global coordinates, for dropping the composer's + between rows.
@@ -56,7 +60,8 @@ struct TaskListView<Header: View>: View {
                 .onChange(of: app.selectedRowIDs) { _, ids in
                     // One row picked from elsewhere (In Theo zeigen, search, a banner): into view.
                     guard ids.count == 1, let id = ids.first, rows.contains(where: { $0.id == id }) else { return }
-                    proxy.scrollTo(id)
+                    // Only as far as needed (none for a row in view), and gliding.
+                    Motion.animate(Motion.layout) { proxy.scrollTo(id) }
                 }
         }
     }
@@ -117,7 +122,7 @@ struct TaskListView<Header: View>: View {
             }
         }
         .onDeleteCommand {
-            app.delete(app.selectedTasks)
+            Motion.animate(Motion.list) { app.delete(app.selectedTasks) }
         }
         .onKeyPress(.space) {
             guard focusedID == nil else { return .ignored }
@@ -148,6 +153,12 @@ struct TaskListView<Header: View>: View {
         }
         .onChange(of: focusedID) { oldValue, newValue in
             if let newValue, newValue == pendingEditID { pendingEditID = nil }
+            // The editing shape follows the cursor (also a click straight into a title); with no
+            // cursor and no line waiting for it, every line is back to its plain shape.
+            let focusedRow = newValue.flatMap(lookupTask)?.rowID
+            if focusedRow != nil || pendingEditID == nil, focusedRow != editingRowID {
+                Motion.animate(Motion.list) { editingRowID = focusedRow }
+            }
             if isVisible { app.editingTaskID = newValue.flatMap(lookupTask)?.uuid }
             if let oldValue, oldValue != newValue, let task = lookupTask(oldValue) {
                 // Between a line's title and its description it's still the same line.
@@ -207,6 +218,11 @@ struct TaskListView<Header: View>: View {
         }
         // A light tick for every gap the dragged + passes, like a picker's detents.
         .sensoryFeedback(.selection, trigger: insertAfterID) { (_: String?, new: String?) -> Bool in new != nil }
+        .onChange(of: app.moveRequest) { _, request in
+            guard isVisible, let request, let task = lookupTask("t-" + request.taskID.uuidString) else { return }
+            app.moveRequest = nil
+            moveVisible(task, request.up ? .up : .down)
+        }
         .onChange(of: app.indentRequest) { _, request in
             guard isVisible, let request, let task = lookupTask("t-" + request.taskID.uuidString) else { return }
             app.indentRequest = nil
@@ -476,7 +492,7 @@ struct TaskListView<Header: View>: View {
                 }
                 #endif
                 Button(role: .destructive) {
-                    app.delete([task])
+                    Motion.animate(Motion.list) { app.delete([task]) }
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
@@ -665,11 +681,11 @@ struct TaskListView<Header: View>: View {
         }
         .accessibilityLabel("Add Subtask")
         PriorityButton(priority: task.priority) { level in
-            app.store.setPriority([task], level)
+            changeEditedLine(task) { app.store.setPriority([task], level) }
         }
         Menu {
             ForEach(PowerHours.presets, id: \.self) { value in
-                Button(PowerHours.format(value)) { app.store.setEstimate([task], value) }
+                Button(PowerHours.format(value)) { changeEditedLine(task) { app.store.setEstimate([task], value) } }
             }
             Button {
                 focusedID = nil
@@ -679,7 +695,7 @@ struct TaskListView<Header: View>: View {
             }
             if task.estimate > 0 {
                 Button(role: .destructive) {
-                    app.store.setEstimate([task], 0)
+                    changeEditedLine(task) { app.store.setEstimate([task], 0) }
                 } label: {
                     Label("No Estimate", systemImage: "xmark.circle")
                 }
@@ -696,7 +712,7 @@ struct TaskListView<Header: View>: View {
         Menu {
             ForEach(QuickDate.allCases) { quick in
                 Button {
-                    app.store.setDue([task], quick.date(from: app.dayStart))
+                    changeEditedLine(task) { app.store.setDue([task], quick.date(from: app.dayStart)) }
                 } label: {
                     Label(quick.title, systemImage: quick.symbol)
                 }
@@ -709,7 +725,7 @@ struct TaskListView<Header: View>: View {
             }
             if task.dueLocal != nil {
                 Button(role: .destructive) {
-                    app.store.setDue([task], nil)
+                    changeEditedLine(task) { app.store.setDue([task], nil) }
                 } label: {
                     Label("Remove Deadline", systemImage: "calendar.badge.minus")
                 }
@@ -733,13 +749,13 @@ struct TaskListView<Header: View>: View {
             }
             if task.isPlanned(for: app.dayStart) {
                 Button {
-                    app.deferToTomorrow([task])
+                    changeEditedLine(task) { app.deferToTomorrow([task]) }
                 } label: {
                     Label("Plan for Tomorrow", systemImage: "moon.zzz.fill")
                 }
             } else {
                 Button {
-                    app.plan([task], for: app.dayStart)
+                    changeEditedLine(task) { app.plan([task], for: app.dayStart) }
                 } label: {
                     Label("Do Today", systemImage: "sun.max.fill")
                 }
@@ -829,7 +845,15 @@ struct TaskListView<Header: View>: View {
     }
 
     private func isEditing(_ task: TaskItem) -> Bool {
-        focusedID == task.rowID || focusedID == TaskRowView.notesFocusID(task) || pendingEditID == task.rowID
+        editingRowID == task.rowID
+    }
+
+    /// A change from the keyboard bar to the line being typed in: the line glides to its new
+    /// rank (a priority or deadline moves it) and the list follows it, so the cursor stays in
+    /// sight instead of the line jumping away under the keyboard.
+    private func changeEditedLine(_ task: TaskItem, _ change: () -> Void) {
+        Motion.animate(Motion.list) { change() }
+        scrollTarget = task.rowID
     }
 
     /// Starts editing a line. The line takes its editing shape at once; the cursor (and on
@@ -838,6 +862,9 @@ struct TaskListView<Header: View>: View {
         guard !app.isSelecting, !task.isDone else { return }
         let id = task.rowID
         pendingEditID = id
+        if editingRowID != id {
+            Motion.animate(Motion.list) { editingRowID = id }
+        }
         // A new line below the fold comes into view, so the cursor lands where it can be seen.
         scrollTarget = id
         Task { @MainActor in
@@ -982,7 +1009,9 @@ struct TaskListView<Header: View>: View {
                     rerank(task, between: neighbours, movedUp: newIndex < from)
                 } else {
                     app.store.drop(task: task, at: newIndex, in: newRows, defaultGroupID: defaultGroupID)
-                    app.store.rank(task, between: neighbours.above, and: neighbours.below, today: app.dayStart)
+                    if !app.store.rank(task, between: neighbours.above, and: neighbours.below, today: app.dayStart) {
+                        explainRankLimit(task, movedUp: newIndex < from)
+                    }
                 }
             case .header(let info):
                 if case .group(let group) = info.kind {
@@ -1000,10 +1029,13 @@ struct TaskListView<Header: View>: View {
     private func rerank(_ task: TaskItem, between neighbours: (above: TaskItem?, below: TaskItem?), movedUp: Bool) {
         let importance = task.importance
         let priorityRaw = task.priorityRaw
-        app.store.rank(task, between: neighbours.above, and: neighbours.below, today: app.dayStart)
-        guard task.importance != importance || task.priorityRaw != priorityRaw else { return }
+        let fits = app.store.rank(task, between: neighbours.above, and: neighbours.below, today: app.dayStart)
+        guard task.importance != importance || task.priorityRaw != priorityRaw || !fits else { return }
         let model = app
-        model.show("Moved \(movedUp ? "up" : "down") · importance \(task.importanceLevel)", symbol: "arrow.up.arrow.down") {
+        let message = fits
+            ? "Moved \(movedUp ? "up" : "down") · importance \(task.importanceLevel)"
+            : rankLimitText(task, movedUp: movedUp)
+        model.show(message, symbol: fits ? "arrow.up.arrow.down" : "calendar.badge.exclamationmark") {
             Motion.animate(Motion.list) {
                 task.importance = importance
                 task.priorityRaw = priorityRaw
@@ -1011,6 +1043,18 @@ struct TaskListView<Header: View>: View {
                 model.store.save()
             }
         }
+    }
+
+    /// A drop the ranking can't keep: its deadline (or none) ranks it higher or lower than any
+    /// importance makes up for. Said instead of the line just gliding back.
+    private func explainRankLimit(_ task: TaskItem, movedUp: Bool) {
+        app.show(rankLimitText(task, movedUp: movedUp), symbol: "calendar.badge.exclamationmark")
+    }
+
+    private func rankLimitText(_ task: TaskItem, movedUp: Bool) -> String {
+        movedUp
+            ? "Can't rank higher · others are due sooner"
+            : (task.dueDate == nil ? "Can't rank lower" : "Can't rank lower · its deadline keeps it up")
     }
 
     /// The nearest task rows at the same depth above and below `index`, within its section.
@@ -1072,7 +1116,8 @@ struct TaskListView<Header: View>: View {
     /// ↑ / ↓ while typing: editing moves to the open line above or below.
     private func moveEditing(from task: TaskItem, by step: Int) {
         guard let next = neighbourRow(of: task, by: step) else { return }
-        app.store.applyInlineShortcuts(task)
+        // A line its typed "!!" or "#tag" moves glides to its place.
+        Motion.animate(Motion.list) { app.store.applyInlineShortcuts(task) }
         beginEdit(next)
     }
 
@@ -1413,7 +1458,10 @@ struct TaskListView<Header: View>: View {
         if let due = entry.due { app.store.setDue([new], due, hasTime: entry.dueHasTime) }
         // Added to the tags the group's traits gave it, so a group's own tag stays.
         if !entry.tags.isEmpty { new.tags = new.tags + entry.tags.filter { !new.tags.contains($0) } }
-        if let estimate = entry.estimate { new.estimate = estimate }
+        if let estimate = entry.estimate {
+            new.estimate = estimate
+            if entry.witl { new.isWITL = true }
+        }
         // A repeat needs a first date: without a deadline it starts today.
         if entry.recurrence != nil {
             app.store.setRecurrence([new], entry.recurrence)
@@ -1729,12 +1777,12 @@ struct SelectionBar: View {
         Menu {
             ForEach(PowerHours.presets, id: \.self) { value in
                 Button(PowerHours.format(value)) {
-                    app.store.setEstimate(tasks, value)
+                    Motion.animate(Motion.list) { app.store.setEstimate(tasks, value) }
                 }
             }
             Divider()
             Button(role: .destructive) {
-                app.store.setEstimate(tasks, 0)
+                Motion.animate(Motion.list) { app.store.setEstimate(tasks, 0) }
             } label: {
                 Label("No Estimate", systemImage: "xmark.circle")
             }
@@ -1752,7 +1800,7 @@ struct SelectionBar: View {
         Menu {
             ForEach(Priority.allCases.reversed()) { priority in
                 Button {
-                    app.store.setPriority(tasks, priority)
+                    Motion.animate(Motion.list) { app.store.setPriority(tasks, priority) }
                 } label: {
                     Label(priority == .normal ? "No Priority" : "\(priority.title) \(priority.marks)", systemImage: priority.symbol)
                 }
@@ -1766,7 +1814,7 @@ struct SelectionBar: View {
         .opacity(tasks.isEmpty ? 0.4 : 1)
         .accessibilityLabel("Priority")
         actionButton("Delete", "trash.fill", .red, enabled: !tasks.isEmpty) {
-            app.delete(tasks)
+            Motion.animate(Motion.list) { app.delete(tasks) }
             app.endSelection()
         }
     }

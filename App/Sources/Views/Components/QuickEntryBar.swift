@@ -41,6 +41,8 @@ struct QuickEntryBar: View {
     @State private var subtaskOff = false
     /// nil = from the text ("0,5PH"), 0 = none.
     @State private var estimateChoice: Double?
+    /// WITL picked in the estimate chip's menu (nil: as typed, "0,5 witl").
+    @State private var witlChoice: Bool?
     @State private var recurrenceChoice: RecurrenceChoice = .fromText
     @State private var matrixChoice: MatrixGeometry.Cell?
     /// 1...10 from holding the ! chip; overrides the priority marks.
@@ -192,6 +194,7 @@ struct QuickEntryBar: View {
 
     /// Power Hours picked or typed (0 = explicitly none); nil leaves it to the default.
     private var chosenEstimate: Double? { estimateChoice ?? chipEntry.estimate }
+    private var effectiveWITL: Bool { witlChoice ?? chipEntry.witl }
     /// What the task will get: picked or typed, else its group's trait, else the default.
     private var effectiveEstimate: Double {
         chosenEstimate ?? targetTraits.estimate ?? PowerHours.defaultForNewTasks
@@ -929,6 +932,10 @@ struct QuickEntryBar: View {
             } label: {
                 Label("Custom…", systemImage: "slider.horizontal.3")
             }
+            Divider()
+            Toggle(isOn: Binding(get: { effectiveWITL }, set: { witlChoice = $0 })) {
+                Label("WITL (During Tutoring)", systemImage: "graduationcap")
+            }
             if value > 0 {
                 Divider()
                 Button(role: .destructive) {
@@ -939,8 +946,10 @@ struct QuickEntryBar: View {
             }
         } label: {
             // The default shows dimmed; a picked or typed estimate in colour. The number rolls.
-            chipLabel(value > 0 ? PowerHours.format(value) : "No PH", symbol: "timer", color: Tint.powerHours,
-                      active: chosenEstimate != nil && value > 0, number: value)
+            let witl = effectiveWITL && value > 0
+            chipLabel(value > 0 ? PowerHours.format(value, witl: witl) : "No PH", symbol: witl ? "graduationcap.fill" : "timer",
+                      color: witl ? Tint.witl : Tint.powerHours,
+                      active: (chosenEstimate != nil || witl) && value > 0, number: value)
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
@@ -1155,6 +1164,9 @@ struct QuickEntryBar: View {
             entry.due = effectiveDue?.date
             entry.dueHasTime = effectiveDue?.hasTime ?? false
             entry.estimate = chosenEstimate
+            // WITL marks the Power Hours it gets, the typed ones or the default.
+            entry.witl = effectiveWITL
+            if entry.witl, entry.estimate == nil { entry.estimate = effectiveEstimate }
             entry.recurrence = effectiveRecurrence
             // Something that repeats needs a first date: today.
             if entry.recurrence != nil && entry.due == nil {
@@ -1182,14 +1194,18 @@ struct QuickEntryBar: View {
             }
             app.store.save()
         }
-        for task in created {
-            if let group = task.group, group.isCollapsed { app.store.setCollapsed(group, false) }
-            if let matrixChoice {
-                app.store.placeOnMatrix(task, days: matrixChoice.days, level: matrixChoice.level, today: app.dayStart)
-            } else if let importanceChoice {
-                app.store.setImportance([task], Matrix.importance(forLevel: importanceChoice))
+        // In the same glide as the add: on Today a new task shows once it's planned, and a picked
+        // rank puts it straight where it belongs instead of jumping there after.
+        Motion.animate(Motion.list) {
+            for task in created {
+                if let group = task.group, group.isCollapsed { app.store.setCollapsed(group, false) }
+                if let matrixChoice {
+                    app.store.placeOnMatrix(task, days: matrixChoice.days, level: matrixChoice.level, today: app.dayStart)
+                } else if let importanceChoice {
+                    app.store.setImportance([task], Matrix.importance(forLevel: importanceChoice))
+                }
+                if let plansFor { app.store.plan([task], for: plansFor) }
             }
-            if let plansFor { app.store.plan([task], for: plansFor) }
         }
         show(makeConfirmation(for: created, under: parent))
         addedCount += 1
@@ -1221,7 +1237,8 @@ struct QuickEntryBar: View {
             estimate: task.estimate,
             defaultEstimate: app.store.traits(of: task.group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: task.recurrence,
-            ongoing: task.isOngoing
+            ongoing: task.isOngoing,
+            witl: task.isWITL
         )
         var message: String
         if let parent {
@@ -1245,6 +1262,7 @@ struct QuickEntryBar: View {
         importanceChoice = nil
         dueChoice = .fromText
         estimateChoice = nil
+        witlChoice = nil
         recurrenceChoice = .fromText
         matrixChoice = nil
         subtaskOff = false

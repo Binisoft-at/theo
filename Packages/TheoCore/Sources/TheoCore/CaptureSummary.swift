@@ -20,6 +20,7 @@ public enum CaptureSummary {
         defaultEstimate: Double,
         recurrence: Recurrence?,
         ongoing: Bool,
+        witl: Bool = false,
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> String {
@@ -29,7 +30,9 @@ public enum CaptureSummary {
             parts.append("due " + dueLabel(due, hasTime: dueHasTime, today: today, calendar: calendar, locale: locale))
         }
         if priority != .normal { parts.append(priority.marks) }
-        if let estimate, estimate > 0, abs(estimate - defaultEstimate) > 0.0001 {
+        if let estimate, estimate > 0, witl {
+            parts.append(PowerHours.formatWITL(estimate, locale: locale))
+        } else if let estimate, estimate > 0, abs(estimate - defaultEstimate) > 0.0001 {
             parts.append(PowerHours.format(estimate, locale: locale))
         }
         if let recurrence {

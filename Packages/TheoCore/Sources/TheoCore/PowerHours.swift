@@ -6,6 +6,10 @@ public protocol Estimated {
 }
 
 /// Time estimates in Power Hours (PH): one PH is 50 minutes of focused work.
+///
+/// WITL ("work-induced tutoring lessons"): Power Hours of tasks done during tutoring, written
+/// "0,5 WITL" instead of "0,5 PH". They count like any other Power Hours; totals also list
+/// them on their own, and the rest are focus hours (`Split`).
 public enum PowerHours {
     public static let minutesPerPH = 50.0
     /// Quick picks wherever an estimate is set (also the steps of the hold-and-slide picker).
@@ -21,21 +25,39 @@ public enum PowerHours {
         number(value, locale: locale) + " PH"
     }
 
+    /// "0,5 WITL".
+    public static func formatWITL(_ value: Double, locale: Locale = .current) -> String {
+        number(value, locale: locale) + " WITL"
+    }
+
+    /// "0,5 PH" or, for tutoring hours, "0,5 WITL".
+    public static func format(_ value: Double, witl: Bool, locale: Locale = .current) -> String {
+        witl ? formatWITL(value, locale: locale) : format(value, locale: locale)
+    }
+
     /// Finds an estimate like "(0,25PH)", "0.5ph" or "2 PH" in text, with its range for removal.
-    public static func find(in text: String) -> (value: Double, range: Range<String.Index>)? {
-        guard let range = text.range(of: #"\(?\s*\d+(?:[.,]\d+)?\s*ph\b\s*\)?"#, options: [.regularExpression, .caseInsensitive]) else {
+    /// "0,5 witl" ("(1WITL)") is one too, for Power Hours done during tutoring (`isWITL`).
+    public static func find(in text: String) -> (value: Double, range: Range<String.Index>, isWITL: Bool)? {
+        guard let range = text.range(of: #"\(?\s*\d+(?:[.,]\d+)?\s*(?:ph|witl)\b\s*\)?"#, options: [.regularExpression, .caseInsensitive]) else {
             return nil
         }
         let match = text[range]
         guard let numberRange = match.range(of: #"\d+(?:[.,]\d+)?"#, options: .regularExpression),
               let value = Double(match[numberRange].replacingOccurrences(of: ",", with: ".")),
               value > 0 else { return nil }
-        return (value, range)
+        let isWITL = match.range(of: "witl", options: .caseInsensitive) != nil
+        return (value, range, isWITL)
     }
 
-    /// Parses what someone typed as a custom estimate ("1,5", "1.5", "1,5 PH").
+    /// Whether text holds an estimate a line edit should pick up ("2ph", "0,5 WITL").
+    public static func mentionsEstimate(_ text: String) -> Bool {
+        text.range(of: #"\d\s*(?:ph|witl)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Parses what someone typed as a custom estimate ("1,5", "1.5", "1,5 PH", "1,5 WITL").
     public static func parse(_ text: String) -> Double? {
-        let cleaned = text.lowercased().replacingOccurrences(of: "ph", with: "").replacingOccurrences(of: ",", with: ".")
+        let cleaned = text.lowercased().replacingOccurrences(of: "witl", with: "").replacingOccurrences(of: "ph", with: "")
+            .replacingOccurrences(of: ",", with: ".")
             .trimmingCharacters(in: .whitespaces)
         guard let value = Double(cleaned), value > 0, value < 1000 else { return nil }
         return value
@@ -52,6 +74,49 @@ public enum PowerHours {
             sum += sorted[index].estimate
         }
         return sum
+    }
+
+    /// Focus hours and tutoring hours (WITL) of a total: together they are the Power Hours.
+    public struct Split: Equatable, Sendable {
+        public var focus: Double
+        public var witl: Double
+
+        public init(focus: Double = 0, witl: Double = 0) {
+            self.focus = focus
+            self.witl = witl
+        }
+
+        public var total: Double { focus + witl }
+
+        public static func + (lhs: Split, rhs: Split) -> Split {
+            Split(focus: lhs.focus + rhs.focus, witl: lhs.witl + rhs.witl)
+        }
+
+        /// "3 focus · 1 WITL"; nil while there are no tutoring hours (then it's all focus and
+        /// the total says it).
+        public func detail(locale: Locale = .current) -> String? {
+            guard witl > 0.0001 else { return nil }
+            return PowerHours.number(focus, locale: locale) + " focus · " + PowerHours.formatWITL(witl, locale: locale)
+        }
+    }
+
+    /// `total`, told apart into focus hours and tutoring hours by each counted line's own mark.
+    public static func split<Item: ChecklistItem & Estimated>(
+        _ items: [Item],
+        isWITL: (Item) -> Bool,
+        where include: (Item) -> Bool = { _ in true }
+    ) -> Split {
+        let sorted = items.sorted { ($0.sortOrder, $0.tieKey) < ($1.sortOrder, $1.tieKey) }
+        let counts = countsOwnEstimate(sorted)
+        var result = Split()
+        for index in sorted.indices where counts[index] && include(sorted[index]) {
+            if isWITL(sorted[index]) {
+                result.witl += sorted[index].estimate
+            } else {
+                result.focus += sorted[index].estimate
+            }
+        }
+        return result
     }
 
     /// For each line of `sorted` (one section, in manual order): whether its own estimate counts
