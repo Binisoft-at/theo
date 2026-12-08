@@ -227,24 +227,24 @@ struct TaskPlanningSections: View {
     @ViewBuilder
     private var customReminderRows: some View {
         let offset = Reminders.offset(customAmount, customUnit)
-        HStack(spacing: 10) {
+        LabeledContent {
+            HStack(spacing: 10) {
+                TextField("Amount", value: $customAmount, format: .number)
+                    .multilineTextAlignment(.trailing)
+                    .monospacedDigit()
+                    .frame(width: 52)
+                    #if os(iOS)
+                    .keyboardType(.numberPad)
+                    #endif
+                Stepper("Amount", value: $customAmount, in: customUnit.range)
+                    .labelsHidden()
+                    #if os(iOS)
+                    .sensoryFeedback(.increase, trigger: customAmount) { old, new in new > old }
+                    .sensoryFeedback(.decrease, trigger: customAmount) { old, new in new < old }
+                    #endif
+            }
+        } label: {
             SheetRowLabel("Custom", symbol: "slider.horizontal.3", color: Tint.planned)
-                .lineLimit(1)
-                .fixedSize()
-            Spacer(minLength: 8)
-            TextField("Amount", value: $customAmount, format: .number)
-                .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-                .frame(width: 52)
-                #if os(iOS)
-                .keyboardType(.numberPad)
-                #endif
-            Stepper("Amount", value: $customAmount, in: customUnit.range)
-                .labelsHidden()
-                #if os(iOS)
-                .sensoryFeedback(.increase, trigger: customAmount) { old, new in new > old }
-                .sensoryFeedback(.decrease, trigger: customAmount) { old, new in new < old }
-                #endif
         }
         .id(Self.customReminderID)
         Picker("Unit", selection: $customUnit.animation(Motion.resolved(Motion.tap))) {
