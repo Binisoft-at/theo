@@ -160,6 +160,24 @@ extension TaskStore {
         save()
     }
 
+    /// Lines typed with "0,5 witl" before Theo knew the word still carry it as text: their
+    /// estimate is read from it and marked as tutoring hours, as typing it now would. Only the
+    /// estimate: other marks left in a title stay as they are. True when something changed.
+    func adoptWrittenWITL() -> Bool {
+        var changed = false
+        for task in liveTasks() where task.title.range(of: "witl", options: .caseInsensitive) != nil {
+            let parsed = QuickParser.parse(task.title, groups: [], options: [.estimate])
+            guard parsed.witl, let estimate = parsed.estimate, !parsed.title.isEmpty, parsed.notes.isEmpty,
+                  parsed.title != task.title else { continue }
+            task.title = parsed.title
+            task.estimate = estimate
+            task.isWITL = true
+            task.touch()
+            changed = true
+        }
+        return changed
+    }
+
     /// A cheap check before parsing: does the title hold anything `applyInlineShortcuts` reads?
     private static func mayHaveInlineShortcuts(_ title: String) -> Bool {
         if title.contains("!") || title.contains("#") || title.contains(" // ") || title.contains("∞") { return true }

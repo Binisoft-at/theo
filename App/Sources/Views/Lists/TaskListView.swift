@@ -66,11 +66,21 @@ struct TaskListView<Header: View>: View {
         }
     }
 
+    /// What the list selects. iPhone and iPad: only while selecting (⋯ → Select). Otherwise a
+    /// tap beside a line's text picked the line, and its gray stayed until another was tapped.
+    private var listSelection: Binding<Set<String>>? {
+        @Bindable var app = app
+        #if os(iOS)
+        return app.isSelecting ? $app.selectedRowIDs : nil
+        #else
+        return $app.selectedRowIDs
+        #endif
+    }
+
     /// The list with what differs between iPhone/iPad and the Mac (split from `list`, so the
     /// compiler checks two shorter chains instead of one very long one).
     private var platformList: some View {
-        @Bindable var app = app
-        return List(selection: $app.selectedRowIDs) {
+        return List(selection: listSelection) {
             header()
                 .listRowSeparator(.hidden)
                 .selectionDisabled()

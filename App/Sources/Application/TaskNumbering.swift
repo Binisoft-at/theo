@@ -32,6 +32,8 @@ final class TaskNumbering {
     /// haven't reached yet (that would make the wrong place look right).
     private var repairing = false
     private static let parentsRecordedKey = "upkeep.parentsRecorded"
+    /// Titles typed with "0,5 witl" before 1.7 have had their estimate read (once per device).
+    private static let witlAdoptedKey = "upkeep.witlTitlesAdopted"
 
     static func start(app: AppModel) {
         guard shared == nil, !app.isSandbox, !Persistence.isDemo, Persistence.storeKind == .cloud,
@@ -123,6 +125,10 @@ final class TaskNumbering {
             repairing = false
         }
         importedSinceLastRun = false
+        if !UserDefaults.standard.bool(forKey: Self.witlAdoptedKey) {
+            changed = store.adoptWrittenWITL() || changed
+            UserDefaults.standard.set(true, forKey: Self.witlAdoptedKey)
+        }
         let groups = (try? context.fetch(FetchDescriptor<TaskGroup>())) ?? []
         let tasks = (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []
 

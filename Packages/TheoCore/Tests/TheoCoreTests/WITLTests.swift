@@ -36,6 +36,22 @@ struct WITLTests {
         #expect(!focus.witl)
     }
 
+    /// "Arbeitsblatt 3, 0,5 witl" typed into a line: the comma before the estimate goes too.
+    @Test func theCommaBeforeAnEstimateAtTheEndGoes() {
+        let line = QuickParser.parse("Arbeitsblatt 3, 0,5 witl", groups: [], options: [.priority, .tags, .estimate, .ongoing])
+        #expect(line.title == "Arbeitsblatt 3")
+        #expect(line.estimate == 0.5)
+        #expect(line.witl)
+
+        let focus = QuickParser.parse("Folien kürzen,  1 PH  ", groups: [], options: [.estimate])
+        #expect(focus.title == "Folien kürzen")
+        #expect(focus.estimate == 1)
+
+        // Text after the estimate: the comma is part of the sentence and stays.
+        let middle = QuickParser.parse("Folien, 1 PH heute", groups: [], options: [.estimate])
+        #expect(middle.title == "Folien, heute")
+    }
+
     @Test func customInputMayNameTheUnit() {
         #expect(PowerHours.parse("0,5 WITL") == 0.5)
         #expect(PowerHours.mentionsEstimate("plan the lesson 1 witl"))

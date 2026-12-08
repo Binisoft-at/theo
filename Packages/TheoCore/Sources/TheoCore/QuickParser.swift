@@ -199,7 +199,7 @@ public enum QuickParser {
         if options.contains(.estimate), let found = PowerHours.find(in: source) {
             entry.estimate = found.value
             entry.witl = found.isWITL
-            source.replaceSubrange(found.range, with: " ")
+            source.replaceSubrange(Self.withLeadingComma(found.range, in: source), with: " ")
         }
         // "every Monday": the first one is the deadline unless the text names another date.
         var repeatFirstDue: Date?
@@ -319,6 +319,22 @@ public enum QuickParser {
             entry.title = text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return entry
+    }
+
+    /// An estimate at the end of the text takes the comma before it along: "Worksheet 3, 0,5
+    /// witl" leaves "Worksheet 3", not "Worksheet 3,".
+    static func withLeadingComma(_ range: Range<String.Index>, in text: String) -> Range<String.Index> {
+        guard text[range.upperBound...].allSatisfy(\.isWhitespace) else { return range }
+        var probe = range.lowerBound
+        while probe > text.startIndex {
+            let before = text.index(before: probe)
+            if text[before].isWhitespace {
+                probe = before
+                continue
+            }
+            return text[before] == "," ? before ..< range.upperBound : range
+        }
+        return range
     }
 
     /// "Call bank // ask about the fee" → ("Call bank", "ask about the fee"). Links like
