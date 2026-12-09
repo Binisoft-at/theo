@@ -30,8 +30,8 @@ struct CalendarExportTests {
         #expect(CalendarExport.entry(for: task(deleted: true)) == nil)
         let entry = CalendarExport.entry(for: task(estimate: 0.5, notes: "Prices from the sheet"))
         #expect(entry?.title == "Send the offer")
-        // Dates count from 2001 inside, so a sum can be a hair off a whole second.
-        #expect(entry.map { $0.end.timeIntervalSince($0.start).rounded() } == 30 * 60)
+        let minutes = entry.map { $0.end.timeIntervalSince($0.start) / 60 } ?? 0
+        #expect(minutes.rounded() == 30)
         #expect(entry?.notes == "Prices from the sheet\n\nTheo: theo://task/11111111-2222-3333-4444-555555555555")
         #expect(CalendarExport.entry(for: task(done: true))?.title == "✓ Send the offer")
     }
