@@ -21,7 +21,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Theo asks what your finished appointments were and adds the work as finished tasks, with their hours as Power Hours.</string>
+	<string>Theo puts your tasks with a time into the calendar you pick, and asks what your finished appointments were to add the work as finished tasks.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

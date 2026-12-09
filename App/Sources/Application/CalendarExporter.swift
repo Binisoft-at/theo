@@ -1,0 +1,369 @@
+import Foundation
+import CoreData
+import EventKit
+import Observation
+import SwiftData
+import TheoCore
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
+
+/// Settings → Calendar → Add Tasks with a Time: every task with a deadline and a time gets an
+/// appointment in the calendar picked there (`CalendarExport` decides what changes). Any
+/// calendar the device's Calendar app has works: a Google calendar comes along once the Google
+/// account is added in the system's settings, and Google then shows it on every device and on
+/// the web.
+///
+/// One device writes, so nothing is added twice: which one is in iCloud, and turning it on
+/// on another device hands it over. The picked calendar and what was written stay on the
+/// writing device (calendar IDs differ per device); the link in each appointment's notes lets
+/// the next writer find and take over what the last one wrote.
+@MainActor
+@Observable
+final class CalendarExporter {
+    static let enabledKey = "calendarExport.enabled"
+    static let calendarKey = "calendarExport.calendar"
+    private static let linksKey = "calendarExport.links"
+    /// In iCloud: "<device id>|<device name>" of the device that writes.
+    private static let writerKey = "calendarExport.writer"
+
+    /// Adds tasks to the calendar from this device.
+    private(set) var isEnabled: Bool
+    /// Another device writes ("Mac"); nil when it's this one or none.
+    private(set) var otherWriter: String?
+    /// The last write the calendar refused, shown in Settings.
+    private(set) var problem: String?
+    /// Redraws Settings after the calendars changed (EventKit's aren't observable).
+    private(set) var ticks = 0
+
+    private let inert: Bool
+    private let isDemo: Bool
+    @ObservationIgnored private weak var app: AppModel?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var links: [UUID: CalendarExport.Link] = [:]
+
+    init(inert: Bool) {
+        self.inert = inert
+        self.isDemo = Persistence.isDemo && !inert
+        self.isEnabled = !inert && (Persistence.isDemo || UserDefaults.standard.bool(forKey: Self.enabledKey))
+        links = Self.loadLinks()
+    }
+
+    private var eventStore: EKEventStore? { app?.calendar.eventStore }
+
+    private static var hasAccess: Bool {
+        EKEventStore.authorizationStatus(for: .event) == .fullAccess
+    }
+
+    func start(app: AppModel) {
+        guard !inert, observers.isEmpty else { return }
+        self.app = app
+        guard !isDemo else { return }
+        readWriter()
+        let center = NotificationCenter.default
+        let context = app.container.mainContext
+        observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
+            guard (note.object as? ModelContext) === context else { return }
+            MainActor.assumeIsolated { self?.syncSoon() }
+        })
+        for name in [Notification.Name.NSPersistentStoreRemoteChange, .EKEventStoreChanged] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.syncSoon() }
+            })
+        }
+        observers.append(center.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+                                            object: NSUbiquitousKeyValueStore.default, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.readWriter()
+                self?.syncSoon()
+            }
+        })
+        #if os(iOS)
+        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncSoon() }
+        })
+        #endif
+        syncSoon()
+    }
+
+    // MARK: - This device
+
+    private static var deviceID: String {
+        let key = "device.id"
+        if let id = UserDefaults.standard.string(forKey: key) { return id }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: key)
+        return id
+    }
+
+    private static var deviceName: String {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        #else
+        "Mac"
+        #endif
+    }
+
+    /// Which device writes, from iCloud. Another one taking over turns it off here; what this
+    /// device wrote stays in the calendar for the other one to take over.
+    private func readWriter() {
+        let value = NSUbiquitousKeyValueStore.default.string(forKey: Self.writerKey) ?? ""
+        let parts = value.split(separator: "|", maxSplits: 1).map(String.init)
+        let id = parts.first ?? ""
+        if !id.isEmpty, id != Self.deviceID {
+            otherWriter = parts.count > 1 ? parts[1] : "another device"
+            if isEnabled {
+                isEnabled = false
+                UserDefaults.standard.set(false, forKey: Self.enabledKey)
+                links = [:]
+                saveLinks()
+            }
+        } else {
+            otherWriter = nil
+        }
+    }
+
+    // MARK: - Settings
+
+    func setEnabled(_ on: Bool) {
+        guard !inert, !isDemo, isEnabled != on else { return }
+        let cloud = NSUbiquitousKeyValueStore.default
+        if on {
+            cloud.set(Self.deviceID + "|" + Self.deviceName, forKey: Self.writerKey)
+            otherWriter = nil
+            isEnabled = true
+            UserDefaults.standard.set(true, forKey: Self.enabledKey)
+            if Self.hasAccess {
+                pickDefaultCalendarIfNeeded()
+                syncSoon()
+            } else if let bridge = app?.calendar, bridge.access == .notAsked {
+                Task { await bridge.requestAccess() }
+            }
+        } else {
+            removeUpcoming()
+            isEnabled = false
+            UserDefaults.standard.set(false, forKey: Self.enabledKey)
+            if (cloud.string(forKey: Self.writerKey) ?? "").hasPrefix(Self.deviceID) {
+                cloud.removeObject(forKey: Self.writerKey)
+            }
+        }
+    }
+
+    /// The calendar permission was just answered (`CalendarBridge.requestAccess`).
+    func accessChanged() {
+        guard isEnabled, Self.hasAccess else { return }
+        pickDefaultCalendarIfNeeded()
+        ticks += 1
+        syncSoon()
+    }
+
+    /// Settings shows the calendar choice: Theo may use the calendar (or it's the demo's).
+    var showsCalendar: Bool { isDemo || Self.hasAccess }
+
+    /// The calendar permission was refused (only the system's settings can change that).
+    var isDenied: Bool {
+        guard !isDemo else { return false }
+        let status = EKEventStore.authorizationStatus(for: .event)
+        return status != .fullAccess && status != .notDetermined
+    }
+
+    /// The calendars that can take appointments, by account (iCloud, a Google address, …).
+    func writableCalendars() -> [CalendarBridge.Account] {
+        guard !inert, !isDemo, Self.hasAccess, let eventStore else { return [] }
+        let calendars = eventStore.calendars(for: .event).filter(\.allowsContentModifications)
+        let grouped = Dictionary(grouping: calendars) { $0.source?.title ?? "" }
+        return grouped.keys.sorted().map { name in
+            CalendarBridge.Account(name: name, calendars: grouped[name, default: []].sorted {
+                $0.title.localizedStandardCompare($1.title) == .orderedAscending
+            })
+        }
+    }
+
+    /// The picked calendar, while it still exists and takes appointments.
+    var calendar: EKCalendar? {
+        guard !isDemo, let id = UserDefaults.standard.string(forKey: Self.calendarKey),
+              let calendar = eventStore?.calendar(withIdentifier: id), calendar.allowsContentModifications else { return nil }
+        return calendar
+    }
+
+    /// "Work · name@gmail.com" for Settings ("Work" on the practice and demo data).
+    var calendarName: String? {
+        if isDemo { return "Work" }
+        guard let calendar else { return nil }
+        let account = calendar.source?.title ?? ""
+        return account.isEmpty ? calendar.title : calendar.title + " · " + account
+    }
+
+    var calendarID: String? {
+        UserDefaults.standard.string(forKey: Self.calendarKey)
+    }
+
+    /// Another calendar: Theo's upcoming appointments leave the old one and come back in the new.
+    func setCalendar(_ id: String) {
+        guard !inert, !isDemo, id != calendarID else { return }
+        removeUpcoming()
+        UserDefaults.standard.set(id, forKey: Self.calendarKey)
+        ticks += 1
+        syncSoon()
+    }
+
+    private func pickDefaultCalendarIfNeeded() {
+        guard calendar == nil, let eventStore else { return }
+        let fallback = eventStore.defaultCalendarForNewEvents.flatMap { $0.allowsContentModifications ? $0 : nil }
+            ?? eventStore.calendars(for: .event).first(where: \.allowsContentModifications)
+        if let fallback { UserDefaults.standard.set(fallback.calendarIdentifier, forKey: Self.calendarKey) }
+    }
+
+    /// Turning off or picking another calendar: the appointments still ahead go (what's past
+    /// stays as a record), and Theo forgets what it wrote.
+    private func removeUpcoming() {
+        guard let eventStore, Self.hasAccess else {
+            links = [:]
+            saveLinks()
+            return
+        }
+        let todayStart = Calendar.current.startOfDay(for: Date())
+        for link in links.values {
+            guard let event = eventStore.event(withIdentifier: link.eventID), event.startDate >= todayStart else { continue }
+            try? eventStore.remove(event, span: .thisEvent, commit: false)
+        }
+        try? eventStore.commit()
+        links = [:]
+        saveLinks()
+    }
+
+    // MARK: - Writing
+
+    /// Brings the calendar in line shortly, once a burst of changes has settled.
+    func syncSoon() {
+        guard !inert, !isDemo, isEnabled else { return }
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.sync()
+        }
+    }
+
+    private func sync() {
+        guard isEnabled, otherWriter == nil, Self.hasAccess, let app, let eventStore else { return }
+        pickDefaultCalendarIfNeeded()
+        guard let calendar else { return }
+        let now = Date()
+        let context = app.container.mainContext
+        let store = TaskStore(context: context)
+        let off = GroupTree.inactiveIDs(store.liveGroups())
+        let tasks = (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []
+        // Finished copies (an ongoing task's log, a stand's finished part) are records, not plans.
+        let sources = tasks.filter { $0.loggedFor == nil && $0.partOf == nil }.map { task in
+            let quiet = task.groupID.map { off.contains($0) } ?? false
+            return CalendarExport.Source(taskID: task.uuid, title: task.title, description: task.notes,
+                                         due: task.dueLocal, dueHasTime: task.dueHasTime && !quiet,
+                                         estimate: task.estimate, isDone: task.isDone, isDeleted: task.deletedAt != nil)
+        }
+        let known = Set(sources.map(\.taskID))
+
+        // Theo's appointments: the linked ones wherever they are, and any with a task link in
+        // the coming months (written by another device, or before a reinstall).
+        var found: [CalendarExport.Found] = []
+        var seen = Set<String>()
+        var elsewhere: [EKEvent] = []
+        for (taskID, link) in links {
+            guard let event = eventStore.event(withIdentifier: link.eventID) else { continue }
+            seen.insert(link.eventID)
+            found.append(.init(eventID: link.eventID, taskID: taskID, title: event.title ?? "",
+                               start: event.startDate, end: event.endDate))
+        }
+        let from = now.addingTimeInterval(-2 * 86_400)
+        let until = now.addingTimeInterval(400 * 86_400)
+        for event in eventStore.events(matching: eventStore.predicateForEvents(withStart: from, end: until, calendars: nil)) {
+            guard let eventID = event.eventIdentifier, !seen.contains(eventID),
+                  let taskID = CalendarExport.taskID(in: event.url?.absoluteString) ?? CalendarExport.taskID(in: event.notes) else { continue }
+            seen.insert(eventID)
+            if event.calendar?.calendarIdentifier == calendar.calendarIdentifier {
+                found.append(.init(eventID: eventID, taskID: taskID, title: event.title ?? "", start: event.startDate, end: event.endDate))
+            } else if known.contains(taskID), event.startDate >= now, event.calendar?.allowsContentModifications == true {
+                // Left in a calendar picked before (here or on another device): the picked one has it.
+                elsewhere.append(event)
+            }
+        }
+
+        let plan = CalendarExport.plan(sources, links: links, found: found, now: now)
+        var newLinks = plan.links
+        var added: [(event: EKEvent, entry: CalendarExport.Entry)] = []
+        var failure: String?
+        for change in plan.changes {
+            do {
+                switch change {
+                case .add(let entry):
+                    let event = EKEvent(eventStore: eventStore)
+                    event.calendar = calendar
+                    fill(event, with: entry)
+                    try eventStore.save(event, span: .thisEvent, commit: false)
+                    added.append((event, entry))
+                case .update(let eventID, let entry):
+                    guard let event = eventStore.event(withIdentifier: eventID) else { continue }
+                    fill(event, with: entry)
+                    try eventStore.save(event, span: .thisEvent, commit: false)
+                case .remove(let eventID):
+                    guard let event = eventStore.event(withIdentifier: eventID) else { continue }
+                    try eventStore.remove(event, span: .thisEvent, commit: false)
+                }
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+        for event in elsewhere {
+            try? eventStore.remove(event, span: .thisEvent, commit: false)
+        }
+        do {
+            try eventStore.commit()
+        } catch {
+            failure = error.localizedDescription
+            eventStore.reset()
+        }
+        for item in added {
+            guard let eventID = item.event.eventIdentifier else { continue }
+            newLinks[item.entry.taskID] = CalendarExport.Link(eventID: eventID, start: item.entry.start,
+                                                              written: item.entry.fingerprint)
+        }
+        if newLinks != links {
+            links = newLinks
+            saveLinks()
+        }
+        if problem != failure { problem = failure }
+    }
+
+    private func fill(_ event: EKEvent, with entry: CalendarExport.Entry) {
+        event.title = entry.title
+        event.startDate = entry.start
+        event.endDate = entry.end
+        event.isAllDay = false
+        event.notes = entry.notes
+        event.url = URL(string: CalendarExport.link(for: entry.taskID))
+        // Theo's own reminders ring for the task: the appointment stays quiet.
+        event.alarms = []
+    }
+
+    // MARK: - Links
+
+    private static func loadLinks() -> [UUID: CalendarExport.Link] {
+        guard let data = UserDefaults.standard.data(forKey: linksKey),
+              let stored = try? JSONDecoder().decode([String: CalendarExport.Link].self, from: data) else { return [:] }
+        var links: [UUID: CalendarExport.Link] = [:]
+        for (key, link) in stored {
+            if let id = UUID(uuidString: key) { links[id] = link }
+        }
+        return links
+    }
+
+    private func saveLinks() {
+        let stored = Dictionary(uniqueKeysWithValues: links.map { ($0.key.uuidString, $0.value) })
+        if let data = try? JSONEncoder().encode(stored) {
+            UserDefaults.standard.set(data, forKey: Self.linksKey)
+        }
+    }
+}

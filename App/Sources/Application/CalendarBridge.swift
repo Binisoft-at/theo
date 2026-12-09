@@ -43,7 +43,8 @@ final class CalendarBridge {
     /// The practice page and the in-memory fallback: never reads or writes anything.
     private let inert: Bool
     private let isDemo: Bool
-    private let eventStore = EKEventStore()
+    /// Shared with `CalendarExporter`: one permission, one view of the calendars.
+    let eventStore = EKEventStore()
     @ObservationIgnored private var ledger = CalendarAssign.Ledger()
     @ObservationIgnored private weak var app: AppModel?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -95,7 +96,10 @@ final class CalendarBridge {
         guard !inert, !isDemo else { return }
         let granted = (try? await eventStore.requestFullAccessToEvents()) ?? false
         access = granted ? .granted : Self.currentAccess()
+        // A store made before the answer may not list the calendars yet.
+        if granted { eventStore.reset() }
         refresh()
+        app?.calendarExport.accessChanged()
     }
 
     // MARK: - Calendars
@@ -188,6 +192,10 @@ final class CalendarBridge {
         let predicate = eventStore.predicateForEvents(withStart: start, end: now, calendars: calendars)
         return eventStore.events(matching: predicate).compactMap { event in
             guard event.status != .canceled else { return nil }
+            // Theo's own appointments (tasks with a time, Settings → Add Tasks with a Time).
+            if CalendarExport.taskID(in: event.url?.absoluteString) != nil || CalendarExport.taskID(in: event.notes) != nil {
+                return nil
+            }
             // Declined invitations weren't work.
             if let me = event.attendees?.first(where: \.isCurrentUser), me.participantStatus == .declined { return nil }
             return CalendarAssign.Event(

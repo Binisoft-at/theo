@@ -176,7 +176,15 @@ struct TutorialTests {
         let steps = TutorialCatalog.steps(newerThan: 15)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["witl", "custom-reminder"])
+        #expect(steps.filter { $0.since == 16 }.map(\.id) == ["witl", "custom-reminder"])
+    }
+
+    @Test func whatsNewInVersion17() {
+        let steps = TutorialCatalog.steps(newerThan: 16)
+        #expect(TutorialCatalog.version == 17)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["calendar-export"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

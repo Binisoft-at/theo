@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 16
+    public static let version = 17
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -335,6 +335,13 @@ public enum TutorialCatalog {
             title: "Your appointments, as Power Hours",
             body: "Settings → Calendar → Ask About Appointments. Theo reads the calendars on this iPhone (a Google account added in the Calendar settings shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike (\u{201C}All 4 Nachhilfe…\u{201D}): each becomes a finished task on its day, with its hours as Power Hours and its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
             macBody: "Settings → Connections → Calendar → Ask About Appointments. Theo reads the calendars on this Mac (a Google account added in System Settings → Internet Accounts shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike: each becomes a finished task on its day, with its hours as Power Hours and its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "calendar-export", since: 17, symbol: "calendar.badge.plus",
+            title: "Tasks with a time in your calendar",
+            body: "Settings → Calendar → Add Tasks with a Time, then pick the calendar, by account: iCloud, or your Google calendar once the Google account is added (Settings → Apps → Calendar → Calendar Accounts → Add Account → Google). Every task with a date and a time shows there, as long as its Power Hours, and follows its changes; done tasks get a ✓. One device adds them, the calendar brings them to the others and to Google on the web.",
+            macBody: "Settings → Connections → Calendar → Add Tasks with a Time, then pick the calendar, by account: iCloud, or your Google calendar once the Google account is added (System Settings → Internet Accounts → Google, with Calendars on). Every task with a date and a time shows there, as long as its Power Hours, and follows its changes; done tasks get a ✓. One device adds them, the calendar brings them to the others and to Google on the web.",
             goal: .none
         ),
         TutorialStep(

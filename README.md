@@ -15,6 +15,23 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.8: tasks with a time in your calendar
+
+- **Add Tasks with a Time** (Settings → Calendar; on the Mac Settings → Connections): every task
+  with a date and a time becomes an appointment in the calendar you pick, listed by account
+  (iCloud, a Google address, Exchange, …). It lasts as long as the task's Power Hours (an hour
+  each, 30 minutes without), carries the description and a link back to the task, and follows
+  every change: a new time moves it, done adds a ✓, deleting the task or its time removes it.
+  It has no alert of its own, so only Theo's reminder rings.
+- **Google Calendar**: add the Google account to the device once (iPhone/iPad: Settings → Apps →
+  Calendar → Calendar Accounts → Add Account → Google; Mac: System Settings → Internet
+  Accounts → Google, with Calendars on). Its calendars then show up in the list, and Google
+  shows Theo's appointments on the web and on every device.
+- **One device adds them**, so nothing shows twice. Turning it on on another device hands it
+  over, and that one takes over the appointments already there. An appointment moved or
+  deleted in the calendar stays that way until the task changes.
+- Theo's own appointments are left out of "Ask About Appointments".
+
 ## New in 1.7: tutoring hours, reminders at any distance, calmer lists
 
 - **WITL (work-induced tutoring lessons)**: write "0,5 witl" instead of "0,5ph" for work done

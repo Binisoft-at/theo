@@ -3,9 +3,10 @@ import SwiftData
 import EventKit
 import TheoCore
 
-/// Settings → Calendar: whether Theo asks about finished appointments, which calendars it
-/// reads (this device), how far back, and the remembered answers ("Nachhilfe…" → Nachhilfe),
-/// which are the same on every device.
+/// Settings → Calendar: tasks with a time as appointments in a picked calendar (one device
+/// adds them), then whether Theo asks about finished appointments, which calendars it reads
+/// (this device), how far back, and the remembered answers ("Nachhilfe…" → Nachhilfe), which
+/// are the same on every device.
 struct CalendarSettingsSection: View {
     @Environment(AppModel.self) private var app
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
@@ -17,8 +18,87 @@ struct CalendarSettingsSection: View {
     @State private var calendarTicks = 0
 
     var body: some View {
+        // The screenshots and links scroll to the first of the two.
+        exportSection
+            .id(SettingsView.calendarSectionID)
+        appointmentsSection
+    }
+
+    // MARK: - Tasks into the calendar
+
+    private var exportSection: some View {
+        let export = app.calendarExport
+        let _ = export.ticks
+        return Section {
+            Toggle(isOn: Binding(get: { export.isEnabled }, set: { export.setEnabled($0) })) {
+                label("Add Tasks with a Time", symbol: "calendar.badge.plus", color: .red)
+            }
+            if export.isEnabled && export.showsCalendar {
+                exportCalendarPicker
+            }
+            if !export.isEnabled, let other = export.otherWriter {
+                Text("Your \(other) adds them now. Turning this on adds them from this device instead.")
+                    .theoFont(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if export.isEnabled, let problem = export.problem {
+                Text("The calendar didn't take a change: \(problem)")
+                    .theoFont(.footnote)
+                    .foregroundStyle(Tint.overdue)
+            }
+        } header: {
+            Text("Calendar")
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Every task with a date and a time shows in this calendar, as long as its Power Hours (an hour each, else 30 minutes). It follows the task's changes, gets a ✓ when the task is done and goes when the task or its time does. It has no alert of its own: Theo's reminders ring.")
+                Text("One device adds them; the calendar brings them to your other devices and to Google on the web.")
+                Text(CalendarSetupView.googleHint)
+                if export.isEnabled && export.isDenied {
+                    Text(CalendarSetupView.deniedHint)
+                        .foregroundStyle(Tint.overdue)
+                }
+            }
+            .theoFont(.footnote)
+        }
+    }
+
+    /// The calendar the tasks go to, by account ("name@gmail.com", "iCloud", …).
+    @ViewBuilder
+    private var exportCalendarPicker: some View {
+        let export = app.calendarExport
+        let accounts = export.writableCalendars()
+        if accounts.isEmpty {
+            LabeledContent {
+                Text(export.calendarName ?? "None")
+            } label: {
+                label("Calendar", symbol: "calendar", color: .red)
+            }
+        } else {
+            Picker(selection: Binding(get: { export.calendarID ?? "" }, set: { export.setCalendar($0) })) {
+                ForEach(accounts) { account in
+                    Section(account.name.isEmpty ? "On This Device" : account.name) {
+                        ForEach(account.calendars, id: \.calendarIdentifier) { calendar in
+                            Text(calendar.title)
+                                .tag(calendar.calendarIdentifier)
+                        }
+                    }
+                }
+            } label: {
+                label("Calendar", symbol: "calendar", color: .red)
+            }
+            if let name = export.calendarName {
+                Text("Adding to \(name)")
+                    .theoFont(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - Appointments into Theo
+
+    private var appointmentsSection: some View {
         let bridge = app.calendar
-        Section {
+        return Section {
             Toggle(isOn: Binding(get: { bridge.isEnabled }, set: { turnOn($0) })) {
                 label("Ask About Appointments", symbol: "calendar.badge.clock", color: .red)
             }
@@ -30,11 +110,10 @@ struct CalendarSettingsSection: View {
                 rulesList
             }
         } header: {
-            Text("Calendar")
+            Text("Appointments")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Theo asks what your finished appointments were. Work becomes a finished task in its group, with the hours as Power Hours, on its day.")
-                Text(CalendarSetupView.googleHint)
                 if bridge.isEnabled && bridge.access == .denied {
                     Text(CalendarSetupView.deniedHint)
                         .foregroundStyle(Tint.overdue)

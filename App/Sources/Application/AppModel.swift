@@ -155,6 +155,8 @@ final class AppModel {
     let backups: BackupManager
     /// Appointments from the calendar that become work (Settings → Calendar).
     let calendar: CalendarBridge
+    /// Tasks with a deadline and a time as appointments in a calendar (Settings → Calendar).
+    let calendarExport: CalendarExporter
 
     /// The composer's + being dragged over a list (global position), to insert a task there.
     var insertDragLocation: CGPoint?
@@ -227,6 +229,7 @@ final class AppModel {
         self.backups = BackupManager(container: container, enabled: !isSandbox && !Persistence.isDemo)
         // Not on the practice page, nor on the empty fallback store (its tasks would be lost).
         self.calendar = CalendarBridge(inert: isSandbox || (!Persistence.isDemo && Persistence.storeKind == .memory))
+        self.calendarExport = CalendarExporter(inert: isSandbox || (!Persistence.isDemo && Persistence.storeKind == .memory))
         guard !isSandbox else { return }
         focus = Self.loadFocus()
         // One-time repairs only on the real store: on the in-memory fallback they would mark
@@ -252,6 +255,7 @@ final class AppModel {
         if let selection, selection != .today { go(selection) }
         AppModel.shared = self
         calendar.start(app: self)
+        calendarExport.start(app: self)
     }
 
     var store: TaskStore { TaskStore(context: container.mainContext) }

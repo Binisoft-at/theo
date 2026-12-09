@@ -87,7 +87,6 @@ struct SettingsView: View {
                 syncSection
                 thaliaSection
                 CalendarSettingsSection()
-                    .id(Self.calendarSectionID)
             }
             .tabItem { Label("Connections", systemImage: "icloud") }
             .tag(Tab.sync)
@@ -112,7 +111,6 @@ struct SettingsView: View {
             syncSection
             thaliaSection
             CalendarSettingsSection()
-                .id(Self.calendarSectionID)
             helpSection
             backupSection
             dataSection
