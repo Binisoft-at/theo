@@ -1,0 +1,200 @@
+✔ Test whatsNewInVersion12() passed after 0.338 seconds.
+✔ Test whatsNewInVersion16() passed after 0.338 seconds.
+✔ Test undoWithoutDeleteDoesNotCount() passed after 0.338 seconds.
+✔ Test upToDateGetsNothing() passed after 0.338 seconds.
+✔ Test macQuickAddDescribesThePanel() passed after 0.338 seconds.
+✔ Test everyStepIsReleasedAndWritten() passed after 0.339 seconds.
+✔ Test addingATask() passed after 0.338 seconds.
+✔ Test whatsNewInVersion11() passed after 0.338 seconds.
+✔ Test deleteThenUndo() passed after 0.338 seconds.
+✔ Test firstRunGetsEverything() passed after 0.338 seconds.
+✔ Test tourStartsWithWelcomeAndEndsWithFinish() passed after 0.338 seconds.
+✔ Test earlierTourGetsWhatsNew() passed after 0.338 seconds.
+✔ Test whatsNewInVersion9() passed after 0.338 seconds.
+✔ Test whatsNewInVersion13() passed after 0.338 seconds.
+✔ Test weeksAreSaidAsWeeks() passed after 0.338 seconds.
+✔ Test amountsBecomeMinutes() passed after 0.338 seconds.
+✔ Test aWeekBeforeKeepsTheTimeOfDay() passed after 0.338 seconds.
+✔ Test keepsWordsThatAreTheTitle(_:) with 10 test cases passed after 0.338 seconds.
+✔ Test tourUsesTheAppsWords() passed after 0.339 seconds.
+✔ Test theLatestVersionHasSteps() passed after 0.338 seconds.
+✔ Test headingLevels() passed after 0.338 seconds.
+✔ Test offsetsReadBackInTheLargestWholeUnit() passed after 0.338 seconds.
+✔ Test exactDatesNeverGuess() passed after 0.338 seconds.
+✔ Test amountsStayInTheirRange() passed after 0.338 seconds.
+✔ Test exactDeadlineToken() passed after 0.338 seconds.
+✔ Test focusSinceTheLastStandStartsTheHoursDone() passed after 0.338 seconds.
+✔ Test theFinishedPartIsNamedAfterWhatWasDone() passed after 0.338 seconds.
+✔ Test entriesRoundTripOldestFirst() passed after 0.338 seconds.
+✔ Test everyWordInAnyOrderAccentsDontMatter() passed after 0.338 seconds.
+✔ Test theSummaryAddsUpAndShowsTheLatest() passed after 0.338 seconds.
+✔ Test emptyTitlesLineBreaksAndRepeatedTagsAreTidied() passed after 0.338 seconds.
+✔ Test copiedLinesKeepNestingMarksAndTags() passed after 0.338 seconds.
+✔ Test onlyTheNewestAreKept() passed after 0.338 seconds.
+✔ Test parentsFollowTheDepths() passed after 0.338 seconds.
+✔ Test hiddenParentPutsTheSubtaskAtTheTop() passed after 0.338 seconds.
+✔ Test nothingShownGivesNoDepths() passed after 0.338 seconds.
+✔ Test pastingCopiedLinesBringsBackTheOpenOnes() passed after 0.338 seconds.
+✔ Test everythingShownMatchesTheStoredDepths() passed after 0.338 seconds.
+✔ Test shownParentKeepsTheSubtaskNested() passed after 0.338 seconds.
+✔ Test siblingAfterAHiddenBlockKeepsItsLevel() passed after 0.338 seconds.
+✔ Test sameOrderWhateverTheyArriveIn() passed after 0.338 seconds.
+✔ Test theDateLeavesTheTitleWithItsTime() passed after 0.338 seconds.
+✔ Test aReopenedTaskDisappearsAndAnEmptiedDayKeepsAnEmptyFile() passed after 0.343 seconds.
+✔ Test steppingBackOutFindsItsParent() passed after 0.338 seconds.
+✔ Test readsMonthNames(_:) with 19 test cases passed after 0.338 seconds.
+✔ Test aTabIsFourColumns() passed after 0.338 seconds.
+✔ Test fourSpacesPerLevel() passed after 0.338 seconds.
+✔ Test aStraySpaceIsNoLevel() passed after 0.338 seconds.
+✔ Test reindentedLinesNoLongerNestUnderAStranger() passed after 0.338 seconds.
+✔ Test headingsResetAndNotesDontCount() passed after 0.338 seconds.
+✔ Test unevenStepsBackOut() passed after 0.338 seconds.
+✔ Test nothingTypedShowsMostUsedFirst() passed after 0.338 seconds.
+✔ Test aTickedLineKeepsOnlyItsOwnSubtasks() passed after 0.338 seconds.
+✔ Test everyGroupWithTheWordThatFindsIt() passed after 0.337 seconds.
+✔ Test grandchildUnderAHiddenMiddleSitsUnderTheTop() passed after 0.337 seconds.
+✔ Test deepPathsUseJustEnough() passed after 0.337 seconds.
+✔ Test nameWithoutLettersIsNotOffered() passed after 0.338 seconds.
+✔ Test tagsRankedThenMostUsed() passed after 0.337 seconds.
+✔ Test tagCountsCountEachTaskOnce() passed after 0.337 seconds.
+✔ Test rawRoundTrips() passed after 0.337 seconds.
+✔ Test pathTyped() passed after 0.337 seconds.
+✔ Test weeklyIsNotWeekday() passed after 0.337 seconds.
+✔ Test limitAndRanking() passed after 0.337 seconds.
+✔ Test weekdaysSkipTheWeekend() passed after 0.337 seconds.
+✔ Test powerHoursDontDependOnArrivalOrder() passed after 0.337 seconds.
+✔ Test blockEndCoversSubtasks() passed after 0.337 seconds.
+✔ Test depthsAreClampedToOneLevelBelowThePreviousLine() passed after 0.337 seconds.
+✔ Test completedLinesSinkWithTheirSubtasks() passed after 0.337 seconds.
+✔ Test lateNightBelongsToPreviousDay() passed after 0.337 seconds.
+✔ Test hidingCompletedDropsTheirSubtasks() passed after 0.337 seconds.
+✔ Test aRestoredWindowFillsTheScreensHeight() passed after 0.337 seconds.
+✔ Test aWindowOffTheRightEdgeMovesLeft() passed after 0.337 seconds.
+✔ Test aWindowWiderThanTheScreenShrinksAndComesBack() passed after 0.337 seconds.
+✔ Test nothingChangesWithoutAScreen() passed after 0.337 seconds.
+✔ Test aWindowInsideStaysAsItIs() passed after 0.337 seconds.
+✔ Test aSecondDisplayToTheLeftWorksTheSame() passed after 0.337 seconds.
+✔ Test findsRecurrence(text:expected:) with 6 test cases passed after 0.337 seconds.
+✔ Test manualOrderWinsOverInputOrder() passed after 0.337 seconds.
+✔ Test startHourIsClamped() passed after 0.337 seconds.
+✔ Test aWindowTallerThanTheScreenFitsBetweenMenuBarAndDock() passed after 0.337 seconds.
+✔ Test daysBetweenLogicalDays() passed after 0.337 seconds.
+✔ Test parserTakesTheRepeatOutOfTheTitle() passed after 0.338 seconds.
+✔ Test quickDates() passed after 0.337 seconds.
+✔ Test aWindowUnderTheMenuBarMovesDown() passed after 0.337 seconds.
+✔ Test dayStartArithmetic() passed after 0.337 seconds.
+✔ Test aWindowHangingOffTheBottomMovesUpWithoutShrinking() passed after 0.337 seconds.
+✔ Test theDayStartsAtFourAlsoWhenTheClocksChange() passed after 0.337 seconds.
+✔ Test summaryShowsWhatWasUnderstood() passed after 0.337 seconds.
+✔ Test readsRepeats(_:) with 9 test cases passed after 0.337 seconds.
+✔ Test turningDatesOffKeepsTheWords() passed after 0.337 seconds.
+✔ Test tickedLinesInEmojiFormAreDoneToo() passed after 0.337 seconds.
+✔ Test insertionsReadBackAsTheSameGroup() passed after 0.338 seconds.
+✔ Test midnightBoundary() passed after 0.337 seconds.
+✔ Test readsTypedDates(_:) with 47 test cases passed after 0.337 seconds.
+✔ Test dayDelta() passed after 0.337 seconds.
+✔ Test monthsRepeatsAndADayOfTheMonth() passed after 0.337 seconds.
+✔ Test dottedDayMonthIsNeverATime() passed after 0.337 seconds.
+✔ Test summaryNamesTheWeekdayOfAWeeklyRepeat() passed after 0.337 seconds.
+✔ Test aRepeatNeverStartsInThePastOrOnAWeekend() passed after 0.337 seconds.
+✔ Test chipKnowsWhichWordsWereTaken() passed after 0.337 seconds.
+✔ Test aTimeThatHasPassedIsTomorrow() passed after 0.337 seconds.
+✔ Test insertionAtTheEdgesAndOverdue() passed after 0.337 seconds.
+✔ Test weekdayRepeatTakesTheTimeTyped() passed after 0.337 seconds.
+✔ Test repeatTitles() passed after 0.337 seconds.
+✔ Test clean() passed after 0.337 seconds.
+✔ Test tickedLinesAreMarkedDone() passed after 0.337 seconds.
+✔ Test betweenAveragesNeighbours() passed after 0.337 seconds.
+✔ Test summaryLeavesOutDefaults() passed after 0.337 seconds.
+✔ Test normalizeKeepsOrder() passed after 0.337 seconds.
+✔ Test insertionBetweenDeadlinesTakesOneOfThem() passed after 0.336 seconds.
+✔ Test marksAreACoarseViewOfImportance() passed after 0.336 seconds.
+✔ Test solvingImportanceLandsOnTheTarget() passed after 0.337 seconds.
+✔ Test columns() passed after 0.336 seconds.
+✔ Test urgencyFollowsTheDeadline() passed after 0.336 seconds.
+✔ Test urgencyRoundTripsToDays() passed after 0.336 seconds.
+✔ Test insertionRanksBetweenWithoutInventingADeadline() passed after 0.336 seconds.
+✔ Test dontRepeatGivesTheWordsBack() passed after 0.337 seconds.
+✔ Test tenImportanceLevels() passed after 0.336 seconds.
+✔ Test importanceOutranksUrgency() passed after 0.336 seconds.
+✔ Test everyMondayIsWeeklyFromTheNextMonday() passed after 0.337 seconds.
+✔ Test sortsByPriorityThenDeadline() passed after 0.336 seconds.
+✔ Test afterMidnightTomorrowFollowsTheLogicalDay() passed after 0.337 seconds.
+✔ Test standardShowsOpenTasks() passed after 0.336 seconds.
+✔ Test afterMidnightABareHourIsTheComingOne() passed after 0.336 seconds.
+✔ Test everyMorningAtSixIsSixInTheMorning() passed after 0.336 seconds.
+✔ Test anEveningAlreadyUnderwayTakesTheNextFullHour() passed after 0.336 seconds.
+✔ Test filtersNarrowDown() passed after 0.336 seconds.
+✔ Test roundTripsAndToleratesOldData() passed after 0.336 seconds.
+✔ Test inlineMarksRankAsImportant() passed after 0.336 seconds.
+✔ Test aGivenDateOrNoRepeatStaysAsItIs() passed after 0.336 seconds.
+✔ Test readsTheNextSensibleTime(_:) with 26 test cases passed after 0.336 seconds.
+✔ Test searchLooksAtTitleAndNotes() passed after 0.336 seconds.
+✔ Test aWeeklyRepeatDoneLateKeepsItsWeekday() passed after 0.336 seconds.
+✔ Test anOverdueDailyRepeatComesBackTomorrow() passed after 0.336 seconds.
+✔ Test yearlyComesBackToTheLeapDay() passed after 0.336 seconds.
+✔ Test aMonthlyRepeatDoneEarlyMovesOneMonth() passed after 0.336 seconds.
+✔ Test otherRepeatsIgnoreTheAnchor() passed after 0.335 seconds.
+✔ Test aRepeatWithoutADateStartsToday() passed after 0.336 seconds.
+✔ Test monthlyKeepsItsDayOfTheMonth() passed after 0.335 seconds.
+✔ Test existingTasksAreNumberedInTheOrderTheyWereCreated() passed after 0.335 seconds.
+✔ Test inlineDueWordsAreLowerCase() passed after 0.336 seconds.
+✔ Test aTaskMovedToAnotherGroupGetsANumberThereAndKeepsItsMainNumber() passed after 0.331 seconds.
+✔ Test prefixesComeFromTheNameAndNeverClash() passed after 0.334 seconds.
+✔ Test groupNumbersRoundTrip() passed after 0.331 seconds.
+✔ Test numbersNeverChangeOnceGiven() passed after 0.331 seconds.
+✔ Test aClashBetweenTwoDevicesGoesToTheNewerTaskTheSameWayEverywhere() passed after 0.331 seconds.
+✔ Test idsAreRecognisedInSearch() passed after 0.331 seconds.
+✔ Test noteLinesBelongToTheTaskAbove() passed after 0.331 seconds.
+✔ Test ongoingWordsMarkTheTask(text:) with 4 test cases passed after 0.331 seconds.
+✔ Test ongoingNeedsItsOption() passed after 0.330 seconds.
+✔ Test descriptionAfterDoubleSlash() passed after 0.331 seconds.
+✔ Test ordinaryWordsStayInTheTitle() passed after 0.330 seconds.
+✔ Suite "WITL: Power Hours done during tutoring" passed after 0.353 seconds.
+✔ Suite "Deadline time and plan age" passed after 0.353 seconds.
+✔ Suite "Reminder hygiene" passed after 0.353 seconds.
+✔ Suite "Tasks with a time in the calendar" passed after 0.353 seconds.
+✔ Suite "A day with its deadline time" passed after 0.353 seconds.
+✔ Suite "Reminders typed with the task" passed after 0.353 seconds.
+✔ Suite "QuickParser" passed after 0.353 seconds.
+✔ Suite "Thalia exchange" passed after 0.353 seconds.
+✔ Suite "NotesImport" passed after 0.353 seconds.
+✔ Suite "Token completion: the word being typed" passed after 0.353 seconds.
+✔ Suite "Composer" passed after 0.353 seconds.
+✔ Suite "Day close" passed after 0.353 seconds.
+✔ Suite "Backups" passed after 0.353 seconds.
+✔ Suite "Reminders" passed after 0.353 seconds.
+✔ Suite "Power Hours" passed after 0.353 seconds.
+✔ Suite "Calendar appointments" passed after 0.353 seconds.
+✔ Suite "Ranked order" passed after 0.353 seconds.
+✔ Suite "Group traits" passed after 0.353 seconds.
+✔ Suite "Token completion: ranking" passed after 0.353 seconds.
+✔ Suite "Day review" passed after 0.353 seconds.
+✔ Suite "CSV" passed after 0.354 seconds.
+✔ Suite "Custom reminders: minutes, hours, days, weeks" passed after 0.353 seconds.
+✔ Suite "Exact dates and nested import" passed after 0.353 seconds.
+✔ Suite "Only the date's own connectors leave the title" passed after 0.353 seconds.
+✔ Suite "Search" passed after 0.353 seconds.
+✔ Suite "Tutorial" passed after 0.353 seconds.
+✔ Suite "Stand" passed after 0.353 seconds.
+✔ Suite "Copy and paste" passed after 0.353 seconds.
+✔ Suite "Checklist nesting on a page that shows only some lines" passed after 0.353 seconds.
+✔ Suite "Dates with month names" passed after 0.353 seconds.
+✔ Suite "Equal places" passed after 0.353 seconds.
+✔ Suite "Indentation: pasting and importing nest alike" passed after 0.353 seconds.
+✔ Suite "Token completion: groups and tags" passed after 0.353 seconds.
+✔ Suite "Recurrence" passed after 0.353 seconds.
+✔ Suite "Group paths in quick entry" passed after 0.353 seconds.
+✔ Suite "Group ranking: suggestions and filing agree" passed after 0.353 seconds.
+✔ Suite "DayBoundary" passed after 0.353 seconds.
+✔ Suite "Mac window stays on its screen" passed after 0.353 seconds.
+✔ Suite "Tags" passed after 0.353 seconds.
+✔ Suite "Matrix" passed after 0.353 seconds.
+✔ Suite "Task queries" passed after 0.353 seconds.
+✔ Suite "Checklist" passed after 0.353 seconds.
+✔ Suite "Capture parsing" passed after 0.353 seconds.
+✔ Suite "Bare hours and parts of the day" passed after 0.353 seconds.
+✔ Suite "Repeat rules" passed after 0.353 seconds.
+✔ Suite "Task IDs" passed after 0.353 seconds.
+✔ Suite "Ongoing tasks and import notes" passed after 0.353 seconds.
+✔ Test run with 335 tests in 47 suites passed after 0.355 seconds.
