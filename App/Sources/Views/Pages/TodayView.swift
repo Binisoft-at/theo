@@ -912,16 +912,11 @@ struct PlanPrompt: View {
                 actions(leftOver: leftOver, due: due)
             }
             if !doneYesterday.isEmpty {
-                let split = PageBuilder.estimateSplits(doneYesterday).done
-                let powerHours = split.total
-                let witl = split.witl > 0.0001 ? " (" + PowerHours.formatWITL(split.witl) + ")" : ""
                 let dayBefore = DayBoundary.current.dayStart(byAdding: -1, to: dayStart)
                 Button {
                     app.reviewDay = DayRef(start: dayBefore)
                 } label: {
-                    Label(DateText.pageName(dayBefore, today: app.dayStart) + ": \(doneYesterday.count) done"
-                          + (powerHours > 0 ? " · " + PowerHours.format(powerHours) + witl : "") + " · Review",
-                          systemImage: "chart.bar.xaxis")
+                    Label(dayBeforeText(dayBefore), systemImage: "chart.bar.xaxis")
                         .theoFont(.footnote, weight: .medium)
                 }
                 .buttonStyle(.borderless)
@@ -934,6 +929,18 @@ struct PlanPrompt: View {
     }
 
     private var dayName: String { DateText.pageName(dayStart, today: app.dayStart) }
+
+    /// "Yesterday: 4 done · 3,5 PH (1 WITL) · Review".
+    private func dayBeforeText(_ dayBefore: Date) -> String {
+        let split = PageBuilder.estimateSplits(doneYesterday).done
+        var text: String = DateText.pageName(dayBefore, today: app.dayStart)
+        text += ": \(doneYesterday.count) done"
+        if split.total > 0 {
+            text += " · " + PowerHours.format(split.total)
+            if split.witl > 0.0001 { text += " (" + PowerHours.formatWITL(split.witl) + ")" }
+        }
+        return text + " · Review"
+    }
 
     private var title: String {
         switch kind {
