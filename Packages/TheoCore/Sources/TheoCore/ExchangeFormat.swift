@@ -6,7 +6,7 @@ import Foundation
 // one app in here. Test files: Packages/ThaliaCore/Tests/ThaliaCoreTests/Fixtures/exchange/*.json.
 //
 // The way: the shared App Group `group.at.binisoft.shared`. Each app writes only into its own folder
-// (named like the app: "Theo", "George", "Nina", "Finn", "Thalia"):
+// (named like the app: "Theo", "George", "Nina", "Finn", "Maria", "Thalia"):
 //
 //     <group>/<App>/exchange/source.json            heartbeat: source, app version, format v, generatedAt, refs
 //     <group>/<App>/exchange/days/<YYYY-MM-DD>.json  one file per day, written anew from the app's own synced
@@ -32,8 +32,12 @@ import Foundation
 // "health" = from Apple Health – never used by Thalia, App Review guideline 5.1.3(ii)), `thalia?`
 // (`category`, `categoryTitle`, `measure`, `result` – chosen in the source from Thalia's catalog).
 // Dates: ISO 8601 with time zone, written without fractions (read with or without).
-// Kinds v1: task.done, workout.done, habit.done, ph (power-hours), value (a day's figure with `metric`),
+// Kinds v1: task.done, workout.done, cardio.done (a workout's cardio part – added later, older readers keep it
+// as unknown), habit.done, ph (power-hours), value (a day's figure with `metric`),
 // spending (a group's day total, `value` + `currency`). Unknown kinds and metrics are kept but not used.
+// Metrics (`ExchangeMetric.table`): kcal, protein_g, carbs_g, fat_g, water_ml, net_worth, savings_rate, body_weight_kg,
+// account_balance (Thalia 1.10); mindful_min, training_min, cardio_min (Thalia 1.12 – minutes of a day, summed).
+// A `ref` may name a family: Thalia counts "frei-tennis" and "frei-mobility" for a link to "frei" (Thalia 1.12).
 
 /// Constants and file helpers of the exchange.
 public enum BinisoftExchange {
@@ -154,6 +158,9 @@ public enum ExchangeOrigin: String, Sendable, CaseIterable {
 public enum ExchangeKind: String, Sendable, CaseIterable {
     case taskDone = "task.done"
     case workoutDone = "workout.done"
+    /// The cardio part of a workout with a strength and a cardio part (George); `ref` = the workout's template.
+    /// The strength part stays `workout.done`, so a template's existing links keep counting it.
+    case cardioDone = "cardio.done"
     case habitDone = "habit.done"
     /// Power-hours (`value` in PH, 1 PH = 50 focused minutes).
     case powerHours = "ph"
@@ -195,6 +202,14 @@ public struct ExchangeMetric: Equatable, Sendable {
         ExchangeMetric(id: "net_worth", agg: .last, unit: "€", title: "Vermögen"),
         ExchangeMetric(id: "savings_rate", agg: .last, unit: "%", title: "Sparquote"),
         ExchangeMetric(id: "body_weight_kg", agg: .last, unit: "kg", title: "Gewicht"),
+        // Thalia 1.10: an account's (or account group's) balance at the end of the day; `ref` = the account id,
+        // `refTitle` its name (one fact per account and changed day). Older readers keep it as unknown.
+        ExchangeMetric(id: "account_balance", agg: .last, unit: "€", title: "Kontostand"),
+        // Thalia 1.12 (v13): minutes of mindfulness, training and cardio of a day (summed). Older readers keep them
+        // as unknown.
+        ExchangeMetric(id: "mindful_min", agg: .sum, unit: "min", title: "Achtsame Minuten"),
+        ExchangeMetric(id: "training_min", agg: .sum, unit: "min", title: "Trainingsminuten"),
+        ExchangeMetric(id: "cardio_min", agg: .sum, unit: "min", title: "Cardio-Minuten"),
     ]
 
     public static func named(_ id: String) -> ExchangeMetric? {
@@ -236,7 +251,7 @@ public struct ExchangeThaliaHint: Codable, Equatable, Sendable {
 public struct ExchangeFact: Codable, Equatable, Sendable {
     /// Stable and the same on every device ("task-6F1A2C").
     public var id: String
-    /// "task.done", "workout.done", "habit.done", "ph", "value", "spending" – or a newer one (kept, not used).
+    /// "task.done", "workout.done", "cardio.done", "habit.done", "ph", "value", "spending" – or a newer one (kept, not used).
     public var kind: String
     /// Stable id in the source (a group, a workout template).
     public var ref: String
@@ -323,7 +338,7 @@ public struct ExchangeDayFile: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        v = Int(ExchangeRead.number(c, .v) ?? Double(BinisoftExchange.version))
+        v = ExchangeRead.version(c, .v)
         guard let source = ExchangeRead.text(c, .source) else { throw ExchangeRead.missing("source", decoder) }
         guard let day = ExchangeRead.text(c, .day) else { throw ExchangeRead.missing("day", decoder) }
         self.source = source
@@ -387,7 +402,7 @@ public struct ExchangeSourceInfo: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        v = Int(ExchangeRead.number(c, .v) ?? Double(BinisoftExchange.version))
+        v = ExchangeRead.version(c, .v)
         guard let source = ExchangeRead.text(c, .source) else { throw ExchangeRead.missing("source", decoder) }
         self.source = source
         app = ExchangeRead.text(c, .app)
@@ -465,12 +480,30 @@ public struct ExchangeCatalog: Codable, Equatable, Sendable {
         /// "check", "count", "value".
         public var kind: String
         public var goal: String
-        public init(id: String, title: String, kind: String, goal: String) {
+        /// Thalia 1.10: where the result's value comes from ("app:finn:net_worth", "app:finn:account_balance=acc-1",
+        /// "list:buch"); written only when not empty – a catalog without it comes from Thalia before 1.10.
+        public var source: String?
+
+        public init(id: String, title: String, kind: String, goal: String, source: String? = nil) {
             self.id = id
             self.title = title
             self.kind = kind
             self.goal = goal
+            let trimmed = source?.trimmingCharacters(in: .whitespaces) ?? ""
+            self.source = trimmed.isEmpty ? nil : trimmed
         }
+
+        /// As before for the four fields; `source` tolerant (missing, empty or of another type: nil).
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            title = try c.decode(String.self, forKey: .title)
+            kind = try c.decode(String.self, forKey: .kind)
+            goal = try c.decode(String.self, forKey: .goal)
+            source = ExchangeRead.text(c, .source)
+        }
+
+        enum CodingKeys: String, CodingKey { case id, title, kind, goal, source }
     }
 
     public var v: Int
@@ -500,7 +533,7 @@ public struct ExchangeCatalog: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        v = Int(ExchangeRead.number(c, .v) ?? Double(BinisoftExchange.version))
+        v = ExchangeRead.version(c, .v)
         source = ExchangeRead.text(c, .source) ?? "thalia"
         generatedAt = ExchangeRead.text(c, .generatedAt) ?? ""
         week = ExchangeRead.text(c, .week)
@@ -677,13 +710,21 @@ enum ExchangeRead {
         return nil
     }
 
-    /// A number field (also "1.5" or "1,5" as text); nil when missing or unreadable.
+    /// A number field (also "1.5" or "1,5" as text); nil when missing, unreadable, not finite or 10¹² and more
+    /// ("nan", "1e999" – no reader traps on it).
     static func number<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) -> Double? {
-        if let number = (try? c.decodeIfPresent(Double.self, forKey: key)) ?? nil { return number.isFinite ? number : nil }
+        if let number = (try? c.decodeIfPresent(Double.self, forKey: key)) ?? nil { return usable(number) }
         if let text = (try? c.decodeIfPresent(String.self, forKey: key)) ?? nil {
-            return Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+            return Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")).flatMap(usable)
         }
         return nil
+    }
+
+    static func usable(_ number: Double) -> Double? { number.isFinite && abs(number) < 1e12 ? number : nil }
+
+    /// The format version `v` – a whole number; missing or unreadable: the version of this file.
+    static func version<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) -> Int {
+        number(c, key).flatMap { Int(exactly: $0.rounded()) } ?? BinisoftExchange.version
     }
 
     static func missing(_ name: String, _ decoder: Decoder) -> DecodingError {

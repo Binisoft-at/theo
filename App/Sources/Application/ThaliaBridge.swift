@@ -100,14 +100,10 @@ final class ThaliaSettings {
     private init() {
         let cloud = NSUbiquitousKeyValueStore.default
         let local = UserDefaults.standard
-        if let value = cloud.object(forKey: Self.deliverKey) as? Bool {
-            deliver = value
-            isKnown = true
-        } else {
-            let mine = local.object(forKey: Self.localKey) as? Bool
-            deliver = mine ?? true
-            isKnown = mine != nil
-        }
+        let state = TheoExchange.deliverSwitch(cloud: cloud.object(forKey: Self.deliverKey) as? Bool,
+                                               local: local.object(forKey: Self.localKey) as? Bool)
+        deliver = state.isOn
+        isKnown = state.isKnown
         lastWritten = local.object(forKey: Self.lastWrittenKey) as? Date
         observer = NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                                           object: cloud, queue: .main) { _ in

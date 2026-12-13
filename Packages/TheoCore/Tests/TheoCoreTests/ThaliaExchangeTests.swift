@@ -356,6 +356,55 @@ struct ThaliaExchangeTests {
         #expect(facts.filter { $0.kind == "task.done" }.count == 4)
     }
 
+    /// One day as Theo's day review shows it: a group and its subgroup, an indented task, an
+    /// ongoing task with its finished copy, a subtask of an open task. The day's `ph` facts add up
+    /// to exactly the Power Hours Theo shows for it (3 PH).
+    @Test func aDaysPowerHoursAddUpToWhatTheoShows() throws {
+        func open(_ id: String, _ title: String, group: String, estimate: Double, order: Double, indent: Int = 0) -> TheoExchange.TaskRecord {
+            TheoExchange.TaskRecord(id: id, title: title, groupID: group, isDone: false, completedAt: nil,
+                                    estimate: estimate, sortOrder: order, indent: indent)
+        }
+        let tasks = [
+            // Arbeit: "Projekt" (1 PH) has an indented step with PH of its own, so only the step
+            // counts (0,5); "Ablage" counts (0,75); the ongoing "Lesen" stays open, its finished
+            // copy at the end of the group counts (0,25). Arbeit: 1,5 PH.
+            done("PR", "Projekt", group: "A1", at: "2026-11-22T12:00:00+01:00", estimate: 1, order: 1),
+            done("EN", "Entwurf", group: "A1", at: "2026-11-22T11:00:00+01:00", estimate: 0.5, order: 2, indent: 1),
+            open("LE", "Lesen", group: "A1", estimate: 0.25, order: 3),
+            done("AB", "Ablage", group: "A1", at: "2026-11-22T09:00:00+01:00", estimate: 0.75, order: 4),
+            done("LC", "Lesen", group: "A1", at: "2026-11-22T17:00:00+01:00", estimate: 0.25, order: 5),
+            // Arbeit/Kunden: the step of the open "Angebot" stands on its own (0,5), "Rechnung"
+            // counts (1). Kunden: 1,5 PH.
+            open("AN", "Angebot", group: "91AB", estimate: 2, order: 1),
+            done("PP", "Preise prüfen", group: "91AB", at: "2026-11-22T10:00:00+01:00", estimate: 0.5, order: 2, indent: 1),
+            done("RE", "Rechnung", group: "91AB", at: "2026-11-22T15:00:00+01:00", estimate: 1, order: 3),
+        ]
+        let facts = try #require(TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-11-22", timeZone: vienna,
+                                                    dayStartHour: 4)["2026-11-22"])
+        let ph = facts.filter { $0.kind == "ph" }
+        #expect(Set(ph.map(\.id)) == ["ph-EN", "ph-AB", "ph-LC", "ph-PP", "ph-RE"])
+        #expect(ph.reduce(0) { $0 + ($1.value ?? 0) } == 3)
+        #expect(ph.filter { $0.ref == "grp-A1" }.reduce(0) { $0 + ($1.value ?? 0) } == 1.5)
+        #expect(ph.filter { $0.ref == "grp-91AB" }.reduce(0) { $0 + ($1.value ?? 0) } == 1.5)
+        // Every finished line is a task.done, the open ones are not.
+        #expect(facts.filter { $0.kind == "task.done" }.count == 6)
+    }
+
+    /// "An Thalia liefern" is on unless switched off, also after an update that never stored it.
+    @Test func deliveringStaysOnUnlessSwitchedOff() {
+        // Never stored anywhere (a new install, or an update): on, waiting a moment for iCloud.
+        let fresh = TheoExchange.deliverSwitch(cloud: nil, local: nil)
+        #expect(fresh.isOn)
+        #expect(!fresh.isKnown)
+        // Stored on: on.
+        #expect(TheoExchange.deliverSwitch(cloud: true, local: nil).isOn)
+        #expect(TheoExchange.deliverSwitch(cloud: nil, local: true).isOn)
+        // Switched off (on any device): off; iCloud's value wins over this device's copy.
+        #expect(!TheoExchange.deliverSwitch(cloud: false, local: true).isOn)
+        #expect(!TheoExchange.deliverSwitch(cloud: nil, local: false).isOn)
+        #expect(TheoExchange.deliverSwitch(cloud: true, local: false).isOn)
+    }
+
     /// A (finished, 1 PH), B (open), B's subtask (finished, 0,25 PH): the subtask isn't A's, so
     /// both count, as on Today.
     @Test func aSubtaskOfAnOpenTaskDoesntSwallowTheLineAbove() throws {

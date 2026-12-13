@@ -41,6 +41,8 @@
   over, and that one takes over the appointments already there. An appointment moved or
   deleted in the calendar stays that way until the task changes.
 - Theo's own appointments are left out of "Ask About Appointments".
+- **1.8.1, Thalia 1.12**: Theo is Thalia's only source of Power Hours. The group editor says that
+  without a Thalia category, Thalia matches the group by its name; a chosen category still wins.
 
 ## New in 1.7: tutoring hours, reminders at any distance, calmer lists
 

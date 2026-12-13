@@ -342,6 +342,7 @@ struct GroupEditorView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(german: "Erledigte Aufgaben und Power-Hours dieser Gruppe zählen in Thalia für diese Kategorie. Untergruppen ohne eigene Wahl übernehmen sie.")
+                Text(german: "Ohne Wahl ordnet Thalia nach gleichem Namen zu.")
                 if let unavailable = ThaliaSettings.shared.unavailable {
                     // Opening Thalia wouldn't help here: say why nothing goes there.
                     Text(german: unavailable)

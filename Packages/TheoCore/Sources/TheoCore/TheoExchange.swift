@@ -27,6 +27,15 @@ public enum TheoExchange {
     /// A subgroup's explicit "Keine": no category, and none taken from the groups it sits in.
     public static let noCategory = "-"
 
+    /// The switch "An Thalia liefern" (synced through iCloud's key-value store): iCloud's value
+    /// wins, then this device's copy of it. With neither (a new install, or an update from a
+    /// version that never stored it) it's on, but not known yet: a new device waits a moment for
+    /// iCloud before it delivers, so it can't send what another device switched off.
+    public static func deliverSwitch(cloud: Bool?, local: Bool?) -> (isOn: Bool, isKnown: Bool) {
+        if let cloud { return (cloud, true) }
+        return (local ?? true, local != nil)
+    }
+
     /// A group as the exchange needs it.
     public struct GroupRecord: Equatable, Sendable {
         /// The group's synced id (its UUID).
