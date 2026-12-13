@@ -403,8 +403,9 @@ struct TodayHeader: View {
         return "\(done) of \(total) done" + extra
     }
 
+    /// A day gone by can't be planned anew, so it doesn't warn.
     private var isOverplanned: Bool {
-        DayReview.isOverplanned(planned: openEstimate + doneEstimate, average: usual)
+        kind != .past && DayReview.isOverplanned(planned: openEstimate + doneEstimate, average: usual)
     }
 
     /// "3,5 PH left · 0,75 done · usually ~3 PH"; tutoring hours in brackets: "1,5 done
