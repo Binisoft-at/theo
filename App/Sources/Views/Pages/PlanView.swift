@@ -1673,14 +1673,13 @@ struct PlanRow: View {
         }
     }
 
-    /// A subtask listed without its parent: which line it belongs to.
+    /// A subtask listed without its parent: which line it belongs to. A tap shows where it sits.
     private func parentLine(_ parentTitle: String) -> some View {
-        Label(parentTitle, systemImage: "arrow.turn.down.right")
+        ParentPeekLabel(task: task, title: parentTitle)
             .labelStyle(CompactLabelStyle())
             .theoFont(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)
-            .accessibilityLabel("Subtask of \(parentTitle)")
     }
 
     /// "2 of 3 subtasks open", beside the small ring that fills as they get done.

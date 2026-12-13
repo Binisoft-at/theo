@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 17
+    public static let version = 18
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -387,6 +387,13 @@ public enum TutorialCatalog {
             title: "Yesterday and tomorrow on Today",
             body: "Tap ‹ or › next to the date on Today, or swipe the day's card sideways: Today shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Tap the date to pick any day, and \u{201C}Today\u{201D} leads back.",
             macBody: "Click ‹ or › next to the date on Today: it shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Click the date to pick any day, and \u{201C}Today\u{201D} leads back.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "subtask-place", since: 18, symbol: "arrow.turn.down.right",
+            title: "Where a subtask sits",
+            body: "A subtask planned without its task says which one it belongs to: \u{201C}↳ Task\u{201D} under its title, on Today and in Plan. Tap that line and its place fades in: the group, the tasks above it, the lines beside it and its own subtasks, the subtask itself marked. Tap anywhere and it fades out again.",
+            macBody: "A subtask planned without its task says which one it belongs to: \u{201C}↳ Task\u{201D} under its title, on Today and in Plan. Click that line and its place fades in: the group, the tasks above it, the lines beside it and its own subtasks, the subtask itself marked. Click anywhere and it fades out again.",
             goal: .none
         ),
         TutorialStep(

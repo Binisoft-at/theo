@@ -403,11 +403,10 @@ struct TaskMetaLine: View {
                     }
                 }
                 if let parentTitle = style.parentTitle {
-                    // A subtask on the page without its parent: which line it belongs to.
-                    Label(parentTitle, systemImage: "arrow.turn.down.right")
+                    // A subtask on the page without its parent: which line it belongs to. A tap
+                    // shows where it sits.
+                    ParentPeekLabel(task: task, title: parentTitle)
                         .layoutPriority(-1)
-                        .help("Subtask of “\(parentTitle)”")
-                        .accessibilityLabel("Subtask of \(parentTitle)")
                 }
                 if style.showGroup, let group = task.group, group.deletedAt == nil {
                     // The group's colour on its icon; its name stays as calm as the rest.

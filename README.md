@@ -15,6 +15,19 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.9: where a subtask sits, Power Hours on every new task
+
+- **Where a subtask sits**: a subtask planned without its task shows "↳ Task" under its title,
+  on Today, in Plan and in the other lists. Tap (or click) that line and its place fades in:
+  its group, the tasks above it, the lines beside it and its own subtasks, the subtask itself
+  marked, a sun on what's planned for today, finished lines ticked. Tap anywhere and it fades
+  out again.
+- **0,25 PH on every new task**: new subtasks get the default Power Hours too, also under a
+  task with Power Hours of its own (they used to start without). As before, a task's own
+  Power Hours count until its subtasks have some; then the subtasks are the plan. Import from
+  Notes does the same for every open line. A group set to "No estimate" still gives its new
+  tasks none.
+
 ## New in 1.8: other days on Today, tasks with a time in your calendar
 
 - **Yesterday and tomorrow on Today**: ‹ and › next to the date (or a sideways swipe on the
@@ -328,7 +341,7 @@
 - **Switch groups off**: a group or subgroup that's off keeps its tasks out of Today, Plan, Upcoming, Priority, the Matrix, the menu bar, reminders and the watch. Tap a subgroup on its parent's page, swipe a group in the sidebar, or use the group editor. A saved view that names a group still shows it; its switched-off subgroups stay hidden unless ticked.
 - **Day review**: tap the ring on Today (⌘9 on the Mac), or open a day in History: Power Hours worked and what they went into, a comparison with the 7/14/30 days before (weekday names, or a date every 7 days), a quiet share of the page done, and every finished task. Export finished tasks as CSV (this day, 7 days, 30 days, everything). Settings → Day Review → What it shows picks what's shown.
 - **Ongoing tasks** (∞, "laufend"): work that never ends. Checking one off logs a finished copy for the day (it counts in History and the day review, with its Power Hours) and the task stays. Plan offers them under Ongoing; unchecking the logged copy takes it back. Give one a deadline and a repeat too, and it comes back on its own.
-- **Import that starts over**: Import from Notes can replace everything (the old tasks go to Recently Deleted for 30 days, with Undo). `> lines` become notes of the task above, `∞` marks ongoing tasks, and subtasks under a line with its own estimate don't add default Power Hours on top.
+- **Import that starts over**: Import from Notes can replace everything (the old tasks go to Recently Deleted for 30 days, with Undo). `> lines` become notes of the task above, and `∞` marks ongoing tasks.
 - **All Tasks**: every task, filtered by status, group, tag, importance, deadline, planned day, size or ongoing, grouped by group, top group, priority, deadline, tag, size or planned day, and sorted by priority and deadline, rank, deadline, Power Hours, newest or title. Ready-made views (Due This Week, Important, Quick Wins, Ongoing, Not Planned, Done) and saved ones switch in one tap. **Save as View** keeps a combination in the sidebar (synced, with its open count), and views and groups can be **favourites** at the top of the sidebar.
 - **Overview tab**: totals, today, the deadlines of the next two weeks, a card per group (open, Power Hours, overdue, next deadline, subgroups, switched-off ones dimmed), priorities, ongoing work and the biggest open blocks. Every card opens the list behind it.
 - **Plan browser**: Browse All Tasks by group, priority, deadline or size, sections that open on tap, search, top-level tasks with their subtasks counted and their Power Hours added up.

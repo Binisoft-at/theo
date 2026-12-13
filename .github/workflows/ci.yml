@@ -112,6 +112,9 @@ jobs:
           shoot today-light -TheoScreen today
           shoot today-yesterday-light -TheoScreen today -TheoTodayOffset -1
           shoot today-tomorrow-light -TheoScreen today -TheoTodayOffset 1
+          # A subtask planned without its task, with its place opened from "↳ Task".
+          shoot today-peek-light -TheoScreen today -TheoPeek
+          shoot plan-peek-light -TheoScreen plan -TheoPeek
           shoot sidebar-light -TheoScreen sidebar
           shoot upcoming-light -TheoScreen upcoming
           shoot history-light -TheoScreen history

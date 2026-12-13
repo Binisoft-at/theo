@@ -187,6 +187,8 @@ final class AppModel {
     private(set) var collapsedTaskIDs: Set<UUID> = []
     /// A task that should start inline editing as soon as its list shows it.
     var pendingEditTaskID: UUID?
+    /// Screenshots (-TheoPeek): the subtask whose place opens once its row shows.
+    var peekAtLaunchID: UUID?
 
     /// Set to focus the quick entry field; the field resets it once focused.
     var wantsQuickEntryFocus = false
@@ -708,6 +710,7 @@ final class AppModel {
                 }
             }
         }
+        if args.contains("-TheoPeek") { seedDemoPeek() }
         if args.contains("-TheoRadialDemo") {
             // The circular picker opened from the send button, pointing at 1 PH.
             Task { @MainActor in
@@ -721,6 +724,28 @@ final class AppModel {
                 radialPick = pick
             }
         }
+    }
+
+    /// Screenshots (-TheoPeek): a subtask two levels down, planned for today without the tasks
+    /// it sits in, at the top of Today with its place open.
+    private func seedDemoPeek() {
+        guard let groceries = store.liveTasks().first(where: { $0.title == "Groceries" && $0.indent == 0 }) else { return }
+        let market = store.addSubtask(ParsedEntry(title: "Farmers market"), to: groceries)
+        let tomatoes = store.addSubtask(ParsedEntry(title: "Tomatoes"), to: market)
+        store.addSubtask(ParsedEntry(title: "Fresh herbs"), to: market)
+        let honey = store.addSubtask(ParsedEntry(title: "Honey"), to: market)
+        honey.isDone = true
+        honey.completedAt = Date().addingTimeInterval(-3600)
+        for task in store.layout(for: groceries.groupID).block(of: groceries) {
+            task.plannedDay = nil
+            task.plannedSince = nil
+        }
+        tomatoes.plannedDay = dayStart
+        tomatoes.plannedSince = dayStart
+        tomatoes.importance = Matrix.importance(forLevel: 10)
+        tomatoes.priority = Matrix.priority(forImportance: tomatoes.importance)
+        store.save()
+        peekAtLaunchID = tomatoes.uuid
     }
 
     /// The open task planned for today that ranks first (a top-level line when there is one).

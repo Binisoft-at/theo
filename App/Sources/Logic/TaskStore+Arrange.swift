@@ -217,9 +217,6 @@ extension TaskStore {
         }
         var created = 0
         var lastTask: TaskItem?
-        // Indents of the lines above that carry their own estimate: their subtasks without one
-        // get none, so the parent's total counts (instead of 0,25 PH defaults on each line).
-        var estimatedAbove: [Int] = []
         for line in lines {
             if line.isNote {
                 if let lastTask {
@@ -231,7 +228,6 @@ extension TaskStore {
             }
             if line.isHeading {
                 lastTask = nil
-                estimatedAbove = []
                 skippedBelow = nil
                 let name = line.title.lowercased()
                 if line.level <= 1 && (name == "quick entry" || name == "quick" || name == "inbox") {
@@ -271,10 +267,9 @@ extension TaskStore {
             task.group = currentGroup
             task.priority = parsed.priority
             task.tags = parsed.tags
-            estimatedAbove.removeAll { $0 >= line.indent }
-            let underEstimate = !estimatedAbove.isEmpty
-            task.estimate = parsed.estimate ?? (line.done || underEstimate ? 0 : PowerHours.defaultForNewTasks)
-            if parsed.estimate != nil { estimatedAbove.append(line.indent) }
+            // Every open line gets the default Power Hours, subtasks too (a finished one keeps
+            // none, so past days don't change).
+            task.estimate = parsed.estimate ?? (line.done ? 0 : PowerHours.defaultForNewTasks)
             if parsed.witl, parsed.estimate != nil { task.isWITL = true }
             if parsed.ongoing { task.isOngoing = true }
             if !parsed.notes.isEmpty { task.notes = parsed.notes }

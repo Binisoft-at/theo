@@ -131,30 +131,6 @@ struct TaskStore {
         task.reminderOffsets = Array(Set(task.reminderOffsets + offsets)).sorted(by: >)
     }
 
-    /// A new subtask under a task whose own Power Hours count starts with none, as in Import
-    /// from Notes: otherwise its default 0,25 would replace the task's estimate in every total
-    /// (the subtasks become the plan once one of them has Power Hours). Typed ones stay.
-    func startWithoutEstimateUnderEstimatedTask(_ task: TaskItem) {
-        guard task.estimate > 0 else { return }
-        let layout = self.layout(for: task.groupID)
-        guard let index = layout.index(of: task), layout.depths[index] > 0 else { return }
-        let others = layout.items.filter { $0 !== task }
-        let counts = PowerHours.countsOwnEstimate(others)
-        var depth = layout.depths[index]
-        var above = index - 1
-        while above >= 0 && depth > 0 {
-            if layout.depths[above] < depth {
-                depth = layout.depths[above]
-                // The lines above the new one keep their place in `others`.
-                if counts[above] {
-                    task.estimate = 0
-                    return
-                }
-            }
-            above -= 1
-        }
-    }
-
     /// Keeps the group (and its Thalia category) a task is checked off in, so a later delete,
     /// move or remap of the group doesn't rewrite past days.
     func keepDoneContext(_ task: TaskItem, groups: [TheoExchange.GroupRecord]) {
@@ -201,7 +177,6 @@ struct TaskStore {
         if task.plannedDay != nil { new.plannedSince = task.plannedSince }
         applyTraits(to: new, propose: false)
         normalizeIfNeeded(groupID: task.groupID)
-        startWithoutEstimateUnderEstimatedTask(new)
         save()
         return new
     }
@@ -221,7 +196,6 @@ struct TaskStore {
         if task.plannedDay != nil { new.plannedSince = task.plannedSince }
         applyTraits(to: new, propose: false)
         normalizeIfNeeded(groupID: task.groupID)
-        startWithoutEstimateUnderEstimatedTask(new)
         save()
         return new
     }
@@ -262,7 +236,6 @@ struct TaskStore {
         if !entry.notes.isEmpty { task.notes = entry.notes }
         applyTraits(to: task, values: Self.typedValues(entry, task), propose: false)
         applyTypedReminder(entry, to: task)
-        if entry.estimate == nil { startWithoutEstimateUnderEstimatedTask(task) }
         // Real work under a finished task reopens it; an empty line waiting to be typed into
         // doesn't (it reopens it once it gets a title, `reopenParentIfNeeded`).
         if parent.isDone, !entry.title.trimmingCharacters(in: .whitespaces).isEmpty {
