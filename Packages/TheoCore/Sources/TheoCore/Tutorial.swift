@@ -383,6 +383,13 @@ public enum TutorialCatalog {
             goal: .addSubproject
         ),
         TutorialStep(
+            id: "today-days", since: 17, symbol: "arrow.left.and.right",
+            title: "Yesterday and tomorrow on Today",
+            body: "Tap ‹ or › next to the date on Today, or swipe the day's card sideways: Today shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Tap the date to pick any day, and \u{201C}Today\u{201D} leads back.",
+            macBody: "Click ‹ or › next to the date on Today: it shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Click the date to pick any day, and \u{201C}Today\u{201D} leads back.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "plan", since: 3, symbol: "calendar.badge.plus",
             title: "Plan your day",
             body: "Today only shows what you picked for it. Open Plan, choose a day and tap tasks to add them: unfinished ones from earlier days and anything due are suggested first.",
@@ -394,13 +401,6 @@ public enum TutorialCatalog {
             title: "Plan with all the tools",
             body: "In Plan, tap a task to put it on the day, and tap again to take it off. Touch and hold it for the menu: Quick Edit opens the colourful panel, Details the whole task. An indigo sun marks what's on today. Planning tomorrow offers “Still open today” with Add All; later days fold earlier plans away under “Already planned earlier”.",
             macBody: "In Plan, click a task's circle (or double-click the task) to plan it, click the task to see it in the details column, and right-click it for the menu with Quick Edit. Planning tomorrow offers “Still open today” with Add All; later days fold earlier plans away under “Already planned earlier”.",
-            goal: .none
-        ),
-        TutorialStep(
-            id: "today-days", since: 17, symbol: "arrow.left.and.right",
-            title: "Yesterday and tomorrow on Today",
-            body: "Tap ‹ or › next to the date on Today, or swipe the day's card sideways: Today shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Tap the date to pick any day, and \u{201C}Today\u{201D} leads back.",
-            macBody: "Click ‹ or › next to the date on Today: it shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Click the date to pick any day, and \u{201C}Today\u{201D} leads back.",
             goal: .none
         ),
         TutorialStep(
