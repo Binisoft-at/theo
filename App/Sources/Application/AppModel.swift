@@ -744,6 +744,8 @@ final class AppModel {
         tomatoes.plannedSince = dayStart
         tomatoes.importance = Matrix.importance(forLevel: 10)
         tomatoes.priority = Matrix.priority(forImportance: tomatoes.importance)
+        // Due today too, so it ranks first and its row is on screen.
+        tomatoes.dueDate = Calendar.current.startOfDay(for: dayStart)
         store.save()
         peekAtLaunchID = tomatoes.uuid
     }
