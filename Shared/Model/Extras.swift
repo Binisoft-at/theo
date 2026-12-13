@@ -257,6 +257,14 @@ extension TaskItem {
         isPlanned(for: dayStart) || plannedDays.contains(Self.planKey(dayStart))
     }
 
+    /// On a past day's page (Today stepped back): what was finished during it, and what was on
+    /// its plan and is still open. An ongoing task's logs stand for it, as in History.
+    func isOnPastPage(of dayStart: Date) -> Bool {
+        guard deletedAt == nil else { return false }
+        if isDone { return isOnPage(of: dayStart) }
+        return !isOngoing && wasPlanned(on: dayStart)
+    }
+
     /// Notes a day the task is planned for.
     func notePlanned(_ day: Date) {
         let key = Self.planKey(day)

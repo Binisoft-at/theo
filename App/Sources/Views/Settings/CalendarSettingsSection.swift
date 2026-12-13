@@ -113,7 +113,7 @@ struct CalendarSettingsSection: View {
             Text("Appointments")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Theo asks what your finished appointments were. Work becomes a finished task in its group, with the hours as Power Hours, on its day.")
+                Text("Theo asks what your finished appointments were. Work becomes a finished task in its group on its day, counted in lessons: 50 minutes are 1 PH, a double lesson of 100 minutes 2 PH.")
                 if bridge.isEnabled && bridge.access == .denied {
                     Text(CalendarSetupView.deniedHint)
                         .foregroundStyle(Tint.overdue)

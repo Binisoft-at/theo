@@ -34,6 +34,8 @@ final class TaskNumbering {
     private static let parentsRecordedKey = "upkeep.parentsRecorded"
     /// Titles typed with "0,5 witl" before 1.7 have had their estimate read (once per device).
     private static let witlAdoptedKey = "upkeep.witlTitlesAdopted"
+    /// Appointments assigned before 1.8 have been recounted in lessons (once per device).
+    private static let lessonsRecountedKey = "upkeep.calendarLessonsRecounted"
 
     static func start(app: AppModel) {
         guard shared == nil, !app.isSandbox, !Persistence.isDemo, Persistence.storeKind == .cloud,
@@ -128,6 +130,10 @@ final class TaskNumbering {
         if !UserDefaults.standard.bool(forKey: Self.witlAdoptedKey) {
             changed = store.adoptWrittenWITL() || changed
             UserDefaults.standard.set(true, forKey: Self.witlAdoptedKey)
+        }
+        if !UserDefaults.standard.bool(forKey: Self.lessonsRecountedKey) {
+            changed = store.recountCalendarWork() || changed
+            UserDefaults.standard.set(true, forKey: Self.lessonsRecountedKey)
         }
         let groups = (try? context.fetch(FetchDescriptor<TaskGroup>())) ?? []
         let tasks = (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []

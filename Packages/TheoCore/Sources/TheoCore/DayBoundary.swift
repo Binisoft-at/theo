@@ -78,6 +78,17 @@ public enum DateText {
         return label
     }
 
+    /// The name of the day the Today tab shows: "Today", "Yesterday", "Tomorrow", else the
+    /// weekday with its date ("Tue, 15 Dec").
+    public static func pageName(_ date: Date, today: Date) -> String {
+        switch dayDelta(date, today: today) {
+        case 0: return "Today"
+        case -1: return "Yesterday"
+        case 1: return "Tomorrow"
+        default: return shortDay(date)
+        }
+    }
+
     public static func relativeSection(_ date: Date, today: Date) -> String {
         switch dayDelta(date, today: today) {
         case 0: return "Today"

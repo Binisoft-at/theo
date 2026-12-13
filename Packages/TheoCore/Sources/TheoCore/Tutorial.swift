@@ -333,8 +333,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "calendar", since: 15, symbol: "calendar.badge.clock",
             title: "Your appointments, as Power Hours",
-            body: "Settings → Calendar → Ask About Appointments. Theo reads the calendars on this iPhone (a Google account added in the Calendar settings shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike (\u{201C}All 4 Nachhilfe…\u{201D}): each becomes a finished task on its day, with its hours as Power Hours and its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
-            macBody: "Settings → Connections → Calendar → Ask About Appointments. Theo reads the calendars on this Mac (a Google account added in System Settings → Internet Accounts shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike: each becomes a finished task on its day, with its hours as Power Hours and its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
+            body: "Settings → Calendar → Ask About Appointments. Theo reads the calendars on this iPhone (a Google account added in the Calendar settings shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike (\u{201C}All 4 Nachhilfe…\u{201D}): each becomes a finished task on its day, counted in lessons (50 minutes: 1 PH, 100 minutes: 2 PH), with its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
+            macBody: "Settings → Connections → Calendar → Ask About Appointments. Theo reads the calendars on this Mac (a Google account added in System Settings → Internet Accounts shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike: each becomes a finished task on its day, counted in lessons (50 minutes: 1 PH, 100 minutes: 2 PH), with its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
             goal: .none
         ),
         TutorialStep(
@@ -394,6 +394,13 @@ public enum TutorialCatalog {
             title: "Plan with all the tools",
             body: "In Plan, tap a task to put it on the day, and tap again to take it off. Touch and hold it for the menu: Quick Edit opens the colourful panel, Details the whole task. An indigo sun marks what's on today. Planning tomorrow offers “Still open today” with Add All; later days fold earlier plans away under “Already planned earlier”.",
             macBody: "In Plan, click a task's circle (or double-click the task) to plan it, click the task to see it in the details column, and right-click it for the menu with Quick Edit. Planning tomorrow offers “Still open today” with Add All; later days fold earlier plans away under “Already planned earlier”.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "today-days", since: 17, symbol: "arrow.left.and.right",
+            title: "Yesterday and tomorrow on Today",
+            body: "Tap ‹ or › next to the date on Today, or swipe the day's card sideways: Today shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Tap the date to pick any day, and \u{201C}Today\u{201D} leads back.",
+            macBody: "Click ‹ or › next to the date on Today: it shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Click the date to pick any day, and \u{201C}Today\u{201D} leads back.",
             goal: .none
         ),
         TutorialStep(

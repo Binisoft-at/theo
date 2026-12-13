@@ -14,7 +14,7 @@ extension TaskItem {
 extension TaskStore {
     /// An appointment that was work: a finished task in `groupID` (nil: Quick Entry) at the end
     /// of its list, checked off when the appointment ended (so it counts on that day, in the day
-    /// review and in Thalia), with its length as Power Hours and its description as notes.
+    /// review and in Thalia), counted in lessons as Power Hours, with its description as notes.
     /// Nothing new when a task for the appointment exists already (another device made it).
     @discardableResult
     func addCalendarWork(_ event: CalendarAssign.Event, groupID: UUID?) -> TaskItem? {
@@ -37,6 +37,21 @@ extension TaskStore {
         task.calendarEventKey = event.key
         keepDoneContext(task, groups: liveGroups().map(\.exchangeRecord))
         return task
+    }
+
+    /// Before 1.8 an appointment counted by the hour (100 minutes: 1,67 PH); lessons count now
+    /// (100 minutes: 2 PH). Tasks made then whose Power Hours weren't changed since are
+    /// recounted. True when something changed.
+    func recountCalendarWork() -> Bool {
+        var changed = false
+        for task in liveTasks() {
+            guard let key = task.calendarEventKey, let end = task.completedAt,
+                  let lessons = CalendarAssign.recounted(key: key, end: end, estimate: task.estimate) else { continue }
+            task.estimate = lessons
+            task.touch()
+            changed = true
+        }
+        return changed
     }
 
     /// Two devices that assigned the same appointment before they synced made two tasks: the

@@ -184,7 +184,7 @@ struct TutorialTests {
         #expect(TutorialCatalog.version == 17)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["calendar-export"])
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["calendar-export", "today-days"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

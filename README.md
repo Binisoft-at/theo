@@ -15,7 +15,17 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
-## New in 1.8: tasks with a time in your calendar
+## New in 1.8: other days on Today, tasks with a time in your calendar
+
+- **Yesterday and tomorrow on Today**: ‹ and › next to the date (or a sideways swipe on the
+  day's card) step to the day before or after, in the same layout. A past day shows what got
+  done and what its plan left open; a coming day shows what's planned for it, and the bottom bar
+  plans new tasks for it. A tap on the date picks any day; "Today" leads back, and a new day
+  always starts on today.
+- **Appointments count in lessons**: an appointment assigned from the calendar counts 50 minutes
+  as 1 PH, so a double lesson of 100 minutes is 2 PH instead of 1,67, a single one of 45 to 60
+  minutes 1 PH, and other lengths in proportion to the half hour. Tasks assigned before are
+  recounted once, unless their Power Hours were changed by hand.
 
 - **Add Tasks with a Time** (Settings → Calendar; on the Mac Settings → Connections): every task
   with a date and a time becomes an appointment in the calendar you pick, listed by account

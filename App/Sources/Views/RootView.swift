@@ -47,7 +47,7 @@ struct RootView: View {
         return TabView(selection: $app.phoneTab) {
             Tab("Today", systemImage: "sun.max.fill", value: PhoneTab.today) {
                 NavigationStack {
-                    TodayView(dayStart: app.dayStart)
+                    TodayView(dayStart: app.todayPageStart)
                         .navigationDestination(for: DayRef.self) { day in
                             DayPageView(day: day)
                         }
@@ -478,6 +478,8 @@ struct DetailRouter: View {
     /// The toolbar search (Mac and iPad): while it holds text, the results replace the page.
     var search = ""
 
+    @Environment(AppModel.self) private var app
+
     var body: some View {
         if search.trimmingCharacters(in: .whitespaces).isEmpty {
             page
@@ -492,7 +494,7 @@ struct DetailRouter: View {
     private var page: some View {
         switch selection {
         case .today, .none:
-            TodayView(dayStart: dayStart)
+            TodayView(dayStart: app.todayPageStart)
         case .plan:
             PlanView()
         case .overview:

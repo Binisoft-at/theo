@@ -38,11 +38,33 @@ struct CalendarAssignTests {
         #expect(CalendarAssign.keyword(for: []) == "")
     }
 
-    @Test func lengthBecomesPowerHours() {
-        #expect(CalendarAssign.powerHours(start: calendarTime(0), end: calendarTime(1.5)) == 1.5)
-        #expect(CalendarAssign.powerHours(start: calendarTime(0), end: calendarTime(50.0 / 60)) == 0.83)
-        #expect(CalendarAssign.powerHours(start: calendarTime(1), end: calendarTime(1)) == 0)
-        #expect(CalendarAssign.powerHours(start: calendarTime(0), end: calendarTime(0.001)) == 0.01)
+    func lessonPowerHours(minutes: Double) -> Double {
+        CalendarAssign.powerHours(start: calendarTime(0), end: calendarTime(minutes / 60))
+    }
+
+    @Test func lessonsCountAsWholePowerHours() {
+        #expect(lessonPowerHours(minutes: 50) == 1)
+        #expect(lessonPowerHours(minutes: 100) == 2)
+        #expect(lessonPowerHours(minutes: 150) == 3)
+        #expect(lessonPowerHours(minutes: 45) == 1)
+        #expect(lessonPowerHours(minutes: 60) == 1)
+        #expect(lessonPowerHours(minutes: 90) == 2)
+        #expect(lessonPowerHours(minutes: 75) == 1.5)
+        #expect(lessonPowerHours(minutes: 10) == 0.25)
+        #expect(lessonPowerHours(minutes: 0) == 0)
+    }
+
+    @Test func tasksFromBeforeAreRecountedUnlessChanged() {
+        let start = calendarTime(0)
+        let key = "server-id@" + String(Int(start.timeIntervalSince1970))
+        let end = calendarTime(100.0 / 60)
+        // 100 minutes were 1,67 PH by the clock; now a double lesson.
+        #expect(CalendarAssign.recounted(key: key, end: end, estimate: 1.67) == 2)
+        #expect(CalendarAssign.recounted(key: key, end: end, estimate: 2) == nil)
+        #expect(CalendarAssign.recounted(key: key, end: end, estimate: 1.25) == nil)
+        #expect(CalendarAssign.recounted(key: "no-start", end: end, estimate: 1.67) == nil)
+        // A single lesson of 50 minutes was 0,83 PH.
+        #expect(CalendarAssign.recounted(key: key, end: calendarTime(50.0 / 60), estimate: 0.83) == 1)
     }
 
     @Test func onlyFinishedUnansweredTimedAppointmentsAreAsked() {

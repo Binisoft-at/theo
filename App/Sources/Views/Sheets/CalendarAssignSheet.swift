@@ -98,7 +98,7 @@ struct CalendarAssignSheet: View {
         let series = seriesWithSeveral(events)
         return List {
             Section {
-                Text("Theo turns work into finished tasks: in the group you pick, on the appointment's day, with its length as Power Hours and its description as notes.")
+                Text("Theo turns work into finished tasks: in the group you pick, on the appointment's day, counted in lessons (50 minutes: 1 PH, 100 minutes: 2 PH), with its description as notes.")
                     .theoFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -348,7 +348,7 @@ struct CalendarSetupView: View {
             Label("Your Calendar", systemImage: "calendar")
         } description: {
             VStack(spacing: Space.m) {
-                Text("Theo asks what your finished appointments were. Work becomes a finished task in its group, with the hours as Power Hours, on its day. Answers you choose to remember assign the next ones on their own.")
+                Text("Theo asks what your finished appointments were. Work becomes a finished task in its group on its day, counted in lessons (50 minutes: 1 PH, 100 minutes: 2 PH). Answers you choose to remember assign the next ones on their own.")
                 Text(Self.googleHint)
                     .theoFont(.footnote)
                 if bridge.access == .denied {

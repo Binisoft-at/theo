@@ -2,9 +2,20 @@ import SwiftUI
 import SwiftData
 import TheoCore
 
+/// Which day the Today tab shows, against today.
+enum PageDay: Equatable {
+    case past, today, future
+
+    init(_ dayStart: Date, today: Date) {
+        self = dayStart < today ? .past : (dayStart > today ? .future : .today)
+    }
+}
+
 /// The daily page: only what was planned for today, ranked by importance and urgency, with
 /// finished tasks sinking to the bottom. Nothing lands here by itself; Plan picks the tasks, and
 /// a strip under the header offers what earlier days left open and what's due without a plan.
+/// ‹ and › in the header step to other days on the same page: a past day shows what got done
+/// and what its plan left open, a coming day what's planned for it.
 struct TodayView: View {
     let dayStart: Date
 
@@ -76,18 +87,27 @@ struct TodayView: View {
     }
 
     var body: some View {
+        let kind = PageDay(dayStart, today: app.dayStart)
         let active = tasks.activeOnly(groups)
-        // Planned for today, leaving out groups that are switched off.
-        let visible = active.filter { PageBuilder.isOnToday($0, dayStart: dayStart) }
+        // Planned for the day, leaving out groups that are switched off; a past day also keeps
+        // what its plan left open (carried over since).
+        let visible = active.filter {
+            kind == .past ? $0.isOnPastPage(of: dayStart) : PageBuilder.isOnToday($0, dayStart: dayStart)
+        }
         let sections = Dictionary(grouping: tasks, by: \.groupID)
         let rows = self.rows(for: visible, sections: sections)
         let open = visible.filter { !$0.isDone }.count
         // The ring and "all done" count the day's plan; tasks finished without a plan show apart.
-        let done = visible.filter { $0.isDone && $0.isPlanned(for: dayStart) }.count
+        let done = visible.filter {
+            $0.isDone && (kind == .past ? $0.wasPlanned(on: dayStart) : $0.isPlanned(for: dayStart))
+        }.count
         let extraDone = visible.count - open - done
         let estimates = PageBuilder.estimateTotals(visible, fullSections: sections)
         let splits = PageBuilder.estimateSplits(visible, fullSections: sections)
-        let carry = CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: dayStart, sections: sections)
+        // What earlier days left open is offered on today only.
+        let carry = kind == .today
+            ? CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: dayStart, sections: sections)
+            : CarryOver.Result()
         let lastWeek = finishedLastWeek()
         // What a usual day gets done, the way the Day Review counts a day.
         let lastWeekSections = PageBuilder.sections(containing: Array(lastWeek.values.joined()))
@@ -99,6 +119,7 @@ struct TodayView: View {
         TaskListView(rows: rows, allowsReorder: grouping.allowsReorder && filter == .all, plansFor: dayStart, rankOnly: grouping == .ranked) {
             TodayHeader(
                 date: dayStart,
+                kind: kind,
                 open: open,
                 done: done,
                 extraDone: extraDone,
@@ -108,19 +129,20 @@ struct TodayView: View {
                 doneWITL: splits.done.witl,
                 usual: usual,
                 carry: carry,
-                offersCarryOver: open + done > 0,
+                offersCarryOver: kind == .today && open + done > 0,
                 filter: $filter,
                 tags: Sections.tags(in: visible.filter { !$0.isDone })
             )
-            if open + done == 0 {
+            if open + done == 0 && (kind != .past || visible.isEmpty) {
                 PlanPrompt(
                     dayStart: dayStart,
+                    kind: kind,
                     carry: carry,
                     doneYesterday: lastWeek[DayBoundary.current.dayStart(byAdding: -1, to: dayStart)] ?? []
                 )
             }
         }
-        .navigationTitle("Today")
+        .navigationTitle(DateText.pageName(dayStart, today: app.dayStart))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
         #endif
@@ -149,9 +171,19 @@ struct TodayView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if !app.isSelecting {
-                QuickEntryBar(defaultGroupID: nil, placeholder: "Add a task for today", plansFor: dayStart)
+            // A day gone by takes no new plans.
+            if !app.isSelecting && kind != .past {
+                QuickEntryBar(defaultGroupID: nil, placeholder: entryPlaceholder, plansFor: dayStart)
             }
+        }
+    }
+
+    /// "Add a task for today", "… for tomorrow", "… for Tue, 15 Dec".
+    private var entryPlaceholder: String {
+        switch DateText.dayDelta(dayStart, today: app.dayStart) {
+        case 0: return "Add a task for today"
+        case 1: return "Add a task for tomorrow"
+        default: return "Add a task for " + DateText.shortDay(dayStart)
         }
     }
 
@@ -307,6 +339,8 @@ struct TodayView: View {
 /// and done, and the Power Hours; then the filters and, in the morning, the carry-over strip.
 struct TodayHeader: View {
     let date: Date
+    /// Today, or a day before or after it (the arrows step there).
+    var kind: PageDay = .today
     let open: Int
     /// Planned for the day and done.
     let done: Int
@@ -335,6 +369,8 @@ struct TodayHeader: View {
     @State private var dayCompletions = 0
     /// The pointer is over the ring (Mac, iPad): a faint disc shows it's a button.
     @State private var hoversRing = false
+    /// The calendar to jump to any day is open.
+    @State private var picksDay = false
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
     #if os(macOS)
     @Environment(\.textScale) private var textScale
@@ -352,9 +388,13 @@ struct TodayHeader: View {
 
     /// The line under the big figures (which say how many are left).
     private var summary: String {
-        if total == 0 { return extraDone > 0 ? "Nothing planned yet · \(extraDone) done" : "Nothing planned yet." }
+        if total == 0 {
+            let nothing = kind == .past ? "Nothing was planned" : "Nothing planned yet"
+            return extraDone > 0 ? nothing + " · \(extraDone) done" : nothing + "."
+        }
         let extra = extraDone > 0 ? " · \(extraDone) more done" : ""
         if open == 0 {
+            if kind == .past { return "All planned done" + extra }
             // Never "all done" while earlier days left something open or something is due.
             if !carry.leftOver.isEmpty { return "All planned done · \(carry.leftOver.count) left from earlier" }
             if !carry.dueUnplanned.isEmpty { return "All planned done · \(carry.dueUnplanned.count) due by today" }
@@ -370,7 +410,7 @@ struct TodayHeader: View {
     /// "3,5 PH left · 0,75 done · usually ~3 PH"; tutoring hours in brackets: "1,5 done
     /// (0,5 WITL)".
     private var estimateText: String {
-        var text = "\(PowerHours.number(openEstimate)) PH left"
+        var text = "\(PowerHours.number(openEstimate)) PH " + (kind == .past ? "open" : "left")
         if openWITL > 0.0001 { text += " (" + PowerHours.formatWITL(openWITL) + ")" }
         text += " · \(PowerHours.number(doneEstimate)) done"
         if doneWITL > 0.0001 { text += " (" + PowerHours.formatWITL(doneWITL) + ")" }
@@ -400,7 +440,7 @@ struct TodayHeader: View {
                 .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
             }
             // Finished appointments from the calendar nobody answered yet (Settings → Calendar).
-            if !app.isSandbox, !app.calendar.pending.isEmpty {
+            if !app.isSandbox, kind == .today, !app.calendar.pending.isEmpty {
                 let count = app.calendar.pending.count
                 CarryOverCapsule(
                     text: count == 1 ? "1 appointment: what was it?" : "\(count) appointments: what were they?",
@@ -416,9 +456,15 @@ struct TodayHeader: View {
         }
         .animation(Motion.resolved(Motion.list), value: app.calendar.pending.isEmpty)
         .padding(.vertical, Space.xs)
-        .onChange(of: dayComplete) { _, complete in
-            if complete { dayCompletions += 1 }
+        // Only the day being finished bounces, not one stepped to that's already done.
+        .onChange(of: DayCompletion(date: date, complete: dayComplete)) { before, now in
+            if now.complete && !before.complete && now.date == before.date { dayCompletions += 1 }
         }
+    }
+
+    private struct DayCompletion: Equatable {
+        let date: Date
+        let complete: Bool
     }
 
     /// The day at a glance, on a card washed in the accent: the date, how much is left in big
@@ -428,12 +474,7 @@ struct TodayHeader: View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .center, spacing: Space.l) {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(DateText.pageTitle(date))
-                        .theoFont(.caption, weight: .bold)
-                        .textCase(.uppercase)
-                        .tracking(0.8)
-                        .foregroundStyle(.tint)
-                        .lineLimit(1)
+                    dayLine
                     headline
                     Text(summary)
                         .theoFont(.subheadline)
@@ -459,13 +500,107 @@ struct TodayHeader: View {
         .theoCard(tint: accent)
         .overlay { ConfettiBurst(trigger: dayCompletions) }
         .animation(Motion.resolved(Motion.layout), value: app.focus != nil)
+        // A sideways swipe on the card steps a day, as the arrows do.
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { value in
+            let across = value.translation.width
+            guard !app.isSandbox, abs(across) > 60, abs(across) > 2 * abs(value.translation.height) else { return }
+            step(across < 0 ? 1 : -1)
+        })
+    }
+
+    // MARK: - Other days
+
+    /// The date between ‹ and ›, which step to the day before and after; a tap on the date
+    /// picks any day, and "Today" leads back. The tour's practice page shows just the date.
+    @ViewBuilder
+    private var dayLine: some View {
+        let title = Text(DateText.pageTitle(date))
+            .theoFont(.caption, weight: .bold)
+            .textCase(.uppercase)
+            .tracking(0.8)
+            .foregroundStyle(.tint)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+        if app.isSandbox {
+            title
+        } else {
+            HStack(spacing: 2) {
+                stepButton(-1)
+                Button {
+                    picksDay = true
+                } label: {
+                    title
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows another day")
+                .help("Show another day")
+                .popover(isPresented: $picksDay) {
+                    dayPicker
+                }
+                stepButton(1)
+                if kind != .today {
+                    Button {
+                        step(0)
+                    } label: {
+                        Text("Today")
+                            .theoFont(.caption, weight: .semibold)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.16)))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                    .padding(.leading, 4)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    .help("Back to today")
+                }
+            }
+            .padding(.leading, -6)
+            .sensoryFeedback(.selection, trigger: date)
+        }
+    }
+
+    /// ‹ or ›: the day before or after.
+    private func stepButton(_ days: Int) -> some View {
+        Button {
+            step(days)
+        } label: {
+            Image(systemName: days < 0 ? "chevron.left" : "chevron.right")
+                .theoFont(.caption, weight: .bold)
+                .foregroundStyle(.tint)
+                .frame(width: 26, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(days < 0 ? "Day before" : "Day after")
+        .help(days < 0 ? "Day before" : "Day after")
+    }
+
+    /// Any day, on a month calendar.
+    private var dayPicker: some View {
+        DatePicker("Day", selection: Binding(get: { date }, set: { picked in
+            picksDay = false
+            Motion.animate(Motion.list) { app.showOnToday(picked) }
+        }), displayedComponents: .date)
+        .datePickerStyle(.graphical)
+        .labelsHidden()
+        .frame(minWidth: 300)
+        .padding()
+        .presentationCompactAdaptation(.popover)
+    }
+
+    /// Steps the page `days` away (0: back to today).
+    private func step(_ days: Int) {
+        Motion.animate(Motion.list) { app.stepToday(by: days) }
     }
 
     /// How much is left, in big rounded figures: "3 to do", or a word when there's nothing.
     @ViewBuilder
     private var headline: some View {
         if total == 0 {
-            Text("A fresh day")
+            Text(kind == .past ? (extraDone > 0 ? "\(extraDone) done" : "A quiet day") : "A fresh day")
                 .theoFont(.title, weight: .bold, design: .rounded)
         } else if open == 0 {
             Text("All done")
@@ -475,7 +610,7 @@ struct TodayHeader: View {
                 Text("\(open)")
                     .theoFont(.largeTitle, weight: .bold, design: .rounded)
                     .rollingNumber(open)
-                Text("to do")
+                Text(kind == .past ? "left open" : "to do")
                     .theoFont(.title3, weight: .semibold, design: .rounded)
                     .foregroundStyle(.secondary)
             }
@@ -737,9 +872,11 @@ private struct CarryOverCapsule: View {
     }
 }
 
-/// Today with nothing planned: start planning, or bring over what's left from earlier days.
+/// Today with nothing planned: start planning, or bring over what's left from earlier days. A
+/// coming day offers Plan; a past one just says it was empty.
 struct PlanPrompt: View {
     let dayStart: Date
+    var kind: PageDay = .today
     /// What earlier days left open and what's due without a plan (see `CarryOver`).
     var carry = CarryOver.Result()
     /// Finished yesterday, for the link to its review.
@@ -764,56 +901,26 @@ struct PlanPrompt: View {
             .frame(width: 84, height: 84)
             .padding(.vertical, Space.s)
             VStack(spacing: 6) {
-                Text("Pick what today is for")
+                Text(title)
                     .theoFont(.title3, weight: .bold, design: .rounded)
-                Text("Today only shows the tasks you plan for it. Choose them in Plan, or add one below.")
+                Text(message)
                     .theoFont(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            VStack(spacing: 8) {
-                Button {
-                    app.go(.plan)
-                } label: {
-                    Label("Plan Today", systemImage: "calendar.badge.plus")
-                        .theoFont(.body, weight: .semibold)
-                        .modifier(OnAccentForeground())
-                        .frame(minWidth: 160)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                if !leftOver.isEmpty {
-                    Button {
-                        Motion.animate(Motion.list) { app.plan(leftOver, for: dayStart) }
-                    } label: {
-                        Label(leftOver.count == 1 ? "Bring Over 1 Unfinished Task" : "Bring Over \(leftOver.count) Unfinished Tasks",
-                              systemImage: "arrow.uturn.forward")
-                            .theoFont(.subheadline, weight: .medium)
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(Tint.today)
-                }
-                if !due.isEmpty {
-                    Button {
-                        Motion.animate(Motion.list) { app.plan(due, for: dayStart) }
-                    } label: {
-                        Label(due.count == 1 ? "Add 1 Task Due Today" : "Add \(due.count) Tasks Due by Today", systemImage: "calendar")
-                            .theoFont(.subheadline, weight: .medium)
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(Tint.overdue)
-                }
+            if kind != .past {
+                actions(leftOver: leftOver, due: due)
             }
-            .buttonBorderShape(.capsule)
-            .padding(.top, 4)
             if !doneYesterday.isEmpty {
                 let split = PageBuilder.estimateSplits(doneYesterday).done
                 let powerHours = split.total
                 let witl = split.witl > 0.0001 ? " (" + PowerHours.formatWITL(split.witl) + ")" : ""
+                let dayBefore = DayBoundary.current.dayStart(byAdding: -1, to: dayStart)
                 Button {
-                    app.reviewDay = DayRef(start: DayBoundary.current.dayStart(byAdding: -1, to: dayStart))
+                    app.reviewDay = DayRef(start: dayBefore)
                 } label: {
-                    Label("Yesterday: \(doneYesterday.count) done" + (powerHours > 0 ? " · " + PowerHours.format(powerHours) + witl : "") + " · Review",
+                    Label(DateText.pageName(dayBefore, today: app.dayStart) + ": \(doneYesterday.count) done"
+                          + (powerHours > 0 ? " · " + PowerHours.format(powerHours) + witl : "") + " · Review",
                           systemImage: "chart.bar.xaxis")
                         .theoFont(.footnote, weight: .medium)
                 }
@@ -824,6 +931,63 @@ struct PlanPrompt: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 32)
         .listRowSeparator(.hidden)
+    }
+
+    private var dayName: String { DateText.pageName(dayStart, today: app.dayStart) }
+
+    private var title: String {
+        switch kind {
+        case .today: return "Pick what today is for"
+        case .future: return "Nothing planned for " + (dayName == "Tomorrow" ? "tomorrow" : dayName) + " yet"
+        case .past: return "Nothing planned or done"
+        }
+    }
+
+    private var message: String {
+        switch kind {
+        case .today: return "Today only shows the tasks you plan for it. Choose them in Plan, or add one below."
+        case .future: return "This day shows the tasks you plan for it. Choose them in Plan, or add one below."
+        case .past: return "This day had no tasks on its plan, and none were finished on it."
+        }
+    }
+
+    /// Plan, and on today what earlier days left open and what's due.
+    private func actions(leftOver: [TaskItem], due: [TaskItem]) -> some View {
+        VStack(spacing: 8) {
+            Button {
+                app.go(.plan)
+            } label: {
+                Label(kind == .today ? "Plan Today" : "Open Plan", systemImage: "calendar.badge.plus")
+                    .theoFont(.body, weight: .semibold)
+                    .modifier(OnAccentForeground())
+                    .frame(minWidth: 160)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            if !leftOver.isEmpty {
+                Button {
+                    Motion.animate(Motion.list) { app.plan(leftOver, for: dayStart) }
+                } label: {
+                    Label(leftOver.count == 1 ? "Bring Over 1 Unfinished Task" : "Bring Over \(leftOver.count) Unfinished Tasks",
+                          systemImage: "arrow.uturn.forward")
+                        .theoFont(.subheadline, weight: .medium)
+                }
+                .buttonStyle(.bordered)
+                .tint(Tint.today)
+            }
+            if !due.isEmpty {
+                Button {
+                    Motion.animate(Motion.list) { app.plan(due, for: dayStart) }
+                } label: {
+                    Label(due.count == 1 ? "Add 1 Task Due Today" : "Add \(due.count) Tasks Due by Today", systemImage: "calendar")
+                        .theoFont(.subheadline, weight: .medium)
+                }
+                .buttonStyle(.bordered)
+                .tint(Tint.overdue)
+            }
+        }
+        .buttonBorderShape(.capsule)
+        .padding(.top, 4)
     }
 }
 

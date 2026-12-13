@@ -110,6 +110,8 @@ jobs:
           }
           xcrun simctl ui "$UDID" appearance light
           shoot today-light -TheoScreen today
+          shoot today-yesterday-light -TheoScreen today -TheoTodayOffset -1
+          shoot today-tomorrow-light -TheoScreen today -TheoTodayOffset 1
           shoot sidebar-light -TheoScreen sidebar
           shoot upcoming-light -TheoScreen upcoming
           shoot history-light -TheoScreen history

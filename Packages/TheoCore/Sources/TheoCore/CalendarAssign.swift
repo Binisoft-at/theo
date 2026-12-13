@@ -3,7 +3,7 @@ import Foundation
 /// Appointments from the calendar (Google, iCloud, Exchange: whatever the device's Calendar app
 /// shows) that become work in Theo. Theo asks what an appointment was; the answer is a group
 /// ("Nachhilfe") or "not work". A group turns it into a finished task in that group, on the
-/// appointment's day, with its length as Power Hours and its description as notes. Answers can
+/// appointment's day, counted in lessons as Power Hours, with its description as notes. Answers can
 /// be remembered as rules ("Nachhilfe…" → Nachhilfe), which then assign later appointments on
 /// their own. Which appointments were answered is kept in a ledger, so nothing is asked twice.
 public enum CalendarAssign {
@@ -41,7 +41,7 @@ public enum CalendarAssign {
             return trimmed.isEmpty ? "Appointment" : trimmed
         }
 
-        /// Its length in Power Hours (one Power Hour is one hour).
+        /// Its length in Power Hours, counted in lessons (50 minutes: 1 PH, 100 minutes: 2 PH).
         public var powerHours: Double { CalendarAssign.powerHours(start: start, end: end) }
 
         /// What the finished task keeps as its notes: the description, then the place.
@@ -173,11 +173,32 @@ public enum CalendarAssign {
 
     // MARK: - Numbers
 
-    /// Hours between two times, to the hundredth, never below 0,01 for a real appointment.
+    /// An appointment's Power Hours, counted in lessons: 50 minutes are one (Theo's Power Hour),
+    /// a double lesson of 100 minutes two, a single one of 45 or 60 minutes still one. Other
+    /// lengths in proportion, to the half hour (75 minutes: 1,5), never below a quarter.
     public static func powerHours(start: Date, end: Date) -> Double {
+        let minutes = end.timeIntervalSince(start) / 60
+        guard minutes > 0 else { return 0 }
+        return max(0.25, (minutes / 50 * 2).rounded() / 2)
+    }
+
+    /// How appointments counted before 1.8: hours on the clock, to the hundredth (100 minutes:
+    /// 1,67 PH).
+    static func clockHours(start: Date, end: Date) -> Double {
         let hours = end.timeIntervalSince(start) / 3600
         guard hours > 0 else { return 0 }
         return max(0.01, (hours * 100).rounded() / 100)
+    }
+
+    /// A task made from an appointment before 1.8 (`key`; it was finished at the appointment's
+    /// `end`), counted in lessons: its new Power Hours, or nil when they were changed by hand
+    /// since (or already are the new ones).
+    public static func recounted(key: String, end: Date, estimate: Double) -> Double? {
+        guard let at = key.range(of: "@", options: .backwards), let seconds = Int(key[at.upperBound...]) else { return nil }
+        let start = Date(timeIntervalSince1970: TimeInterval(seconds))
+        guard end > start, abs(estimate - clockHours(start: start, end: end)) < 0.001 else { return nil }
+        let lessons = powerHours(start: start, end: end)
+        return abs(lessons - estimate) < 0.001 ? nil : lessons
     }
 
     /// The key that stays the same for an appointment on every device.

@@ -210,6 +210,24 @@ final class AppModel {
 
     /// Start of the current logical day, refreshed by `refreshDay()`.
     var dayStart: Date
+    /// Days the Today tab is stepped away from today (−1: yesterday, 2: the day after
+    /// tomorrow). Back to 0 when a new day starts.
+    var todayOffset = 0
+
+    /// The day the Today tab shows.
+    var todayPageStart: Date {
+        todayOffset == 0 ? dayStart : DayBoundary.current.dayStart(byAdding: todayOffset, to: dayStart)
+    }
+
+    /// Today shows the day `days` away from the one it shows now (0: back to today).
+    func stepToday(by days: Int) {
+        todayOffset = days == 0 ? 0 : todayOffset + days
+    }
+
+    /// Today shows the day of `date` (from the date picker).
+    func showOnToday(_ date: Date) {
+        todayOffset = DateText.dayDelta(date, today: dayStart)
+    }
 
     /// Listens for failed saves (`TaskStore.save()` posts "TheoSaveFailed").
     @ObservationIgnored private var saveFailureObserver: NSObjectProtocol?
@@ -266,6 +284,7 @@ final class AppModel {
         calendar.refreshIfStale()
         guard start != dayStart else { return }
         dayStart = start
+        todayOffset = 0
         // A Mac can stay open for days without its window ever going inactive, so the new day
         // also empties expired trash and takes the daily backup.
         guard !isSandbox, !Persistence.isDemo, Persistence.storeKind != .memory else { return }
@@ -580,6 +599,10 @@ final class AppModel {
     private func applyLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-TheoTour") { startTour() }
+        // Today stepped to another day ("-TheoTodayOffset -1": yesterday).
+        if let index = args.firstIndex(of: "-TheoTodayOffset"), index + 1 < args.count, let offset = Int(args[index + 1]) {
+            todayOffset = offset
+        }
         if let index = args.firstIndex(of: "-TheoScreen"), index + 1 < args.count {
             switch args[index + 1] {
             case "upcoming": selection = .upcoming

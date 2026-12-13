@@ -6,7 +6,7 @@ import TheoCore
 /// Theo's side of the calendar (`CalendarAssign`): reads the appointments of the calendars the
 /// device's Calendar app has (a Google account added under Settings → Calendar → Accounts shows
 /// up there, so does iCloud or Exchange), asks what the finished ones were, and turns the work
-/// among them into finished tasks with their hours as Power Hours.
+/// among them into finished tasks, counted in lessons as Power Hours.
 ///
 /// Per device: whether it's on and which calendars it reads (calendar IDs differ per device).
 /// In iCloud: the remembered answers (rules) and which appointments were answered (the
