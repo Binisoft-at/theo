@@ -224,6 +224,18 @@ struct TodayView: View {
             .pickerStyle(.menu)
 
             Divider()
+            // The end of a day in one tap: whatever its plan still has open moves to the next
+            // day (with Undo in the toast).
+            let leftOpen = visible.filter { !$0.isDone && $0.isPlanned(for: dayStart) }
+            if PageDay(dayStart, today: app.dayStart) != .past, !leftOpen.isEmpty {
+                Button {
+                    Motion.animate(Motion.list) {
+                        app.plan(leftOpen, for: DayBoundary.current.dayStart(byAdding: 1, to: dayStart))
+                    }
+                } label: {
+                    Label(dayStart == app.dayStart ? "Move Open to Tomorrow" : "Move Open to Next Day", systemImage: "moon.zzz.fill")
+                }
+            }
             // Only where there's something to fold: group headings, or parents with subtasks.
             if grouping == .groups || !parents.isEmpty {
                 Button {

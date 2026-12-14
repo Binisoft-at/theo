@@ -399,8 +399,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "quick-moves", since: 19, symbol: "hand.draw",
             title: "Quicker moves",
-            body: "In Plan, swipe a planned task right to move it to the next day, or left to take it off the plan; swipe a suggestion right to put it on the day. Tap a finished task to see its details. Removing the deadline of a repeating task offers Undo, and a tag typed in the Tags sheet counts when you tap Done.",
-            macBody: "Removing the deadline of a repeating task offers Undo, and a tag typed in the Tags window counts when you click Done. Long lists, the sidebar and Plan keep up better too.",
+            body: "In Plan, swipe a planned task right to move it to the next day, or left to take it off the plan; swipe a suggestion right to put it on the day. At the end of the day, Today's ⋯ menu → Move Open to Tomorrow moves what's left in one go. Tap a finished task to see its details, and Undo after adding puts your words back in the bar.",
+            macBody: "At the end of the day, Today's ⋯ menu → Move Open to Tomorrow moves what's left in one go. Undo after adding puts your words back in the bar, and removing the deadline of a repeating task offers Undo.",
             goal: .none
         ),
         TutorialStep(

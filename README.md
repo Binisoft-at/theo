@@ -31,8 +31,11 @@
   line being typed in ends typing. With a tag or priority filter on Today, a new line gets that
   tag or priority (so it doesn't vanish). A past day takes no new lines. On iPhone, tapping a
   finished task opens its details.
+- **Move Open to Tomorrow**: Today's ⋯ menu moves whatever the day's plan still has open to
+  the next day in one tap, with Undo.
 - **Bottom bar**: Return in the middle of the text adds the task, and pasting text that ends in
-  a line break no longer adds it straight away.
+  a line break no longer adds it straight away. Undo after adding puts the words back in the
+  bar, to fix and add again.
 - **Undo**: removing the deadline of a repeating task offers Undo (the repeat ended silently
   before); undoing "Do Today" or "Plan…" also takes the day out of the plan history (History
   and the Day Review counted it as planned); Theo's own upkeep (IDs, a widget's check-off, the
@@ -51,7 +54,7 @@
   are switched on. "Off Plan" and "Undo" after adding are separate buttons (one tap fired
   both). Swipe Done buzzes right away; a tap's delayed tick checks the task still exists. Tasks
   from earlier days swipe to Tomorrow, Details has Off Plan, and the accent colour follows a
-  change from the iPhone without a restart.
+  change from the iPhone without a restart. A tap on a complication opens Today.
 
 ## New in 1.9: where a subtask sits, Power Hours on every new task
 

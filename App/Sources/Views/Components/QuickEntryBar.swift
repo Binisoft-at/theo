@@ -87,6 +87,8 @@ struct QuickEntryBar: View {
         var showsReveal = false
         /// Planned for today although it's due later: "Off Plan" takes it off today's plan.
         var offersOffPlan = false
+        /// What was typed: Undo puts it back in the bar (when the bar is empty), to fix and add again.
+        var typed = ""
 
         var hasExtraButtons: Bool { showsReveal || offersOffPlan }
     }
@@ -1213,7 +1215,9 @@ struct QuickEntryBar: View {
                 if let plansFor { app.store.plan([task], for: plansFor) }
             }
         }
-        show(makeConfirmation(for: created, under: parent))
+        var confirmation = makeConfirmation(for: created, under: parent)
+        confirmation.typed = raw
+        show(confirmation)
         addedCount += 1
         text = ""
         resetChoices()
@@ -1338,6 +1342,11 @@ struct QuickEntryBar: View {
         Motion.animate(Motion.list) { app.store.purge(confirmation.tasks) }
         if let lastParent, confirmation.tasks.contains(where: { $0 === lastParent }) { self.lastParent = nil }
         self.confirmation = nil
+        // The words come back, ready to fix and add again (unless something new is being typed).
+        if text.isEmpty, !confirmation.typed.isEmpty {
+            text = confirmation.typed
+            focused = true
+        }
     }
 }
 

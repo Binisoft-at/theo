@@ -28,6 +28,11 @@ struct WatchRootView: View {
                 }
         }
         .tint((AccentChoice(rawValue: accentRaw) ?? .notes).color)
+        // A tap on a complication: Today, not whatever page was open last.
+        .onOpenURL { url in
+            guard url.scheme == "theo", !model.path.isEmpty else { return }
+            model.path = []
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.refreshDay() }
         }
