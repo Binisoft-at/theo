@@ -120,7 +120,9 @@ struct TodayView: View {
                           done: $0.value.count)
         })
 
-        TaskListView(rows: rows, allowsReorder: grouping.allowsReorder && filter == .all, plansFor: dayStart, rankOnly: grouping == .ranked) {
+        // A past day shows what happened: no new lines planned into it, no reordering.
+        TaskListView(rows: rows, allowsReorder: kind != .past && grouping.allowsReorder && filter == .all,
+                     plansFor: kind == .past ? nil : dayStart, rankOnly: grouping == .ranked, newLines: filter) {
             TodayHeader(
                 date: dayStart,
                 kind: kind,

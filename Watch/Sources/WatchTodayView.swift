@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import WatchKit
 import TheoCore
 
 /// Today's page, in the order of the iPhone's Today and the complication: one ranked list
@@ -17,16 +18,27 @@ struct WatchTodayView: View {
     @State private var plannedCount = 0
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
 
+    /// Open tasks and those finished in the last two weeks (as on iPhone): today's page, what's
+    /// left from earlier and the nesting all come from these, not from the whole history.
+    init() {
+        let since = DayBoundary.current.dayStart(byAdding: -14, to: DayBoundary.current.start(of: Date()))
+        let past = Date.distantPast
+        _tasks = Query(filter: #Predicate<TaskItem> { task in
+            task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
+        }, sort: \TaskItem.sortOrder)
+    }
+
     var body: some View {
         let active = tasks.activeOnly(groups)
         let page = active.filter { $0.isOnPage(of: model.dayStart) }
         // Every live task by group, so each line nests under its real parent (as on iPhone).
         let sections = Dictionary(grouping: tasks, by: \.groupID)
-        let rows = WatchPage.ranked(page, sections: sections, dayStart: model.dayStart)
+        let today = WatchPage.today(page, sections: sections, dayStart: model.dayStart)
+        let rows = today.rows
         let done = WatchPage.completed(page)
         // The ring counts the day's plan; something finished without a plan doesn't fill it.
         let plannedDone = done.filter { $0.isPlanned(for: model.dayStart) }.count
-        let hours = WatchPage.powerHours(page, sections: sections)
+        let hours = today.hours
         let carry = CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: model.dayStart, sections: sections)
         let waiting = carry.leftOver + carry.dueUnplanned
         List {
@@ -174,9 +186,6 @@ struct WatchCarryOverRow: View {
 
     @Environment(WatchModel.self) private var model
     @Environment(\.modelContext) private var context
-    /// Bumped by a check-off, for the haptic.
-    @State private var checkCount = 0
-
     private var store: TaskStore { TaskStore(context: context) }
 
     var body: some View {
@@ -197,12 +206,21 @@ struct WatchCarryOverRow: View {
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
-                checkCount += 1
+                // Straight away: the row leaves before a view could play it.
+                WKInterfaceDevice.current().play(.success)
                 Motion.animate { store.setDone([task], true) }
             } label: {
                 Label("Done", systemImage: "checkmark")
             }
             .tint(Tint.done)
+            // Not today after all: on to tomorrow's plan, out of this list.
+            Button {
+                WKInterfaceDevice.current().play(.click)
+                Motion.animate { store.plan([task], for: DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart)) }
+            } label: {
+                Label("Tomorrow", systemImage: "moon.zzz.fill")
+            }
+            .tint(Tint.tomorrow)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button {
@@ -212,7 +230,6 @@ struct WatchCarryOverRow: View {
             }
             .tint(.gray)
         }
-        .sensoryFeedback(.success, trigger: checkCount)
         .accessibilityHint(Text("Double-tap to plan it for today"))
     }
 

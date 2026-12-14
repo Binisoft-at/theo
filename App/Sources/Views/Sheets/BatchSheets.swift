@@ -197,7 +197,7 @@ struct DateSheet: View {
                     Section {
                         Button(role: .destructive) {
                             // The selection stays, so more changes can follow.
-                            Motion.animate(Motion.list) { app.store.setDue(batch.tasks, nil) }
+                            app.removeDeadline(batch.tasks)
                             dismiss()
                         } label: {
                             Label("Remove Deadline", systemImage: "calendar.badge.minus")
@@ -302,6 +302,8 @@ struct TagSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
+                        // A tag typed but not added yet counts: Done adds it.
+                        if !Tags.clean(newTag).isEmpty { addNew() }
                         app.endSelection()
                         dismiss()
                     }

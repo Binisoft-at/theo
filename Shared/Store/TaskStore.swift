@@ -7,16 +7,25 @@ import TheoCore
 struct SectionLayout {
     let items: [TaskItem]
     let depths: [Int]
+    /// Where each line sits, so `index`, `depth` and `block` don't search the section.
+    private let positions: [ObjectIdentifier: Int]
 
     init(_ tasks: [TaskItem]) {
         // Equal places (two devices that added a task at the same time) sort the same way on
-        // every device, so nesting doesn't differ between them.
-        items = tasks.sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
+        // every device, so nesting doesn't differ between them. (The ID text is only made for a
+        // tie, not on every comparison.)
+        items = tasks.sorted { a, b in
+            a.sortOrder != b.sortOrder ? a.sortOrder < b.sortOrder : a.uuid.uuidString < b.uuid.uuidString
+        }
         depths = Checklist.depths(of: items)
+        var positions: [ObjectIdentifier: Int] = [:]
+        positions.reserveCapacity(items.count)
+        for (index, item) in items.enumerated() { positions[ObjectIdentifier(item)] = index }
+        self.positions = positions
     }
 
     func index(of task: TaskItem) -> Int? {
-        items.firstIndex { $0 === task }
+        positions[ObjectIdentifier(task)]
     }
 
     func depth(of task: TaskItem) -> Int {
@@ -71,8 +80,29 @@ struct TaskStore {
     /// One section's live tasks, in stored order. A group's are fetched on their own, not
     /// picked out of everything (with the history, that's most of the work of every tap); Quick
     /// Entry also holds tasks whose group was deleted, so it's picked out of all.
+    /// Changes Theo makes by itself (upkeep at a new day, a widget's check-off, numbers) stay
+    /// out of Undo: ⌘Z and shake-to-undo take back what the user did, not those.
+    func withoutUndo<T>(_ work: () -> T) -> T {
+        guard let undo = context.undoManager else { return work() }
+        context.processPendingChanges()
+        undo.disableUndoRegistration()
+        defer {
+            context.processPendingChanges()
+            undo.enableUndoRegistration()
+        }
+        return work()
+    }
+
     func sectionTasks(_ groupID: UUID?) -> [TaskItem] {
-        guard let groupID else { return liveTasks().filter { $0.groupID == nil } }
+        guard let groupID else {
+            // Quick Entry: fetched on its own, not through every task there is.
+            let descriptor = FetchDescriptor<TaskItem>(
+                predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group == nil },
+                sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+            )
+            if let found = try? context.fetch(descriptor) { return found.filter { $0.groupID == nil } }
+            return liveTasks().filter { $0.groupID == nil }
+        }
         let descriptor = FetchDescriptor<TaskItem>(
             predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group?.uuid == groupID },
             sortBy: [SortDescriptor(\TaskItem.sortOrder)]
@@ -165,8 +195,15 @@ struct TaskStore {
 
     /// Return key inside a task: a new line directly below, at the same level.
     func insertTask(after task: TaskItem, title: String = "") -> TaskItem {
-        let siblings = sectionTasks(task.groupID)
-        let next = siblings.first { $0.sortOrder > task.sortOrder }
+        // The line right after it as the page shows it; sharing its place, both get room first
+        // (else the new line could sort above the one Return was pressed in).
+        var layout = self.layout(for: task.groupID)
+        if let index = layout.index(of: task), index + 1 < layout.items.count,
+           layout.items[index + 1].sortOrder - task.sortOrder < Self.tightGap {
+            normalizeIfNeeded(groupID: task.groupID)
+            layout = self.layout(for: task.groupID)
+        }
+        let next = layout.index(of: task).flatMap { $0 + 1 < layout.items.count ? layout.items[$0 + 1] : nil }
         let order = next.map { (task.sortOrder + $0.sortOrder) / 2 } ?? task.sortOrder + 1
         let new = TaskItem(title: title, sortOrder: order, indent: task.indent)
         context.insert(new)
@@ -183,9 +220,17 @@ struct TaskStore {
 
     /// A new line after `task` and its subtasks, at the same level (inserting between lines).
     func insertSibling(after task: TaskItem, title: String = "") -> TaskItem {
-        let layout = self.layout(for: task.groupID)
-        guard let index = layout.index(of: task) else { return insertTask(after: task, title: title) }
-        let end = layout.blockEnd(after: index)
+        var layout = self.layout(for: task.groupID)
+        guard var index = layout.index(of: task) else { return insertTask(after: task, title: title) }
+        var end = layout.blockEnd(after: index)
+        // Neighbours sharing a place leave no room between them: give them some first.
+        if end < layout.items.count, layout.items[end].sortOrder - layout.items[end - 1].sortOrder < Self.tightGap {
+            normalizeIfNeeded(groupID: task.groupID)
+            layout = self.layout(for: task.groupID)
+            guard let moved = layout.index(of: task) else { return insertTask(after: task, title: title) }
+            index = moved
+            end = layout.blockEnd(after: index)
+        }
         let upper = end < layout.items.count ? layout.items[end].sortOrder : nil
         let new = TaskItem(title: title, sortOrder: midpoint(layout.items[end - 1].sortOrder, upper), indent: layout.depths[index])
         context.insert(new)
@@ -349,7 +394,10 @@ struct TaskStore {
             }
             task.touch()
         }
-        for task in tasks {
+        // Parents before their subtasks (a selection comes in any order): a repeating subtask
+        // finished with its parent is handled once, and its next occurrence, made while the
+        // parent's block is checked off, isn't checked off with it.
+        for task in tasks.inManualOrder() {
             let wasDone = task.isDone
             if done && task.isOngoing {
                 apply(task)
@@ -407,6 +455,8 @@ struct TaskStore {
     private func logOngoing(_ task: TaskItem, at now: Date) -> TaskItem {
         let order = (sectionTasks(task.groupID).map(\.sortOrder).max() ?? 0) + 1
         let log = TaskItem(title: task.title, sortOrder: order)
+        // Its own place even when another device logged one at the end before syncing.
+        log.sortOrder += Self.tieBreaker(log.uuid)
         context.insert(log)
         log.group = task.group?.deletedAt == nil ? task.group : nil
         log.isDone = true
@@ -434,7 +484,7 @@ struct TaskStore {
             task.repeatAnchorDay = anchor
             task.plannedDay = calendar.startOfDay(for: next)
             task.plannedSince = task.plannedDay
-        } else if let planned = task.plannedDay,
+        } else if let planned = task.plannedDayLocal,
                   planned <= calendar.startOfDay(for: DayBoundary.current.start(of: now)) {
             // Planned for Theo's today or earlier (after midnight but before the day starts,
             // that's still yesterday: a plan for tomorrow stays).
@@ -691,27 +741,49 @@ struct TaskStore {
     /// Empty lines left behind (a page left while a new line was still empty, a paste or a +
     /// that made one): gone at launch and when a new day starts, once they're a few minutes old,
     /// so they don't count Power Hours or rings.
-    func discardStaleEmptyLines(now: Date = Date()) {
+    /// `sparing`: lines still in use (the one being typed in, the one Details shows).
+    /// Returns the lines it put away.
+    @discardableResult
+    func discardStaleEmptyLines(now: Date = Date(), sparing: Set<UUID> = []) -> Set<UUID> {
         let cutoff = now.addingTimeInterval(-10 * 60)
-        let candidates = liveTasks().filter { $0.trimmedTitle.isEmpty && $0.createdAt < cutoff }
-        var changed = false
+        let candidates = liveTasks().filter { $0.trimmedTitle.isEmpty && $0.createdAt < cutoff && !sparing.contains($0.uuid) }
+        var discarded = Set<UUID>()
         for task in candidates where isDisposable(task) {
             task.deletedAt = now
             task.touch()
-            changed = true
+            discarded.insert(task.uuid)
         }
-        if changed { save() }
+        if !discarded.isEmpty { save() }
+        return discarded
     }
 
-    /// Hard-deletes items that have been in Recently Deleted for more than 30 days (and empty
-    /// lines that were thrown away), after clearing away stale empty lines.
-    func purgeExpired(now: Date = Date()) {
-        discardStaleEmptyLines(now: now)
+    /// A blank line in the trash: nothing in it worth keeping for 30 days.
+    private static func isBlankTrash(_ task: TaskItem) -> Bool {
+        task.trimmedTitle.isEmpty && task.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && task.dueDate == nil && task.recurrenceRaw.isEmpty && task.remindersRaw.isEmpty
+            && !task.isDone && task.loggedFor == nil && !task.isOngoing
+    }
+
+    /// Hard-deletes items that have been in Recently Deleted for more than 30 days (and blank
+    /// lines that were thrown away), after clearing away stale empty lines. Those put away in
+    /// this same pass stay in the trash until the next one (a list may still show them), and a
+    /// blank line deleted together with others (a subtask of a deleted task) stays with them, so
+    /// putting the task back brings it back whole.
+    func purgeExpired(now: Date = Date(), sparing: Set<UUID> = []) {
+        let justDiscarded = discardStaleEmptyLines(now: now, sparing: sparing)
         let cutoff = now.addingTimeInterval(-30 * 86_400)
         let tasks = (try? context.fetch(FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt != nil }))) ?? []
         let groups = (try? context.fetch(FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt != nil }))) ?? []
+        var deletedTogether: [String: Int] = [:]
+        func batchKey(_ task: TaskItem) -> String {
+            (task.groupID?.uuidString ?? "-") + "@" + String(Int((task.deletedAt ?? now).timeIntervalSinceReferenceDate))
+        }
+        for task in tasks { deletedTogether[batchKey(task), default: 0] += 1 }
         var changed = false
-        for task in tasks where (task.deletedAt ?? now) < cutoff || task.trimmedTitle.isEmpty {
+        for task in tasks {
+            let expired = (task.deletedAt ?? now) < cutoff
+            let blank = Self.isBlankTrash(task) && !justDiscarded.contains(task.uuid) && (deletedTogether[batchKey(task)] ?? 0) <= 1
+            guard expired || blank else { continue }
             context.delete(task)
             changed = true
         }
@@ -878,7 +950,8 @@ struct TaskStore {
                 // plans began; a fresh plan starts one. The day it leaves stays in its plan history.
                 if let key {
                     if !item.isDone && (item.plannedDay == nil || item.plannedSince == nil) { item.plannedSince = key }
-                    if let previous = item.plannedDay, previous <= today { item.notePlanned(previous) }
+                    // (Read as a day here: one planned in another time zone is still that day.)
+                    if let previous = item.plannedDayLocal, previous <= today { item.notePlanned(previous) }
                     if key <= today { item.notePlanned(key) }
                 } else {
                     item.plannedSince = nil
@@ -1170,7 +1243,8 @@ struct TaskStore {
     /// What a task still offers from the group it was moved to, recomputed each time so it
     /// disappears once the values match. nil = nothing to offer.
     func traitProposal(for task: TaskItem) -> (group: TaskGroup, traits: GroupTraits)? {
-        guard let id = task.traitProposalGroupID, id == task.groupID, !task.isDone, let group = self.group(id: id) else { return nil }
+        guard let id = task.traitProposalGroupID, !task.isDone, let group = task.group, group.uuid == id,
+              group.deletedAt == nil else { return nil }
         let today = DayBoundary.current.start(of: Date())
         let proposal = traits(of: group).plan(for: traitValues(of: task, today: today)).propose
         return proposal.isEmpty ? nil : (group, proposal)
@@ -1207,7 +1281,7 @@ struct TaskStore {
         guard !tasks.isEmpty else { return }
         var next = (sectionTasks(target?.uuid).map(\.sortOrder).max() ?? 0) + 1
         var seen = Set<ObjectIdentifier>()
-        for task in tasks.sorted(by: { ($0.sortOrder, $0.tieKey) < ($1.sortOrder, $1.tieKey) }) where !seen.contains(ObjectIdentifier(task)) {
+        for task in tasks.inManualOrder() where !seen.contains(ObjectIdentifier(task)) {
             let source = layout(for: task.groupID)
             let rootDepth = source.depth(of: task)
             for item in source.block(of: task) where !seen.contains(ObjectIdentifier(item)) {
@@ -1561,19 +1635,40 @@ struct TaskStore {
 
     /// Renumbers a section when repeated midpoint inserts make gaps too small.
     func normalizeIfNeeded(groupID: UUID?) {
-        // In the order the page shows (equal places by ID), so renumbering changes no nesting.
+        // In the order the page shows (equal places by ID), so respacing changes no nesting.
         let items = SectionLayout(sectionTasks(groupID)).items
         guard items.count > 1 else { return }
-        var needs = false
-        for index in 1..<items.count where items[index].sortOrder - items[index - 1].sortOrder < 0.000_001 {
-            needs = true
-            break
-        }
-        guard needs else { return }
-        for (index, item) in items.enumerated() {
-            item.sortOrder = Double(index)
+        var index = 1
+        while index < items.count {
+            guard items[index].sortOrder - items[index - 1].sortOrder < Self.tightGap else {
+                index += 1
+                continue
+            }
+            // Only the lines around the tight spot get new places, as few as leave them a
+            // thousandth apart: the rest of the section keeps its own (every line renumbered
+            // would mean the whole group to sync, and two devices doing it at once mix them up).
+            var lower = index - 2
+            var upper = index + 1
+            while lower >= 0, upper < items.count,
+                  items[upper].sortOrder - items[lower].sortOrder < Double(upper - lower) * 0.001 {
+                lower -= 1
+                upper += 1
+            }
+            let low = lower >= 0 ? items[lower].sortOrder : nil
+            let high = upper < items.count ? items[upper].sortOrder : nil
+            let block = Array(items[(lower + 1)..<min(upper, items.count)])
+            let n = Double(block.count)
+            let start = low ?? ((high ?? n + 1) - n - 1)
+            let end = high ?? (start + n + 1)
+            for (offset, item) in block.enumerated() {
+                item.sortOrder = start + (end - start) * Double(offset + 1) / (n + 1)
+            }
+            index = upper + 1
         }
     }
+
+    /// Lines closer than this count as sharing a place.
+    static let tightGap = 0.000_001
 
     /// Saves the context. A failure is posted as "TheoSaveFailed" (with `message`) so the app
     /// can say so instead of losing changes silently.

@@ -77,6 +77,18 @@ struct WatchTaskDetailView: View {
                 doneButton
                 if !task.isDone {
                     planButton
+                    if task.plannedDay != nil {
+                        Button {
+                            Motion.animate(Motion.tap) { store.plan([task], for: nil) }
+                        } label: {
+                            Label {
+                                Text("Off Plan")
+                            } icon: {
+                                Image(systemName: "calendar.badge.minus")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     Button {
                         Motion.animate { store.moveToEdge(task, top: true) }
                     } label: {
@@ -136,13 +148,15 @@ struct WatchTaskDetailView: View {
                 }
             }
 
+            // Counted once per redraw (it reads the whole group).
+            let subtasks = subtaskCount
             Section {
                 Button(role: .destructive) {
-                    if subtaskCount > 0 { confirmsDelete = true } else { deleteNow() }
+                    if subtasks > 0 { confirmsDelete = true } else { deleteNow() }
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
-                .confirmationDialog("Delete it with its \(subtaskCount) subtasks?", isPresented: $confirmsDelete) {
+                .confirmationDialog("Delete it with its \(subtasks) subtasks?", isPresented: $confirmsDelete) {
                     Button("Delete All", role: .destructive) { deleteNow() }
                 }
             }

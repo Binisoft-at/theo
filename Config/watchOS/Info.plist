@@ -30,6 +30,10 @@
 	<string>$(SHARED_CLOUDKIT_CONTAINER)</string>
 	<key>WKApplication</key>
 	<true/>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>$(APP_BUNDLE_ID)</string>
 	<key>WKRunsIndependentlyOfCompanionApp</key>

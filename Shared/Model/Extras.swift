@@ -17,9 +17,27 @@ import TheoCore
 enum Extras {
     nonisolated(unsafe) static let dateFormatter = ISO8601DateFormatter()
 
+    /// Decoded values by raw text. Every accessor (`isOngoing`, `idLabel`, `loggedFor`…) reads
+    /// through `decode`, many times per row and per list pass, and most raw texts repeat, so a
+    /// hit skips the JSON parse. NSCache is thread-safe and lets go of entries under pressure.
+    private final class Decoded {
+        let values: [String: String]
+        init(_ values: [String: String]) { self.values = values }
+    }
+
+    nonisolated(unsafe) private static let decodedCache: NSCache<NSString, Decoded> = {
+        let cache = NSCache<NSString, Decoded>()
+        cache.countLimit = 5000
+        return cache
+    }()
+
     static func decode(_ raw: String) -> [String: String] {
-        guard !raw.isEmpty, let data = raw.data(using: .utf8),
+        guard !raw.isEmpty else { return [:] }
+        let key = raw as NSString
+        if let known = decodedCache.object(forKey: key) { return known.values }
+        guard let data = raw.data(using: .utf8),
               let values = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        decodedCache.setObject(Decoded(values), forKey: key)
         return values
     }
 

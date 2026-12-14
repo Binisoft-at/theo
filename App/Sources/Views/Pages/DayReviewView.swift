@@ -185,7 +185,7 @@ struct DayReviewView: View {
             let ids = Set(finishedHere.map(\.uuid))
             var full = sections[key] ?? finishedHere
             if !ids.isSubset(of: Set(full.map(\.uuid))) { full = finishedHere }
-            full.sort { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
+            full = full.inManualOrder()
             let finished = Set(full.indices.filter { ids.contains(full[$0].uuid) })
             let lines = DayClose.blocks(ordered: full, finished: finished).flatMap { $0 }.map { line in
                 CloseLine(task: full[line.index], depth: line.depth, finished: line.finished, counts: line.counts)

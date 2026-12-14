@@ -192,7 +192,7 @@ extension WidgetSnapshot {
         guard let first = tasks.first, let full = sections[first.groupID] else { return stored }
         let sectionID = first.groupID
         guard tasks.allSatisfy({ $0.groupID == sectionID }) else { return stored }
-        let ordered = full.sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
+        let ordered = full.inManualOrder()
         let shown = Set(tasks.map(\.uuid))
         let depths = Checklist.visibleDepths(ordered: ordered) { shown.contains(ordered[$0].uuid) }
         var placed: [UUID: Int] = [:]
@@ -266,9 +266,7 @@ final class WidgetSnapshotWriter {
                 self?.scheduleSoon()
             }
         })
-        observers.append(center.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleSoon() }
-        })
+        observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
         observers.append(center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.appliedSettings != WidgetSnapshotWriter.settingsSignature else { return }
@@ -282,6 +280,14 @@ final class WidgetSnapshotWriter {
     private static var settingsSignature: String {
         let folded = UserDefaults.standard.stringArray(forKey: Prefs.collapsedTasks) ?? []
         return String(DayBoundary.storedStartHour) + "|" + folded.sorted().joined(separator: ",")
+    }
+
+    /// Coming back to the front (the watch on every wrist raise): saves and imports already
+    /// schedule a rebuild, so only a new day (or no snapshot yet) needs one here.
+    func refreshIfStale() {
+        guard pending == nil else { return }
+        if let written, written.today.dayEnd > Date() { return }
+        scheduleSoon(after: 0.5)
     }
 
     /// Rebuilds once a burst of saves has settled.
@@ -343,10 +349,12 @@ final class WidgetSnapshotWriter {
         let store = TaskStore(context: container.mainContext)
         // Each at the moment it was checked off in the widget (History and the day it counts
         // for), not when Theo got to it.
-        for entry in entries.sorted(by: { $0.at < $1.at }) {
-            guard let task = store.task(id: entry.id), task.deletedAt == nil, !task.isDone else { continue }
-            if task.isOngoing, let last = task.lastDoneAt, last >= entry.at { continue }
-            store.setDone([task], true, at: entry.at)
+        store.withoutUndo {
+            for entry in entries.sorted(by: { $0.at < $1.at }) {
+                guard let task = store.task(id: entry.id), task.deletedAt == nil, !task.isDone else { continue }
+                if task.isOngoing, let last = task.lastDoneAt, last >= entry.at { continue }
+                store.setDone([task], true, at: entry.at)
+            }
         }
         WidgetCheckOffs.remove(Set(entries.map(\.id)))
         // The widget already changed the file itself: write the real snapshot in any case.
@@ -396,3 +404,18 @@ private func theoWidgetCheckOffSignal(
     }
 }
 #endif
+
+/// iCloud brought other devices' changes (an import that finished). Unlike
+/// `.NSPersistentStoreRemoteChange`, which also fires for this app's own saves and iCloud's
+/// bookkeeping after them, so whatever follows saves would run twice.
+enum CloudImports {
+    static func observe(_ action: @escaping @MainActor () -> Void) -> NSObjectProtocol {
+        NotificationCenter.default.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
+                                               queue: .main) { note in
+            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+                    as? NSPersistentCloudKitContainer.Event,
+                  event.type == .import, event.endDate != nil, event.succeeded else { return }
+            MainActor.assumeIsolated { action() }
+        }
+    }
+}

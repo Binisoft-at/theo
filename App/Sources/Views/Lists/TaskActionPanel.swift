@@ -145,7 +145,7 @@ struct TaskActionPanel: View {
                 }
             }
             chip("None", color: .secondary, on: tasks.allSatisfy { $0.dueLocal == nil }, label: "No deadline") {
-                app.store.setDue(tasks, nil)
+                app.removeDeadline(tasks)
             }
         }
     }

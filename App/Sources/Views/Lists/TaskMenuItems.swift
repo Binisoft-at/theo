@@ -119,7 +119,7 @@ struct TaskMenuItems: View {
             if tasks.contains(where: { $0.dueLocal != nil }) {
                 Divider()
                 Button(role: .destructive) {
-                    Motion.animate(Motion.list) { app.store.setDue(tasks, nil) }
+                    app.removeDeadline(tasks)
                 } label: {
                     Label("Remove Deadline", systemImage: "calendar.badge.minus")
                 }

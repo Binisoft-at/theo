@@ -45,6 +45,22 @@ public enum Composer {
     /// A task with its subtasks typed in one go: after "Subtasks" (or a typed indented "- "),
     /// Return starts the next step, and Return on an empty step adds the task with its steps.
     /// Anything else is added as it is.
+    /// Return typed into the multi-line field arrives as a line break in the text. A single line
+    /// break that appeared anywhere (Return at the end or in the middle of the text) is Return:
+    /// the text as it was before. Anything else (a paste, even one ending in a line break) is
+    /// text, so nil.
+    public static func returnTyped(old: String, new: String) -> String? {
+        guard new.count == old.count + 1 else { return nil }
+        var o = old.startIndex
+        var n = new.startIndex
+        while o < old.endIndex, old[o] == new[n] {
+            o = old.index(after: o)
+            n = new.index(after: n)
+        }
+        guard new[n].isNewline, new[new.index(after: n)...] == old[o...] else { return nil }
+        return old
+    }
+
     public static func onReturn(_ text: String) -> ReturnAction {
         var lines = text.components(separatedBy: "\n")
         guard lines.count >= 2, let last = lines.last, let step = stepLine(last) else { return .add(text) }

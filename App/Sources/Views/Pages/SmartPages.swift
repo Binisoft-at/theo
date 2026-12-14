@@ -42,7 +42,9 @@ struct GroupPageView: View {
             if task.isDone { return showAllCompleted || (task.completedAt ?? .distantPast) >= app.dayStart }
             return true
         }
-        let rows = pageRows(mine, completed: completed)
+        // Every live line by group, once: the rows nest by it and the figures count with it.
+        let full = Dictionary(grouping: tasks, by: \.groupID)
+        let rows = pageRows(mine, completed: completed, full: full)
         let open = mine.filter { !$0.isDone }.count
         // Ongoing tasks never finish (checking one off only logs it), so they stay out.
         let toComplete = mine.filter { !$0.isDone && !$0.isOngoing }
@@ -50,7 +52,7 @@ struct GroupPageView: View {
 
         TaskListView(rows: rows, allowsReorder: true, defaultGroupID: groupID) {
             GroupPageHeader(group: group, open: open, done: mine.count - open, today: app.dayStart, groups: groups,
-                            stats: TaskStats(mine, today: app.dayStart))
+                            stats: TaskStats(mine, today: app.dayStart, fullSections: full))
         }
         .navigationTitle(name)
         .toolbar {
@@ -115,9 +117,9 @@ struct GroupPageView: View {
 
     /// The page's rows. Nesting comes from each group's whole stored list (every live task, open
     /// or done), so a subtask whose parent isn't shown here isn't drawn under another task.
-    private func pageRows(_ mine: [TaskItem], completed: CompletedMode) -> [ListRow] {
+    private func pageRows(_ mine: [TaskItem], completed: CompletedMode, full: [UUID?: [TaskItem]]) -> [ListRow] {
         var options = PageBuilder.Options(completed: completed, style: RowStyle(showDeferred: true), collapsedTasks: app.collapsedTaskIDs, rankDay: app.dayStart)
-        options.fullSections = Dictionary(grouping: tasks, by: \.groupID)
+        options.fullSections = full
         return PageBuilder.groupPage(groupID: groupID, tasks: mine, groups: groups, options: options)
     }
 }

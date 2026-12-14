@@ -34,9 +34,18 @@ enum WatchBackground {
         WKApplication.shared().scheduleBackgroundRefresh(withPreferredDate: Date().addingTimeInterval(30 * 60), userInfo: nil) { _ in }
     }
 
-    /// Gives iCloud a moment to bring in what changed, then rebuilds the complications.
+    /// Gives iCloud a moment to bring in what changed, then rebuilds the complications: as soon
+    /// as an import has finished (the background time is short), at most after 10 seconds.
     static func catchUp() async {
-        try? await Task.sleep(for: .seconds(10))
+        let before = lastSync
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .milliseconds(500))
+            if lastSync != before {
+                // Merged into the store a moment after the import ends.
+                try? await Task.sleep(for: .milliseconds(500))
+                break
+            }
+        }
         writer?.writeNow()
     }
 }

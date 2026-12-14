@@ -207,9 +207,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 self?.scheduleSoon()
             }
         })
-        observers.append(NotificationCenter.default.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleSoon() }
-        })
+        observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
         // Another time zone (travelling) or a clock change: the reminders are set again.
         for name in [Notification.Name.NSSystemTimeZoneDidChange, Notification.Name.NSSystemClockDidChange] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

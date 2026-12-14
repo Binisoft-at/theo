@@ -47,9 +47,7 @@ final class TaskSpotlight {
             guard (note.object as? ModelContext) === context else { return }
             MainActor.assumeIsolated { self?.scheduleSoon() }
         })
-        observers.append(NotificationCenter.default.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleSoon() }
-        })
+        observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
         // After the launch's own work.
         scheduleSoon(after: 8)
     }

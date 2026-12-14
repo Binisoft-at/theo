@@ -112,7 +112,7 @@ enum PageBuilder {
         guard let first = tasks.first, let full = fullSections?[first.groupID] else { return stored }
         let sectionID = first.groupID
         guard tasks.allSatisfy({ $0.groupID == sectionID }) else { return stored }
-        let ordered = full.sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
+        let ordered = full.inManualOrder()
         let shown = Set(tasks.map(\.uuid))
         let depths = Checklist.visibleDepths(ordered: ordered) { shown.contains(ordered[$0].uuid) }
         let parents = Checklist.parents(depths: Checklist.depths(of: ordered))
@@ -136,7 +136,7 @@ enum PageBuilder {
     /// For every line of a whole section: its subtasks at all levels (without the finished copies
     /// of ongoing tasks) and how many of them are done.
     static func subtaskCounts(_ section: [TaskItem]) -> [UUID: (total: Int, done: Int)] {
-        let ordered = section.sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
+        let ordered = section.inManualOrder()
         let depths = Checklist.depths(of: ordered)
         var result: [UUID: (total: Int, done: Int)] = [:]
         var ancestors: [(id: UUID, depth: Int)] = []

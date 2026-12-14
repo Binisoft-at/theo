@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 18
+    public static let version = 19
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -394,6 +394,13 @@ public enum TutorialCatalog {
             title: "Where a subtask sits",
             body: "A subtask planned without its task says which one it belongs to: \u{201C}↳ Task\u{201D} under its title, on Today and in Plan. Tap that line and its place fades in: the group, the tasks above it, the lines beside it and its own subtasks, the subtask itself marked. Tap anywhere and it fades out again.",
             macBody: "A subtask planned without its task says which one it belongs to: \u{201C}↳ Task\u{201D} under its title, on Today and in Plan. Click that line and its place fades in: the group, the tasks above it, the lines beside it and its own subtasks, the subtask itself marked. Click anywhere and it fades out again.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "quick-moves", since: 19, symbol: "hand.draw",
+            title: "Quicker moves",
+            body: "In Plan, swipe a planned task right to move it to the next day, or left to take it off the plan; swipe a suggestion right to put it on the day. Tap a finished task to see its details. Removing the deadline of a repeating task offers Undo, and a tag typed in the Tags sheet counts when you tap Done.",
+            macBody: "Removing the deadline of a repeating task offers Undo, and a tag typed in the Tags window counts when you click Done. Long lists, the sidebar and Plan keep up better too.",
             goal: .none
         ),
         TutorialStep(

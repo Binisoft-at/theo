@@ -15,6 +15,44 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.10: smoother and quicker, on iPhone and Apple Watch most of all
+
+- **Faster everywhere**: lists, Plan, History, Overview and the sidebar no longer read the
+  whole history again for their totals; sorting, row lookups and the work after each save
+  (numbers, reminders, widgets, Spotlight, calendar export) do far less. The daily backup is
+  written in the background, and the calendar export looks only in Theo's calendar after the
+  first pass.
+- **Plan swipes (iPhone, iPad)**: swipe a planned task right for the next day, left to take it
+  off the plan; swipe a suggestion right to put it on the day, left for the day after. Plan's
+  search waits for a pause in typing, and days a week or more away show their date.
+- **Typing in lines**: Return keeps the keyboard up while it moves to the new line; "!!" or
+  "#tag" typed into a line counts before the new line is placed; ⓘ, Choose Date… or Tags… on a
+  new empty line no longer deletes it; ⌫ on an emptied task keeps its subtasks; ticking off the
+  line being typed in ends typing. With a tag or priority filter on Today, a new line gets that
+  tag or priority (so it doesn't vanish). A past day takes no new lines. On iPhone, tapping a
+  finished task opens its details.
+- **Bottom bar**: Return in the middle of the text adds the task, and pasting text that ends in
+  a line break no longer adds it straight away.
+- **Undo**: removing the deadline of a repeating task offers Undo (the repeat ended silently
+  before); undoing "Do Today" or "Plan…" also takes the day out of the plan history (History
+  and the Day Review counted it as planned); Theo's own upkeep (IDs, a widget's check-off, the
+  new day's cleanup) is no longer undone by ⌘Z or a shake. The Undo toast shows in sheets on
+  iPhone too.
+- **Safer data**: the new day's cleanup keeps deleted tasks with a description, a deadline or
+  subtasks in Recently Deleted for 30 days (blank ones went at once), and never touches the
+  line being typed in. Marking a task and its repeating subtask done together no longer ticks
+  off the subtask's next time. Lines sharing a place get room locally instead of renumbering
+  the whole group. Two devices that filed the same appointment merge on the next sync.
+- **Focus**: noting a stand keeps Focus open, and today's totals count the running session.
+- **Matrix**: picking a dot and tapping the grid lets the dot go instead of moving it.
+- **Today**: the tag chips keep their order when a task is ticked off.
+- **Apple Watch**: Today reads only open tasks and the last two weeks and works out its rows
+  once per redraw; a wrist raise no longer rebuilds the complications; silent iCloud pushes
+  are switched on. "Off Plan" and "Undo" after adding are separate buttons (one tap fired
+  both). Swipe Done buzzes right away; a tap's delayed tick checks the task still exists. Tasks
+  from earlier days swipe to Tomorrow, Details has Off Plan, and the accent colour follows a
+  change from the iPhone without a restart.
+
 ## New in 1.9: where a subtask sits, Power Hours on every new task
 
 - **Where a subtask sits**: a subtask planned without its task shows "↳ Task" under its title,

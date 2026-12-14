@@ -41,12 +41,18 @@ struct OverviewView: View {
     /// groups again for each card.
     private final class SectionCache {
         var full: [UUID?: [TaskItem]] = [:]
+
+        /// Read again at the top of each redraw (a statement the view's body can hold).
+        func refresh(_ tasks: [TaskItem]) -> Bool {
+            full = Dictionary(grouping: tasks, by: \.groupID)
+            return true
+        }
     }
     @State private var cache = SectionCache()
 
     var body: some View {
         let today = app.dayStart
-        cache.full = Dictionary(grouping: tasks, by: \.groupID)
+        let _ = cache.refresh(tasks)
         let live = tasks.activeOnly(groups)
         let open = live.filter { !$0.isDone }
         let stats = TaskStats(live, today: today, fullSections: cache.full)

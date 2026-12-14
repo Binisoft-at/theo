@@ -4,6 +4,8 @@ import SwiftUI
 struct WatchRootView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    /// The accent picked on iPhone or Mac, followed as it arrives (not only at launch).
+    @AppStorage(Prefs.accent) private var accentRaw = ""
 
     var body: some View {
         NavigationStack(path: pathBinding) {
@@ -25,6 +27,7 @@ struct WatchRootView: View {
                     destination(for: route)
                 }
         }
+        .tint((AccentChoice(rawValue: accentRaw) ?? .notes).color)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.refreshDay() }
         }

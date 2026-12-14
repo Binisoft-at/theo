@@ -19,6 +19,10 @@ struct TaskListView<Header: View>: View {
     /// A ranked list across groups (Today's default): dragging a line only changes how
     /// important it is, never its group, order or nesting.
     var rankOnly = false
+    /// The filter the page shows (Today's chips): a new line made here gets what it asks for (the
+    /// tag, a priority), so it doesn't vanish while being typed. Deadline filters take no new
+    /// lines (an empty line with a date would be left behind).
+    var newLines: TaskFilter = .all
     @ViewBuilder var header: () -> Header
 
     @Environment(AppModel.self) private var app
@@ -26,6 +30,9 @@ struct TaskListView<Header: View>: View {
     @AppStorage(Prefs.quickEntryCollapsed) private var quickCollapsed = false
     @FocusState private var focusedID: String?
     @State private var pendingEditID: String?
+    /// A line left for a sheet about it (Details, Choose Date…, Tags…): it isn't thrown away
+    /// for being empty, since the sheet is about to give it something.
+    @State private var keptLineID: UUID?
     /// The one line shown in its editing shape (description field, ⓘ). It changes in one
     /// animated step: going from line to line, the old one closes as the new one opens, and the
     /// lines between glide instead of jumping twice.
@@ -174,11 +181,13 @@ struct TaskListView<Header: View>: View {
                 // Between a line's title and its description it's still the same line.
                 let staysOnLine = newValue.flatMap(lookupTask)?.uuid == task.uuid
                 if !staysOnLine {
+                    let kept = keptLineID == task.uuid
+                    keptLineID = nil
                     // An empty line closes up and the lines below glide back; a line its typed
                     // shortcuts moved glides to its new place.
                     Motion.animate(Motion.list) {
                         app.store.applyInlineShortcuts(task)
-                        app.store.discardIfEmpty(task)
+                        if !kept { app.store.discardIfEmpty(task) }
                     }
                 }
                 // Leaving a line saves it at once, so it syncs to the other devices right away.
@@ -430,13 +439,31 @@ struct TaskListView<Header: View>: View {
                 depth: depth,
                 style: style,
                 today: app.dayStart,
-                isEditing: isEditing(task),
+                // The field stays while it still has the cursor: when Return moves editing to a
+                // new line, the old one lets go only once the new one has it, so the keyboard
+                // doesn't drop and come back in between.
+                isEditing: isEditing(task) || focusedID == task.rowID,
                 focus: $focusedID,
-                onToggle: { app.toggle(task) },
-                onBeginEdit: { beginEdit(task) },
+                onToggle: {
+                    // Ticking off the line being typed in ends typing there (no cursor left in a
+                    // finished line, no keyboard over the list).
+                    if isEditing(task) { focusedID = nil }
+                    app.toggle(task)
+                },
+                onBeginEdit: {
+                    #if os(iOS)
+                    // A finished line can't be typed in: a tap shows its details instead of
+                    // doing nothing.
+                    if task.isDone && !app.isSelecting {
+                        app.showDetails(task)
+                        return
+                    }
+                    #endif
+                    beginEdit(task)
+                },
                 onSplit: { split(task, $0) },
                 onInfo: {
-                    focusedID = nil
+                    leaveLine(keeping: task)
                     app.showDetails(task)
                 },
                 onIndent: { delta in
@@ -698,7 +725,7 @@ struct TaskListView<Header: View>: View {
                 Button(PowerHours.format(value)) { changeEditedLine(task) { app.store.setEstimate([task], value) } }
             }
             Button {
-                focusedID = nil
+                leaveLine(keeping: task)
                 app.showDetails(task)
             } label: {
                 Label("Custom…", systemImage: "slider.horizontal.3")
@@ -728,14 +755,14 @@ struct TaskListView<Header: View>: View {
                 }
             }
             Button {
-                focusedID = nil
+                leaveLine(keeping: task)
                 app.dateBatch = TaskBatch(tasks: [task])
             } label: {
                 Label("Choose Date…", systemImage: "calendar")
             }
             if task.dueLocal != nil {
                 Button(role: .destructive) {
-                    changeEditedLine(task) { app.store.setDue([task], nil) }
+                    changeEditedLine(task) { app.removeDeadline([task]) }
                 } label: {
                     Label("Remove Deadline", systemImage: "calendar.badge.minus")
                 }
@@ -746,13 +773,13 @@ struct TaskListView<Header: View>: View {
         .accessibilityLabel("Deadline")
         Menu {
             Button {
-                focusedID = nil
+                leaveLine(keeping: task)
                 app.tagBatch = TaskBatch(tasks: [task])
             } label: {
                 Label("Tags…", systemImage: "number")
             }
             Button {
-                focusedID = nil
+                leaveLine(keeping: task)
                 app.moveBatch = TaskBatch(tasks: [task])
             } label: {
                 Label("Move to…", systemImage: "folder")
@@ -771,7 +798,7 @@ struct TaskListView<Header: View>: View {
                 }
             }
             Button {
-                focusedID = nil
+                leaveLine(keeping: task)
                 Motion.animate(Motion.layout) { app.matrixTask = task }
             } label: {
                 Label("Place in Matrix…", systemImage: "square.grid.3x3")
@@ -783,7 +810,7 @@ struct TaskListView<Header: View>: View {
                 Label("Start Focus", systemImage: "scope")
             }
             Button {
-                focusedID = nil
+                leaveLine(keeping: task)
                 app.showDetails(task)
             } label: {
                 Label("Details…", systemImage: "info.circle")
@@ -918,13 +945,16 @@ struct TaskListView<Header: View>: View {
             }
             return
         }
+        // What was typed into this line ("!!", "#tag", "0,5") counts first, so the new line ranks
+        // right below the line as it now stands, not where it stood before.
+        app.store.applyInlineShortcuts(task)
         // The new line slides in under this one while the lines below make room, already in
         // its editing shape, so nothing moves a second time when the cursor arrives. It goes
         // where inserting between this line and the next one would put it: a parent's first
         // subtask (or after its block, when its subtasks are folded), ranked right below this
         // line on ranked pages, not wherever its default importance would sort it.
         Motion.animate(Motion.tap) {
-            guard let index = rows.firstIndex(where: { $0.id == task.rowID }) else {
+            guard let index = rowIndex(of: task) else {
                 var anchor = task
                 for text in texts {
                     anchor = app.store.insertTask(after: anchor, title: text.trimmingCharacters(in: .whitespaces))
@@ -1111,6 +1141,9 @@ struct TaskListView<Header: View>: View {
     /// in the same group.
     /// ⌫ in an empty line: it goes, and the line above it (if any) takes the cursor.
     private func deleteEmptyLine(_ task: TaskItem) {
+        // A task whose title was cleared but that still has subtasks stays: ⌫ mustn't take its
+        // whole block with it.
+        guard app.store.layout(for: task.groupID).block(of: task).count <= 1 else { return }
         let above = neighbourRow(of: task, by: -1)
         // A line that's only an empty title goes for good, as in Notes. One that still has a
         // description, subtasks, a deadline, a repeat or reminders goes to Recently Deleted,
@@ -1133,7 +1166,7 @@ struct TaskListView<Header: View>: View {
 
     /// The nearest open task row above (-1) or below (1) on the page.
     private func neighbourRow(of task: TaskItem, by step: Int) -> TaskItem? {
-        guard let index = rows.firstIndex(where: { $0.id == task.rowID }) else { return nil }
+        guard let index = rowIndex(of: task) else { return nil }
         var j = index + step
         while j >= 0 && j < rows.count {
             if case .task(let other, _, _) = rows[j], !other.isDone { return other }
@@ -1142,8 +1175,23 @@ struct TaskListView<Header: View>: View {
         return nil
     }
 
+    /// Stops editing a line to open a sheet about it; the line stays even while empty.
+    private func leaveLine(keeping task: TaskItem) {
+        if focusedID != nil { keptLineID = task.uuid }
+        focusedID = nil
+    }
+
+    /// Where a task's row is. Compares the objects, not their row IDs: those are made as text on
+    /// every read, and rows ask this while the list draws (the swipe actions).
+    private func rowIndex(of task: TaskItem) -> Int? {
+        rows.firstIndex { row in
+            if case .task(let other, _, _) = row { return other === task }
+            return false
+        }
+    }
+
     private func lineAbove(_ task: TaskItem) -> TaskItem? {
-        guard let index = rows.firstIndex(where: { $0.id == task.rowID }), case .task(_, let depth, _) = rows[index] else { return nil }
+        guard let index = rowIndex(of: task), case .task(_, let depth, _) = rows[index] else { return nil }
         var j = index - 1
         while j >= 0 {
             switch rows[j] {
@@ -1163,7 +1211,7 @@ struct TaskListView<Header: View>: View {
     /// Move Up / Down as the list shows it: past the line above (or the block below) at the same
     /// level, as a drag there would (ranked pages rank it, others reorder it).
     private func moveVisible(_ task: TaskItem, _ direction: TaskStore.Direction) {
-        guard let index = rows.firstIndex(where: { $0.id == task.rowID }), case .task(_, let depth, _) = rows[index] else { return }
+        guard let index = rowIndex(of: task), case .task(_, let depth, _) = rows[index] else { return }
         func blockEnd(_ start: Int) -> Int {
             var end = start + 1
             while end < rows.count, case .task(_, let d, _) = rows[end], d > depth { end += 1 }
@@ -1215,7 +1263,7 @@ struct TaskListView<Header: View>: View {
     /// Pages that compute their lines (Upcoming, Priority, tags, a filtered All Tasks, the
     /// Matrix list) take no new lines between rows: a line added there would fall off the page
     /// at once, having nothing that puts it there. Today and group pages do.
-    private var acceptsInserts: Bool { allowsReorder || plansFor != nil }
+    private var acceptsInserts: Bool { (allowsReorder || plansFor != nil) && newLines != .due }
 
     private func registerInsertHandler() {
         let owner = token
@@ -1458,6 +1506,14 @@ struct TaskListView<Header: View>: View {
             app.store.setImportance([new], rank.importance)
         }
         if let entry { applyTyped(entry, to: new) }
+        switch newLines {
+        case .tag(let tag) where !new.tags.contains(tag):
+            new.tags = new.tags + [tag]
+        case .priority where new.priority == .normal:
+            app.store.setPriority([new], .medium)
+        default:
+            break
+        }
         if let plansFor { app.store.plan([new], for: plansFor) }
         return new
     }
@@ -1513,7 +1569,7 @@ struct TaskListView<Header: View>: View {
     }
 
     private static func isChild(_ task: TaskItem, of parent: TaskItem, in rows: [ListRow]) -> Bool {
-        guard let parentIndex = rows.firstIndex(where: { $0.id == parent.rowID }),
+        guard let parentIndex = rowIndex(of: parent),
               case .task(_, let parentDepth, _) = rows[parentIndex],
               parentIndex + 1 < rows.count,
               case .task(let next, let nextDepth, _) = rows[parentIndex + 1] else { return false }

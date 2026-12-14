@@ -191,12 +191,16 @@ struct TaskRowView: View {
                     }
                     .onExitCommand { endEditing() }
                     #endif
+                    // Text and field swap in place: no cross-fade (a doubled, ghosted title) when
+                    // editing starts or ends during a list animation.
+                    .transition(.identity)
             } else {
                 Text(task.title.isEmpty ? "New Task" : task.title)
                     .theoFont(isParent ? .body : (depth > 0 ? .callout : .body), weight: isParent ? .semibold : nil)
                     .strikethrough(displayDone, color: .secondary)
                     .foregroundStyle(displayDone || task.title.isEmpty ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .transition(.identity)
             }
         }
     }
@@ -473,7 +477,7 @@ struct TaskMetaLine: View {
                 Button("In 3 Days") { postpone(3) }
                 Button("Next Week") { postpone(7) }
                 Divider()
-                Button("No Deadline", role: .destructive) { Motion.animate(Motion.list) { app.store.setDue([task], nil) } }
+                Button("No Deadline", role: .destructive) { app.removeDeadline([task]) }
             } label: {
                 Label("was due " + DateText.dueInline(due, hasTime: false, today: today), systemImage: "clock.arrow.circlepath")
                     .modifier(MetaPill(color: Tint.overdue))

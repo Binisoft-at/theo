@@ -273,6 +273,9 @@ struct AppChrome: ViewModifier {
                 TaskDetailView(task: task)
                     .tint(accent)
                     .theoStoredTextSize()
+                    // A new line opened in Details and closed without anything goes, as it
+                    // would when left in the list.
+                    .onDisappear { app.store.discardIfEmpty(task) }
             }
             .sheet(item: $app.standTask) { task in
                 StandSheet(task: task)
@@ -289,16 +292,19 @@ struct AppChrome: ViewModifier {
                 MoveSheet(batch: batch)
                     .tint(accent)
                     .theoStoredTextSize()
+                    .onDisappear { discardEmpty(batch) }
             }
             .sheet(item: $app.dateBatch) { batch in
                 DateSheet(batch: batch)
                     .tint(accent)
                     .theoStoredTextSize()
+                    .onDisappear { discardEmpty(batch) }
             }
             .sheet(item: $app.tagBatch) { batch in
                 TagSheet(batch: batch)
                     .tint(accent)
                     .theoStoredTextSize()
+                    .onDisappear { discardEmpty(batch) }
             }
             .sheet(item: $app.planBatch) { batch in
                 PlanForSheet(batch: batch)
@@ -370,6 +376,13 @@ struct AppChrome: ViewModifier {
             .animation(Motion.resolved(Motion.tap), value: app.radialPick?.id)
             .animation(Motion.resolved(Motion.tap), value: app.matrixDrag == nil)
             .animation(Motion.resolved(Motion.layout), value: app.matrixTask == nil)
+    }
+
+    /// A sheet opened from a new, still empty line (Choose Date…, Tags…, Move to…) and closed
+    /// without giving it anything: the line goes, as it would when left in the list.
+    private func discardEmpty(_ batch: TaskBatch) {
+        guard batch.tasks.count == 1, let task = batch.tasks.first, task.trimmedTitle.isEmpty else { return }
+        app.store.discardIfEmpty(task)
     }
 
     /// The toast rises from just below the bottom bar with a little spring and settles there;

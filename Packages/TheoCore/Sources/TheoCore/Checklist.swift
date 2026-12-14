@@ -15,6 +15,16 @@ extension ChecklistItem {
     public var tieKey: String { "" }
 }
 
+extension Sequence where Element: ChecklistItem {
+    /// Manual order: by `sortOrder`, ties by `tieKey`. The tie key (an ID made into text) is
+    /// only read for a tie, not on every comparison: pages sort every section on each render.
+    public func inManualOrder() -> [Element] {
+        sorted { a, b in
+            a.sortOrder != b.sortOrder ? a.sortOrder < b.sortOrder : a.tieKey < b.tieKey
+        }
+    }
+}
+
 /// Checklist rules shared by every page, like an Apple Notes checklist:
 /// nesting comes from each line's indent (never deeper than one level below the previous
 /// line) and completed lines sink to the bottom of their level.
@@ -82,7 +92,7 @@ public enum Checklist {
     /// ones of the same level, most recently completed first. With `showCompleted == false`
     /// completed lines are left out together with their subtasks.
     public static func displayOrder<Item: ChecklistItem>(_ items: [Item], showCompleted: Bool, rank: ((Item) -> Double)? = nil) -> [(item: Item, depth: Int)] {
-        let sorted = items.sorted { ($0.sortOrder, $0.tieKey) < ($1.sortOrder, $1.tieKey) }
+        let sorted = items.inManualOrder()
         let levels = Self.depths(of: sorted)
 
         func children(of parent: Int?) -> [Int] {

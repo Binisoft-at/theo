@@ -25,6 +25,8 @@ final class BackupManager {
     /// When the last automatic backup failed: the next try waits 30 minutes, instead of
     /// encoding everything again on every 30-second tick.
     @ObservationIgnored private var lastAutomaticFailure: Date?
+    /// An automatic backup is being written in the background.
+    @ObservationIgnored private var writing = false
 
     init(container: ModelContainer, enabled: Bool) {
         self.container = container
@@ -63,17 +65,54 @@ final class BackupManager {
 
     /// Once a day, quietly: at launch, when the app comes back (iPhone) or becomes active (Mac),
     /// and when a new day starts while it's open. A cheap date check when nothing is due.
+    /// The copy is taken here; turning it into JSON and writing the file happen in the
+    /// background, so launch and the first look of the day don't wait for them.
     func backUpIfDue() {
-        guard enabled, Persistence.storeKind != .memory else { return }
+        guard enabled, !writing, Persistence.storeKind != .memory, let folder = Self.folder else { return }
         let now = Date()
         if let lastBackup, now.timeIntervalSince(lastBackup) < 20 * 3600 { return }
         if let lastAutomaticFailure, now.timeIntervalSince(lastAutomaticFailure) < 30 * 60 { return }
-        do {
-            try backUpNow()
-            lastAutomaticFailure = nil
-        } catch {
+        let backup = snapshot(at: now)
+        guard !(backup.tasks.isEmpty && backup.groups.isEmpty) else {
+            lastError = Problem.empty.errorDescription
             lastAutomaticFailure = now
+            return
         }
+        writing = true
+        Task.detached(priority: .utility) {
+            let result = Result { try Self.write(backup, to: folder, at: now) }
+            await MainActor.run { self.finishAutomatic(result, at: now) }
+        }
+    }
+
+    private func finishAutomatic(_ result: Result<URL, Error>, at now: Date) {
+        writing = false
+        switch result {
+        case .success:
+            lastBackup = now
+            UserDefaults.standard.set(now, forKey: Self.lastKey)
+            lastAutomaticFailure = nil
+            lastError = nil
+            refreshList()
+        case .failure(let error):
+            lastAutomaticFailure = now
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// Writes one backup file (never over another one) and lets go of the expired ones.
+    nonisolated private static func write(_ backup: Backup, to folder: URL, at now: Date) throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Two backups in the same minute (one right before a restore) never overwrite each other.
+        var url = folder.appendingPathComponent(Backup.fileName(for: now))
+        var copy = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = folder.appendingPathComponent(Backup.fileName(for: now).replacingOccurrences(of: ".json", with: " \(copy).json"))
+            copy += 1
+        }
+        try backup.encoded().write(to: url, options: .atomic)
+        prune(folder)
+        return url
     }
 
     @discardableResult
@@ -84,23 +123,14 @@ final class BackupManager {
         }
         guard let folder = Self.folder else { throw CocoaError(.fileNoSuchFile) }
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let now = Date()
             let backup = snapshot(at: now)
             if backup.tasks.isEmpty && backup.groups.isEmpty {
                 throw Problem.empty
             }
-            // Two backups in the same minute (one right before a restore) never overwrite each other.
-            var url = folder.appendingPathComponent(Backup.fileName(for: now))
-            var copy = 2
-            while FileManager.default.fileExists(atPath: url.path) {
-                url = folder.appendingPathComponent(Backup.fileName(for: now).replacingOccurrences(of: ".json", with: " \(copy).json"))
-                copy += 1
-            }
-            try backup.encoded().write(to: url, options: .atomic)
+            let url = try Self.write(backup, to: folder, at: now)
             lastBackup = now
             UserDefaults.standard.set(now, forKey: Self.lastKey)
-            prune(folder)
             refreshList()
             lastError = nil
             return url
@@ -127,7 +157,7 @@ final class BackupManager {
             .map { folder.appendingPathComponent($0) }
     }
 
-    private func prune(_ folder: URL) {
+    nonisolated private static func prune(_ folder: URL) {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return }
         for name in Backup.expiredTiered(names, now: Date()) {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))

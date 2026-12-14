@@ -14,6 +14,18 @@ struct ComposerTests {
         #expect(Composer.subtaskBody("-5 degrees tonight") == nil)
     }
 
+    @Test func returnAtTheEndOrInTheMiddleIsReturn() {
+        #expect(Composer.returnTyped(old: "Water plants", new: "Water plants\n") == "Water plants")
+        #expect(Composer.returnTyped(old: "Water plants", new: "Water\n plants") == "Water plants")
+        #expect(Composer.returnTyped(old: "", new: "\n") == "")
+    }
+
+    @Test func pasteOrTypingIsNotReturn() {
+        #expect(Composer.returnTyped(old: "Water", new: "Water plants\n") == nil)
+        #expect(Composer.returnTyped(old: "Water", new: "Waters") == nil)
+        #expect(Composer.returnTyped(old: "Water plants", new: "Water") == nil)
+    }
+
     @Test func markerAloneIsAnEmptySubtask() {
         #expect(Composer.subtaskBody("- ") == "")
     }
@@ -189,10 +201,18 @@ struct TutorialTests {
     /// Where a planned subtask sits, at a tap.
     @Test func whatsNewInVersion18() {
         let steps = TutorialCatalog.steps(newerThan: 17)
-        #expect(TutorialCatalog.version == 18)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["subtask-place"])
+        #expect(steps.filter { $0.since == 18 }.map(\.id) == ["subtask-place"])
+    }
+
+    /// Plan's swipes, a finished task's details at a tap, Undo for an ended repeat.
+    @Test func whatsNewInVersion19() {
+        let steps = TutorialCatalog.steps(newerThan: 18)
+        #expect(TutorialCatalog.version == 19)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["quick-moves"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

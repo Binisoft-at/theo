@@ -44,6 +44,10 @@ final class CalendarExporter {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var links: [UUID: CalendarExport.Link] = [:]
+    /// The calendar the wide look (every calendar, 400 days ahead, for appointments another
+    /// device or an older install wrote) last ran for. After that, a sync looks in the picked
+    /// calendar only, up to the last timed deadline: that runs after saves, so it stays light.
+    @ObservationIgnored private var lookedEverywhereFor: String?
 
     init(inert: Bool) {
         self.inert = inert
@@ -66,18 +70,30 @@ final class CalendarExporter {
         let center = NotificationCenter.default
         let context = app.container.mainContext
         observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
-            guard (note.object as? ModelContext) === context else { return }
+            guard let saved = note.object as? ModelContext, saved === context else { return }
+            MainActor.assumeIsolated {
+                // Only a save that touched an appointment's task (a time, a linked one, a group).
+                guard let self, self.concerns(note, in: saved) else { return }
+                self.syncSoon()
+            }
+        })
+        // What other devices changed (an iCloud import), not every save's own bookkeeping.
+        observers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
+                                            queue: .main) { [weak self] note in
+            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+                    as? NSPersistentCloudKitContainer.Event,
+                  event.type == .import, event.endDate != nil, event.succeeded else { return }
             MainActor.assumeIsolated { self?.syncSoon() }
         })
-        for name in [Notification.Name.NSPersistentStoreRemoteChange, .EKEventStoreChanged] {
-            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.syncSoon() }
-            })
-        }
+        observers.append(center.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncSoon() }
+        })
         observers.append(center.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                             object: NSUbiquitousKeyValueStore.default, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.readWriter()
+                // Another device may have written appointments: look everywhere once more.
+                self?.lookedEverywhereFor = nil
                 self?.syncSoon()
             }
         })
@@ -237,6 +253,26 @@ final class CalendarExporter {
 
     // MARK: - Writing
 
+    /// Whether a save changed anything the calendar shows: a task with a time, one that has an
+    /// appointment (its time may just have gone), a deleted record, or a group (switched off).
+    private func concerns(_ note: Notification, in context: ModelContext) -> Bool {
+        let info = note.userInfo ?? [:]
+        if let deleted = info[ModelContext.NotificationKey.deletedIdentifiers.rawValue] as? [PersistentIdentifier], !deleted.isEmpty {
+            return true
+        }
+        for key in [ModelContext.NotificationKey.insertedIdentifiers, .updatedIdentifiers] {
+            for id in (info[key.rawValue] as? [PersistentIdentifier]) ?? [] {
+                let model = context.model(for: id)
+                if let task = model as? TaskItem {
+                    if task.dueHasTime || links[task.uuid] != nil { return true }
+                } else if model is TaskGroup {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
     /// Brings the calendar in line shortly, once a burst of changes has settled.
     func syncSoon() {
         guard !inert, !isDemo, isEnabled else { return }
@@ -278,8 +314,12 @@ final class CalendarExporter {
                                start: event.startDate, end: event.endDate))
         }
         let from = now.addingTimeInterval(-2 * 86_400)
-        let until = now.addingTimeInterval(400 * 86_400)
-        for event in eventStore.events(matching: eventStore.predicateForEvents(withStart: from, end: until, calendars: nil)) {
+        let wide = lookedEverywhereFor != calendar.calendarIdentifier
+        let lastTimed = sources.compactMap { $0.dueHasTime && !$0.isDone && !$0.isDeleted ? $0.due : nil }.max() ?? now
+        let until = wide ? now.addingTimeInterval(400 * 86_400) : max(now, lastTimed).addingTimeInterval(2 * 86_400)
+        lookedEverywhereFor = calendar.calendarIdentifier
+        let predicate = eventStore.predicateForEvents(withStart: from, end: until, calendars: wide ? nil : [calendar])
+        for event in eventStore.events(matching: predicate) {
             guard let eventID = event.eventIdentifier, !seen.contains(eventID),
                   let taskID = CalendarExport.taskID(in: event.url?.absoluteString) ?? CalendarExport.taskID(in: event.notes) else { continue }
             seen.insert(eventID)

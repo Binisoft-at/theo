@@ -330,7 +330,7 @@ struct QuickEntryBar: View {
         } message: {
             Text("1 PH = 50 minutes of focused work.")
         }
-        .onChange(of: text) { _, newValue in
+        .onChange(of: text) { oldValue, newValue in
             app.composerDrafts[draftKey] = newValue.isEmpty ? nil : newValue
             if newValue.isEmpty {
                 disabled = []
@@ -339,10 +339,16 @@ struct QuickEntryBar: View {
             // Each letter typed ranks the picks anew: the best one is highlighted again.
             highlight = 0
             if suggestionsHiddenFor != newValue { suggestionsHiddenFor = nil }
-            // Return in the multi-line field arrives as a trailing line break.
-            if newValue.hasSuffix("\n") {
-                text = String(newValue.dropLast())
+            // Return in the multi-line field arrives as a line break (wherever the cursor was).
+            // A paste that ends in one isn't Return: it waits to be added like any other text.
+            if let before = Composer.returnTyped(old: oldValue, new: newValue) {
+                text = before
                 returnPressed()
+            } else if newValue.last?.isNewline == true, !(oldValue.last?.isNewline ?? false) {
+                // A word autocorrected as Return was typed changes a little more than the break.
+                let typed = newValue.count - oldValue.count <= 3
+                text = String(newValue.reversed().drop { $0.isNewline }.reversed())
+                if typed { returnPressed() }
             }
         }
     }

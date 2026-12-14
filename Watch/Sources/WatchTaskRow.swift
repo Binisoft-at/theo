@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import WatchKit
 import TheoCore
 
 /// One task. Tap checks it off: the circle fills with a small bounce, then the line sinks away
@@ -47,8 +48,9 @@ struct WatchTaskRow: View {
             } else {
                 Button {
                     // No preview tick here: the row may stay (an ongoing task, a group page),
-                    // and a stuck tick would hide that the task is open.
-                    checkCount += 1
+                    // and a stuck tick would hide that the task is open. The haptic plays
+                    // straight away: the row leaves before a view could play it.
+                    WKInterfaceDevice.current().play(.success)
                     Motion.animate { store.setDone([task], true) }
                 } label: {
                     Label("Done", systemImage: "checkmark")
@@ -122,6 +124,11 @@ struct WatchTaskRow: View {
         Motion.animate(Motion.tap) { checkedPreview = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(650))
+            // Meanwhile it may have been ticked off another way, deleted, or synced away.
+            guard task.modelContext != nil, task.deletedAt == nil, !task.isDone else {
+                checkedPreview = false
+                return
+            }
             Motion.animate { store.setDone([task], true) }
             checkedPreview = false
         }
@@ -259,17 +266,24 @@ struct WatchAddTaskRow: View {
                 Text(addedText)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                // Each its own button (in a list row, plain buttons would all fire on one tap).
                 HStack {
                     if added.plannedDay != nil {
                         Button("Off Plan") {
-                            Motion.animate { TaskStore(context: context).plan([added], for: nil) }
+                            Motion.animate {
+                                TaskStore(context: context).plan([added], for: nil)
+                                self.added = nil
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    Button("Undo", role: .destructive) {
+                        Motion.animate {
+                            TaskStore(context: context).purge([added])
                             self.added = nil
                         }
                     }
-                    Button("Undo", role: .destructive) {
-                        Motion.animate { TaskStore(context: context).purge([added]) }
-                        self.added = nil
-                    }
+                    .buttonStyle(.bordered)
                 }
                 .font(.footnote)
             }
@@ -302,7 +316,7 @@ struct WatchAddTaskRow: View {
         let shown = task
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(8))
-            if added === shown { added = nil }
+            if added === shown { Motion.animate { added = nil } }
         }
     }
 }

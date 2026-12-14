@@ -31,6 +31,9 @@ final class TaskNumbering {
     /// The repairs are under way: their own saves mustn't record the places of subtasks they
     /// haven't reached yet (that would make the wrong place look right).
     private var repairing = false
+    /// Groups saved here while an import waits to be checked: their subtasks record their task
+    /// after the repairs (recording first would make a misplaced subtask look right).
+    private var groupsToRecord = Set<UUID?>()
     private static let parentsRecordedKey = "upkeep.parentsRecorded"
     /// Titles typed with "0,5 witl" before 1.7 have had their estimate read (once per device).
     private static let witlAdoptedKey = "upkeep.witlTitlesAdopted"
@@ -50,7 +53,9 @@ final class TaskNumbering {
             MainActor.assumeIsolated {
                 guard let self, let saved = note.object as? ModelContext, saved.container === self.container else { return }
                 if !self.repairing { self.recordParents(after: note, in: saved) }
-                self.scheduleSoon()
+                // A title typed or a box ticked changes no number: only new tasks, new groups and
+                // tasks moved to another group need the pass (or an import, which sets its flag).
+                if self.importedSinceLastRun || Self.needsNumbers(after: note, in: saved) { self.scheduleSoon() }
             }
         })
         observers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
@@ -85,23 +90,56 @@ final class TaskNumbering {
         }
     }
 
-    /// A save made on this device: the subtasks of the groups it touched record their task,
-    /// right away (a later iCloud import mustn't be mistaken for what was done here).
-    private func recordParents(after note: Notification, in context: ModelContext) {
-        guard UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) else { return }
+    private static func savedIdentifiers(_ note: Notification, _ keys: [ModelContext.NotificationKey]) -> [PersistentIdentifier] {
         var ids: [PersistentIdentifier] = []
-        for key in [ModelContext.NotificationKey.insertedIdentifiers, .updatedIdentifiers] {
+        for key in keys {
             ids += (note.userInfo?[key.rawValue] as? [PersistentIdentifier]) ?? []
         }
+        return ids
+    }
+
+    /// Whether a save left something to number: a task without a number or without one in its
+    /// (new) group, or a group without a prefix.
+    private static func needsNumbers(after note: Notification, in context: ModelContext) -> Bool {
+        for id in savedIdentifiers(note, [.insertedIdentifiers, .updatedIdentifiers]) {
+            if let task = context.model(for: id) as? TaskItem {
+                guard task.deletedAt == nil else { continue }
+                if task.number == nil || task.groupNumber?.groupID != task.group?.uuid.uuidString { return true }
+            } else if let group = context.model(for: id) as? TaskGroup, group.idPrefix == nil, group.deletedAt == nil {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// A save made on this device: the subtasks of the groups it touched record their task,
+    /// right away (a later iCloud import mustn't be mistaken for what was done here). Only those
+    /// groups are fetched, not the whole history.
+    private func recordParents(after note: Notification, in context: ModelContext) {
+        guard UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) else { return }
+        let ids = Self.savedIdentifiers(note, [.insertedIdentifiers, .updatedIdentifiers])
         guard !ids.isEmpty else { return }
         var groupIDs = Set<UUID?>()
         for id in ids {
             if let task = context.model(for: id) as? TaskItem { groupIDs.insert(task.groupID) }
         }
         guard !groupIDs.isEmpty else { return }
+        if importedSinceLastRun {
+            // iCloud brought changes the pass hasn't checked yet: record after the repairs.
+            groupsToRecord.formUnion(groupIDs)
+            scheduleSoon()
+            return
+        }
         let store = TaskStore(context: context)
-        let tasks = store.liveTasks().filter { groupIDs.contains($0.groupID) }
-        if store.recordParents(in: tasks) { try? context.save() }
+        let tasks = groupIDs.flatMap { store.sectionTasks($0) }
+        let changed = Self.quietly(context) { store.recordParents(in: tasks) }
+        if changed { try? context.save() }
+    }
+
+    /// Upkeep writes stay out of Undo: ⌘Z (or a shake) undoes what the user did, not a number or
+    /// a repair handed out in between.
+    private static func quietly<T>(_ context: ModelContext, _ work: () -> T) -> T {
+        TaskStore(context: context).withoutUndo(work)
     }
 
     /// One pass; saves only when something changed (that save starts one more pass, which then
@@ -110,6 +148,12 @@ final class TaskNumbering {
         // Wait for iCloud's first delivery on this device (set by the Thalia exchange's watcher).
         guard UserDefaults.standard.bool(forKey: ThaliaSettings.importSeenKey) else { return }
         let context = container.mainContext
+        let changed = Self.quietly(context) { upkeep(context) }
+        // Only extras change, quietly: no `touch()`, so nothing looks edited.
+        if changed { try? context.save() }
+    }
+
+    private func upkeep(_ context: ModelContext) -> Bool {
         let store = TaskStore(context: context)
         var changed = false
         if !UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) {
@@ -124,9 +168,16 @@ final class TaskNumbering {
         if importedSinceLastRun {
             repairing = true
             changed = store.mergeDuplicateRepeats(in: store.liveTasks()) || changed
+            // Two devices that assigned the same appointment: whichever synced last, keep one.
+            changed = store.removeDuplicateCalendarWork(saving: false) || changed
             repairing = false
         }
         importedSinceLastRun = false
+        if !groupsToRecord.isEmpty {
+            let tasks = groupsToRecord.flatMap { store.sectionTasks($0) }
+            groupsToRecord = []
+            changed = store.recordParents(in: tasks) || changed
+        }
         if !UserDefaults.standard.bool(forKey: Self.witlAdoptedKey) {
             changed = store.adoptWrittenWITL() || changed
             UserDefaults.standard.set(true, forKey: Self.witlAdoptedKey)
@@ -150,21 +201,28 @@ final class TaskNumbering {
 
         // Numbers for tasks (the finished copies of ongoing tasks and the finished parts split off
         // with a stand take their task's, below).
-        let counted = tasks.filter { $0.loggedFor == nil && $0.partOf == nil }
-        let records = counted.map { task in
-            TaskNumbers.Record(id: task.uuid.uuidString, createdAt: task.createdAt, groupID: task.group?.uuid.uuidString,
-                               number: task.number, groupNumber: task.groupNumber)
+        var counted: [(task: TaskItem, record: TaskNumbers.Record)] = []
+        var copies: [(task: TaskItem, of: UUID)] = []
+        for task in tasks {
+            if let original = task.loggedFor ?? task.partOf {
+                copies.append((task, original))
+                continue
+            }
+            counted.append((task, TaskNumbers.Record(
+                id: task.uuid.uuidString, createdAt: task.createdAt, groupID: task.group?.uuid.uuidString,
+                number: task.number, groupNumber: task.groupNumber
+            )))
         }
-        let byID = Dictionary(counted.map { ($0.uuid.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
-        for change in TaskNumbers.assign(records) {
+        let byID = Dictionary(counted.map { ($0.record.id, $0.task) }, uniquingKeysWith: { first, _ in first })
+        for change in TaskNumbers.assign(counted.map(\.record)) {
             guard let task = byID[change.id] else { continue }
             if let number = change.number { task.number = number }
             if let groupNumber = change.groupNumber { task.groupNumber = groupNumber }
             changed = true
         }
-        let byUUID = Dictionary(counted.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        for log in tasks where log.loggedFor != nil || log.partOf != nil {
-            guard let original = (log.loggedFor ?? log.partOf).flatMap({ byUUID[$0] }) else { continue }
+        let byUUID = Dictionary(counted.map { ($0.task.uuid, $0.task) }, uniquingKeysWith: { first, _ in first })
+        for (log, originalID) in copies {
+            guard let original = byUUID[originalID] else { continue }
             if log.number != original.number {
                 log.number = original.number
                 changed = true
@@ -174,7 +232,6 @@ final class TaskNumbering {
                 changed = true
             }
         }
-        // Only extras change, quietly: no `touch()`, so nothing looks edited.
-        if changed { try? context.save() }
+        return changed
     }
 }

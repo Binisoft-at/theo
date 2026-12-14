@@ -41,7 +41,7 @@ enum WatchPage {
     /// The page's tasks of one group nested as the whole group has them (as on iPhone and Mac):
     /// a subtask whose task isn't on the page stands on its own, not under another task.
     private static func nested(_ shown: [TaskItem], full: [TaskItem]) -> [PageLine] {
-        let ordered = full.sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
+        let ordered = full.inManualOrder()
         let ids = Set(shown.map(\.uuid))
         let depths = Checklist.visibleDepths(ordered: ordered) { ids.contains(ordered[$0].uuid) }
         let lines = ordered.indices.compactMap { index in depths[index].map { PageLine(task: ordered[index], indent: $0) } }
@@ -59,18 +59,38 @@ enum WatchPage {
     /// as the snapshot's ranking (`WidgetSnapshot.rankedOpen`, which is private to it). `sections`:
     /// every live task by group, for the nesting.
     static func ranked(_ page: [TaskItem], sections: [UUID?: [TaskItem]], dayStart: Date) -> [WatchRow] {
+        today(page, sections: sections, dayStart: dayStart).rows
+    }
+
+    /// Today's rows and its Power Hours in one go: each group is nested once (both need it), and
+    /// each task's score is worked out once, not on every comparison of the sort.
+    static func today(_ page: [TaskItem], sections: [UUID?: [TaskItem]], dayStart: Date)
+        -> (rows: [WatchRow], hours: (open: Double, done: Double)) {
+        let groups = Dictionary(grouping: page, by: \.groupID).values.map { section in
+            nested(section, full: sections[section.first?.groupID] ?? section)
+        }
+        var open = 0.0
+        var done = 0.0
+        for lines in groups {
+            open += PowerHours.total(lines, where: { !$0.isDone })
+            done += PowerHours.total(lines, where: { $0.isDone })
+        }
+        return (ranked(groups, dayStart: dayStart), (open, done))
+    }
+
+    private static func ranked(_ groups: [[PageLine]], dayStart: Date) -> [WatchRow] {
         var blocks: [RankedBlock] = []
-        for section in Dictionary(grouping: page, by: \.groupID).values {
-            let groupID = section.first?.groupID
-            let lines = nested(section, full: sections[groupID] ?? section)
-            let ordered = Checklist.displayOrder(lines, showCompleted: true, rank: { $0.task.matrixScore(today: dayStart) })
+        for lines in groups {
+            var scores: [ObjectIdentifier: Double] = [:]
+            for line in lines { scores[ObjectIdentifier(line.task)] = line.task.matrixScore(today: dayStart) }
+            let ordered = Checklist.displayOrder(lines, showCompleted: true, rank: { scores[ObjectIdentifier($0.task)] ?? 0 })
             var current: RankedBlock?
             for entry in ordered {
                 let task = entry.item.task
                 if entry.depth == 0 {
                     if let current { blocks.append(current) }
                     current = RankedBlock(
-                        score: task.matrixScore(today: dayStart),
+                        score: scores[ObjectIdentifier(task)] ?? task.matrixScore(today: dayStart),
                         done: task.isDone,
                         groupOrder: groupOrder(of: task),
                         order: task.sortOrder,

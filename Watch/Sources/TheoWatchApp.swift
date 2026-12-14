@@ -33,7 +33,6 @@ struct TheoWatchApp: App {
             WatchRootView()
                 .environment(model)
                 .modelContainer(container)
-                .tint((AccentChoice(rawValue: UserDefaults.standard.string(forKey: Prefs.accent) ?? "") ?? .notes).color)
                 .modifier(WatchSnapshotRefresh(writer: widgets))
         }
     }

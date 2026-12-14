@@ -290,7 +290,9 @@ final class AppModel {
         // A Mac can stay open for days without its window ever going inactive, so the new day
         // also empties expired trash and takes the daily backup.
         guard !isSandbox, !Persistence.isDemo, Persistence.storeKind != .memory else { return }
-        store.purgeExpired()
+        // The line being typed in or shown in Details is in use, however long it sat empty.
+        let inUse = Set([editingTaskID, pendingEditTaskID, detailTask?.uuid].compactMap { $0 })
+        store.withoutUndo { store.purgeExpired(sparing: inUse) }
         backups.backUpIfDue()
     }
 
@@ -360,14 +362,15 @@ final class AppModel {
         let passed = Set(tasks.map(ObjectIdentifier.init))
         var layouts: [UUID?: SectionLayout] = [:]
         var seen = Set<ObjectIdentifier>()
-        var before: [(task: TaskItem, day: Date?, since: Date?)] = []
+        // The days a line was on the plan, too: undone, today isn't kept as a day it was planned.
+        var before: [(task: TaskItem, day: Date?, since: Date?, history: [String])] = []
         for task in tasks {
             let layout = layouts[task.groupID] ?? store.layout(for: task.groupID)
             layouts[task.groupID] = layout
             for line in layout.block(of: task) where !seen.contains(ObjectIdentifier(line)) {
                 seen.insert(ObjectIdentifier(line))
                 guard line.loggedFor == nil || passed.contains(ObjectIdentifier(line)) else { continue }
-                before.append((task: line, day: line.plannedDay, since: line.plannedSince))
+                before.append((task: line, day: line.plannedDay, since: line.plannedSince, history: line.plannedDays))
             }
         }
         store.plan(tasks, for: day)
@@ -388,6 +391,10 @@ final class AppModel {
                 }
                 if item.task.plannedSince != item.since {
                     item.task.plannedSince = item.since
+                    changed = true
+                }
+                if item.task.plannedDays != item.history {
+                    item.task.plannedDays = item.history
                     changed = true
                 }
                 if changed { item.task.touch() }
@@ -549,6 +556,26 @@ final class AppModel {
     }
 
     /// "Tomorrow" (Plan for Tomorrow): onto tomorrow's plan.
+    /// No Deadline. A repeat needs a date, so it ends too: that one says so, with Undo (the
+    /// rule would be gone for good otherwise).
+    func removeDeadline(_ tasks: [TaskItem]) {
+        let before = tasks.map { (task: $0, due: $0.dueDate, timed: $0.dueHasTime, rule: $0.recurrenceRaw, anchor: $0.repeatAnchorDay) }
+        Motion.animate(Motion.list) { store.setDue(tasks, nil) }
+        let ended = before.filter { !$0.rule.isEmpty }
+        guard !ended.isEmpty else { return }
+        let message = ended.count == 1 ? "Deadline and repeat removed" : "\(ended.count) repeats ended"
+        show(message, symbol: "repeat") { [weak self] in
+            for item in before {
+                item.task.dueDate = item.due
+                item.task.dueHasTime = item.timed
+                item.task.recurrenceRaw = item.rule
+                item.task.repeatAnchorDay = item.anchor
+                item.task.touch()
+            }
+            self?.store.save()
+        }
+    }
+
     func deferToTomorrow(_ tasks: [TaskItem]) {
         plan(tasks, for: DayBoundary.current.dayStart(byAdding: 1, to: dayStart))
     }
@@ -572,7 +599,7 @@ final class AppModel {
         }
         return found
             .filter { $0.deletedAt == nil }
-            .sorted { ($0.sortOrder, $0.uuid.uuidString) < ($1.sortOrder, $1.uuid.uuidString) }
+            .inManualOrder()
     }
 
     // MARK: - Launch arguments (screenshots)
