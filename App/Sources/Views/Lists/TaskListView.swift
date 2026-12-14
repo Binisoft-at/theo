@@ -1184,6 +1184,10 @@ struct TaskListView<Header: View>: View {
     /// Where a task's row is. Compares the objects, not their row IDs: those are made as text on
     /// every read, and rows ask this while the list draws (the swipe actions).
     private func rowIndex(of task: TaskItem) -> Int? {
+        Self.rowIndex(of: task, in: rows)
+    }
+
+    private static func rowIndex(of task: TaskItem, in rows: [ListRow]) -> Int? {
         rows.firstIndex { row in
             if case .task(let other, _, _) = row { return other === task }
             return false
@@ -1569,7 +1573,7 @@ struct TaskListView<Header: View>: View {
     }
 
     private static func isChild(_ task: TaskItem, of parent: TaskItem, in rows: [ListRow]) -> Bool {
-        guard let parentIndex = rowIndex(of: parent),
+        guard let parentIndex = rowIndex(of: parent, in: rows),
               case .task(_, let parentDepth, _) = rows[parentIndex],
               parentIndex + 1 < rows.count,
               case .task(let next, let nextDepth, _) = rows[parentIndex + 1] else { return false }
