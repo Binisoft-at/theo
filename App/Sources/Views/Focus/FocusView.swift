@@ -68,7 +68,10 @@ struct FocusView: View {
             }
             .animation(Motion.resolved(Motion.layout), value: app.focus == nil)
             .padding(24)
-            .sheet(item: $standTask) { task in
+            .sheet(item: $standTask, onDismiss: {
+                // The stand is noted (or skipped): the timer that was stopped for it closes too.
+                if app.focus == nil { app.showFocus = false }
+            }) { task in
                 StandSheet(task: task)
                     .theoStoredTextSize()
             }
@@ -331,7 +334,7 @@ struct FocusView: View {
                 .buttonStyle(.glass)
                 // Switching to something else: stop and note where the task was left.
                 Button {
-                    app.stopFocus()
+                    app.stopFocus(close: false)
                     standTask = task
                 } label: {
                     Label("Stand", systemImage: "flag.checkered")
@@ -383,13 +386,17 @@ struct FocusView: View {
     /// Today's focused Power Hours, and this task's, rolling as time is booked.
     private func totals(task: TaskItem?) -> some View {
         let phPerSecond = 1 / (PowerHours.minutesPerPH * 60)
-        let today = FocusLog.seconds(on: now) * phPerSecond
+        // The running stretch is only booked on pause, stop or the end of the phase: counted
+        // here as it runs, so the numbers move with the clock instead of jumping at the end.
+        let live: Double = app.focus.map { $0.phase == .focus ? $0.elapsed(at: now) : 0 } ?? 0
+        let today = (FocusLog.seconds(on: now) + live) * phPerSecond
         return VStack(spacing: 4) {
             Text("Today: \(PowerHours.format(today)) focused")
                 .theoFont(.subheadline, weight: .medium)
                 .rollingNumber(today)
             if let task {
-                let spent = task.focusSeconds * phPerSecond
+                let running: Double = app.focus?.taskID == task.uuid ? live : 0
+                let spent = (task.focusSeconds + running) * phPerSecond
                 Text(task.estimate > 0
                      ? "On this task: \(PowerHours.number(spent)) of \(PowerHours.format(task.estimate))"
                      : "On this task: \(PowerHours.format(spent))")

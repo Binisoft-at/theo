@@ -117,10 +117,12 @@ extension AppModel {
         saveFocus()
     }
 
-    func stopFocus() {
+    /// Ends the round, booking its time. `close`: also closes the timer (Stand keeps it open
+    /// underneath its own sheet, which can't open from a sheet that's going away).
+    func stopFocus(close: Bool = true) {
         if let session = focus { logStretch(session, now: Date()) }
         focus = nil
-        showFocus = false
+        if close { showFocus = false }
         saveFocus()
     }
 

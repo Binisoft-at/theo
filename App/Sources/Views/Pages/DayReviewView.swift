@@ -36,7 +36,8 @@ struct DayReviewView: View {
         let done = (byDay[day] ?? []).sorted { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) }
         // The groups' lines once for the day and the days it's compared with.
         let starts = (1...max(1, compareDays)).map { boundary.dayStart(byAdding: -$0, to: day) }
-        let full = PageBuilder.sections(containing: done + starts.flatMap { byDay[$0] ?? [] })
+        // The page already has every live line: grouped here instead of fetched again.
+        let full = Dictionary(grouping: tasks, by: \.groupID)
         let split = PageBuilder.estimateSplits(done, fullSections: full).done
         let powerHours = split.total
         let open = stillOpen(done: done)
@@ -455,8 +456,9 @@ struct DayReviewView: View {
             Section("Share Finished Tasks as CSV") {
                 ForEach(ReviewExport.Range.allCases) { range in
                     ShareLink(
-                        item: CSVFile(name: ReviewExport.fileName(range: range, day: day),
-                                      text: ReviewExport.csv(range: range, day: day, byDay: byDay, groups: groups)),
+                        item: CSVFile(name: ReviewExport.fileName(range: range, day: day)) {
+                            ReviewExport.csv(range: range, day: day, byDay: byDay, groups: groups)
+                        },
                         preview: SharePreview(ReviewExport.fileName(range: range, day: day))
                     ) {
                         Label(range.title, systemImage: range.symbol)
@@ -698,14 +700,17 @@ enum ReviewExport {
 }
 
 /// A CSV file to share.
+/// The text is only made when it's shared: building all four files (one of them every task
+/// ever finished) on every redraw made the review slow to open and to change.
 struct CSVFile: Transferable {
     let name: String
-    let text: String
+    let make: @MainActor @Sendable () -> String
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .commaSeparatedText) { file in
+            let text = await MainActor.run { file.make() }
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(file.name)
-            try Data(file.text.utf8).write(to: url, options: .atomic)
+            try Data(text.utf8).write(to: url, options: .atomic)
             return SentTransferredFile(url)
         }
     }

@@ -108,11 +108,15 @@ struct TodayView: View {
         let carry = kind == .today
             ? CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: dayStart, sections: sections)
             : CarryOver.Result()
+        // Filter chips for the tags still open, in an order that counts the whole day (open and
+        // done), so ticking a task off doesn't shuffle the chips under the finger.
+        let openTags = Set(visible.filter { !$0.isDone }.flatMap { $0.tags })
+        let chipTags = Sections.tags(in: visible).filter(openTags.contains)
         let lastWeek = finishedLastWeek()
-        // What a usual day gets done, the way the Day Review counts a day.
-        let lastWeekSections = PageBuilder.sections(containing: Array(lastWeek.values.joined()))
+        // What a usual day gets done, the way the Day Review counts a day (the page's own
+        // sections hold those lines: no second fetch).
         let usual = DayReview.activeAverage(lastWeek.map {
-            DayReview.Day(start: $0.key, powerHours: PageBuilder.estimateTotals($0.value, fullSections: lastWeekSections).done,
+            DayReview.Day(start: $0.key, powerHours: PageBuilder.estimateTotals($0.value, fullSections: sections).done,
                           done: $0.value.count)
         })
 
@@ -131,7 +135,7 @@ struct TodayView: View {
                 carry: carry,
                 offersCarryOver: kind == .today && open + done > 0,
                 filter: $filter,
-                tags: Sections.tags(in: visible.filter { !$0.isDone })
+                tags: chipTags
             )
             if open + done == 0 && (kind != .past || visible.isEmpty) {
                 PlanPrompt(

@@ -336,6 +336,9 @@ struct MatrixPageView: View {
     private var groups: [TaskGroup]
     @AppStorage("matrixScope") private var onlyToday = false
     @State private var selectedID: UUID?
+    /// The picked task came from the strip: only then does a tap on the grid place it. A dot
+    /// picked on the grid (to read its name) never moves on the next tap.
+    @State private var pickedFromStrip = false
     @State private var dragging: (id: UUID, cell: MatrixGeometry.Cell)?
     /// The dot under the pointer (Mac, iPad with a pointer): its title shows beside it.
     @State private var hoveredID: UUID?
@@ -448,7 +451,12 @@ struct MatrixPageView: View {
         Color.clear
             .contentShape(Rectangle())
             .onTapGesture { location in
-                // With a task picked in the strip, a tap places it.
+                // With a task picked in the strip, a tap places it. A dot picked on the grid
+                // is let go instead.
+                guard pickedFromStrip else {
+                    if selectedID != nil { Motion.animate(Motion.tap) { selectedID = nil } }
+                    return
+                }
                 guard let id = selectedID, let task = tasks.first(where: { $0.uuid == id }) else { return }
                 place(task, at: MatrixGeometry.cell(at: location, in: size))
                 // Placed: the next tap in the grid doesn't move it again.
@@ -534,7 +542,8 @@ struct MatrixPageView: View {
     private func follow(_ task: TaskItem, to cell: MatrixGeometry.Cell) {
         if dragging == nil {
             Motion.animate(Motion.tap) { dragging = (task.uuid, cell) }
-        } else {
+        } else if dragging?.id != task.uuid || dragging?.cell != cell {
+            // Only a new cell redraws the page (not every point the finger passes).
             dragging = (task.uuid, cell)
         }
     }
@@ -556,6 +565,7 @@ struct MatrixPageView: View {
             List(tasks.filter { cluster.taskIDs.contains($0.uuid) }, id: \.uuid) { task in
                 Button {
                     Motion.animate(Motion.tap) { selectedID = task.uuid }
+                    pickedFromStrip = false
                     self.cluster = nil
                     #if os(macOS)
                     showOnMac(task, listed: listed)
@@ -586,6 +596,7 @@ struct MatrixPageView: View {
     /// or in the strip isn't shown yet, so a click shows it.) iPhone and iPad: the first tap
     /// picks it (bigger, titled), a second tap opens its details.
     private func tapDot(_ task: TaskItem, listed: Set<String>) {
+        pickedFromStrip = false
         #if os(macOS)
         if selectedID == task.uuid && app.selectedRowIDs.contains(task.rowID) {
             Motion.animate(Motion.tap) { selectedID = nil }
@@ -700,6 +711,7 @@ struct MatrixPageView: View {
         let isPicked: Bool = selectedID == task.uuid
         return Button {
             Motion.animate(Motion.tap) { selectedID = isPicked ? nil : task.uuid }
+            pickedFromStrip = !isPicked
         } label: {
             HStack(spacing: 4) {
                 Circle()

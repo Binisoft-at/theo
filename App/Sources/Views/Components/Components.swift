@@ -394,3 +394,33 @@ extension SectionHeading where Trailing == EmptyView {
         self.init(title, symbol: symbol, color: color) { EmptyView() }
     }
 }
+
+/// On iPhone a sheet covers the page's toast: the Undo of a change made in the sheet (an
+/// appointment answered, traits applied, a stand noted) and messages like "Saved" show inside
+/// the sheet too, as in Details.
+struct SheetToast: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.overlay(alignment: .bottom) {
+            if UIDevice.current.userInterfaceIdiom == .phone, let toast = app.toast {
+                ToastView(toast: toast) {
+                    Motion.animate(Motion.layout) { app.toast = nil }
+                }
+                .padding(.bottom, 16)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+extension View {
+    /// See `SheetToast`.
+    func sheetToast() -> some View {
+        modifier(SheetToast())
+    }
+}

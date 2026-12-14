@@ -27,6 +27,9 @@ struct PlanView: View {
     @AppStorage("plan.browse") private var browseRaw = PlanBrowse.group.rawValue
     @State private var expanded: Set<String> = []
     @State private var browseSearch = ""
+    /// What's typed in the search; it's applied once typing pauses, so every keystroke doesn't
+    /// rebuild the page.
+    @State private var searchDraft = ""
     /// The task whose colourful quick-action panel is open (Quick Edit in a line's menu).
     @State private var actionTaskID: UUID?
     /// Two panes: the pane a task is dragged over, for its highlight.
@@ -70,6 +73,14 @@ struct PlanView: View {
         let importantBlocks: [PlanBlock]
         /// Every other open task, for Browse All Tasks.
         let others: [TaskItem]
+        /// Every live line by group, made once per render: the totals, the day strip and Browse
+        /// read the nesting from it instead of each fetching the groups again.
+        let full: [UUID?: [TaskItem]]
+        /// Power Hours planned for the day (open), and with what's already done on it.
+        let plannedHours: Double
+        let dayHours: Double
+        /// A usual day's Power Hours (0 until there's enough history).
+        let usual: Double
     }
 
     /// Logical start of the selected day (defaults to today). A day picked earlier that's no
@@ -154,6 +165,7 @@ struct PlanView: View {
 
     private func pageLists(for day: Date) -> PageLists {
         let live = allLive
+        let full = Dictionary(grouping: live, by: \.groupID)
         // Groups that are switched off stay out of planning.
         let openTasks = live.filter { !$0.isDone }.activeOnly(groups)
         let delta = DateText.dayDelta(day, today: app.dayStart)
@@ -189,6 +201,7 @@ struct PlanView: View {
         let ongoingBlocks = PlanBlocks.make(ongoing, layouts: layouts)
         let importantBlocks = PlanBlocks.make(important, layouts: layouts)
         let others = rest.filter { !shownAbove.contains($0.uuid) }
+        let plannedHours = PageBuilder.estimateTotals(planned, fullSections: full).open
         return PageLists(
             day: day,
             delta: delta,
@@ -200,7 +213,11 @@ struct PlanView: View {
             dueBlocks: dueBlocks,
             ongoingBlocks: ongoingBlocks,
             importantBlocks: importantBlocks,
-            others: others
+            others: others,
+            full: full,
+            plannedHours: plannedHours,
+            dayHours: plannedHours + doneHours(on: day, full: full),
+            usual: Self.usualDay(live, today: app.dayStart, fullSections: full)
         )
     }
 
@@ -208,14 +225,14 @@ struct PlanView: View {
 
     /// The day strip, the day's plan, then everything to plan (iPhone, and any narrow page).
     private func singleList(_ lists: PageLists) -> some View {
-        let usual = usualDay()
+        let usual = lists.usual
         // Power Hours on the day: what's planned, and (today) what's already done.
-        let hours = PageBuilder.estimateTotals(lists.planned).open + doneHours(on: lists.day)
+        let hours = lists.dayHours
         return VStack(spacing: 0) {
-            DayStrip(selected: lists.day, tasks: lists.openTasks) { selected = $0 }
+            DayStrip(selected: lists.day, tasks: lists.openTasks, onSelect: { selected = $0 }, fullSections: lists.full)
             planList(day: lists.day) {
                 Section {
-                    summary(planned: lists.planned, lines: lists.plannedBlocks.count, day: lists.day)
+                    summary(planned: lists.planned, estimate: lists.plannedHours, lines: lists.plannedBlocks.count, day: lists.day)
                     // How full the day is next to a usual one, as on the iPad and the Mac.
                     if usual > 0 {
                         usualMeter(hours: hours, usual: usual)
@@ -273,7 +290,7 @@ struct PlanView: View {
             section("Most important", symbol: "exclamationmark.2", color: Tint.priority,
                     blocks: lists.importantBlocks, day: lists.day, pane: pane)
         }
-        browseSections(lists.others, open: lists.openTasks, day: lists.day, pane: pane)
+        browseSections(lists.others, open: lists.openTasks, full: lists.full, day: lists.day, pane: pane)
     }
 
     /// Where the day's plan ends and picking begins: "Add to today", and how.
@@ -484,7 +501,7 @@ struct PlanView: View {
         VStack(spacing: 0) {
             DayStrip(selected: lists.day, tasks: lists.openTasks, onSelect: { selected = $0 }, onDrop: { day, items in
                 dropOnPlan(items, day: day)
-            })
+            }, fullSections: lists.full)
             plannedList(lists)
         }
     }
@@ -492,12 +509,12 @@ struct PlanView: View {
     private func plannedList(_ lists: PageLists) -> some View {
         let origin = dragOrigin
         let shown = dropTarget == .planned && origin.pane != .planned
-        let usual = usualDay()
+        let usual = lists.usual
         // Power Hours on the day: what's planned, and (today) what's already done.
-        let hours = PageBuilder.estimateTotals(lists.planned).open + doneHours(on: lists.day)
+        let hours = lists.dayHours
         return planList(day: lists.day) {
             Section {
-                summary(planned: lists.planned, lines: lists.plannedBlocks.count, day: lists.day)
+                summary(planned: lists.planned, estimate: lists.plannedHours, lines: lists.plannedBlocks.count, day: lists.day)
                 if usual > 0 {
                     usualMeter(hours: hours, usual: usual)
                 }
@@ -674,12 +691,8 @@ struct PlanView: View {
 
     /// Power Hours a usual day gets done: the last seven days before today, counted the way
     /// Today and the Day Review count them (0 until two of those days had something done).
-    private func usualDay() -> Double {
-        Self.usualDay(allLive, today: app.dayStart)
-    }
-
-    /// `usualDay()` for any page that has the live lines (the Plan… sheet).
-    static func usualDay(_ allLive: [TaskItem], today: Date) -> Double {
+    /// `fullSections`: every live line by group when the page has them at hand.
+    static func usualDay(_ allLive: [TaskItem], today: Date, fullSections: [UUID?: [TaskItem]]? = nil) -> Double {
         let boundary = DayBoundary.current
         let weekStart = boundary.dayStart(byAdding: -7, to: today)
         var byDay: [Date: [TaskItem]] = [:]
@@ -687,7 +700,7 @@ struct PlanView: View {
             guard let finishedAt = task.completedAt, finishedAt >= weekStart, finishedAt < today else { continue }
             byDay[boundary.start(of: finishedAt), default: []].append(task)
         }
-        let full = PageBuilder.sections(containing: Array(byDay.values.joined()))
+        let full = fullSections ?? PageBuilder.sections(containing: Array(byDay.values.joined()))
         let days: [DayReview.Day] = byDay.map { entry in
             DayReview.Day(start: entry.key, powerHours: PageBuilder.estimateTotals(entry.value, fullSections: full).done,
                           done: entry.value.count)
@@ -696,9 +709,9 @@ struct PlanView: View {
     }
 
     /// Power Hours already finished on `day` (only today has any).
-    private func doneHours(on day: Date) -> Double {
+    private func doneHours(on day: Date, full: [UUID?: [TaskItem]]) -> Double {
         let finished = allLive.filter { $0.isDone && $0.isOnPage(of: day) }.activeOnly(groups)
-        return PageBuilder.estimateTotals(finished).done
+        return PageBuilder.estimateTotals(finished, fullSections: full).done
     }
 
     /// Today's sun, tomorrow's moon, a calendar for later days: what dropping a task does.
@@ -729,8 +742,7 @@ struct PlanView: View {
     /// The chosen day at the top of its plan: its symbol on a tile in the day's colour, the
     /// date, and "3 planned (8 with subtasks) · 5 PH". The date and the numbers roll when the
     /// day or its plan changes.
-    private func summary(planned: [TaskItem], lines: Int, day: Date) -> some View {
-        let estimate: Double = PageBuilder.estimateTotals(planned).open
+    private func summary(planned: [TaskItem], estimate: Double, lines: Int, day: Date) -> some View {
         let count: String = lines < planned.count ? "\(lines) planned (\(planned.count) with subtasks)" : "\(planned.count) planned"
         let detail: String = planned.isEmpty ? "Nothing planned" : count + (estimate > 0 ? " · " + PowerHours.format(estimate) : "")
         let isToday: Bool = Calendar.current.isDate(day, inSameDayAs: app.dayStart)
@@ -830,7 +842,10 @@ struct PlanView: View {
         #if os(macOS)
         return macRow(line, task: block.task, pane: pane)
         #else
-        return line
+        return line.modifier(PlanSwipes(task: block.task, isPlanned: isPlanned, day: day,
+                                        dayLabel: shortDay(day), dayTint: dayTint(day), daySymbol: planSymbol(day)) {
+            planTicks += 1
+        })
         #endif
     }
 
@@ -856,7 +871,7 @@ struct PlanView: View {
                 .theoFont(.caption, weight: .semibold)
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .tint(dayTint(day))
                 .accessibilityLabel("Add all \(blocks.count) to \(shortDay(day))")
             }
@@ -917,12 +932,12 @@ struct PlanView: View {
 
     /// Earliest planned day first, then highest score.
     private func aheadOrder(_ tasks: [TaskItem], day: Date) -> [TaskItem] {
-        tasks.sorted { a, b in
-            let dayA = a.plannedDayLocal ?? .distantPast
-            let dayB = b.plannedDayLocal ?? .distantPast
-            if dayA != dayB { return dayA < dayB }
-            return a.matrixScore(today: day) > b.matrixScore(today: day)
-        }
+        // Each line's day and score once, not twice per comparison.
+        let keyed = tasks.map { (task: $0, day: $0.plannedDayLocal ?? .distantPast, score: $0.matrixScore(today: day)) }
+        return keyed.sorted { a, b in
+            if a.day != b.day { return a.day < b.day }
+            return a.score > b.score
+        }.map(\.task)
     }
 
     // MARK: - Browse All Tasks
@@ -931,13 +946,15 @@ struct PlanView: View {
     /// search follows the rule of every other search (`TaskSearch`: every word, in any order,
     /// accents don't matter; title, description, tags, group, ID), and a line is found when one
     /// of its subtasks is.
-    private func browseData(_ tasks: [TaskItem], open: [TaskItem], needle: String) -> (shown: [TaskItem], styles: [UUID: RowStyle]) {
+    private func browseData(_ tasks: [TaskItem], open: [TaskItem], full: [UUID?: [TaskItem]], needle: String) -> (shown: [TaskItem], styles: [UUID: RowStyle]) {
         var styles: [UUID: RowStyle] = [:]
         var roots: [TaskItem] = []
         var found = Set<UUID>()
+        var options = PageBuilder.Options()
+        options.fullSections = full
         for section in Dictionary(grouping: open, by: \.groupID).values {
             var root: TaskItem?
-            for row in PageBuilder.taskRows(section, options: PageBuilder.Options()) {
+            for row in PageBuilder.taskRows(section, options: options) {
                 guard case .task(let task, let depth, let style) = row else { continue }
                 if depth == 0 {
                     styles[task.uuid] = style
@@ -968,10 +985,10 @@ struct PlanView: View {
     /// lines are listed, with their subtasks counted and their Power Hours added up; planning
     /// one plans its subtasks too. Sections open on tap; a search opens them all.
     @ViewBuilder
-    private func browseSections(_ tasks: [TaskItem], open: [TaskItem], day: Date, pane: PlanPane?) -> some View {
+    private func browseSections(_ tasks: [TaskItem], open: [TaskItem], full: [UUID?: [TaskItem]], day: Date, pane: PlanPane?) -> some View {
         let browse = PlanBrowse(rawValue: browseRaw) ?? .group
         let needle = browseSearch.trimmingCharacters(in: .whitespaces).lowercased()
-        let data = browseData(tasks, open: open, needle: needle)
+        let data = browseData(tasks, open: open, full: full, needle: needle)
         let sections = browse.sections(data.shown, groups: groups.activeOnly, today: day).filter { !$0.tasks.isEmpty }
         let hint = pane == nil ? Self.browseHint : Self.browseHintWide
 
@@ -982,7 +999,14 @@ struct PlanView: View {
                 }
             }
             .pickerStyle(.segmented)
-            TextField("Search all tasks", text: $browseSearch)
+            TextField("Search all tasks", text: $searchDraft)
+                .task(id: searchDraft) {
+                    // Applied once typing pauses (at once when it's cleared).
+                    if !searchDraft.isEmpty {
+                        do { try await Task.sleep(for: .milliseconds(220)) } catch { return }
+                    }
+                    browseSearch = searchDraft
+                }
         } header: {
             SectionHeading("Browse All Tasks", symbol: "square.stack.3d.up", color: .secondary) {
                 Text("\(data.shown.count)")
@@ -1045,14 +1069,18 @@ struct PlanView: View {
 
     /// Highest score first.
     private func rankedTop(_ tasks: [TaskItem], day: Date) -> [TaskItem] {
-        tasks.sorted { $0.matrixScore(today: day) > $1.matrixScore(today: day) }
+        // Each score once, not twice per comparison. Equal scores keep the order they came in.
+        let keyed = tasks.enumerated().map { (task: $0.element, index: $0.offset, score: $0.element.matrixScore(today: day)) }
+        return keyed.sorted { a, b in
+            a.score != b.score ? a.score > b.score : a.index < b.index
+        }.map(\.task)
     }
 
     private func dayTitle(_ day: Date) -> String {
         switch DateText.dayDelta(day, today: app.dayStart) {
         case 0: "Planned for today"
         case 1: "Planned for tomorrow"
-        default: "Planned for " + day.formatted(.dateTime.weekday(.wide))
+        default: "Planned for " + laterDay(day)
         }
     }
 
@@ -1060,8 +1088,17 @@ struct PlanView: View {
         switch DateText.dayDelta(day, today: app.dayStart) {
         case 0: "today"
         case 1: "tomorrow"
-        default: day.formatted(.dateTime.weekday(.wide))
+        default: laterDay(day)
         }
+    }
+
+    /// "Wednesday" within the week, "Wednesday, 23 Dec" from a week on (the strip reaches two
+    /// weeks out, so the weekday alone could mean either).
+    private func laterDay(_ day: Date) -> String {
+        if DateText.dayDelta(day, today: app.dayStart) < 7 {
+            return day.formatted(.dateTime.weekday(.wide))
+        }
+        return day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
     }
 }
 
@@ -1176,6 +1213,8 @@ struct DayStrip: View {
     let onSelect: (Date) -> Void
     /// Two panes: plans the dropped tasks for that day (nil = the days take no drops).
     var onDrop: ((Date, [String]) -> Bool)?
+    /// Every live line by group, when the page has them at hand (else they're read here).
+    var fullSections: [UUID?: [TaskItem]]?
 
     @Environment(AppModel.self) private var app
     @Environment(\.self) private var environment
@@ -1207,7 +1246,7 @@ struct DayStrip: View {
     var body: some View {
         let byDay = Self.index(tasks)
         // The groups' lines once for all fifteen days (each chip's Power Hours read them).
-        let full = PageBuilder.sections(containing: tasks)
+        let full = fullSections ?? PageBuilder.sections(containing: tasks)
         // The chosen accent fills the selected day, with text that stays readable on it
         // (dark on Notes Yellow).
         let accentFill = (AccentChoice(rawValue: accentRaw) ?? .notes).color
@@ -1585,7 +1624,13 @@ struct PlanRow: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .background(Capsule().fill(Color.secondary.opacity(isTreeOpen ? 0.16 : 0.1)))
-                .contentShape(Capsule())
+                // A finger-sized target around the small capsule, so a near miss doesn't plan
+                // the line beside it instead.
+                .padding(.vertical, 8)
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+                .padding(.vertical, -8)
+                .padding(.horizontal, -4)
             }
             .buttonStyle(.plain)
             .padding(.top, 2)
@@ -1780,3 +1825,67 @@ enum PlanDragPayload {
         }
     }
 }
+
+#if !os(macOS)
+/// Plan's lines on iPhone and iPad, like every other list: swipe right to plan a suggestion
+/// for the day (a planned line moves on to the next day), swipe left to take a planned line
+/// off or to plan a suggestion for the day after. Every one has Undo.
+private struct PlanSwipes: ViewModifier {
+    let task: TaskItem
+    let isPlanned: Bool
+    let day: Date
+    let dayLabel: String
+    let dayTint: Color
+    let daySymbol: String
+    let onPlan: () -> Void
+
+    @Environment(AppModel.self) private var app
+
+    private var nextDay: Date {
+        DayBoundary.current.dayStart(byAdding: 1, to: day)
+    }
+
+    private func plan(_ target: Date?) {
+        Motion.animate(Motion.list) { app.plan([task], for: target) }
+        onPlan()
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if isPlanned {
+                    Button {
+                        plan(nextDay)
+                    } label: {
+                        Label("Next Day", systemImage: "arrow.right.circle")
+                    }
+                    .tint(Tint.planned)
+                } else if !task.isDone {
+                    Button {
+                        plan(day)
+                    } label: {
+                        Label(dayLabel.prefix(1).uppercased() + dayLabel.dropFirst(), systemImage: daySymbol)
+                    }
+                    .tint(dayTint)
+                }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if isPlanned {
+                    Button {
+                        plan(nil)
+                    } label: {
+                        Label("Off Plan", systemImage: "minus.circle")
+                    }
+                    .tint(Tint.offPlan)
+                } else if !task.isDone {
+                    Button {
+                        plan(nextDay)
+                    } label: {
+                        Label("Day After", systemImage: "arrow.right.circle")
+                    }
+                    .tint(Tint.planned)
+                }
+            }
+    }
+}
+#endif

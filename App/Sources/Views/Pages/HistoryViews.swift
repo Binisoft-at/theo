@@ -21,6 +21,12 @@ struct HistoryView: View {
         var id: Date { start }
     }
 
+    /// Every live line by group, once per render: each day's Power Hours read the nesting from
+    /// it instead of fetching the groups again for every row.
+    private var fullSections: [UUID?: [TaskItem]] {
+        Dictionary(grouping: tasks, by: \.groupID)
+    }
+
     private struct Bucket: Identifiable {
         let title: String
         var days: [DaySummary]
@@ -45,6 +51,7 @@ struct HistoryView: View {
         let boundary = DayBoundary.current
         let today = app.dayStart
         let summaries = summarize()
+        let full = fullSections
         let past = summaries.values.filter { $0.start < today }.sorted { $0.start > $1.start }
         let buckets = Self.bucket(past, today: today)
         let streak = Self.streak(summaries: summaries, today: today)
@@ -67,7 +74,7 @@ struct HistoryView: View {
                 Section {
                     ForEach(bucket.days) { day in
                         NavigationLink(value: DayRef(start: day.start)) {
-                            dayRow(day)
+                            dayRow(day, full: full)
                         }
                     }
                 } header: {
@@ -82,8 +89,8 @@ struct HistoryView: View {
     }
 
     /// The day's date, then "3 done · 0,75 PH" in grey and what got done, lighter.
-    private func dayRow(_ day: DaySummary) -> some View {
-        let line = preview(day)
+    private func dayRow(_ day: DaySummary, full: [UUID?: [TaskItem]]) -> some View {
+        let line = preview(day, full: full)
         return VStack(alignment: .leading, spacing: 4) {
             Text(DateText.pageTitle(day.start))
                 .theoFont(.headline)
@@ -96,11 +103,11 @@ struct HistoryView: View {
 
     /// "3 done · 0,75 PH" and " · Water plants, Call the garage, …" (or "2 added" on a day
     /// where nothing got done).
-    private func preview(_ day: DaySummary) -> (summary: String, titles: String) {
+    private func preview(_ day: DaySummary, full: [UUID?: [TaskItem]]) -> (summary: String, titles: String) {
         let titles = day.done.sorted { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) }
             .map(\.trimmedTitle).filter { !$0.isEmpty }
         if titles.isEmpty { return ("\(day.added) added", "") }
-        let powerHours = PageBuilder.estimateTotals(day.done).done
+        let powerHours = PageBuilder.estimateTotals(day.done, fullSections: full).done
         let effort = powerHours > 0 ? " · " + PowerHours.format(powerHours) : ""
         return ("\(titles.count) done\(effort)", " · " + titles.prefix(6).joined(separator: ", "))
     }
@@ -233,6 +240,7 @@ struct DayPageView: View {
         let open = Self.ordered(openAtEnd, day: start)
         let overdue = open.filter { Self.wasDue($0, by: start) }
         let overdueIDs = Set(overdue.map(ObjectIdentifier.init))
+        let full = Dictionary(grouping: tasks, by: \.groupID)
         let openTitle = overdue.isEmpty
             ? "\(open.count) planned, still open at day's end"
             : "\(open.count) planned, still open at day's end · \(overdue.count) overdue"
@@ -255,7 +263,7 @@ struct DayPageView: View {
                         HistoryTaskRow(task: task, doneThen: true, dayEnd: end, today: app.dayStart)
                     }
                 } header: {
-                    sectionHeader(section)
+                    sectionHeader(section, full: full)
                 }
             }
             if !open.isEmpty {
@@ -292,8 +300,8 @@ struct DayPageView: View {
 
     /// A group's name in the text colour with its icon in the group's colour, and the Power
     /// Hours it got done that day.
-    private func sectionHeader(_ section: LabeledSection) -> some View {
-        let hours = PageBuilder.estimateTotals(section.tasks).done
+    private func sectionHeader(_ section: LabeledSection, full: [UUID?: [TaskItem]]) -> some View {
+        let hours = PageBuilder.estimateTotals(section.tasks, fullSections: full).done
         return HStack(spacing: 8) {
             Label {
                 Text(section.title)

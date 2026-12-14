@@ -36,13 +36,23 @@ struct OverviewView: View {
     private static let cardShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
     private static let rowShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
+    /// Every live line by group, made once per render (a plain box, so filling it redraws
+    /// nothing): every total on the page reads the nesting from it instead of fetching the
+    /// groups again for each card.
+    private final class SectionCache {
+        var full: [UUID?: [TaskItem]] = [:]
+    }
+    @State private var cache = SectionCache()
+
     var body: some View {
         let today = app.dayStart
+        cache.full = Dictionary(grouping: tasks, by: \.groupID)
         let live = tasks.activeOnly(groups)
         let open = live.filter { !$0.isDone }
-        let stats = TaskStats(live, today: today)
+        let stats = TaskStats(live, today: today, fullSections: cache.full)
         let weekStart = DayBoundary.current.dayStart(byAdding: -6, to: today)
-        let doneWeek = live.filter { task in
+        // Every group, as History counts it (the tile opens History, so the numbers agree).
+        let doneWeek = tasks.filter { task in
             guard task.isDone, let completed = task.completedAt else { return false }
             return completed >= weekStart
         }
@@ -87,8 +97,8 @@ struct OverviewView: View {
     /// it counts, as in a group's figures: open tasks in the chosen accent, Power Hours teal,
     /// overdue orange (grey while there's none), deadlines blue, Today orange, done green.
     private func statTiles(_ stats: TaskStats, planned: [TaskItem], doneWeek: [TaskItem]) -> some View {
-        let plannedHours: Double = PageBuilder.estimateTotals(planned).open
-        let doneHours: Double = PageBuilder.estimateTotals(doneWeek).done
+        let plannedHours: Double = PageBuilder.estimateTotals(planned, fullSections: cache.full).open
+        let doneHours: Double = PageBuilder.estimateTotals(doneWeek, fullSections: cache.full).done
         let accent: Color = (AccentChoice(rawValue: accentRaw) ?? .notes).color
         let overdueTint: Color = stats.overdue > 0 ? Tint.overdue : Color.gray
         let plannedLabel: String = "planned today · \(PowerHours.number(plannedHours)) PH left"
@@ -163,17 +173,19 @@ struct OverviewView: View {
     /// Today's orange, the others in the deadline blue. The bars grow and the total rolls as
     /// deadlines change.
     private func deadlineChart(_ open: [TaskItem], today: Date) -> some View {
-        // The groups' lines once for all fourteen days (each day's total reads them).
-        let full = PageBuilder.sections(containing: open)
+        let full = cache.full
+        // Open tasks by how many days ahead they're due, in one pass (the next two weeks only:
+        // what's overdue has its own tile).
+        var dueBy: [Int: [TaskItem]] = [:]
+        for task in open {
+            guard let date = task.dueLocal else { continue }
+            let delta = DateText.dayDelta(date, today: today)
+            if (0...13).contains(delta) { dueBy[delta, default: []].append(task) }
+        }
         let days = (0...13).map { offset -> (day: Date, count: Int, hours: Double) in
             let day = DayBoundary.current.dayStart(byAdding: offset, to: today)
-            let due = open.filter { task in
-                guard let date = task.dueLocal else { return false }
-                let delta = DateText.dayDelta(date, today: today)
-                // The next two weeks only: what's overdue has its own tile.
-                return delta == offset
-            }
-            return (day, due.count, PageBuilder.estimateTotals(due, fullSections: full).open)
+            let due = dueBy[offset] ?? []
+            return (day, due.count, due.isEmpty ? 0 : PageBuilder.estimateTotals(due, fullSections: full).open)
         }
         let first: Date? = days.first?.day
         let counts: [Int] = days.map { $0.count }
@@ -222,7 +234,7 @@ struct OverviewView: View {
         let tops = GroupTree.ordered(groups.activeOnly).filter { $0.level == 0 }
         let quick: [TaskItem] = open.filter { $0.groupID == nil }
         // Each group's bar shows its share of all the open Power Hours.
-        let total: Double = max(PageBuilder.estimateTotals(open).open, 0.01)
+        let total: Double = max(PageBuilder.estimateTotals(open, fullSections: cache.full).open, 0.01)
         return VStack(spacing: 8) {
             ForEach(tops, id: \.group.uuid) { item in
                 groupCard(item.group, open: open, openAnywhere: openAnywhere, today: today, total: total)
@@ -233,11 +245,17 @@ struct OverviewView: View {
         }
     }
 
+    /// Open tasks in a subgroup and the subgroups inside it, as its own page counts them.
+    private static func openCount(of group: TaskGroup, in open: [TaskItem], groups: [TaskGroup]) -> Int {
+        let inside = Set([group.uuid] + GroupTree.descendants(of: group.uuid, in: groups).map(\.uuid))
+        return open.filter { $0.groupID.map { inside.contains($0) } ?? false }.count
+    }
+
     /// One top-level group: what's open and how big, what's pressing, and its subgroups.
     private func groupCard(_ group: TaskGroup, open: [TaskItem], openAnywhere: [TaskItem], today: Date, total: Double) -> some View {
         let inside = Set([group.uuid] + GroupTree.descendants(of: group.uuid, in: groups).map(\.uuid))
         let mine = open.filter { $0.groupID.map { inside.contains($0) } ?? false }
-        let stats = TaskStats(mine, today: today)
+        let stats = TaskStats(mine, today: today, fullSections: cache.full)
         // The next deadline still ahead; the overdue ones are counted on their own.
         let nextDue = mine.compactMap(\.dueLocal).filter { DateText.dayDelta($0, today: today) >= 0 }.min()
         let subgroups = groups.filter { $0.parentUUID == group.uuid }
@@ -256,7 +274,7 @@ struct OverviewView: View {
                                 Button {
                                     app.open(.group(sub.uuid))
                                 } label: {
-                                    subgroupChip(sub, count: openAnywhere.filter { $0.groupID == sub.uuid }.count)
+                                    subgroupChip(sub, count: Self.openCount(of: sub, in: openAnywhere, groups: groups))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -521,8 +539,10 @@ struct OverviewView: View {
     /// Top-level tasks with subtasks, by open Power Hours.
     private func biggestBlocks(_ open: [TaskItem]) -> [(task: TaskItem, count: Int, hours: Double)] {
         var result: [(task: TaskItem, count: Int, hours: Double)] = []
+        var options = PageBuilder.Options()
+        options.fullSections = cache.full
         for section in Dictionary(grouping: open, by: \.groupID).values {
-            let rows = PageBuilder.taskRows(section, options: PageBuilder.Options())
+            let rows = PageBuilder.taskRows(section, options: options)
             for row in rows {
                 guard case .task(let task, let depth, let style) = row, depth == 0, style.subtaskCount > 0 else { continue }
                 result.append((task, style.subtaskCount - style.subtasksDone, style.blockEstimate))

@@ -281,6 +281,7 @@ struct AppChrome: ViewModifier {
             }
             .sheet(item: $app.standOverview) { scope in
                 StandOverviewView(groupID: scope.groupID)
+                    .sheetToast()
                     .tint(accent)
                     .theoStoredTextSize()
             }
@@ -301,11 +302,13 @@ struct AppChrome: ViewModifier {
             }
             .sheet(item: $app.planBatch) { batch in
                 PlanForSheet(batch: batch)
+                    .sheetToast()
                     .tint(accent)
                     .theoStoredTextSize()
             }
             .sheet(item: $app.groupEditor) { target in
                 GroupEditorView(target: target)
+                    .sheetToast()
                     .tint(accent)
                     .theoStoredTextSize()
             }
@@ -316,11 +319,13 @@ struct AppChrome: ViewModifier {
             }
             .sheet(isPresented: $app.showCalendar) {
                 CalendarAssignSheet()
+                    .sheetToast()
                     .tint(accent)
                     .theoStoredTextSize()
             }
             .sheet(isPresented: $app.showFocus) {
                 FocusView()
+                    .sheetToast()
                     .tint(accent)
                     .theoStoredTextSize()
             }
@@ -328,6 +333,7 @@ struct AppChrome: ViewModifier {
                 NavigationStack {
                     DayReviewView(day: day.start)
                 }
+                .sheetToast()
                 .tint(accent)
                 .theoStoredTextSize()
                 #if os(macOS)

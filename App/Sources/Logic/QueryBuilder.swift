@@ -10,6 +10,49 @@ enum QueryBuilder {
         var matched: [TaskItem]
     }
 
+    /// How many tasks the query matches (`build(…).matched.count`), without building its rows,
+    /// sections and totals: the sidebar counts every saved view on each change.
+    static func matchCount(tasks: [TaskItem], groups: [TaskGroup], query: TaskQuery, today: Date) -> Int {
+        let named = Set(query.groupIDs)
+        let off: Set<UUID> = query.quickEntryOnly ? [] : GroupTree.inactiveIDs(groups.filter { !named.contains($0.uuid) })
+        let byID = Dictionary(groups.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        var paths: [UUID: [UUID]] = [:]
+        func path(_ id: UUID?) -> [UUID] {
+            guard let id else { return [] }
+            if let known = paths[id] { return known }
+            var result: [UUID] = []
+            var current: UUID? = id
+            while let value = current, !result.contains(value), let group = byID[value] {
+                result.append(value)
+                current = group.parentUUID
+            }
+            paths[id] = result
+            return result
+        }
+        var count = 0
+        for task in tasks {
+            if let id = task.groupID, off.contains(id) { continue }
+            let groupPath = path(task.groupID)
+            let fact = TaskQuery.Facts(
+                title: task.trimmedTitle,
+                notes: task.notes,
+                isDone: task.isDone,
+                groupPath: groupPath,
+                tags: task.tags,
+                level: task.importanceLevel,
+                daysUntilDue: task.isDone ? nil : Matrix.daysUntil(task.dueLocal, today: today),
+                plannedIn: task.plannedDayLocal.map { DateText.dayDelta($0, today: today) },
+                isOngoing: task.isOngoing,
+                estimate: task.estimate,
+                created: task.createdAt,
+                groupNames: groupPath.compactMap { byID[$0]?.name },
+                idLabels: query.search.isEmpty ? [] : task.idLabels
+            )
+            if query.matches(fact) { count += 1 }
+        }
+        return count
+    }
+
     static func build(tasks: [TaskItem], groups: [TaskGroup], query: TaskQuery, today: Date, collapsed: Set<UUID>) -> Result {
         // Nesting per group, the way every page derives it.
         var parent: [ObjectIdentifier: TaskItem] = [:]
@@ -177,12 +220,13 @@ struct TaskStats {
     var doneTodayHours = 0.0
     var total = 0
 
-    init(_ tasks: [TaskItem], today: Date) {
+    /// `fullSections`: every live line by group, when the page has them (else they're fetched).
+    init(_ tasks: [TaskItem], today: Date, fullSections: [UUID?: [TaskItem]]? = nil) {
         let end = DayBoundary.current.end(ofDayStarting: today)
         let openTasks = tasks.filter { !$0.isDone }
         open = openTasks.count
         total = tasks.count
-        openHours = PageBuilder.estimateTotals(openTasks).open
+        openHours = PageBuilder.estimateTotals(openTasks, fullSections: fullSections).open
         for task in openTasks {
             guard let due = task.dueLocal else { continue }
             let days = DateText.dayDelta(due, today: today)
@@ -194,7 +238,7 @@ struct TaskStats {
             return completed >= today && completed < end
         }
         doneToday = doneNow.count
-        doneTodayHours = PageBuilder.estimateTotals(doneNow).done
+        doneTodayHours = PageBuilder.estimateTotals(doneNow, fullSections: fullSections).done
     }
 }
 

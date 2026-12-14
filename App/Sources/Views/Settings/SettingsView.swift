@@ -139,8 +139,10 @@ struct SettingsView: View {
         .onChange(of: dayStartHour) { _, _ in
             app.refreshDay()
         }
-        .onAppear {
-            // "Export Backup" shares what's there now, not a copy from this morning.
+        .task {
+            // "Export Backup" shares what's there now, not a copy from this morning. Once the
+            // sheet has slid up: writing it on the way in made the opening stutter.
+            do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
             if let last = app.backups.lastBackup, Date().timeIntervalSince(last) > 3600 {
                 try? app.backups.backUpNow()
             }

@@ -35,6 +35,9 @@ struct SidebarView: View {
         let tree = GroupTree.ordered(groups)
         let off = GroupTree.inactiveIDs(groups)
         let viewCounts = openCounts(of: views, today: today)
+        // Counts per group and per tag in one pass each, not one pass over every task per row.
+        let groupCounts = Dictionary(grouping: allOpen, by: \.groupID).mapValues(\.count)
+        let tagCounts = Self.tagCounts(openTasks)
 
         let favoriteGroups = tree.map(\.group).filter(\.isFavorite)
         let favoriteViews = views.filter(\.isFavorite)
@@ -76,7 +79,7 @@ struct SidebarView: View {
                     ForEach(favoriteGroups, id: \.uuid) { group in
                         NavigationLink(value: SidebarItem.group(group.uuid)) {
                             SidebarRow(title: group.displayName, symbol: group.symbol, color: group.color.color,
-                                       count: allOpen.filter { $0.groupID == group.uuid }.count, isOwn: true)
+                                       count: groupCounts[group.uuid] ?? 0, isOwn: true)
                                 .modifier(taskDrop(on: .group(group.uuid)))
                         }
                         .contextMenu {
@@ -145,7 +148,7 @@ struct SidebarView: View {
                             title: group.displayName,
                             symbol: group.symbol,
                             color: group.color.color,
-                            count: allOpen.filter { $0.groupID == group.uuid }.count,
+                            count: groupCounts[group.uuid] ?? 0,
                             isOwn: true,
                             // Switched off: a pause mark before the count.
                             isPaused: !group.isActive
@@ -221,7 +224,7 @@ struct SidebarView: View {
                                 title: "#" + tag,
                                 symbol: "number",
                                 color: TheoColor.forTag(tag).color,
-                                count: openTasks.filter { $0.tags.contains(tag) }.count,
+                                count: tagCounts[tag] ?? 0,
                                 isOwn: true
                             )
                         }
@@ -340,11 +343,20 @@ struct SidebarView: View {
 }
 
 extension SidebarView {
+    /// Open tasks per tag, in one pass.
+    static func tagCounts(_ tasks: [TaskItem]) -> [String: Int] {
+        var counts: [String: Int] = [:]
+        for task in tasks {
+            for tag in task.tags { counts[tag, default: 0] += 1 }
+        }
+        return counts
+    }
+
     /// What each saved view shows open, found the way its page finds it.
     private func openCounts(of views: [SavedView], today: Date) -> [UUID: Int] {
         var counts: [UUID: Int] = [:]
         for view in views where counts[view.uuid] == nil {
-            counts[view.uuid] = QueryBuilder.build(tasks: allOpen, groups: groups, query: view.query, today: today, collapsed: []).matched.count
+            counts[view.uuid] = QueryBuilder.matchCount(tasks: allOpen, groups: groups, query: view.query, today: today)
         }
         return counts
     }
