@@ -15,6 +15,7 @@ struct TodayComplication: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetLinks.todayKind, provider: TodayWidgetProvider()) { entry in
             TodayComplicationView(entry: entry)
+                .widgetURL(WidgetLinks.today)
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Today")

@@ -275,7 +275,8 @@ struct AppChrome: ViewModifier {
                     .theoStoredTextSize()
                     // A new line opened in Details and closed without anything goes, as it
                     // would when left in the list.
-                    .onDisappear { app.store.discardIfEmpty(task) }
+                    // After the sheet's own last save of what was typed, not before it.
+                    .onDisappear { Task { @MainActor in app.store.discardIfEmpty(task) } }
             }
             .sheet(item: $app.standTask) { task in
                 StandSheet(task: task)

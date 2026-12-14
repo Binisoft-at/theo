@@ -77,9 +77,6 @@ struct TaskStore {
         return (try? context.fetch(descriptor))?.first
     }
 
-    /// One section's live tasks, in stored order. A group's are fetched on their own, not
-    /// picked out of everything (with the history, that's most of the work of every tap); Quick
-    /// Entry also holds tasks whose group was deleted, so it's picked out of all.
     /// Changes Theo makes by itself (upkeep at a new day, a widget's check-off, numbers) stay
     /// out of Undo: ⌘Z and shake-to-undo take back what the user did, not those.
     func withoutUndo<T>(_ work: () -> T) -> T {
@@ -93,15 +90,23 @@ struct TaskStore {
         return work()
     }
 
+    /// One section's live tasks, in stored order. A group's are fetched on their own, not
+    /// picked out of everything (with the history, that's most of the work of every tap); Quick
+    /// Entry gets its own fetch too.
     func sectionTasks(_ groupID: UUID?) -> [TaskItem] {
         guard let groupID else {
-            // Quick Entry: fetched on its own, not through every task there is.
+            // Lines without a group, and the finished lines a deleted group left behind (they
+            // show under Quick Entry and belong to its order).
             let descriptor = FetchDescriptor<TaskItem>(
                 predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group == nil },
                 sortBy: [SortDescriptor(\TaskItem.sortOrder)]
             )
-            if let found = try? context.fetch(descriptor) { return found.filter { $0.groupID == nil } }
-            return liveTasks().filter { $0.groupID == nil }
+            let goneGroups = FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt != nil })
+            guard var found = try? context.fetch(descriptor), let gone = try? context.fetch(goneGroups) else {
+                return liveTasks().filter { $0.groupID == nil }
+            }
+            for group in gone { found += (group.tasks ?? []).filter { $0.deletedAt == nil } }
+            return found.filter { $0.groupID == nil }.sorted { $0.sortOrder < $1.sortOrder }
         }
         let descriptor = FetchDescriptor<TaskItem>(
             predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group?.uuid == groupID },
@@ -778,11 +783,12 @@ struct TaskStore {
         func batchKey(_ task: TaskItem) -> String {
             (task.groupID?.uuidString ?? "-") + "@" + String(Int((task.deletedAt ?? now).timeIntervalSinceReferenceDate))
         }
-        for task in tasks { deletedTogether[batchKey(task), default: 0] += 1 }
+        // Only lines worth keeping count: several blank lines put away at once still go.
+        for task in tasks where !Self.isBlankTrash(task) { deletedTogether[batchKey(task), default: 0] += 1 }
         var changed = false
         for task in tasks {
             let expired = (task.deletedAt ?? now) < cutoff
-            let blank = Self.isBlankTrash(task) && !justDiscarded.contains(task.uuid) && (deletedTogether[batchKey(task)] ?? 0) <= 1
+            let blank = Self.isBlankTrash(task) && !justDiscarded.contains(task.uuid) && deletedTogether[batchKey(task)] == nil
             guard expired || blank else { continue }
             context.delete(task)
             changed = true

@@ -555,7 +555,6 @@ final class AppModel {
         tour = nil
     }
 
-    /// "Tomorrow" (Plan for Tomorrow): onto tomorrow's plan.
     /// No Deadline. A repeat needs a date, so it ends too: that one says so, with Undo (the
     /// rule would be gone for good otherwise).
     func removeDeadline(_ tasks: [TaskItem]) {
@@ -576,6 +575,7 @@ final class AppModel {
         }
     }
 
+    /// "Tomorrow" (Plan for Tomorrow): onto tomorrow's plan.
     func deferToTomorrow(_ tasks: [TaskItem]) {
         plan(tasks, for: DayBoundary.current.dayStart(byAdding: 1, to: dayStart))
     }

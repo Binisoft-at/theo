@@ -322,6 +322,10 @@ struct MatrixPlacementOverlay: View {
 
     private func close() {
         Motion.animate(Motion.layout) { app.matrixTask = nil }
+        // Opened from a new, still empty line: it goes, as it would when left in the list.
+        let store = app.store
+        let task = task
+        Task { @MainActor in store.discardIfEmpty(task) }
     }
 }
 

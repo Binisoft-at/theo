@@ -42,9 +42,6 @@ public enum Composer {
     /// The indented step line that "Subtasks" starts and Return continues.
     public static let stepPrefix = "  - "
 
-    /// A task with its subtasks typed in one go: after "Subtasks" (or a typed indented "- "),
-    /// Return starts the next step, and Return on an empty step adds the task with its steps.
-    /// Anything else is added as it is.
     /// Return typed into the multi-line field arrives as a line break in the text. A single line
     /// break that appeared anywhere (Return at the end or in the middle of the text) is Return:
     /// the text as it was before. Anything else (a paste, even one ending in a line break) is
@@ -61,6 +58,9 @@ public enum Composer {
         return old
     }
 
+    /// A task with its subtasks typed in one go: after "Subtasks" (or a typed indented "- "),
+    /// Return starts the next step, and Return on an empty step adds the task with its steps.
+    /// Anything else is added as it is.
     public static func onReturn(_ text: String) -> ReturnAction {
         var lines = text.components(separatedBy: "\n")
         guard lines.count >= 2, let last = lines.last, let step = stepLine(last) else { return .add(text) }
