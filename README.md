@@ -50,8 +50,8 @@
 - **Matrix**: picking a dot and tapping the grid lets the dot go instead of moving it.
 - **Today**: the tag chips keep their order when a task is ticked off.
 - **Apple Watch**: Today reads only open tasks and the last two weeks and works out its rows
-  once per redraw; a wrist raise no longer rebuilds the complications; silent iCloud pushes
-  are switched on. "Off Plan" and "Undo" after adding are separate buttons (one tap fired
+  once per redraw; a wrist raise no longer rebuilds the complications, and a background
+  refresh updates them as soon as iCloud has brought the changes in. "Off Plan" and "Undo" after adding are separate buttons (one tap fired
   both). Swipe Done buzzes right away; a tap's delayed tick checks the task still exists. Tasks
   from earlier days swipe to Tomorrow, Details has Off Plan, and the accent colour follows a
   change from the iPhone without a restart. A tap on a complication opens Today.
