@@ -344,6 +344,10 @@ struct QuickEntryBar: View {
         .onAppear {
             // Back on this page: what was being typed here is still there.
             if text.isEmpty, let draft = app.composerDrafts[draftKey] { text = draft }
+            if text.isEmpty, let demo = app.composerDemoText {
+                text = demo
+                app.composerDemoText = nil
+            }
             if app.wantsQuickEntryFocus { focusNow() }
         }
         .onChange(of: focused) { _, isFocused in

@@ -114,6 +114,9 @@ jobs:
           shoot today-tomorrow-light -TheoScreen today -TheoTodayOffset 1
           # A subtask planned without its task, with its place opened from "↳ Task".
           shoot today-peek-light -TheoScreen today -TheoPeek
+          # A day typed alone in the bottom bar: Deadline | Plan next to its date.
+          shoot composer-ask-light -TheoScreen today -TheoComposerDemo "Call mom Monday"
+          shoot composer-plan-light -TheoScreen today -TheoComposerDemo "Steuer plan Freitag bis Montag"
           shoot plan-peek-light -TheoScreen plan -TheoPeek
           shoot sidebar-light -TheoScreen sidebar
           shoot upcoming-light -TheoScreen upcoming

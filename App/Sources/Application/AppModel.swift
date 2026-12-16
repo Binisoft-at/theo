@@ -119,6 +119,9 @@ final class AppModel {
     /// What's typed in each page's bottom bar and not added yet, so switching pages (or Select
     /// on iPhone) doesn't lose it. Kept while Theo runs.
     @ObservationIgnored var composerDrafts: [String: String] = [:]
+    /// Screenshots only ("-TheoComposerDemo 'Call mom Monday'"): the bottom bar starts with these
+    /// words typed and the keyboard up.
+    @ObservationIgnored var composerDemoText: String?
     /// The overview of every task's stand, of one group (with its subgroups) or of all.
     var standOverview: StandScope?
     var moveBatch: TaskBatch?
@@ -628,6 +631,10 @@ final class AppModel {
     private func applyLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-TheoTour") { startTour() }
+        if let index = args.firstIndex(of: "-TheoComposerDemo"), index + 1 < args.count {
+            composerDemoText = args[index + 1]
+            wantsQuickEntryFocus = true
+        }
         // Today stepped to another day ("-TheoTodayOffset -1": yesterday).
         if let index = args.firstIndex(of: "-TheoTodayOffset"), index + 1 < args.count, let offset = Int(args[index + 1]) {
             todayOffset = offset
