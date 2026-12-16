@@ -404,8 +404,9 @@ struct TodayHeader: View {
     /// Everything planned for the day is done.
     private var dayComplete: Bool { total > 0 && open == 0 }
 
-    /// The line under the big figures (which say how many are left).
-    private var summary: String {
+    /// The line under the big figures (which say how many are left; the ring says how many of
+    /// the plan are done, so it isn't said again). nil: nothing more to say.
+    private var summary: String? {
         if total == 0 {
             let nothing = kind == .past ? "Nothing was planned" : "Nothing planned yet"
             return extraDone > 0 ? nothing + " · \(extraDone) done" : nothing + "."
@@ -418,7 +419,7 @@ struct TodayHeader: View {
             if !carry.dueUnplanned.isEmpty { return "All planned done · \(carry.dueUnplanned.count) due by today" }
             return "Enjoy your day ✨" + extra
         }
-        return "\(done) of \(total) done" + extra
+        return extraDone > 0 ? "+\(extraDone) done beyond the plan" : nil
     }
 
     /// A day gone by can't be planned anew, so it doesn't warn.
@@ -426,20 +427,28 @@ struct TodayHeader: View {
         kind != .past && DayReview.isOverplanned(planned: openEstimate + doneEstimate, average: usual)
     }
 
-    /// "3,5 PH left · 0,75 done · usually ~3 PH"; tutoring hours in brackets: "1,5 done
-    /// (0,5 WITL)".
+    /// "3,5 PH left · 0,75 done"; tutoring hours in brackets: "1,5 done (0,5 WITL)".
     private var estimateText: String {
         var text = "\(PowerHours.number(openEstimate)) PH " + (kind == .past ? "open" : "left")
         if openWITL > 0.0001 { text += " (" + PowerHours.formatWITL(openWITL) + ")" }
         text += " · \(PowerHours.number(doneEstimate)) done"
         if doneWITL > 0.0001 { text += " (" + PowerHours.formatWITL(doneWITL) + ")" }
-        if usual > 0 {
-            // A usual day to the nearest quarter (a very small one as it is).
-            let quarter = (usual * 4).rounded() / 4
-            text += " · usually ~" + PowerHours.format(quarter > 0 ? quarter : usual)
-        }
-        if isOverplanned { text += " · more than a usual day" }
         return text
+    }
+
+    /// "usual day ~3 PH", or "more than usual (~3 PH)" for a plan clearly bigger; nil until
+    /// there's enough history to tell.
+    private var usualText: String? {
+        guard usual > 0 else { return nil }
+        // A usual day to the nearest quarter (a very small one as it is).
+        let quarter = (usual * 4).rounded() / 4
+        let amount = "~" + PowerHours.format(quarter > 0 ? quarter : usual)
+        return isOverplanned ? "more than usual (\(amount))" : "usual day \(amount)"
+    }
+
+    /// Finished appointments from the calendar nobody answered yet (Settings → Calendar).
+    private var pendingAppointments: Int {
+        !app.isSandbox && kind == .today ? app.calendar.pending.count : 0
     }
 
     private var showsCarryOver: Bool {
@@ -452,23 +461,9 @@ struct TodayHeader: View {
         VStack(alignment: .leading, spacing: Space.m) {
             summaryCard
             filterChips
-            if showsCarryOver {
-                CarryOverStrip(date: date, carry: carry) {
+            if showsCarryOver || pendingAppointments > 0 {
+                TodayInbox(date: date, carry: showsCarryOver ? carry : CarryOver.Result(), appointments: pendingAppointments) {
                     hideCarryOver()
-                }
-                .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
-            }
-            // Finished appointments from the calendar nobody answered yet (Settings → Calendar).
-            if !app.isSandbox, kind == .today, !app.calendar.pending.isEmpty {
-                let count = app.calendar.pending.count
-                CarryOverCapsule(
-                    text: count == 1 ? "1 appointment: what was it?" : "\(count) appointments: what were they?",
-                    symbol: "calendar.badge.clock",
-                    color: Tint.planned,
-                    buttonTitle: "Answer",
-                    onText: { app.showCalendar = true }
-                ) {
-                    app.showCalendar = true
                 }
                 .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
             }
@@ -495,11 +490,14 @@ struct TodayHeader: View {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     dayLine
                     headline
-                    Text(summary)
-                        .theoFont(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .modifier(RollingFigures(text: summary))
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let summary {
+                        Text(summary)
+                            .theoFont(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .modifier(RollingFigures(text: summary))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .transition(.opacity)
+                    }
                 }
                 Spacer(minLength: 0)
                 ring
@@ -697,17 +695,36 @@ struct TodayHeader: View {
     /// Power Hours still open and done today, against a usual day. The timer sits right before
     /// its words, and a long line wraps under the words, not under the icon. A plan clearly
     /// bigger than a usual day turns orange and opens Plan.
+    /// What's left and done on the left, a usual day on the right, under the meter's two ends;
+    /// on one line when it fits, the usual day under it otherwise (never a ragged wrap).
     @ViewBuilder
     private var estimateLine: some View {
-        let line = HStack(alignment: .firstTextBaseline, spacing: 4) {
+        let figures = HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: "timer")
                 .imageScale(.small)
                 .accessibilityHidden(true)
             Text(estimateText)
-                .multilineTextAlignment(.leading)
+                .lineLimit(1)
                 .modifier(RollingFigures(text: estimateText))
         }
+        let usualLabel = usualText.map { text in
+            Text(text)
+                .lineLimit(1)
+                .modifier(RollingFigures(text: text))
+        }
+        let line = ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                figures
+                Spacer(minLength: Space.s)
+                usualLabel
+            }
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                figures
+                usualLabel
+            }
+        }
         .theoFont(.caption, weight: .medium)
+        .accessibilityElement(children: .combine)
         if isOverplanned {
             Button {
                 app.go(.plan)
@@ -767,52 +784,128 @@ struct TodayHeader: View {
     }
 }
 
-/// Under Today's chips: what earlier days left open and what's due without a plan, each one tap
-/// away from today's plan (with Undo). The words open Plan to pick by hand; × hides the strip
-/// until tomorrow.
-struct CarryOverStrip: View {
+/// Under Today's chips, on one card: what earlier days left open, what's due without a plan,
+/// and finished appointments nobody named yet. Each row says what it is (its words open Plan,
+/// or the appointments) and has its one-tap action in one column on the right, so it reads as a
+/// short list instead of a stack of banners. × hides the carry-over until tomorrow.
+struct TodayInbox: View {
     let date: Date
     let carry: CarryOver.Result
+    let appointments: Int
     let onHide: () -> Void
 
     @Environment(AppModel.self) private var app
+    @Environment(\.self) private var environment
     @State private var hoversHide = false
 
-    var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 8) {
-                if !carry.leftOver.isEmpty {
-                    CarryOverCapsule(
-                        text: "\(carry.leftOver.count) unfinished from earlier",
-                        symbol: "arrow.uturn.forward",
-                        color: Tint.today,
-                        buttonTitle: "Bring Over"
-                    ) {
-                        app.plan(carry.leftOver, for: date)
-                    }
-                    .transition(.scale(scale: 0.92, anchor: .leading).combined(with: .opacity))
-                }
-                if !carry.dueUnplanned.isEmpty {
-                    CarryOverCapsule(
-                        text: "\(carry.dueUnplanned.count) due by today, not planned",
-                        symbol: "calendar.badge.exclamationmark",
-                        color: Tint.overdue,
-                        buttonTitle: "Add"
-                    ) {
-                        app.plan(carry.dueUnplanned, for: date)
-                    }
-                    .transition(.scale(scale: 0.92, anchor: .leading).combined(with: .opacity))
-                }
-            }
-            Spacer(minLength: 0)
-            hideButton
-        }
-        .animation(Motion.resolved(Motion.list), value: carry.leftOver.isEmpty)
-        .animation(Motion.resolved(Motion.list), value: carry.dueUnplanned.isEmpty)
+    private struct Item: Identifiable {
+        let id: String
+        let symbol: String
+        let color: Color
+        let text: String
+        let action: String
+        let hint: String
+        /// Part of the carry-over, which × hides until tomorrow.
+        let isCarry: Bool
+        let open: () -> Void
+        let perform: () -> Void
     }
 
-    /// × in a small round well, centred on the first line. Its touch area is a full 44 points
-    /// although it takes no more room than the circle.
+    private var items: [Item] {
+        var result: [Item] = []
+        let leftOver = carry.leftOver
+        if !leftOver.isEmpty {
+            result.append(Item(
+                id: "left", symbol: "arrow.uturn.forward", color: Tint.today,
+                text: "\(leftOver.count) unfinished from earlier", action: "Bring Over", hint: "Opens Plan", isCarry: true,
+                open: { app.go(.plan) }, perform: { app.plan(leftOver, for: date) }
+            ))
+        }
+        let due = carry.dueUnplanned
+        if !due.isEmpty {
+            result.append(Item(
+                id: "due", symbol: "calendar.badge.exclamationmark", color: Tint.overdue,
+                text: "\(due.count) due by today", action: "Add", hint: "Opens Plan", isCarry: true,
+                open: { app.go(.plan) }, perform: { app.plan(due, for: date) }
+            ))
+        }
+        if appointments > 0 {
+            result.append(Item(
+                id: "appointments", symbol: "calendar.badge.clock", color: Tint.planned,
+                text: appointments == 1 ? "1 appointment to name" : "\(appointments) appointments to name",
+                action: "Answer", hint: "Shows the appointments", isCarry: false,
+                open: { app.showCalendar = true }, perform: { app.showCalendar = true }
+            ))
+        }
+        return result
+    }
+
+    var body: some View {
+        let items = self.items
+        let hidable = items.contains { $0.isCarry }
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 {
+                    Rectangle()
+                        .fill(Palette.hairline)
+                        .frame(height: 1)
+                        .padding(.leading, 48)
+                }
+                row(item, showsHide: index == 0 && item.isCarry, keepsHideColumn: hidable)
+            }
+        }
+        .theoCard(padding: 0)
+        .animation(Motion.resolved(Motion.list), value: items.map(\.id))
+    }
+
+    /// Icon and words on the left (a tap opens where to pick by hand), the action on the right.
+    private func row(_ item: Item, showsHide: Bool, keepsHideColumn: Bool) -> some View {
+        HStack(spacing: Space.m) {
+            Button(action: item.open) {
+                HStack(spacing: 10) {
+                    Image(systemName: item.symbol)
+                        .theoFont(.subheadline, weight: .semibold)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(item.color)
+                        .frame(width: 24)
+                    Text(item.text)
+                        .theoFont(.subheadline, weight: .medium)
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .modifier(RollingFigures(text: item.text))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(item.hint)
+            Button {
+                Motion.animate(Motion.list) { item.perform() }
+            } label: {
+                Text(item.action)
+                    .theoFont(.subheadline, weight: .semibold)
+                    .foregroundStyle(item.color.onFillForeground(in: environment))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Capsule(style: .continuous).fill(item.color.gradient))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.pressable)
+            if showsHide {
+                hideButton
+            } else if keepsHideColumn {
+                // The actions stay in one column under the first row's.
+                Color.clear.frame(width: 28, height: 1)
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 10)
+        .padding(.vertical, 10)
+    }
+
+    /// × in a small round well. Its touch area is a full 44 points although it takes no more
+    /// room than the circle.
     private var hideButton: some View {
         Button(action: onHide) {
             Image(systemName: "xmark")
@@ -828,66 +921,11 @@ struct CarryOverStrip: View {
         }
         .buttonStyle(.plain)
         .padding(-8)
-        .padding(.top, 4)
         .onHover { inside in
             hoversHide = inside
         }
         .accessibilityLabel("Hide until tomorrow")
-        .help("Hide until tomorrow")
-    }
-}
-
-/// One line of the carry-over strip: what it is (tap: open Plan) and its one-tap action.
-private struct CarryOverCapsule: View {
-    let text: String
-    let symbol: String
-    let color: Color
-    let buttonTitle: String
-    /// What the words do (nil: open Plan).
-    var onText: (() -> Void)?
-    let perform: () -> Void
-
-    @Environment(AppModel.self) private var app
-    @Environment(\.self) private var environment
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button {
-                if let onText { onText() } else { app.go(.plan) }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: symbol)
-                        .imageScale(.small)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(color)
-                    Text(text)
-                        .foregroundStyle(Color.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .modifier(RollingFigures(text: text))
-                }
-                .theoFont(.subheadline, weight: .medium)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(onText == nil ? "Opens Plan" : "Shows the appointments")
-            Button {
-                Motion.animate(Motion.list) { perform() }
-            } label: {
-                Text(buttonTitle)
-                    .theoFont(.subheadline, weight: .semibold)
-                    .foregroundStyle(color.onFillForeground(in: environment))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(color.gradient))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, 4)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(color.opacity(0.12)))
+        .help("Hide what's left from earlier until tomorrow")
     }
 }
 

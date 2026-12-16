@@ -15,6 +15,22 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.11: plan it as you type, a calmer Today
+
+- **Plan words**: "plan Monday", "plan for Friday", "plan auf morgen", "Montag einplanen" or
+  "für Freitag planen" typed with a task put it on that day's plan (also in a list line, on the
+  Mac, with Siri and on the watch). "bis Freitag", "until Friday", "by Friday", "due Friday",
+  "deadline Friday" or "fällig am Freitag" make Friday its deadline. Both work together ("plan
+  Montag, bis Freitag"), and "plan Monday 9am" plans Monday with a 9:00 deadline.
+- **A day alone asks**: "Call mom Monday" shows **Deadline | Plan** next to the date in the
+  bottom bar; one tap decides. The deadline chip's menu also offers "Plan for That Day
+  Instead", the plan chip's menu "Make It the Deadline".
+- **Today's card says it once**: the ring holds the count of what's done, so the line under
+  "12 to do" only adds what's new (things done beyond the plan). The Power Hours line keeps to
+  one line: what's left and done on the left, a usual day on the right.
+- **One card instead of three banners**: unfinished from earlier, due by today and
+  appointments to name sit in one card as a short list, their buttons lined up on the right.
+
 ## New in 1.10: smoother and quicker, on iPhone and Apple Watch most of all
 
 - **Faster everywhere**: lists, Plan, History, Overview and the sidebar no longer read the
