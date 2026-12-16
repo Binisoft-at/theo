@@ -151,6 +151,8 @@ struct TaskStore {
         applyTraits(to: task, values: Self.typedValues(entry, task), propose: false)
         applyTypedReminder(entry, to: task)
         save()
+        // "plan Monday": on that day's plan (the callers' own "on today's plan" then leaves it).
+        if let day = entry.plannedDay { plan([task], for: day) }
         return task
     }
 
@@ -295,6 +297,7 @@ struct TaskStore {
         }
         normalizeIfNeeded(groupID: parent.groupID)
         save()
+        if let day = entry.plannedDay { plan([task], for: day) }
         return task
     }
 

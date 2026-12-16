@@ -372,14 +372,15 @@ final class QuickAddPanel {
                     // A subtask goes under the line above it, on the plan when its task is.
                     let parent = parents[line.level - 1]
                     let task = store.addSubtask(entry, to: parent.task)
-                    if parent.planned { store.plan([task], for: today) }
+                    // "plan Monday" typed on the line wins over its task's day.
+                    if parent.planned, entry.plannedDay == nil { store.plan([task], for: today) }
                     parents = Array(parents.prefix(line.level)) + [(task, parent.planned)]
                     added.append(Added(task: task, planned: parent.planned))
                     continue
                 }
                 let task = store.addTask(entry, defaultGroupID: nil, placement: placement)
-                // Read from the task, so a repeat's first date counts.
-                let planned = QuickAddCapture.plansToday(due: task.dueLocal, today: today)
+                // Read from the task, so a repeat's first date counts. "plan Monday" put it there already.
+                let planned = entry.plannedDay == nil && QuickAddCapture.plansToday(due: task.dueLocal, today: today)
                 if planned { store.plan([task], for: today) }
                 parents = [(task, planned)]
                 added.append(Added(task: task, planned: planned))
@@ -792,14 +793,15 @@ private struct QuickAddPanelView: View {
             defaultEstimate: app.store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: entry.recurrence,
             ongoing: entry.ongoing,
-            witl: entry.witl
+            witl: entry.witl,
+            plannedDay: entry.plannedDay
         )
         for tag in entry.tags {
             detail += " · #" + tag
         }
         let title = Text(entry.title).fontWeight(.semibold).foregroundStyle(Color.primary)
         let rest = Text("  →  " + detail).foregroundStyle(Color.secondary)
-        guard QuickAddCapture.plansToday(due: entry.due, today: app.dayStart) else {
+        guard entry.plannedDay == nil, QuickAddCapture.plansToday(due: entry.due, today: app.dayStart) else {
             return Text("\(title)\(rest)")
         }
         return Text("\(title)\(rest)\(onToday(nil))")
@@ -811,7 +813,7 @@ private struct QuickAddPanelView: View {
         let entries = lines
             .map { QuickParser.parse($0, groups: refs, now: app.dayStart).withFirstOccurrence(today: app.dayStart) }
             .filter { !$0.title.isEmpty }
-        let planned = entries.filter { QuickAddCapture.plansToday(due: $0.due, today: app.dayStart) }.count
+        let planned = entries.filter { $0.plannedDay == nil && QuickAddCapture.plansToday(due: $0.due, today: app.dayStart) }.count
         let label: String = entries.count == 1 ? "1 task" : "\(entries.count) tasks"
         let count = Text(label).fontWeight(.semibold).foregroundStyle(Color.primary)
         let rest = Text("  →  one per line").foregroundStyle(Color.secondary)

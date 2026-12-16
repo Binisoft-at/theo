@@ -136,15 +136,23 @@ extension TaskStore {
 
     /// "!!", "#tag", "0,5PH" (or "0,5 witl"), "∞" (or "laufend", "ongoing", "andauernd") and " // description"
     /// typed into a line take effect once you leave the line, like in the composer. The marks
-    /// set a matching importance, so the line ranks the way it looks. Dates and repeats stay as
-    /// typed: an inline line has no preview of what would be understood.
+    /// set a matching importance, so the line ranks the way it looks. Of the dates only those
+    /// that say what they are: "plan Monday" / "Montag einplanen" (the plan day) and "bis
+    /// Freitag" / "until Friday" / "deadline 15.12." (the deadline); a day alone and repeats stay
+    /// as typed, since an inline line has no preview of what would be understood.
     func applyInlineShortcuts(_ task: TaskItem) {
         reopenParentIfNeeded(task)
         guard task.deletedAt == nil, Self.mayHaveInlineShortcuts(task.title) else { return }
-        let parsed = QuickParser.parse(task.title, groups: [], options: [.priority, .tags, .estimate, .ongoing])
+        let today = DayBoundary.current.start(of: Date())
+        let parsed = QuickParser.parse(task.title, groups: [], options: [.priority, .tags, .estimate, .ongoing, .plans, .markedDates], now: today)
         let found = parsed.priority != .normal || !parsed.tags.isEmpty || parsed.estimate != nil || parsed.ongoing || !parsed.notes.isEmpty
+            || parsed.plannedDay != nil || parsed.due != nil
         guard !parsed.title.isEmpty, found else { return }
         task.title = parsed.title
+        if let due = parsed.due {
+            task.dueDate = due
+            task.dueHasTime = parsed.dueHasTime
+        }
         if parsed.priority != .normal {
             task.importance = Matrix.importance(for: parsed.priority, current: task.importance)
             task.priority = parsed.priority
@@ -158,6 +166,7 @@ extension TaskStore {
         if !parsed.notes.isEmpty { task.notes = task.notes.isEmpty ? parsed.notes : task.notes + "\n" + parsed.notes }
         task.touch()
         save()
+        if let day = parsed.plannedDay { plan([task], for: day) }
     }
 
     /// Lines typed with "0,5 witl" before Theo knew the word still carry it as text: their
@@ -182,7 +191,8 @@ extension TaskStore {
     private static func mayHaveInlineShortcuts(_ title: String) -> Bool {
         if title.contains("!") || title.contains("#") || title.contains(" // ") || title.contains("∞") { return true }
         if PowerHours.mentionsEstimate(title) { return true }
-        return title.range(of: #"\b(?:laufend|ongoing|andauernd)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        return title.range(of: #"\b(?:laufend|ongoing|andauernd|plan|planen|einplanen|geplant|eingeplant|bis|until|till|by|due|before|spätestens|vor|zum|deadline|fällig|frist)\b"#,
+                           options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     // MARK: - Import

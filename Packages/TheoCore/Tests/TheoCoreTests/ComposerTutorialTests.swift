@@ -208,11 +208,16 @@ struct TutorialTests {
 
     /// Plan's swipes, a finished task's details at a tap, Undo for an ended repeat.
     @Test func whatsNewInVersion19() {
-        let steps = TutorialCatalog.steps(newerThan: 18)
-        #expect(TutorialCatalog.version == 19)
+        let steps = TutorialCatalog.steps(newerThan: 18).filter { $0.since == 19 }
+        #expect(steps.map(\.id) == ["quick-moves"])
+    }
+
+    @Test func whatsNewInVersion20() {
+        let steps = TutorialCatalog.steps(newerThan: 19)
+        #expect(TutorialCatalog.version == 20)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["quick-moves"])
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["plan-words"])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

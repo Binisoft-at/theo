@@ -393,7 +393,7 @@ struct TaskListView<Header: View>: View {
                     if entry.groupID == nil { entry.groupID = defaultGroupID }
                     new = app.store.addTask(entry, defaultGroupID: defaultGroupID, placement: .bottom)
                 }
-                if line.level == 0, let plansFor { app.store.plan([new], for: plansFor) }
+                if line.level == 0, let plansFor, entry.plannedDay == nil { app.store.plan([new], for: plansFor) }
                 parents = Array(parents.prefix(line.level)) + [new]
                 created.append(new)
             }
@@ -1540,6 +1540,7 @@ struct TaskListView<Header: View>: View {
         if entry.ongoing { new.isOngoing = true }
         if !entry.notes.isEmpty { new.notes = entry.notes }
         app.store.save()
+        if let day = entry.plannedDay { app.store.plan([new], for: day) }
     }
 
     /// A neighbour's place in the ranking; finished tasks don't count.

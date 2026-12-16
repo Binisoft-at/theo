@@ -44,6 +44,9 @@ struct QuickEntryBar: View {
     /// WITL picked in the estimate chip's menu (nil: as typed, "0,5 witl").
     @State private var witlChoice: Bool?
     @State private var recurrenceChoice: RecurrenceChoice = .fromText
+    /// A day read from the text picked as the deadline or as the day to plan it for (nil: as read).
+    @State private var dateKind: DateKind?
+    @Namespace private var kindSpace
     @State private var matrixChoice: MatrixGeometry.Cell?
     /// 1...10 from holding the ! chip; overrides the priority marks.
     @State private var importanceChoice: Int?
@@ -71,6 +74,12 @@ struct QuickEntryBar: View {
         case fromText
         case never
         case set(Recurrence)
+    }
+
+    /// What a day typed in the text is: the deadline or the day to plan it for.
+    enum DateKind: Equatable {
+        case deadline
+        case plan
     }
 
     enum GroupChoice: Equatable {
@@ -176,10 +185,30 @@ struct QuickEntryBar: View {
 
     private var effectivePriority: Priority { priorityChoice ?? chipEntry.priority }
 
+    /// The entry with its typed day turned into the plan day or the deadline, as picked.
+    private func withDateKind(_ entry: ParsedEntry) -> ParsedEntry {
+        switch dateKind {
+        case .plan?: entry.planningDue()
+        case .deadline?: entry.dueInsteadOfPlan()
+        case nil: entry
+        }
+    }
+
+    /// What the chips show, with the deadline-or-plan pick applied.
+    private var datedEntry: ParsedEntry { withDateKind(chipEntry) }
+
+    /// A day typed without "bis", "until" or "plan" ("Montag", "am Freitag", "tomorrow"): the
+    /// chips ask whether it's the deadline or the day to do it.
+    private var asksDateKind: Bool {
+        let entry = chipEntry
+        return !isMultiline && dueChoice == .fromText && entry.dueIsUnclear && entry.reminderOffsets == nil
+            && !disabled.contains(.dates)
+    }
+
     private var effectiveDue: (date: Date, hasTime: Bool)? {
         switch dueChoice {
         case .fromText:
-            let entry = chipEntry
+            let entry = datedEntry
             return entry.due.map { (date: $0, hasTime: entry.dueHasTime) }
         case .cleared:
             return nil
@@ -189,7 +218,7 @@ struct QuickEntryBar: View {
     }
 
     /// The deadline came from words in the text (not from a pick or an "every Monday").
-    private var dueFromText: Bool { dueChoice == .fromText && chipEntry.dueText != nil }
+    private var dueFromText: Bool { dueChoice == .fromText && datedEntry.dueText != nil }
 
     /// The repeat came from words in the text.
     private var repeatFromText: Bool { recurrenceChoice == .fromText && chipEntry.recurrence != nil }
@@ -247,6 +276,7 @@ struct QuickEntryBar: View {
         var due: DueChoice
         var estimate: Double?
         var recurrence: RecurrenceChoice
+        var dateKind: DateKind?
         var group: GroupChoice
         var matrix: MatrixGeometry.Cell?
         var disabled: QuickParser.Options
@@ -255,7 +285,7 @@ struct QuickEntryBar: View {
 
     private var chipsState: ChipsState {
         ChipsState(text: text, priority: priorityChoice, importance: importanceChoice, due: dueChoice,
-                   estimate: estimateChoice, recurrence: recurrenceChoice, group: groupChoice,
+                   estimate: estimateChoice, recurrence: recurrenceChoice, dateKind: dateKind, group: groupChoice,
                    matrix: matrixChoice, disabled: disabled, subtaskOff: subtaskOff)
     }
 
@@ -337,6 +367,7 @@ struct QuickEntryBar: View {
             if newValue.isEmpty {
                 disabled = []
                 subtaskOff = false
+                dateKind = nil
             }
             // Each letter typed ranks the picks anew: the best one is highlighted again.
             highlight = 0
@@ -566,13 +597,7 @@ struct QuickEntryBar: View {
                 stepsChip
             }
             priorityChip
-            HStack(spacing: 2) {
-                dueChip
-                if dueFromText {
-                    notADateButton(entry.dueText ?? "")
-                        .transition(Self.chipTransition)
-                }
-            }
+            dateChips
             estimateChip
             if effectiveDue != nil || effectiveRecurrence != nil {
                 repeatChip
@@ -608,13 +633,111 @@ struct QuickEntryBar: View {
                     .transition(Self.chipTransition)
             }
             if text.isEmpty {
-                Text(liveParent == nil ? "Try “tomorrow 9am !! #home”" : "Start with “- ” for a subtask")
+                Text(liveParent == nil ? "Try “plan Friday !! #home”" : "Start with “- ” for a subtask")
                     .theoFont(.caption)
                     .foregroundStyle(.tertiary)
                     .padding(.horizontal, 6)
                     .transition(.opacity)
             }
         }
+    }
+
+    /// The plan day ("plan Monday → Mon 16 Nov"), the deadline, and for a day typed alone the
+    /// question which of the two it is, right next to its words.
+    @ViewBuilder
+    private var dateChips: some View {
+        let entry = datedEntry
+        if let day = entry.plannedDay {
+            planChip(day: day, words: entry.planText)
+                .transition(Self.chipTransition)
+        }
+        // While a day typed alone is the plan day, the deadline waits behind the question.
+        if !(asksDateKind && entry.plannedDay != nil) {
+            HStack(spacing: 2) {
+                dueChip
+                if dueFromText {
+                    notADateButton(entry.dueText ?? "")
+                        .transition(Self.chipTransition)
+                }
+            }
+            .transition(Self.chipTransition)
+        }
+        if asksDateKind {
+            dateKindToggle(isPlan: entry.plannedDay != nil)
+                .transition(Self.chipTransition)
+        }
+    }
+
+    /// "plan Montag → Mon 16 Nov": on that day's plan. Its menu turns it into the deadline or
+    /// gives the words back to the title.
+    private func planChip(day: Date, words: String?) -> some View {
+        let isToday = DateText.dayDelta(day, today: app.dayStart) == 0
+        let shownDay = isToday ? "Today" : DateText.shortDay(day)
+        let title = words.map { ($0.count > 28 ? String($0.prefix(27)) + "…" : $0) + " → " + shownDay } ?? "Plan " + shownDay
+        return Menu {
+            Button {
+                dateKind = .deadline
+            } label: {
+                Label("Make It the Deadline", systemImage: "calendar")
+            }
+            Divider()
+            Button(role: .destructive) {
+                // Words read as a plan day go back into the title; a day picked as Plan goes back
+                // to being the deadline.
+                if chipEntry.plannedDay != nil {
+                    disabled.insert(.plans)
+                } else {
+                    dateKind = .deadline
+                }
+            } label: {
+                Label("Not Planned", systemImage: "xmark.circle")
+            }
+        } label: {
+            chipLabel(title, symbol: "sun.max.fill", color: isToday ? Tint.today : Tint.planned, active: true)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Planned for \(shownDay)")
+    }
+
+    /// Deadline | Plan, for a day typed alone. The picked side slides under the finger.
+    private func dateKindToggle(isPlan: Bool) -> some View {
+        HStack(spacing: 0) {
+            kindSegment("Deadline", symbol: "calendar", color: Tint.deadline, selected: !isPlan) { dateKind = .deadline }
+            kindSegment("Plan", symbol: "sun.max.fill", color: Tint.planned, selected: isPlan) { dateKind = .plan }
+        }
+        .padding(2)
+        .glassEffect(.regular, in: .capsule)
+        .sensoryFeedback(.selection, trigger: isPlan)
+        .animation(Motion.resolved(Motion.tap), value: isPlan)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Deadline or plan day")
+    }
+
+    private func kindSegment(_ title: String, symbol: String, color: Color, selected: Bool,
+                             action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .imageScale(.small)
+                Text(title)
+            }
+            .theoFont(.caption, weight: .semibold)
+            .foregroundStyle(selected ? AnyShapeStyle(Color.white) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background {
+                if selected {
+                    Capsule(style: .continuous)
+                        .fill(color.gradient)
+                        .matchedGeometryEffect(id: "kind", in: kindSpace)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     /// The deadline chip is a menu, so the × that gives the date's words back to the title sits
@@ -802,7 +925,7 @@ struct QuickEntryBar: View {
     /// importance travels as its priority band, a matrix cell as its band and deadline.
     private var dragEntry: ParsedEntry {
         let source = Composer.subtaskBody(text) ?? text
-        var entry = QuickParser.parse(source, groups: groupRefs, options: options.subtracting(.group), now: app.dayStart)
+        var entry = withDateKind(QuickParser.parse(source, groups: groupRefs, options: options.subtracting(.group), now: app.dayStart))
         entry.groupID = nil
         entry.groupName = nil
         entry.tags += defaultTags.filter { !entry.tags.contains($0) }
@@ -856,6 +979,14 @@ struct QuickEntryBar: View {
                     Label(quick.title, systemImage: quick.symbol)
                 }
             }
+            if let due, dueFromText, !due.hasTime, datedEntry.plannedDay == nil {
+                Divider()
+                Button {
+                    dateKind = .plan
+                } label: {
+                    Label("Plan for That Day Instead", systemImage: "sun.max")
+                }
+            }
             if due != nil {
                 Divider()
                 Button(role: .destructive) {
@@ -882,7 +1013,7 @@ struct QuickEntryBar: View {
     /// mean: "bis Freitag → Fri 13 Nov".
     private var dueTitle: String {
         guard let due = effectiveDue else { return "Date" }
-        guard dueFromText, let words = chipEntry.dueText else {
+        guard dueFromText, let words = datedEntry.dueText else {
             return DateText.due(due.date, hasTime: due.hasTime, today: app.dayStart)
         }
         let shown = words.count > 28 ? String(words.prefix(27)) + "…" : words
@@ -1163,10 +1294,12 @@ struct QuickEntryBar: View {
         }
         let created: [TaskItem]
         var parent: TaskItem?
+        // Tasks typed with their own plan day ("plan Monday") stay off this page's day.
+        var ownPlan = Set<ObjectIdentifier>()
         if raw.contains(where: \.isNewline) {
-            created = addLines(Self.openLines(Composer.lines(raw)))
+            created = addLines(Self.openLines(Composer.lines(raw)), ownPlan: &ownPlan)
         } else {
-            var entry = parsed
+            var entry = withDateKind(parsed)
             guard !entry.title.isEmpty else { return }
             entry.priority = effectivePriority
             entry.due = effectiveDue?.date
@@ -1185,6 +1318,7 @@ struct QuickEntryBar: View {
                 if app.collapsedTaskIDs.contains(subtaskParent.uuid) { app.toggleSubtasks(subtaskParent) }
                 created = [task]
                 parent = subtaskParent
+                if entry.plannedDay != nil { ownPlan.insert(ObjectIdentifier(task)) }
             } else {
                 let groupID = targetGroupID
                 entry.groupID = groupID
@@ -1192,6 +1326,7 @@ struct QuickEntryBar: View {
                 let task = Motion.animate(Motion.list) { app.store.addTask(entry, defaultGroupID: groupID, placement: placement) }
                 lastParent = task
                 created = [task]
+                if entry.plannedDay != nil { ownPlan.insert(ObjectIdentifier(task)) }
             }
         }
         guard !created.isEmpty else { return }
@@ -1212,7 +1347,7 @@ struct QuickEntryBar: View {
                 } else if let importanceChoice {
                     app.store.setImportance([task], Matrix.importance(forLevel: importanceChoice))
                 }
-                if let plansFor { app.store.plan([task], for: plansFor) }
+                if let plansFor, !ownPlan.contains(ObjectIdentifier(task)) { app.store.plan([task], for: plansFor) }
             }
         }
         var confirmation = makeConfirmation(for: created, under: parent)
@@ -1248,7 +1383,8 @@ struct QuickEntryBar: View {
             defaultEstimate: app.store.traits(of: task.group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: task.recurrence,
             ongoing: task.isOngoing,
-            witl: task.isWITL
+            witl: task.isWITL,
+            plannedDay: task.plannedDayLocal
         )
         var message: String
         if let parent {
@@ -1259,7 +1395,7 @@ struct QuickEntryBar: View {
         if !task.reminderOffsets.isEmpty {
             message += " · 🔔 " + Reminders.describe(offsets: task.reminderOffsets)
         }
-        let plansToday = plansFor.map { DateText.dayDelta($0, today: app.dayStart) == 0 } ?? false
+        let plansToday = task.plannedDayLocal.map { DateText.dayDelta($0, today: app.dayStart) == 0 } ?? false
         let dueLater = task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) > 0 } ?? false
         let offersOffPlan = plansToday && dueLater
         if offersOffPlan { message += " · on today" }
@@ -1274,6 +1410,7 @@ struct QuickEntryBar: View {
         estimateChoice = nil
         witlChoice = nil
         recurrenceChoice = .fromText
+        dateKind = nil
         matrixChoice = nil
         subtaskOff = false
     }
@@ -1281,7 +1418,7 @@ struct QuickEntryBar: View {
     /// A pasted list (or a task typed with its steps): each line is a task, indented lines become
     /// subtasks of the line above. Priority and deadline picked on the chips apply to every line,
     /// Power Hours and repeat to the top-level ones; otherwise each line keeps what it says.
-    private func addLines(_ lines: [Composer.Line]) -> [TaskItem] {
+    private func addLines(_ lines: [Composer.Line], ownPlan: inout Set<ObjectIdentifier>) -> [TaskItem] {
         var created: [TaskItem] = []
         var parents: [TaskItem] = []
         Motion.animate(Motion.list) {
@@ -1321,6 +1458,7 @@ struct QuickEntryBar: View {
                 }
                 parents = Array(parents.prefix(line.level)) + [task]
                 created.append(task)
+                if entry.plannedDay != nil { ownPlan.insert(ObjectIdentifier(task)) }
             }
         }
         // "- " lines typed next go under the last top-level task of the list.

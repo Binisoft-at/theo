@@ -32,6 +32,14 @@ public struct ParsedEntry: Equatable, Sendable {
     /// The day a monthly repeat names ("monatlich am 31."): it stays that day after shorter
     /// months instead of moving to the 30th for good. nil when no day was named.
     public var repeatDay: Int? = nil
+    /// The day typed with "plan" ("plan Monday", "plan for Friday", "Montag einplanen"): the task
+    /// goes on that day's plan. Start of the day.
+    public var plannedDay: Date? = nil
+    /// The words the plan day took ("plan Monday"), for the chip.
+    public var planText: String? = nil
+    /// The deadline is a day typed without "bis", "until", "by", "due" or a time ("Montag", "am
+    /// Freitag", "tomorrow"): it may as well be the day to do it. The composer asks.
+    public var dueIsUnclear: Bool = false
 
     public init(
         title: String,
@@ -67,7 +75,33 @@ public struct ParsedEntry: Equatable, Sendable {
 
     public var hasExtras: Bool {
         priority != .normal || due != nil || !tags.isEmpty || groupID != nil || estimate != nil || recurrence != nil || ongoing
-            || reminderOffsets != nil
+            || reminderOffsets != nil || plannedDay != nil
+    }
+
+    /// The deadline's day as the day to plan it for instead ("Montag" picked as Plan).
+    public func planningDue(calendar: Calendar = .current) -> ParsedEntry {
+        guard let due, plannedDay == nil else { return self }
+        var entry = self
+        entry.plannedDay = calendar.startOfDay(for: due)
+        entry.planText = dueText
+        entry.due = nil
+        entry.dueHasTime = false
+        entry.dueText = nil
+        entry.reminderOffsets = nil
+        entry.reminderText = nil
+        return entry
+    }
+
+    /// The plan day as the deadline instead ("plan Monday" picked as Deadline).
+    public func dueInsteadOfPlan() -> ParsedEntry {
+        guard let plannedDay, due == nil else { return self }
+        var entry = self
+        entry.due = plannedDay
+        entry.dueHasTime = false
+        entry.dueText = planText
+        entry.plannedDay = nil
+        entry.planText = nil
+        return entry
     }
 }
 
@@ -90,6 +124,10 @@ public struct ParsedEntry: Equatable, Sendable {
 /// - with a deadline, "remind me", "erinnere mich 30 min vorher", "Erinnerung:" ask for a
 ///   reminder (see `ReminderText`)
 /// - everything after ` // ` is the task's description
+/// - "plan Monday", "plan for Friday", "plan auf morgen", "Montag einplanen", "für Freitag
+///   planen" put it on that day's plan instead of making the day its deadline; "bis", "until",
+///   "by", "due", "deadline" or "fällig" make it the deadline. A day typed without either is a
+///   deadline the composer offers as the plan day too (`dueIsUnclear`).
 public enum QuickParser {
     public struct GroupRef: Sendable {
         public let id: UUID
@@ -146,11 +184,27 @@ public enum QuickParser {
         public static let ongoing = Options(rawValue: 1 << 7)
         /// "remind me", "erinnere mich 30 min vorher", "Erinnerung:" next to a deadline.
         public static let reminders = Options(rawValue: 1 << 8)
-        public static let all: Options = [.dates, .priority, .tags, .group, .estimate, .recurrence, .exactDates, .ongoing, .reminders]
+        /// "plan Monday", "Montag einplanen": the day to plan it for (with `.dates` or `.markedDates`).
+        public static let plans = Options(rawValue: 1 << 9)
+        /// Only deadlines that say so ("bis Freitag", "until Monday", "due tomorrow", "deadline
+        /// 15.12."), with a day: for lines typed in a list, which show no chips to correct a guess.
+        public static let markedDates = Options(rawValue: 1 << 10)
+        public static let all: Options = [.dates, .priority, .tags, .group, .estimate, .recurrence, .exactDates, .ongoing, .reminders, .plans]
 
         /// Words (whole tokens) that make a task ongoing.
         public static let ongoingWords: Set<String> = ["∞", "laufend", "ongoing", "andauernd"]
     }
+
+    /// Words that put a task on a day's plan next to that day ("plan Monday", "Montag einplanen").
+    static let planWords: Set<String> = ["plan", "planen", "einplanen", "eingeplant", "geplant"]
+    /// Between a plan word and its day, where the date reader takes none: "plan auf Montag",
+    /// "plan it for", "plan to".
+    static let planLinks: Set<String> = ["auf", "to", "into"]
+    /// A day after one of these is a deadline, never a plan day: "Urlaub planen bis Freitag".
+    static let deadlineWords: Set<String> = ["bis", "until", "till", "by", "due", "before", "spätestens", "vor", "zum"]
+    /// Right before a day, these make it the deadline and go with it: "deadline Friday",
+    /// "fällig am Montag", "Frist: 15.12.".
+    static let deadlineNouns: Set<String> = ["deadline", "fällig", "faellig", "frist"]
 
     #if canImport(Darwin)
     private static let detector: NSDataDetector? = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
@@ -248,13 +302,35 @@ public enum QuickParser {
 
         var title = kept.joined(separator: " ")
 
-        if options.contains(.dates), entry.due == nil, !title.isEmpty {
+        let readsDates = options.contains(.dates) || options.contains(.markedDates)
+        // "plan Monday", "Montag einplanen": the day to do it. A time with it ("plan Monday 9am")
+        // is its deadline too.
+        if readsDates, options.contains(.plans), !title.isEmpty,
+           let plan = planDate(in: title, today: today, clock: clock, calendar: calendar, impliedPart: repeatPart) {
+            let remaining = removing([plan.range], from: title)
+            if !remaining.isEmpty {
+                entry.plannedDay = calendar.startOfDay(for: plan.date)
+                entry.planText = String(title[plan.range])
+                if plan.hasTime, entry.due == nil {
+                    entry.due = plan.date
+                    entry.dueHasTime = true
+                }
+                title = remaining
+            }
+        }
+
+        if readsDates, entry.due == nil, !title.isEmpty {
             if let match = RelativeDate.find(in: title, today: today, now: clock, calendar: calendar, impliedPart: repeatPart) {
                 // Our own reading wins; the detector would read "15.12" as a time. Its range
                 // already has the connectors that went with the date ("bis Freitag", "on
                 // Friday"), so nothing else goes: "Log in tomorrow" stays "Log in".
-                let remaining = removing([match.range], from: title)
-                if !remaining.isEmpty {
+                let noun = deadlineNoun(before: match.range, in: title)
+                let marked = noun != nil || Self.startsWithDeadlineWord(title[match.range])
+                // A list line takes only a day that says it's the deadline: no chips there to undo a guess.
+                let taken = options.contains(.dates) || (marked && match.hasDay)
+                let ranges = [match.range] + (noun.map { [$0] } ?? [])
+                let remaining = removing(ranges, from: title)
+                if taken, !remaining.isEmpty {
                     var due = match.date
                     // "Standup jeden Montag 9 Uhr": the time belongs to the first Monday.
                     if !match.hasDay, let first = repeatFirstDue {
@@ -263,10 +339,11 @@ public enum QuickParser {
                     }
                     entry.due = match.hasTime ? due : calendar.startOfDay(for: due)
                     entry.dueHasTime = match.hasTime
-                    entry.dueText = String(title[match.range])
+                    entry.dueText = String(title[(noun?.lowerBound ?? match.range.lowerBound) ..< match.range.upperBound])
+                    entry.dueIsUnclear = !marked && !match.hasTime && match.hasDay && repeatFirstDue == nil
                     title = remaining
                 }
-            } else if let detected = detectedDate(in: title) {
+            } else if options.contains(.dates), let detected = detectedDate(in: title) {
                 let date = detected.date
                 let swiftRange = detected.range
                 let matched = String(title[swiftRange])
@@ -285,6 +362,8 @@ public enum QuickParser {
                     entry.due = hasTime ? date : calendar.startOfDay(for: date)
                     entry.dueHasTime = hasTime
                     entry.dueText = matched
+                    let before = title[..<swiftRange.lowerBound].split(separator: " ").last.map { $0.lowercased() } ?? ""
+                    entry.dueIsUnclear = !hasTime && !deadlineWords.contains(before) && !Self.startsWithDeadlineWord(matched[...])
                     title = remaining
                 }
             }
@@ -319,6 +398,58 @@ public enum QuickParser {
             entry.title = text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return entry
+    }
+
+    /// A day right next to a plan word: after it ("plan Monday", "plan for Friday", "plan auf
+    /// morgen", "einplanen am 15.12.") or before it ("Montag planen", "für Freitag einplanen").
+    /// One with "bis", "until" or "by" stays a deadline ("Urlaub planen bis Freitag"), and a plan
+    /// word away from any day stays text ("Plan party this weekend").
+    static func planDate(
+        in text: String, today: Date, clock: Date, calendar: Calendar, impliedPart: RelativeDate.DayPart?
+    ) -> (date: Date, hasTime: Bool, range: Range<String.Index>)? {
+        let tokens = RelativeDate.tokenize(text)
+        func read(_ piece: String) -> RelativeDate.Match? {
+            guard let match = RelativeDate.find(in: piece, today: today, now: clock, calendar: calendar, impliedPart: impliedPart),
+                  match.hasDay, !startsWithDeadlineWord(piece[match.range]) else { return nil }
+            return match
+        }
+        for (index, token) in tokens.enumerated() where planWords.contains(token.word) {
+            var start = index + 1
+            if start < tokens.count, planLinks.contains(tokens[start].word) { start += 1 }
+            if start < tokens.count {
+                let from = tokens[start].range.lowerBound
+                let tail = String(text[from...])
+                if let match = read(tail), match.range.lowerBound == tail.startIndex {
+                    let length = tail.distance(from: tail.startIndex, to: match.range.upperBound)
+                    return (match.date, match.hasTime, token.range.lowerBound ..< text.index(from, offsetBy: length))
+                }
+            }
+            guard index > 0 else { continue }
+            for first in max(0, index - 6) ..< index {
+                let head = String(text[tokens[first].range.lowerBound ..< tokens[index - 1].range.upperBound])
+                guard let match = read(head), match.range.lowerBound == head.startIndex, match.range.upperBound == head.endIndex else { continue }
+                let lower = first > 0 && planLinks.contains(tokens[first - 1].word) ? tokens[first - 1].range.lowerBound : tokens[first].range.lowerBound
+                return (match.date, match.hasTime, lower ..< token.range.upperBound)
+            }
+        }
+        return nil
+    }
+
+    /// Whether the date's words start with "bis", "until", "by", "due" and the like.
+    static func startsWithDeadlineWord(_ words: Substring) -> Bool {
+        guard let first = RelativeDate.tokenize(String(words)).first?.word else { return false }
+        return deadlineWords.contains(first)
+    }
+
+    /// "deadline", "fällig" or "Frist" right before the date's words: its range, to go with them.
+    static func deadlineNoun(before range: Range<String.Index>, in text: String) -> Range<String.Index>? {
+        let prefix = String(text[..<range.lowerBound])
+        guard let last = RelativeDate.tokenize(prefix).last, deadlineNouns.contains(last.word) else { return nil }
+        let lower = text.index(text.startIndex, offsetBy: prefix.distance(from: prefix.startIndex, to: last.range.lowerBound))
+        let upper = text.index(text.startIndex, offsetBy: prefix.distance(from: prefix.startIndex, to: last.range.upperBound))
+        // Only when nothing but spaces (or a colon) sits between the word and the date.
+        guard text[upper ..< range.lowerBound].allSatisfy({ $0.isWhitespace || $0 == ":" }) else { return nil }
+        return lower ..< upper
     }
 
     /// An estimate at the end of the text takes the comma before it along: "Worksheet 3, 0,5

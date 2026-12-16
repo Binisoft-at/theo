@@ -301,7 +301,9 @@ struct WatchAddTaskRow: View {
         let task: TaskItem = Motion.animate { () -> TaskItem in
             let task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
             // On Today: planned unless it's due on a later day (as on iPhone, Mac and with Siri).
-            if let plansFor, CaptureSummary.plansToday(due: task.dueLocal, today: plansFor) { store.plan([task], for: plansFor) }
+            if let plansFor, entry.plannedDay == nil, CaptureSummary.plansToday(due: task.dueLocal, today: plansFor) {
+                store.plan([task], for: plansFor)
+            }
             return task
         }
         let group = task.group.flatMap { $0.deletedAt == nil ? $0 : nil }
@@ -309,7 +311,7 @@ struct WatchAddTaskRow: View {
             groupName: group?.displayName ?? String(localized: "Quick Entry"),
             due: task.dueLocal, dueHasTime: task.dueHasTime, today: today, priority: task.priority,
             estimate: task.estimate, defaultEstimate: store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
-            recurrence: task.recurrence, ongoing: task.isOngoing)
+            recurrence: task.recurrence, ongoing: task.isOngoing, plannedDay: task.plannedDayLocal)
         if let plansFor, task.isPlanned(for: plansFor) { summary += " · on today" }
         addedText = "Added: " + summary
         added = task

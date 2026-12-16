@@ -377,7 +377,7 @@ struct MenuBarView: View {
         let task = Motion.animate(Motion.list) { app.store.addTask(entry, defaultGroupID: nil, placement: placement) }
         // A global capture field: on today's plan unless the deadline is on a later day (read
         // from the task, so a repeat's first date counts).
-        let planned = task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) <= 0 } ?? true
+        let planned = entry.plannedDay == nil && (task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) <= 0 } ?? true)
         if planned { app.store.plan([task], for: app.dayStart) }
         text = ""
         confirm(task, planned: planned)
@@ -397,7 +397,8 @@ struct MenuBarView: View {
             defaultEstimate: app.store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: task.recurrence,
             ongoing: task.isOngoing,
-            witl: task.isWITL
+            witl: task.isWITL,
+            plannedDay: task.plannedDayLocal
         )
         let message = "Added to " + understood + (planned ? " · on today" : "")
         let id = UUID()

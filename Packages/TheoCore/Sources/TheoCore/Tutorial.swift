@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 19
+    public static let version = 20
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -401,6 +401,13 @@ public enum TutorialCatalog {
             title: "Quicker moves",
             body: "In Plan, swipe a planned task right to move it to the next day, or left to take it off the plan; swipe a suggestion right to put it on the day. At the end of the day, Today's ⋯ menu → Move Open to Tomorrow moves what's left in one go. Tap a finished task to see its details, and Undo after adding puts your words back in the bar.",
             macBody: "At the end of the day, Today's ⋯ menu → Move Open to Tomorrow moves what's left in one go. Undo after adding puts your words back in the bar, and removing the deadline of a repeating task offers Undo.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "plan-words", since: 20, symbol: "sun.max",
+            title: "Plan it as you type",
+            body: "Type “plan Monday” or “Montag einplanen” with a task and it goes on Monday's plan. “bis Freitag”, “until Friday” or “deadline Friday” make Friday its deadline. A day typed alone (“Call mom Monday”) asks: tap Deadline or Plan next to it.",
+            macBody: "Type “plan Monday” or “Montag einplanen” with a task and it goes on Monday's plan. “bis Freitag”, “until Friday” or “deadline Friday” make Friday its deadline. A day typed alone (“Call mom Monday”) asks: click Deadline or Plan next to it.",
             goal: .none
         ),
         TutorialStep(

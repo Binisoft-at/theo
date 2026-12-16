@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a quick entry understood, for the confirmation after adding:
-/// "Work · due Friday · !! · 0,5 PH · ↻ Every Week · ∞". Defaults are left out (no priority,
+/// "Work · planned Monday · due Friday · !! · 0,5 PH · ↻ Every Week · ∞". Defaults are left out (no priority,
 /// the estimate every new task gets anyway), so a plain task reads just "Work".
 public enum CaptureSummary {
     /// Every way in (bottom bar on Today, menu bar, Quick Add panel, Siri, the watch): a new task
@@ -21,11 +21,16 @@ public enum CaptureSummary {
         recurrence: Recurrence?,
         ongoing: Bool,
         witl: Bool = false,
+        plannedDay: Date? = nil,
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> String {
         var parts: [String] = []
         if let groupName, !groupName.isEmpty { parts.append(groupName) }
+        // A plan day typed with the task ("plan Monday"); today's plan goes without saying.
+        if let plannedDay, DateText.dayDelta(plannedDay, today: today, calendar: calendar) != 0 {
+            parts.append("planned " + dueLabel(plannedDay, hasTime: false, today: today, calendar: calendar, locale: locale))
+        }
         if let due {
             parts.append("due " + dueLabel(due, hasTime: dueHasTime, today: today, calendar: calendar, locale: locale))
         }
