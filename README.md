@@ -27,9 +27,15 @@
 - **Details zoom out of the line** you tapped and shrink back into it (iPhone and iPad).
 - **Bottom bar**: its chips are one glass; while typing, the list behind them fades into a
   frosted edge, so they read on their own. What was understood from the words comes first.
+- **Half-height sheets are frosted** (Details, Plan for, the batch sheets): the page's
+  coloured buttons no longer shine through behind the sheet's own.
+- **Mac details read like notes**: title, description and subtasks start at the left, without
+  "Title" or "Subtask" in front of them.
 - **Smaller things**: Overview tiles put their figure on a quieter second line, the day review
   says "+0,33 PH vs. a usual day" with the explanation below it, and Plan's column of suns is
-  calmer.
+  calmer. The day card shortens a long date ("Wed, Dec 16") beside the Today pill, the
+  deadline chart says "Today" in full, and appointments seen several times read
+  "Tutoring · 3 appointments" with an "All 3" menu.
 
 ## New in 1.11: plan it as you type, a calmer Today
 
