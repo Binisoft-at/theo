@@ -583,10 +583,20 @@ struct QuickEntryBar: View {
         .scrollClipDisabled()
     }
 
+    /// A day understood from the words (and the Deadline | Plan question with it) leads the
+    /// row, so it's in sight right where the eye is instead of past the idle chips' edge.
+    private var datesLead: Bool {
+        !isMultiline && (dueFromText || datedEntry.plannedDay != nil)
+    }
+
     private var chipRow: some View {
         let entry = chipEntry
         let lineCount: Int = isMultiline ? Self.openLines(Composer.lines(text)).count : 0
+        let datesLead = self.datesLead
         return HStack(spacing: 8) {
+            if datesLead {
+                dateChips
+            }
             if isMultiline {
                 if let steps = typedSteps {
                     chipLabel(steps == 1 ? "1 subtask" : "\(steps) subtasks", symbol: "list.bullet.indent", color: accent, active: true,
@@ -601,7 +611,9 @@ struct QuickEntryBar: View {
                 stepsChip
             }
             priorityChip
-            dateChips
+            if !datesLead {
+                dateChips
+            }
             estimateChip
             if effectiveDue != nil || effectiveRecurrence != nil {
                 repeatChip
