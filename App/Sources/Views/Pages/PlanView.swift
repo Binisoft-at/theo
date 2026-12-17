@@ -124,7 +124,7 @@ struct PlanView: View {
         let lists = pageLists(for: day)
         page(lists)
             .navigationTitle("Plan")
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaBar(edge: .bottom) {
                 QuickEntryBar(defaultGroupID: nil, placeholder: "Add a task for \(shortDay(lists.day))", plansFor: lists.day)
             }
             .sensoryFeedback(.selection, trigger: planTicks)
