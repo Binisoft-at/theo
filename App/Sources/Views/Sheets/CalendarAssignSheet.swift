@@ -140,21 +140,23 @@ struct CalendarAssignSheet: View {
             .sorted { ($0.events.count, $1.key) > ($1.events.count, $0.key) }
     }
 
-    /// "Tutoring … · 3 times · 2,83 PH" and a menu that answers them all.
+    /// "Tutoring · 3 appointments · 2,83 PH" and a menu that answers them all. No "…" after
+    /// either: it read as text cut off.
     private func seriesRow(_ key: String, events: [CalendarAssign.Event]) -> some View {
         let keyword = CalendarAssign.keyword(for: events.map(\.title))
         return HStack(spacing: Space.m) {
             IconTile(symbol: "repeat", color: Tint.planned, kind: .circle)
             VStack(alignment: .leading, spacing: 2) {
-                Text(keyword + "…")
+                Text(keyword)
                     .theoFont(.body, weight: .semibold)
-                Text("\(events.count) times · " + PowerHours.format(events.reduce(0) { $0 + $1.powerHours }))
+                    .lineLimit(1)
+                Text("\(events.count) appointments · " + PowerHours.format(events.reduce(0) { $0 + $1.powerHours }))
                     .theoFont(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: Space.s)
-            targetMenu(title: "All \(events.count)…") { target in
+            targetMenu(title: "All \(events.count)", menuGlyph: true) { target in
                 question = Question(events: events, others: [], target: target, keyword: keyword)
             }
         }
@@ -240,7 +242,7 @@ struct CalendarAssignSheet: View {
     }
 
     /// The groups to pick from (with Quick Entry), then Not Work.
-    private func targetMenu(title: String, pick: @escaping (CalendarAssign.Target) -> Void) -> some View {
+    private func targetMenu(title: String, menuGlyph: Bool = false, pick: @escaping (CalendarAssign.Target) -> Void) -> some View {
         Menu {
             Section("Work for") {
                 ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
@@ -263,11 +265,17 @@ struct CalendarAssignSheet: View {
                 Label("Not Work", systemImage: "xmark.circle")
             }
         } label: {
-            Text(title)
-                .theoFont(.subheadline, weight: .semibold)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+            HStack(spacing: 4) {
+                Text(title)
+                if menuGlyph {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .imageScale(.small)
+                }
+            }
+            .theoFont(.subheadline, weight: .semibold)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Color.accentColor.opacity(0.14)))
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

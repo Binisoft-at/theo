@@ -531,13 +531,13 @@ struct TodayHeader: View {
     /// picks any day, and "Today" leads back. The tour's practice page shows just the date.
     @ViewBuilder
     private var dayLine: some View {
-        let title = Text(DateText.pageTitle(date))
-            .theoFont(.caption, weight: .bold)
-            .textCase(.uppercase)
-            .tracking(0.8)
-            .foregroundStyle(.tint)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
+        // The whole date while it fits; beside the "Today" pill a long one ("Wednesday,
+        // December 16") shortens to "Wed, Dec 16" instead of ending in "…".
+        let title = ViewThatFits(in: .horizontal) {
+            dayLineText(DateText.pageTitle(date))
+            dayLineText(date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
+                .minimumScaleFactor(0.75)
+        }
         if app.isSandbox {
             title
         } else {
@@ -577,6 +577,15 @@ struct TodayHeader: View {
             .padding(.leading, -6)
             .sensoryFeedback(.selection, trigger: date)
         }
+    }
+
+    private func dayLineText(_ text: String) -> some View {
+        Text(text)
+            .theoFont(.caption, weight: .bold)
+            .textCase(.uppercase)
+            .tracking(0.8)
+            .foregroundStyle(.tint)
+            .lineLimit(1)
     }
 
     /// ‹ or ›: the day before or after.

@@ -179,9 +179,10 @@ struct TaskDetailView: View {
                 CheckCircle(done: task.isDone, priority: task.priority) {
                     Motion.animate(Motion.tap) { app.check(task) }
                 }
-                TextField("Title", text: $task.title, axis: .vertical)
+                TextField("Title", text: $task.title, prompt: Text("Title"), axis: .vertical)
                     .theoFont(.title3, weight: .bold, design: .rounded)
                     .textFieldStyle(.plain)
+                    .noteField()
                     .onChange(of: task.title) { _, title in
                         guard title.contains(where: \.isNewline) else { return }
                         task.title = title.components(separatedBy: .newlines).joined(separator: " ")
@@ -189,8 +190,9 @@ struct TaskDetailView: View {
                         notesFocused = true
                     }
             }
-            TextField("Description", text: $task.notes, axis: .vertical)
+            TextField("Description", text: $task.notes, prompt: Text("Description"), axis: .vertical)
                 .lineLimit(3...12)
+                .noteField()
                 .focused($notesFocused)
                 #if os(iOS)
                 .padding(.leading, Self.titleInset)
@@ -386,8 +388,9 @@ struct TaskDetailView: View {
                 Image(systemName: "plus")
                     .foregroundStyle(.tint)
                     .frame(width: 28)
-                TextField("Add subtask", text: $newSubtask)
+                TextField("Add subtask", text: $newSubtask, prompt: Text("Add subtask"))
                     .textFieldStyle(.plain)
+                    .noteField()
                     .focused($subtaskFieldFocused)
                     .onSubmit(addSubtask)
                     #if os(iOS)
@@ -540,8 +543,9 @@ struct TaskDetailView: View {
                 .transition(.opacity)
             }
             Label {
-                TextField("Add tag", text: $newTag)
+                TextField("Add tag", text: $newTag, prompt: Text("Add tag"))
                     .textFieldStyle(.plain)
+                    .noteField()
                     .onSubmit(addTag)
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
@@ -667,8 +671,9 @@ struct SubtaskLine: View {
             CheckCircle(done: task.isDone, priority: task.priority, size: 20) {
                 Motion.animate(Motion.tap) { app.check(task) }
             }
-            TextField("Subtask", text: $task.title, axis: .vertical)
+            TextField("Subtask", text: $task.title, prompt: Text("Subtask"), axis: .vertical)
                 .textFieldStyle(.plain)
+                .noteField()
                 .strikethrough(task.isDone, color: .secondary)
                 .foregroundStyle(task.isDone ? Color.secondary : Color.primary)
                 .animation(Motion.resolved(Motion.tap), value: task.isDone)
@@ -831,5 +836,21 @@ struct SheetRowLabel: View {
         } icon: {
             icon
         }
+    }
+}
+
+extension View {
+    /// A Mac grouped form puts a text field's title in front of it and its text at the
+    /// trailing edge, like a setting ("Title … Finish Q4 roadmap draft"). The task's own
+    /// lines read as notes instead: text from the leading edge, the placeholder saying what
+    /// goes there.
+    @ViewBuilder
+    func noteField() -> some View {
+        #if os(macOS)
+        labelsHidden()
+            .multilineTextAlignment(.leading)
+        #else
+        self
+        #endif
     }
 }
