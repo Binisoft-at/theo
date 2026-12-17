@@ -333,13 +333,15 @@ struct QuickEntryBar: View {
         // what floats above the keyboard reads on its own instead of on top of the list's words.
         .background(alignment: .bottom) {
             if focused || confirmation != nil {
+                // Fully frosted from just above the chips down, so no line of the list
+                // reads between them; only the short stretch above fades out.
                 Rectangle()
-                    .fill(.ultraThinMaterial)
+                    .fill(.regularMaterial)
                     .mask {
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4)],
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2)],
                                        startPoint: .top, endPoint: .bottom)
                     }
-                    .padding(.top, -24)
+                    .padding(.top, -20)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }

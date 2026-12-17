@@ -88,6 +88,7 @@ struct TaskDetailView: View {
             #else
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .theoSheetBackground()
             .overlay(alignment: .bottom) { phoneToast }
             #endif
         }

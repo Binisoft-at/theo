@@ -221,7 +221,10 @@ struct OverviewView: View {
                     // weekday names have room.
                     AxisMarks(values: .stride(by: .day)) { value in
                         AxisValueLabel(centered: true) {
+                            // Its own width: "Today" is wider than one bar and would
+                            // otherwise end in "…"; the next day's label is empty.
                             Text(value.as(Date.self).map { Self.axisLabel($0, today: today) } ?? "")
+                                .fixedSize()
                         }
                     }
                 }

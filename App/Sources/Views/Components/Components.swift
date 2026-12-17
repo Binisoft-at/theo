@@ -432,3 +432,16 @@ extension View {
         modifier(SheetToast())
     }
 }
+
+extension View {
+    /// A half-height sheet over a busy page: frosted thickly enough that the page's coloured
+    /// buttons don't show through behind the sheet's own ("Bring Over" behind "Done").
+    @ViewBuilder
+    func theoSheetBackground() -> some View {
+        #if os(iOS)
+        presentationBackground(.thickMaterial)
+        #else
+        self
+        #endif
+    }
+}

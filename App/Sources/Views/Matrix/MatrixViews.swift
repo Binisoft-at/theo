@@ -593,6 +593,7 @@ struct MatrixPageView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .theoSheetBackground()
     }
 
     /// A dot was tapped (not dragged). Mac: picks it and shows it in the details column, with
