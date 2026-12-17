@@ -75,7 +75,7 @@ struct AllTasksView: View {
         } message: {
             Text("It shows up in the sidebar and stays up to date as tasks change.")
         }
-        .safeAreaBar(edge: .bottom) {
+        .safeAreaInset(edge: .bottom) {
             if !app.isSelecting {
                 QuickEntryBar(defaultGroupID: query.quickEntryOnly ? nil : query.groupIDs.first, placeholder: "Add a task")
             }

@@ -108,7 +108,7 @@ struct GroupPageView: View {
                 }
             }
         }
-        .safeAreaBar(edge: .bottom) {
+        .safeAreaInset(edge: .bottom) {
             if !app.isSelecting {
                 QuickEntryBar(defaultGroupID: groupID, placeholder: "Add to \(name)")
             }
@@ -298,7 +298,7 @@ struct UpcomingView: View {
         }
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("Upcoming")
-        .safeAreaBar(edge: .bottom) {
+        .safeAreaInset(edge: .bottom) {
             QuickEntryBar(defaultGroupID: nil, placeholder: "Add with a date: fri 3pm")
         }
     }
@@ -325,7 +325,7 @@ struct PriorityView: View {
         }
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("Priority")
-        .safeAreaBar(edge: .bottom) {
+        .safeAreaInset(edge: .bottom) {
             QuickEntryBar(defaultGroupID: nil, placeholder: "Add an important task !!")
         }
     }
@@ -361,7 +361,7 @@ struct TagView: View {
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("#" + tag)
         // Typed here, a task gets the tag and shows up on this page.
-        .safeAreaBar(edge: .bottom) {
+        .safeAreaInset(edge: .bottom) {
             QuickEntryBar(defaultGroupID: nil, placeholder: "Add to #\(tag)", defaultTags: [tag])
         }
         .toolbar {

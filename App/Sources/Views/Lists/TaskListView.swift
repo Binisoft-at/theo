@@ -118,7 +118,7 @@ struct TaskListView<Header: View>: View {
                 }
             }
         }
-        .safeAreaBar(edge: .bottom) {
+        .safeAreaInset(edge: .bottom) {
             if app.isSelecting {
                 SelectionBar(rows: rows)
             }

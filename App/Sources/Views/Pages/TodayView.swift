@@ -176,9 +176,7 @@ struct TodayView: View {
                 pageMenu(rows: rows, visible: visible)
             }
         }
-        // A bar (not a plain inset): the list softens as it scrolls under the add bar and its
-        // chips, so lines don't read through them.
-        .safeAreaBar(edge: .bottom) {
+        .safeAreaInset(edge: .bottom) {
             // A day gone by takes no new plans.
             if !app.isSelecting && kind != .past {
                 QuickEntryBar(defaultGroupID: nil, placeholder: entryPlaceholder, plansFor: dayStart)
