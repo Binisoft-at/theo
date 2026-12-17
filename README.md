@@ -15,6 +15,22 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.11.1: calmer lists, details that zoom out of their line
+
+- **Lines never end in "…"**: when a task's small line is full, its group, tags or days
+  carried over are left out whole instead of being cut to "Ho…" or "#…" (iPhone, iPad, Mac
+  and in the watch's lists; the watch's task screen shows the whole line, wrapped). A tag's
+  page doesn't repeat its tag on every line.
+- **Quieter chips and figures**: filter chips that are off step back (grey words, the icon in
+  its colour). On All Tasks, groups and Quick Entry the figures are one line of type that goes
+  on below instead of capsules scrolling off the screen; "0 done today" isn't shown.
+- **Details zoom out of the line** you tapped and shrink back into it (iPhone and iPad).
+- **Bottom bar**: its chips are one glass; while typing, the list behind them fades into a
+  frosted edge, so they read on their own. What was understood from the words comes first.
+- **Smaller things**: Overview tiles put their figure on a quieter second line, the day review
+  says "+0,33 PH vs. a usual day" with the explanation below it, and Plan's column of suns is
+  calmer.
+
 ## New in 1.11: plan it as you type, a calmer Today
 
 - **Plan words**: "plan Monday", "plan for Friday", "plan auf morgen", "Montag einplanen" or
