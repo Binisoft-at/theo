@@ -1,0 +1,138 @@
+WINDOW column page asks for 68 points of height, offered 0
+WINDOW column sidebar asks for 63 points of height, offered 0
+WINDOW column sidebar asks for 68 points of height, offered 0
+WINDOW resized to 0,60 1024x674
+WINDOW attached: frame 0,60 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 1012x156, min 1012x156, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW fits (open): frame 0,60 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 1012x156, min 1012x156, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW fits (open): frame 0,60 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 1012x156, min 1012x156, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW screen 0,60 1024x677, at launch 0,60 1024x674, content min 1012x156
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 672x320
+WINDOW fits (open): frame 0,414 672x320, screen 0,60 1024x677 of [0,60 1024x677], content min 672x156, min 672x156, max anyxany, content needs 0x0, zoomed false, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW resized to 0,60 1024x674
+WINDOW today without details: 0,60 1024x674, smallest 672x320, content min 672x156
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW resized to 0,60 1024x674
+WINDOW today: 0,60 1024x674, smallest 1012x320, content min 1012x156
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW resized to 0,60 1024x674
+WINDOW plan: 0,60 1024x674, smallest 1012x320, content min 1012x156
+WINDOW resized to 0,60 1068x674
+WINDOW resized to 0,60 1085x674
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1085x320
+WINDOW fit (resize): 0,414 1085x320 to 0,414 1024x320, screen 0,60 1024x677
+WINDOW resized to 0,414 1024x320
+WINDOW resized to 0,414 1085x320
+WINDOW fit (resize): 0,414 1085x320 to 0,414 1024x320, screen 0,60 1024x677
+WINDOW resized to 0,414 1024x320
+WINDOW resized to 0,414 1085x320
+WINDOW fit (resize): 0,414 1085x320 to 0,414 1024x320, screen 0,60 1024x677
+WINDOW resized to 0,414 1024x320
+WINDOW resized to 0,60 1085x674
+WINDOW after fit (resize): frame 0,60 1085x674, screen 0,60 1024x677 of [0,60 1024x677], content min 1085x156, min 1085x156, max anyxany, content needs 0x0, zoomed false, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW fit (resize) skipped: the window keeps being pushed out
+WINDOW after fit (resize): frame 0,60 1085x674, screen 0,60 1024x677 of [0,60 1024x677], content min 1085x156, min 1085x156, max anyxany, content needs 0x0, zoomed false, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW overview: 0,60 1085x674, smallest 1024x320, content min 1024x156
+WINDOW after fit (resize): frame 0,60 1085x674, screen 0,60 1024x677 of [0,60 1024x677], content min 1012x156, min 1012x156, max anyxany, content needs 0x0, zoomed false, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW resized to 0,60 1085x674
+WINDOW fit (resize) skipped: the window keeps being pushed out
+WINDOW all tasks: 0,60 1085x674, smallest 1012x320, content min 1012x156
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW resized to 0,60 1085x674
+WINDOW fit (resize): 0,60 1085x674 to 0,60 1024x674, screen 0,60 1024x677
+WINDOW resized to 0,60 1024x674
+WINDOW upcoming: 0,60 1024x674, smallest 1012x320, content min 1012x156
+WINDOW column page asks for 128 points of height, offered 0
+WINDOW after fit (resize): frame 0,60 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 931x156, min 931x156, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 931x320
+WINDOW resized to 0,60 1024x674
+WINDOW matrix: 0,60 1024x674, smallest 931x320, content min 931x156
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW resized to 0,60 1024x674
+WINDOW quick entry: 0,60 1024x674, smallest 1012x320, content min 1012x156
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW resized to 0,60 1024x674
+WINDOW priority: 0,60 1024x674, smallest 1012x320, content min 1012x156
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 876x320
+WINDOW resized to 0,60 1024x674
+WINDOW history: 0,60 1024x674, smallest 876x320, content min 876x156
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 876x320
+WINDOW resized to 0,60 1024x674
+WINDOW recently deleted: 0,60 1024x674, smallest 876x320, content min 876x156
+WINDOW column sidebar asks for 106 points of height, offered 0
+WINDOW column sidebar asks for 113 points of height, offered 0
+WINDOW column sidebar asks for 309 points of height, offered 260
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW resized to 0,60 1024x674
+WINDOW today, keyboard shortcuts open: 0,60 1024x674, smallest 1012x320, content min 1012x156
+WINDOW column details asks for 149 points of height, offered 0
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW resized to 0,60 1024x674
+WINDOW today, a task's details: 0,60 1024x674, smallest 1012x320, content min 1012x156
+WINDOW moved to 0,63 1024x674
+WINDOW task sheet: window 0,63 1024x674, sheet 277,51 470x634
+WINDOW moved to 0,51 1024x674
+WINDOW moved to 0,63 1024x674
+WINDOW tour: window 0,63 1024x674, sheet 132,51 760x634
+WINDOW moved to 0,42 1024x674
+WINDOW fit (move): 0,42 1024x674 to 0,60 1024x674, screen 0,60 1024x677
+WINDOW moved to 0,60 1024x674
+WINDOW moved to 0,63 1024x674
+WINDOW day review: window 0,63 1024x674, sheet 252,8 520x677
+WINDOW moved to 0,8 1024x674
+WINDOW after fit (move): frame 0,8 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 1012x156, min 1012x156, max anyxany, content needs 0x0, zoomed false, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW moved to 0,63 1024x674
+WINDOW new group: window 0,63 1024x674, sheet 277,20 470x665
+WINDOW moved to 0,-32 1024x674
+WINDOW sheets closed: 0,-32 1024x674
+WINDOW column details asks for 150 points of height, offered 0
+WINDOW column sidebar asks for 385 points of height, offered 0
+WINDOW fit (move): 0,-32 1024x674 to 0,60 1024x674, screen 0,60 1024x677
+WINDOW moved to 0,60 1024x674
+WINDOW column details asks for 151 points of height, offered 0
+WINDOW huge text set: 0,60 1024x674
+WINDOW column sidebar asks for 389 points of height, offered 260
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW after fit (move): frame 0,414 1012x320, screen 0,60 1024x677 of [0,60 1024x677], content min 1012x156, min 1012x156, max anyxany, content needs 0x0, zoomed false, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW column details asks for 152 points of height, offered 0
+WINDOW resized to 0,60 1024x674
+WINDOW today, huge text: 0,60 1024x674, smallest 1012x320, content min 1012x156
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1012x320
+WINDOW resized to 0,60 1024x674
+WINDOW plan, huge text: 0,60 1024x674, smallest 1012x320, content min 1012x156
+WINDOW resized to 0,60 1024x677
+WINDOW made too tall: 0,60 1024x677
+WINDOW after the fitter: 0,60 1024x677, inside the screen: true
+WINDOW zoomed: 0,60 1024x677, inside the screen: true
+WINDOW zoomed back: 0,60 1024x677, inside the screen: true
+WINDOW moved to 0,-140 1024x677
+WINDOW moved down: 0,-140 1024x677
+WINDOW fit (move): 0,-140 1024x677 to 0,60 1024x677, screen 0,60 1024x677
+WINDOW moved to 0,60 1024x677
+WINDOW after fit (move): frame 0,60 1024x677, screen 0,60 1024x677 of [0,60 1024x677], content min 1012x156, min 1012x156, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW after a move: 0,60 1024x677, inside the screen: true
+WINDOW placed by the person on 0,0 1024x768
+WINDOW moved to 512,60 1024x677
+WINDOW check (move): left where the person put it, 512,60 1024x677
+WINDOW placed half off the screen by the person: 512,60 1024x677, left there: true
+WINDOW moved to 984,60 1024x677
+WINDOW fit (move): 984,60 1024x677 to 0,60 1024x677, screen 0,60 1024x677
+WINDOW moved to 0,60 1024x677
+WINDOW after fit (move): frame 0,60 1024x677, screen 0,60 1024x677 of [0,60 1024x677], content min 1012x156, min 1012x156, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW title bar off every screen: 0,60 1024x677, inside the screen: true
+WINDOW check done

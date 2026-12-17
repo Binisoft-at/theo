@@ -1,0 +1,835 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-17 11:25:04.546 Df TheoWatch[43202:1e204] [com.apple.xpc:connection] [0x105c15680] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-17 11:25:05.484 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] WKApplicationExtensionMain:127: applicationDelegateClassName=SwiftUI.ExtensionDelegate
+2026-12-17 11:25:05.500 Df TheoWatch[43202:1e204] [com.apple.xpc:connection] [0x105c59b80] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-17 11:25:05.533 A  TheoWatch[43202:1e273] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-17 11:25:05.573 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:SaltUICore] SaltUICore was linked successfully!
+2026-12-17 11:25:05.575 Df TheoWatch[43202:1e286] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-17 11:25:05.578 Df TheoWatch[43202:1e273] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-17 11:25:05.582 Df TheoWatch[43202:1e273] [com.apple.xpc:connection] [0x105c5a080] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:25:05.590 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-17 11:25:05.590 Df TheoWatch[43202:1e204] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-17 11:25:05.591 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-17 11:25:05.592 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x105e763f0>
+2026-12-17 11:25:05.595 Df TheoWatch[43202:1e269] [com.apple.runningboard:connection] Initializing connection
+2026-12-17 11:25:05.596 Df TheoWatch[43202:1e269] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-17 11:25:05.598 Df TheoWatch[43202:1e269] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-17 11:25:05.598 Df TheoWatch[43202:1e269] [com.apple.xpc:connection] [0x105c59a40] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-17 11:25:05.599 Df TheoWatch[43202:1e283] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-17 11:25:05.599 Df TheoWatch[43202:1e204] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-17 11:25:05.612 A  TheoWatch[43202:1e273] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:25:05.612 Df TheoWatch[43202:1e283] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-17 11:25:05.613 Df TheoWatch[43202:1e283] [com.apple.runningboard:connection] Identity resolved as app<at.binisoft.theo.watchkitapp((null))>
+2026-12-17 11:25:05.615 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x105e763f0>
+2026-12-17 11:25:05.617 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x105ecf3c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1699 (elapsed = 0).
+2026-12-17 11:25:05.618 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-17 11:25:05.623 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplication init]:58: Inited
+2026-12-17 11:25:05.627 Df TheoWatch[43202:1e204] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-17 11:25:05.628 Df TheoWatch[43202:1e204] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-17 11:25:05.630 Df TheoWatch[43202:1e204] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x105ecb0e0; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-17 11:25:05.630 Df TheoWatch[43202:1e204] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x105dbf160 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-17 11:25:05.634 Df TheoWatch[43202:1e204] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x105dbf160 com.apple.frontboard.systemappservices> sent handshake
+2026-12-17 11:25:05.634 Df TheoWatch[43202:1e204] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x105ee5260>
+2026-12-17 11:25:05.649 Df TheoWatch[43202:1e204] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-17 11:25:05.650 Df TheoWatch[43202:1e204] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:25:05.650 Df TheoWatch[43202:1e204] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:25:05.650 Df TheoWatch[43202:1e204] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:25:05.655 Df TheoWatch[43202:1e204] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-17 11:25:05.659 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-17 11:25:05.665 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-17 11:25:05.674 Df TheoWatch[43202:1e204] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x105c5aa80> for initial
+2026-12-17 11:25:05.676 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-17 11:25:05.676 Df TheoWatch[43202:1e204] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x105c5aa80> for CADisplay KVO
+2026-12-17 11:25:05.681 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-17 11:25:05.688 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-17 11:25:05.698 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:05.698 Df TheoWatch[43202:1e204] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-17 11:25:05.698 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-17 11:25:05.701 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-17 11:25:05.704 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-17 11:25:05.706 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:05.708 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-17 11:25:05.714 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-17 11:25:05.719 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:05.720 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-17 11:25:05.723 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-17 11:25:05.724 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-17 11:25:05.724 Df TheoWatch[43202:1e269] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:05.725 Df TheoWatch[43202:1e273] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <CUISWatchKitApplicationSceneTransitionContext> on FBSSceneTransitionContext
+2026-12-17 11:25:05.726 Df TheoWatch[43202:1e273] [com.apple.FrontBoard:SceneExtension] PUICApplicationSceneSettings setting counterpart class: PUICMutableApplicationSceneSettings
+2026-12-17 11:25:05.726 Df TheoWatch[43202:1e273] [com.apple.FrontBoard:SceneExtension] Realizing settings extension PUICApplicationSceneSettingsExtension on FBSSceneSettings
+2026-12-17 11:25:05.737 Df TheoWatch[43202:1e273] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-17 11:25:05.748 Df TheoWatch[43202:1e273] [com.apple.FrontBoard:SceneExtension] PUICApplicationSceneClientSettings setting counterpart class: PUICMutableApplicationSceneClientSettings
+2026-12-17 11:25:05.748 Df TheoWatch[43202:1e273] [com.apple.FrontBoard:SceneExtension] Realizing settings extension PUICApplicationSceneClientSettingsExtension on FBSSceneClientSettings
+2026-12-17 11:25:05.755 Df TheoWatch[43202:1e273] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-17 11:25:05.760 Df TheoWatch[43202:1e273] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <PUICApplicationSceneTransitionContextInterface> on FBSSceneTransitionContext
+2026-12-17 11:25:05.761 Df TheoWatch[43202:1e273] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-17 11:25:05.870 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate application:didFinishLaunchingSuspendedWithOptions:]:780: launched suspended
+2026-12-17 11:25:05.876 Df TheoWatch[43202:1e204] [com.apple.watchkit:extension_loading] -[SPExtensionConnection _setupApp]:353: at.binisoft.theo.watchkitapp
+2026-12-17 11:25:05.876 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] setMainExtensionAndApplicationBundles:24: extensionBundle: /Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app, appBundle /Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app
+2026-12-17 11:25:05.876 Df TheoWatch[43202:1e204] [com.apple.watchkit:extension_loading] +[SPRemoteInterface startRemoteInterfaceWithBundle:]:308: startRemoteInterfaceWithBundle:NSBundle </Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app> (loaded)
+2026-12-17 11:25:05.877 Df TheoWatch[43202:1e204] [com.apple.watchkit:extension_loading] -[SPRemoteInterface createExtensionDelegateWithClassName:]:3862: SwiftUI.ExtensionDelegate
+2026-12-17 11:25:05.880 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface createExtensionDelegateWithClassName:]:3876: Created WKExtensionDelegate of class SwiftUI.ExtensionDelegate
+2026-12-17 11:25:05.881 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface _extensionDelegateDidChange]:3883: delegate <SwiftUI.ExtensionDelegate: 0x105e9f720> _handlesBGTasks=1
+2026-12-17 11:25:05.882 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] +[SPRemoteInterface _remoteIdentifier]_block_invoke:344: ComF:->ComD Gizmo app identifier at.binisoft.theo.watchkitapp
+2026-12-17 11:25:05.882 Df TheoWatch[43202:1e204] [com.apple.watchkit:extension_loading] -[SPRemoteInterface setApplicationConnection:]:4091: connection=<SPExtensionConnection: 0x105c5b840>
+2026-12-17 11:25:05.882 Df TheoWatch[43202:1e204] [com.apple.watchkit:extension_loading] -[SPRemoteInterface extensionDidBeginUsingWithLaunchEnv:launchArgs:launchedSuspendedNotInDock:]:3951: did begin using
+2026-12-17 11:25:05.882 Df TheoWatch[43202:1e204] [com.apple.watchkit:extension_loading] -[SPRemoteInterface extensionDidBeginUsingWithLaunchEnv:launchArgs:launchedSuspendedNotInDock:]:3970: no complication implemented so not instantiating complication server.
+2026-12-17 11:25:05.882 Df TheoWatch[43202:1e204] [com.apple.watchkit:extension_loading] -[SPExtensionConnection _setupApp]:378: Set up native app for at.binisoft.theo.watchkitapp
+2026-12-17 11:25:05.896 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]_block_invoke:873: Got applicationRootInterfaceControllerClass SwiftUI.InterfaceController from extensionDelegate
+2026-12-17 11:25:05.896 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]:933: self.hasReceivedNonClockKitEvent == NO
+2026-12-17 11:25:05.902 Df TheoWatch[43202:1e204] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-17 11:25:05.913 Df TheoWatch[43202:1e204] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-17 11:25:05.914 Df TheoWatch[43202:1e204] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-17 11:25:05.914 Df TheoWatch[43202:1e204] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-17 11:25:05.918 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate didReceiveNonClockKitEvent]:3358: firstNonClockKitEvent=1
+2026-12-17 11:25:05.921 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPExtensionConnection connectWithIdentifier:completion:]_block_invoke:282: connecting to gizmoappd for serverIdentifier=at.binisoft.theo.watchkitapp clientIdentifier=A8C20001
+2026-12-17 11:25:05.921 Df TheoWatch[43202:1e204] [com.apple.xpc:connection] [0x105c4c3c0] activating connection: mach=true listener=false peer=false name=com.apple.gizmoappd
+2026-12-17 11:25:05.922 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPExtensionConnection connectWithIdentifier:completion:]_block_invoke:291: Began suspended launch
+2026-12-17 11:25:05.922 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]:945: root view controller hasn't loaded yet
+2026-12-17 11:25:05.922 A  TheoWatch[43202:1e204] (PepperUICore) Scene didInitializeWithEvent
+2026-12-17 11:25:05.926 Df TheoWatch[43202:1e204] [com.apple.app_launch_measurement:ApplicationLaunch] alm_acquire_pageins_recording_assertion: acquired pageins recording assertion!
+2026-12-17 11:25:05.934 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate application:configurationForConnectingSceneSession:options:]:1511: connectingSceneSession.role=UIWindowSceneSessionRoleApplication, connectingSceneSession.persistentIdentifier=at.binisoft.theo.watchkitapp
+2026-12-17 11:25:05.934 E  TheoWatch[43202:1e204] [com.apple.UIKit:SceneConfiguration] Info.plist contained no UIScene configuration dictionary (looking for configuration named "Default Configuration")
+2026-12-17 11:25:05.934 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate application:configurationForConnectingSceneSession:options:]:1516: Returning configuration.delegateClass=SPApplicationSceneDelegate
+2026-12-17 11:25:05.935 Df TheoWatch[43202:1e204] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: Persistent SceneSession Map Update, expirationHandler: <__NSGlobalBlock__: 0x1eb0826d0>
+2026-12-17 11:25:05.936 Df TheoWatch[43202:1e204] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x105e763f0>
+2026-12-17 11:25:05.937 Df TheoWatch[43202:1e204] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x105e763f0>
+2026-12-17 11:25:05.937 Df TheoWatch[43202:1e204] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x105f4ba80>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 1699 (elapsed = 0).
+2026-12-17 11:25:05.941 Df TheoWatch[43202:1e204] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 2 -> 2, <UIWindowScene: 0x105f2fe00> (at.binisoft.theo.watchkitapp)
+2026-12-17 11:25:05.947 Df TheoWatch[43202:1e204] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomWatch to LastOneWins
+2026-12-17 11:25:05.948 Df TheoWatch[43202:1e204] [com.apple.UIKit:EventDeferring] [0x105f4d730] Initialized with scene: <UIWindowScene: 0x105f2fe00>; behavior: <_UIEventDeferringBehavior_Default: 0x1094c5440>; availableForProcess: 1, systemShellManagesKeyboardFocus: 0
+2026-12-17 11:25:05.949 Df TheoWatch[43202:1e204] [com.apple.BacklightServices:scenes] 0x105eeed00 setDelegate:<0x105f3e070 _UIBacklightEnvironment> hasDelegate:YES for environment:at.binisoft.theo.watchkitapp
+2026-12-17 11:25:05.950 Df TheoWatch[43202:1e204] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x105c4cdc0; >
+2026-12-17 11:25:05.950 Df TheoWatch[43202:1e204] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x105c4cdc0; >
+2026-12-17 11:25:05.951 Df TheoWatch[43202:1e204] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x105c4d180; >
+2026-12-17 11:25:05.957 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:05.957 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:05.965 Df TheoWatch[43202:1e204] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x105c4cdc0; >
+2026-12-17 11:25:05.985 Df TheoWatch[43202:1e204] [com.apple.xpc:connection] [0x105c4c8c0] activating connection: mach=true listener=false peer=false name=com.apple.Carousel.CSLSDetentService
+2026-12-17 11:25:05.986 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]_block_invoke_2:973: Calling applicationDidFinishLaunching on <SwiftUI.ExtensionDelegate: 0x105e9f720>
+2026-12-17 11:25:05.987 Df TheoWatch[43202:1e287] [com.apple.Carousel:detents] received preferences
+2026-12-17 11:25:05.988 Df TheoWatch[43202:1e287] [com.apple.Carousel:detents] CSLSDetentServiceConnection: service com.apple.Carousel.CSLSDetentService connected
+2026-12-17 11:25:05.988 Df TheoWatch[43202:1e287] [com.apple.Carousel:detents] received detents, mapped by type {
+}
+2026-12-17 11:25:05.988 Df TheoWatch[43202:1e269] [com.apple.watchkit:default] -[SPExtensionConnection setExtensionIsDebugging:]:1014: for at.binisoft.theo.watchkitapp, extensionIsDebugging=0
+2026-12-17 11:25:06.000 Df TheoWatch[43202:1e287] [com.apple.xpc:connection] [0x105c43900] activating connection: mach=true listener=false peer=false name=com.apple.usernotifications.remotenotificationservice
+2026-12-17 11:25:06.002 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] spUtils_ExtensionLinkedOnOrAfterEmperor_block_invoke:837: linkedOnOrAfter=1
+2026-12-17 11:25:06.002 Df TheoWatch[43202:1e204] [com.apple.watchkit:bg_app_refresh] -[WKRefreshBackgroundTask initWithUserInfo:]:114: Created <WKApplicationRefreshBackgroundTask: 0x105e75e00>, barTaskUUID=4AB99051-87EC-49A3-ADF9-127A35E35679
+2026-12-17 11:25:06.003 Df TheoWatch[43202:1e204] [com.apple.watchkit:bg_app_refresh] -[SPRemoteInterface scheduleBackgroundRefreshTask:preferredDate:userInfo:trackingUUID:scheduledCompletion:]:4214: schedule background task for bundleID at.binisoft.theo.watchkitapp taskKey bktaskapp, preferredDate = Thu Dec 17 11:55:06 2026, userInfoUUID = 76161C08-4856-435E-A53D-766E95995948, trackingUUID = AB1A3085-6CE0-42FE-9B81-016D20AEF708
+2026-12-17 11:25:06.004 Df TheoWatch[43202:1e204] [com.apple.xpc:connection] [0x105c43780] activating connection: mach=true listener=false peer=false name=com.apple.Carousel.CSLSBackgroundTaskRequestService
+2026-12-17 11:25:06.015 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPExtensionConnection interfaceViewController:createCompanionControllerClass:properties:initializationContextID:info:gestureDescriptions:interfaceControllerCreationCompletion:]:1753: GizF:<-GizApp controllerClass=SwiftUI.InterfaceController
+2026-12-17 11:25:06.019 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface createViewController:className:properties:contextID:info:gestureDescriptions:clientIdentifier:interfaceControllerCreationCompletion:]_block_invoke_3:3149: !!! Create controller - clientIdentifier:A8C20001, viewControllerIdentifier:A8C20002, className:SwiftUI.InterfaceController
+2026-12-17 11:25:06.020 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:25:06.021 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2439: registering controller <SwiftUI.InterfaceController: 0x1094ab480> with id A8C20002 and clientIdentifier A8C20001
+2026-12-17 11:25:06.021 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2452: _interfaceControllers={
+    A8C20002 = "<SwiftUI.InterfaceController: 0x1094ab480>";
+}
+2026-12-17 11:25:06.021 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2462: Found 0 pending blocks for view controller with ID A8C20002. Executing them now.
+2026-12-17 11:25:06.021 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:25:06.127 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:06.148 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:06.149 Df TheoWatch[43202:1e204] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-17 11:25:06.149 Df TheoWatch[43202:1e204] [com.apple.UIKit:KeyWindow] UIWindowScene: 0x105f2fe00: Window became key in scene: UIWindow: 0x105d82000; contextId: 0xF9B39A4F: reason: UIWindowScene: 0x105f2fe00: Window requested to become key in scene: 0x105d82000
+2026-12-17 11:25:06.149 Df TheoWatch[43202:1e204] [com.apple.UIKit:KeyWindow] Key window needs update: 1; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x105f2fe00; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x105d82000; reason: UIWindowScene: 0x105f2fe00: Window requested to become key in scene: 0x105d82000
+2026-12-17 11:25:06.149 Df TheoWatch[43202:1e204] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x105d82000; contextId: 0xF9B39A4F; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:at.binisoft.theo.watchkitapp
+2026-12-17 11:25:06.149 Df TheoWatch[43202:1e204] [com.apple.UIKit:EventDeferring] [0x105f4d730] Begin local event deferring requested for token: 0x105f015c0; environments: 1; reason: UIWindowScene: 0x105f2fe00: Begin event deferring in keyboardFocus for window: 0x105d82000
+2026-12-17 11:25:06.150 Df TheoWatch[43202:1e204] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-17 11:25:06.150 Df TheoWatch[43202:1e204] [com.apple.xpc:connection] [0x105c4ebc0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:25:06.152 Df TheoWatch[43202:1e204] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureNegativeInteraction: 0x105edb070>) installed: NO -> YES
+2026-12-17 11:25:06.152 Df TheoWatch[43202:1e204] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUICrownPressDismissGestureInteraction: 0x1094e36c0>) installed: NO -> YES
+2026-12-17 11:25:06.153 Df TheoWatch[43202:1e204] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureNegativeInteraction: 0x105edb070> -> <UIWindow: 0x105d82000; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x105efe5a0>; backgroundColor = <UIDynamicSystemColor: 0x105f2b400; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x105f2b840>>
+2026-12-17 11:25:06.154 Df TheoWatch[43202:1e204] [com.apple.WatchGestures:ui] didMoveToView: <WAGUICrownPressDismissGestureInteraction: 0x1094e36c0> -> <UIWindow: 0x105d82000; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x109528a60>; backgroundColor = <UIDynamicSystemColor: 0x105f2b400; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x105f2b840>>
+2026-12-17 11:25:06.154 Df TheoWatch[43202:1e204] [com.apple.WatchGestures:WatchGesturesApplication] Enabled default watch gesture pinch interactions for key window: <UIWindow: 0x105d82000; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x109528a60>; backgroundColor = <UIDynamicSystemColor: 0x105f2b400; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x105f2b840>>
+2026-12-17 11:25:06.155 Df TheoWatch[43202:1e287] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-17 11:25:06.156 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate applicationWillEnterForeground:]:677: isSuspended=1, isSuspendedUnderLock=0, isSuspendedEventsOnly=0
+2026-12-17 11:25:06.161 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface forwardDidEnterForegroundToScenesInViewController:]:3567: viewControllerID=A8C20002
+2026-12-17 11:25:06.161 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate applicationWillEnterForeground:]:705: Updating appState
+2026-12-17 11:25:06.161 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]:3505: Updating appState to 0, suspendedUnderLock=0
+2026-12-17 11:25:06.161 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]_block_invoke:3509: GizF:<-GizApp state=0, suspendedUnderLock=0
+2026-12-17 11:25:06.161 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[WKApplication setApplicationState:]:74: Updating appState from 1 to 0
+2026-12-17 11:25:06.162 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[WKExtension setApplicationState:]:109: Updating appState from 1 to 0
+2026-12-17 11:25:06.163 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]:1023: Updating appState
+2026-12-17 11:25:06.163 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]:3505: Updating appState to 0, suspendedUnderLock=0
+2026-12-17 11:25:06.163 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]_block_invoke:3509: GizF:<-GizApp state=0, suspendedUnderLock=0
+2026-12-17 11:25:06.163 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[WKApplication setApplicationState:]:74: Updating appState from 0 to 0
+2026-12-17 11:25:06.163 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[WKExtension setApplicationState:]:109: Updating appState from 0 to 0
+2026-12-17 11:25:06.166 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]_block_invoke:1041: creating os_transaction appActive-9ECCD942-0097-4D79-97BD-8EFA8BB56761
+2026-12-17 11:25:06.166 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]_block_invoke:1047: Calling applicationDidBecomeActive on <SwiftUI.ExtensionDelegate: 0x105e9f720>
+2026-12-17 11:25:06.167 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPExtensionConnection interfaceViewControllerActivate:]:1771: GizF:<-GizApp vcID=A8C20002
+2026-12-17 11:25:06.168 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface _createActiveViewControllerTransaction:]:4729: created os_transaction activeVC-A8C20002-329E662C-BFFE-4875-8887-B15D4AB61B81, _activeViewControllerTransactions={
+    A8C20002 = "<OS_os_transaction: activeVC-A8C20002-329E662C-BFFE-4875-8887-B15D4AB61B81>";
+}
+2026-12-17 11:25:06.168 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] +[SPRemoteInterface setControllerActive:]:1140: after setting A8C20002 active, __controllerActive={
+    A8C20002 = 1;
+}
+2026-12-17 11:25:06.168 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:25:06.168 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface _activateViewController:clientIdentifier:]:3273: Calling willActivate for A8C20002
+2026-12-17 11:25:06.168 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:25:06.179 Df TheoWatch[43202:1e204] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: at.binisoft.theo.watchkitapp  persistentID: at.binisoft.theo.watchkitapp
+2026-12-17 11:25:06.179 Df TheoWatch[43202:1e204] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2048 -> 6144; animating application lifecycle event: 0
+2026-12-17 11:25:06.180 Df TheoWatch[43202:1e204] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6144 -> 4096; animating application lifecycle event: 0
+2026-12-17 11:25:06.181 Df TheoWatch[43202:1e204] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4096 -> 0; animating application lifecycle event: 0
+2026-12-17 11:25:06.184 Df TheoWatch[43202:1e204] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-17 11:25:06.194 Df TheoWatch[43202:1e287] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-17 11:25:06.196 Df TheoWatch[43202:1e287] [com.apple.xpc:session] [0x105e1b610] Session created.
+2026-12-17 11:25:06.197 Df TheoWatch[43202:1e287] [com.apple.xpc:session] [0x105e1b610] Session created from connection [0x105c4c640]
+2026-12-17 11:25:06.197 Df TheoWatch[43202:1e287] [com.apple.xpc:connection] [0x105c4c640] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-17 11:25:06.198 Df TheoWatch[43202:1e287] [com.apple.xpc:session] [0x105e1b610] Session activated
+2026-12-17 11:25:06.394 A  TheoWatch[43202:1e204] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-17 11:25:06.455 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 2
+2026-12-17 11:25:06.455 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Ending task with identifier 2 and description: <_UIBackgroundTaskInfo: 0x105f4ba80>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 1699 (elapsed = 1), _expireHandler: <__NSGlobalBlock__: 0x1eb0826d0>
+2026-12-17 11:25:06.455 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x105e763f0> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x105f4ba80>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 1699 (elapsed = 1))
+2026-12-17 11:25:06.628 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-17 11:25:06.629 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x105ecf3c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1699 (elapsed = 1), _expireHandler: (null)
+2026-12-17 11:25:06.629 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x105e763f0> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x105ecf3c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1699 (elapsed = 1))
+2026-12-17 11:25:06.629 Df TheoWatch[43202:1e269] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x105e763f0> for task identifier: 1
+2026-12-17 11:25:06.741 A  TheoWatch[43202:1e287] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:25:06.759 Df TheoWatch[43202:1e204] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-17 11:25:06.763 Df TheoWatch[43202:1e204] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureViewInteraction: 0x105c60b40>) installed: NO -> YES
+2026-12-17 11:25:06.767 Df TheoWatch[43202:1e204] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureViewInteraction: 0x105c60b40> -> <SwiftUI.UpdateCoalescingCollectionView: 0x105d42a00; baseClass = UICollectionView; frame = (0 0; 0 0); clipsToBounds = YES; gestureRecognizers = <NSArray: 0x1096da140>; layer = <CALayer: 0x105d9f510>; contentOffset: {0, 0}; contentSize: {0, 0}; adjustedContentInset: {0, 0, 0, 0}; layout: <PUICListCollectionViewLayout: 0x1096eaa00>; dataSource: (null)>
+2026-12-17 11:25:07.033 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:07.034 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:07.057 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:07.058 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:07.132 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:07.133 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:07.664 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:07.664 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:07.691 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface finishActivatingVCWithID:completion:]:3396: interfaceViewControllerId is active, calling block immediately = A8C20002
+2026-12-17 11:25:07.691 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:25:07.691 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] -[SPRemoteInterface didAppearViewController:clientIdentifier:]_block_invoke_4:3340: Calling didAppear for A8C20002
+2026-12-17 11:25:07.691 Df TheoWatch[43202:1e204] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:25:07.691 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:07.691 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:07.691 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:07.692 Df TheoWatch[43202:1e204] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:07.693 Df TheoWatch[43202:1e204] [com.apple.UIKit:ExternalGestureCollector] Active external gesture recognizers did change: <_UIExternalGestureCollection: 0x1099dab60; active gestures: "doubleTap, flick">
+2026-12-17 11:25:07.695 Df TheoWatch[43202:1e204] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-17 11:25:07.697 Df TheoWatch[43202:1e204] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: at.binisoft.theo.watchkitapp  persistentID: at.binisoft.theo.watchkitapp
+2026-12-17 11:25:07.738 Df TheoWatch[43202:1e204] [com.apple.network:activity] Unsetting the global parent activity (null)
+2026-12-17 11:25:07.739 Df TheoWatch[43202:1e204] [com.apple.network:activity] Unset the global parent activity
+2026-12-17 11:25:07.739 Df TheoWatch[43202:1e204] [com.apple.app_launch_measurement:ApplicationLaunch] alm_release_pageins_recording_assertion: releasing pageins recording assertion
+2026-12-17 11:25:08.091 A  TheoWatch[43202:1e287] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:25:25.087 Df TheoWatch[43752:1e7d5] [com.apple.xpc:connection] [0x101415680] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-17 11:25:25.443 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] WKApplicationExtensionMain:127: applicationDelegateClassName=SwiftUI.ExtensionDelegate
+2026-12-17 11:25:25.446 Df TheoWatch[43752:1e7d5] [com.apple.xpc:connection] [0x101459b80] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-17 11:25:25.454 A  TheoWatch[43752:1e7e5] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-17 11:25:25.456 Df TheoWatch[43752:1e7fa] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-17 11:25:25.457 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:SaltUICore] SaltUICore was linked successfully!
+2026-12-17 11:25:25.458 Df TheoWatch[43752:1e7e4] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-17 11:25:25.458 Df TheoWatch[43752:1e7e4] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-17 11:25:25.459 Df TheoWatch[43752:1e7e4] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x10169e620>
+2026-12-17 11:25:25.459 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-17 11:25:25.460 Df TheoWatch[43752:1e7e4] [com.apple.runningboard:connection] Initializing connection
+2026-12-17 11:25:25.460 Df TheoWatch[43752:1e7e4] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-17 11:25:25.460 Df TheoWatch[43752:1e7d5] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-17 11:25:25.461 Df TheoWatch[43752:1e7e4] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-17 11:25:25.461 Df TheoWatch[43752:1e7e4] [com.apple.xpc:connection] [0x1014597c0] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-17 11:25:25.461 Df TheoWatch[43752:1e7fb] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-17 11:25:25.464 A  TheoWatch[43752:1e7fd] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:25:25.464 Df TheoWatch[43752:1e7fb] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-17 11:25:25.465 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplication init]:58: Inited
+2026-12-17 11:25:25.465 Df TheoWatch[43752:1e7fb] [com.apple.runningboard:connection] Identity resolved as app<at.binisoft.theo.watchkitapp((null))>
+2026-12-17 11:25:25.465 Df TheoWatch[43752:1e7d5] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-17 11:25:25.466 Df TheoWatch[43752:1e7d5] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-17 11:25:25.466 Df TheoWatch[43752:1e7d5] [com.apple.xpc:connection] [0x10145aa80] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:25:25.467 Df TheoWatch[43752:1e7d5] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-17 11:25:25.467 Df TheoWatch[43752:1e7e4] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x10169e620>
+2026-12-17 11:25:25.467 Df TheoWatch[43752:1e7e4] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x1016d9e40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1719 (elapsed = 0).
+2026-12-17 11:25:25.468 Df TheoWatch[43752:1e7d5] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x1016e0340; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-17 11:25:25.469 Df TheoWatch[43752:1e7d5] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x1015bea80 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-17 11:25:25.469 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-17 11:25:25.470 Df TheoWatch[43752:1e7d5] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x1015bea80 com.apple.frontboard.systemappservices> sent handshake
+2026-12-17 11:25:25.470 Df TheoWatch[43752:1e7d5] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x1016e2ae0>
+2026-12-17 11:25:25.474 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-17 11:25:25.474 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-17 11:25:25.475 Df TheoWatch[43752:1e7d5] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-17 11:25:25.475 Df TheoWatch[43752:1e7d5] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:25:25.475 Df TheoWatch[43752:1e7d5] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:25:25.475 Df TheoWatch[43752:1e7d5] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:25:25.475 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-17 11:25:25.476 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-17 11:25:25.476 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-17 11:25:25.476 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-17 11:25:25.477 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:25.478 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-17 11:25:25.478 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-17 11:25:25.478 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-17 11:25:25.479 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:25.479 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-17 11:25:25.480 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-17 11:25:25.481 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:25.481 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-17 11:25:25.482 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x101459a40> for initial
+2026-12-17 11:25:25.483 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-17 11:25:25.483 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x101459a40> for CADisplay KVO
+2026-12-17 11:25:25.483 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-17 11:25:25.483 Df TheoWatch[43752:1e7e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:25.484 Df TheoWatch[43752:1e7fe] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <CUISWatchKitApplicationSceneTransitionContext> on FBSSceneTransitionContext
+2026-12-17 11:25:25.486 Df TheoWatch[43752:1e7fe] [com.apple.FrontBoard:SceneExtension] PUICApplicationSceneSettings setting counterpart class: PUICMutableApplicationSceneSettings
+2026-12-17 11:25:25.486 Df TheoWatch[43752:1e7fe] [com.apple.FrontBoard:SceneExtension] Realizing settings extension PUICApplicationSceneSettingsExtension on FBSSceneSettings
+2026-12-17 11:25:25.486 Df TheoWatch[43752:1e7fe] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-17 11:25:25.488 Df TheoWatch[43752:1e7fe] [com.apple.FrontBoard:SceneExtension] PUICApplicationSceneClientSettings setting counterpart class: PUICMutableApplicationSceneClientSettings
+2026-12-17 11:25:25.488 Df TheoWatch[43752:1e7fe] [com.apple.FrontBoard:SceneExtension] Realizing settings extension PUICApplicationSceneClientSettingsExtension on FBSSceneClientSettings
+2026-12-17 11:25:25.489 Df TheoWatch[43752:1e7d5] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-17 11:25:25.489 Df TheoWatch[43752:1e7fe] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-17 11:25:25.490 Df TheoWatch[43752:1e7fe] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <PUICApplicationSceneTransitionContextInterface> on FBSSceneTransitionContext
+2026-12-17 11:25:25.490 Df TheoWatch[43752:1e7fe] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-17 11:25:25.509 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate application:didFinishLaunchingSuspendedWithOptions:]:780: launched suspended
+2026-12-17 11:25:25.510 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:extension_loading] -[SPExtensionConnection _setupApp]:353: at.binisoft.theo.watchkitapp
+2026-12-17 11:25:25.510 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] setMainExtensionAndApplicationBundles:24: extensionBundle: /Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app, appBundle /Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app
+2026-12-17 11:25:25.511 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:extension_loading] +[SPRemoteInterface startRemoteInterfaceWithBundle:]:308: startRemoteInterfaceWithBundle:NSBundle </Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app> (loaded)
+2026-12-17 11:25:25.511 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:extension_loading] -[SPRemoteInterface createExtensionDelegateWithClassName:]:3862: SwiftUI.ExtensionDelegate
+2026-12-17 11:25:25.511 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface createExtensionDelegateWithClassName:]:3876: Created WKExtensionDelegate of class SwiftUI.ExtensionDelegate
+2026-12-17 11:25:25.512 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface _extensionDelegateDidChange]:3883: delegate <SwiftUI.ExtensionDelegate: 0x101713600> _handlesBGTasks=1
+2026-12-17 11:25:25.512 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] +[SPRemoteInterface _remoteIdentifier]_block_invoke:344: ComF:->ComD Gizmo app identifier at.binisoft.theo.watchkitapp
+2026-12-17 11:25:25.512 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:extension_loading] -[SPRemoteInterface setApplicationConnection:]:4091: connection=<SPExtensionConnection: 0x10144c000>
+2026-12-17 11:25:25.512 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:extension_loading] -[SPRemoteInterface extensionDidBeginUsingWithLaunchEnv:launchArgs:launchedSuspendedNotInDock:]:3951: did begin using
+2026-12-17 11:25:25.512 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:extension_loading] -[SPRemoteInterface extensionDidBeginUsingWithLaunchEnv:launchArgs:launchedSuspendedNotInDock:]:3970: no complication implemented so not instantiating complication server.
+2026-12-17 11:25:25.512 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:extension_loading] -[SPExtensionConnection _setupApp]:378: Set up native app for at.binisoft.theo.watchkitapp
+2026-12-17 11:25:25.513 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]_block_invoke:873: Got applicationRootInterfaceControllerClass SwiftUI.InterfaceController from extensionDelegate
+2026-12-17 11:25:25.513 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]:933: self.hasReceivedNonClockKitEvent == NO
+2026-12-17 11:25:25.514 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-17 11:25:25.515 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-17 11:25:25.515 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-17 11:25:25.515 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-17 11:25:25.517 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate didReceiveNonClockKitEvent]:3358: firstNonClockKitEvent=1
+2026-12-17 11:25:25.517 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPExtensionConnection connectWithIdentifier:completion:]_block_invoke:282: connecting to gizmoappd for serverIdentifier=at.binisoft.theo.watchkitapp clientIdentifier=AAE80001
+2026-12-17 11:25:25.517 Df TheoWatch[43752:1e7d5] [com.apple.xpc:connection] [0x10144c3c0] activating connection: mach=true listener=false peer=false name=com.apple.gizmoappd
+2026-12-17 11:25:25.518 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPExtensionConnection connectWithIdentifier:completion:]_block_invoke:291: Began suspended launch
+2026-12-17 11:25:25.518 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]:945: root view controller hasn't loaded yet
+2026-12-17 11:25:25.518 A  TheoWatch[43752:1e7d5] (PepperUICore) Scene didInitializeWithEvent
+2026-12-17 11:25:25.520 Df TheoWatch[43752:1e7d5] [com.apple.app_launch_measurement:ApplicationLaunch] alm_acquire_pageins_recording_assertion: acquired pageins recording assertion!
+2026-12-17 11:25:25.522 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 2 -> 2, <UIWindowScene: 0x101755800> (at.binisoft.theo.watchkitapp)
+2026-12-17 11:25:25.523 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomWatch to LastOneWins
+2026-12-17 11:25:25.525 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:EventDeferring] [0x101742370] Initialized with scene: <UIWindowScene: 0x101755800>; behavior: <_UIEventDeferringBehavior_Default: 0x10175c380>; availableForProcess: 1, systemShellManagesKeyboardFocus: 0
+2026-12-17 11:25:25.526 Df TheoWatch[43752:1e7d5] [com.apple.BacklightServices:scenes] 0x1016fdd10 setDelegate:<0x1016ffc00 _UIBacklightEnvironment> hasDelegate:YES for environment:at.binisoft.theo.watchkitapp
+2026-12-17 11:25:25.527 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10144cdc0; >
+2026-12-17 11:25:25.527 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10144cdc0; >
+2026-12-17 11:25:25.528 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10144d180; >
+2026-12-17 11:25:25.531 Df TheoWatch[43752:1e7fe] [com.apple.watchkit:default] -[SPExtensionConnection setExtensionIsDebugging:]:1014: for at.binisoft.theo.watchkitapp, extensionIsDebugging=0
+2026-12-17 11:25:25.533 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:25.533 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:25.535 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10144cdc0; >
+2026-12-17 11:25:25.542 Df TheoWatch[43752:1e7d5] [com.apple.xpc:connection] [0x10144ca00] activating connection: mach=true listener=false peer=false name=com.apple.Carousel.CSLSDetentService
+2026-12-17 11:25:25.543 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]_block_invoke_2:973: Calling applicationDidFinishLaunching on <SwiftUI.ExtensionDelegate: 0x101713600>
+2026-12-17 11:25:25.543 Df TheoWatch[43752:1e7e1] [com.apple.Carousel:detents] received preferences
+2026-12-17 11:25:25.543 Df TheoWatch[43752:1e7e1] [com.apple.Carousel:detents] CSLSDetentServiceConnection: service com.apple.Carousel.CSLSDetentService connected
+2026-12-17 11:25:25.543 Df TheoWatch[43752:1e7e1] [com.apple.Carousel:detents] received detents, mapped by type {
+}
+2026-12-17 11:25:25.544 Df TheoWatch[43752:1e7e1] [com.apple.xpc:connection] [0x101443d80] activating connection: mach=true listener=false peer=false name=com.apple.usernotifications.remotenotificationservice
+2026-12-17 11:25:25.544 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] spUtils_ExtensionLinkedOnOrAfterEmperor_block_invoke:837: linkedOnOrAfter=1
+2026-12-17 11:25:25.545 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:bg_app_refresh] -[WKRefreshBackgroundTask initWithUserInfo:]:114: Created <WKApplicationRefreshBackgroundTask: 0x1016fa850>, barTaskUUID=5BBE275B-53CE-4751-8DB2-FF2EB33AAF17
+2026-12-17 11:25:25.545 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:bg_app_refresh] -[SPRemoteInterface scheduleBackgroundRefreshTask:preferredDate:userInfo:trackingUUID:scheduledCompletion:]:4214: schedule background task for bundleID at.binisoft.theo.watchkitapp taskKey bktaskapp, preferredDate = Thu Dec 17 11:55:25 2026, userInfoUUID = DA1E428C-EBA0-4F64-801C-93F13577582B, trackingUUID = D0B03272-8DE1-4935-9B85-710F270E549A
+2026-12-17 11:25:25.545 Df TheoWatch[43752:1e7d5] [com.apple.xpc:connection] [0x101443c00] activating connection: mach=true listener=false peer=false name=com.apple.Carousel.CSLSBackgroundTaskRequestService
+2026-12-17 11:25:25.547 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPExtensionConnection interfaceViewController:createCompanionControllerClass:properties:initializationContextID:info:gestureDescriptions:interfaceControllerCreationCompletion:]:1753: GizF:<-GizApp controllerClass=SwiftUI.InterfaceController
+2026-12-17 11:25:25.547 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface createViewController:className:properties:contextID:info:gestureDescriptions:clientIdentifier:interfaceControllerCreationCompletion:]_block_invoke_3:3149: !!! Create controller - clientIdentifier:AAE80001, viewControllerIdentifier:AAE80002, className:SwiftUI.InterfaceController
+2026-12-17 11:25:25.548 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:25:25.548 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2439: registering controller <SwiftUI.InterfaceController: 0x1050bb1e0> with id AAE80002 and clientIdentifier AAE80001
+2026-12-17 11:25:25.548 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2452: _interfaceControllers={
+    AAE80002 = "<SwiftUI.InterfaceController: 0x1050bb1e0>";
+}
+2026-12-17 11:25:25.548 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2462: Found 0 pending blocks for view controller with ID AAE80002. Executing them now.
+2026-12-17 11:25:25.548 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:25:25.555 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:25.563 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:25.564 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-17 11:25:25.564 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:KeyWindow] UIWindowScene: 0x101755800: Window became key in scene: UIWindow: 0x1015b8c00; contextId: 0x26DB78CB: reason: UIWindowScene: 0x101755800: Window requested to become key in scene: 0x1015b8c00
+2026-12-17 11:25:25.564 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:KeyWindow] Key window needs update: 1; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x101755800; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x1015b8c00; reason: UIWindowScene: 0x101755800: Window requested to become key in scene: 0x1015b8c00
+2026-12-17 11:25:25.564 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x1015b8c00; contextId: 0x26DB78CB; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:at.binisoft.theo.watchkitapp
+2026-12-17 11:25:25.564 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:EventDeferring] [0x101742370] Begin local event deferring requested for token: 0x1016ab780; environments: 1; reason: UIWindowScene: 0x101755800: Begin event deferring in keyboardFocus for window: 0x1015b8c00
+2026-12-17 11:25:25.565 Df TheoWatch[43752:1e7d5] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-17 11:25:25.565 Df TheoWatch[43752:1e7d5] [com.apple.xpc:connection] [0x10144ef80] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:25:25.565 Df TheoWatch[43752:1e7d5] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureNegativeInteraction: 0x1016f1720>) installed: NO -> YES
+2026-12-17 11:25:25.566 Df TheoWatch[43752:1e7d5] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUICrownPressDismissGestureInteraction: 0x1050ef4c0>) installed: NO -> YES
+2026-12-17 11:25:25.566 Df TheoWatch[43752:1e7fe] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-17 11:25:25.566 Df TheoWatch[43752:1e7d5] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureNegativeInteraction: 0x1016f1720> -> <UIWindow: 0x1015b8c00; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x10170e800>; backgroundColor = <UIDynamicSystemColor: 0x10174d6c0; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x1016a0ac0>>
+2026-12-17 11:25:25.567 Df TheoWatch[43752:1e7d5] [com.apple.WatchGestures:ui] didMoveToView: <WAGUICrownPressDismissGestureInteraction: 0x1050ef4c0> -> <UIWindow: 0x1015b8c00; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x10510bfc0>; backgroundColor = <UIDynamicSystemColor: 0x10174d6c0; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x1016a0ac0>>
+2026-12-17 11:25:25.567 Df TheoWatch[43752:1e7d5] [com.apple.WatchGestures:WatchGesturesApplication] Enabled default watch gesture pinch interactions for key window: <UIWindow: 0x1015b8c00; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x10510bfc0>; backgroundColor = <UIDynamicSystemColor: 0x10174d6c0; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x1016a0ac0>>
+2026-12-17 11:25:25.568 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate applicationWillEnterForeground:]:677: isSuspended=1, isSuspendedUnderLock=0, isSuspendedEventsOnly=0
+2026-12-17 11:25:25.569 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface forwardDidEnterForegroundToScenesInViewController:]:3567: viewControllerID=AAE80002
+2026-12-17 11:25:25.569 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate applicationWillEnterForeground:]:705: Updating appState
+2026-12-17 11:25:25.569 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]:3505: Updating appState to 0, suspendedUnderLock=0
+2026-12-17 11:25:25.569 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]_block_invoke:3509: GizF:<-GizApp state=0, suspendedUnderLock=0
+2026-12-17 11:25:25.569 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[WKApplication setApplicationState:]:74: Updating appState from 1 to 0
+2026-12-17 11:25:25.569 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[WKExtension setApplicationState:]:109: Updating appState from 1 to 0
+2026-12-17 11:25:25.569 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]:1023: Updating appState
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]:3505: Updating appState to 0, suspendedUnderLock=0
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]_block_invoke:3509: GizF:<-GizApp state=0, suspendedUnderLock=0
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[WKApplication setApplicationState:]:74: Updating appState from 0 to 0
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[WKExtension setApplicationState:]:109: Updating appState from 0 to 0
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]_block_invoke:1041: creating os_transaction appActive-9C80A275-7FD1-42FB-BB80-3D60D2BBD5AE
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]_block_invoke:1047: Calling applicationDidBecomeActive on <SwiftUI.ExtensionDelegate: 0x101713600>
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPExtensionConnection interfaceViewControllerActivate:]:1771: GizF:<-GizApp vcID=AAE80002
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface _createActiveViewControllerTransaction:]:4729: created os_transaction activeVC-AAE80002-8673BF4E-F6C6-4D59-A20A-CC03CBFB8F28, _activeViewControllerTransactions={
+    AAE80002 = "<OS_os_transaction: activeVC-AAE80002-8673BF4E-F6C6-4D59-A20A-CC03CBFB8F28>";
+}
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] +[SPRemoteInterface setControllerActive:]:1140: after setting AAE80002 active, __controllerActive={
+    AAE80002 = 1;
+}
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface _activateViewController:clientIdentifier:]:3273: Calling willActivate for AAE80002
+2026-12-17 11:25:25.570 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:25:25.571 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: at.binisoft.theo.watchkitapp  persistentID: at.binisoft.theo.watchkitapp
+2026-12-17 11:25:25.571 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2048 -> 6144; animating application lifecycle event: 0
+2026-12-17 11:25:25.572 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6144 -> 4096; animating application lifecycle event: 0
+2026-12-17 11:25:25.572 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4096 -> 0; animating application lifecycle event: 0
+2026-12-17 11:25:25.572 Df TheoWatch[43752:1e7d5] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-17 11:25:25.573 Df TheoWatch[43752:1e7e4] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-17 11:25:25.573 Df TheoWatch[43752:1e7e4] [com.apple.xpc:session] [0x1016f85a0] Session created.
+2026-12-17 11:25:25.573 Df TheoWatch[43752:1e7e4] [com.apple.xpc:session] [0x1016f85a0] Session created from connection [0x10144f5c0]
+2026-12-17 11:25:25.573 Df TheoWatch[43752:1e7e4] [com.apple.xpc:connection] [0x10144f5c0] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-17 11:25:25.574 Df TheoWatch[43752:1e7e4] [com.apple.xpc:session] [0x1016f85a0] Session activated
+2026-12-17 11:25:25.600 A  TheoWatch[43752:1e7d5] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-17 11:25:25.757 Df TheoWatch[43752:1e7d5] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-17 11:25:25.758 Df TheoWatch[43752:1e7d5] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureViewInteraction: 0x101460b40>) installed: NO -> YES
+2026-12-17 11:25:25.763 Df TheoWatch[43752:1e7d5] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureViewInteraction: 0x101460b40> -> <SwiftUI.UpdateCoalescingCollectionView: 0x101542a00; baseClass = UICollectionView; frame = (0 0; 0 0); clipsToBounds = YES; gestureRecognizers = <NSArray: 0x1052dea40>; layer = <CALayer: 0x10159cff0>; contentOffset: {0, 0}; contentSize: {0, 0}; adjustedContentInset: {0, 0, 0, 0}; layout: <PUICListCollectionViewLayout: 0x1052eaa00>; dataSource: (null)>
+2026-12-17 11:25:25.847 Df TheoWatch[43752:1e7d5] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureViewInteraction: 0x101464c80>) installed: NO -> YES
+2026-12-17 11:25:25.848 Df TheoWatch[43752:1e7d5] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureViewInteraction: 0x101464c80> -> <SwiftUI.UpdateCoalescingCollectionView: 0x1053d1c00; baseClass = UICollectionView; frame = (0 0; 0 0); clipsToBounds = YES; gestureRecognizers = <NSArray: 0x1053df480>; layer = <CALayer: 0x105439320>; contentOffset: {0, 0}; contentSize: {0, 0}; adjustedContentInset: {0, 0, 0, 0}; layout: <PUICListCollectionViewLayout: 0x1052ebb80>; dataSource: (null)>
+2026-12-17 11:25:26.139 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:26.140 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:26.146 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:26.146 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:26.183 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:26.184 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:26.202 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface finishActivatingVCWithID:completion:]:3396: interfaceViewControllerId is active, calling block immediately = AAE80002
+2026-12-17 11:25:26.203 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:25:26.203 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] -[SPRemoteInterface didAppearViewController:clientIdentifier:]_block_invoke_4:3340: Calling didAppear for AAE80002
+2026-12-17 11:25:26.203 Df TheoWatch[43752:1e7d5] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:25:26.203 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:26.204 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:26.204 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:26.205 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:26.206 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:ExternalGestureCollector] Active external gesture recognizers did change: <_UIExternalGestureCollection: 0x10559f2f0; active gestures: "doubleTap, flick">
+2026-12-17 11:25:26.208 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-17 11:25:26.209 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x1016d9e40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1719 (elapsed = 0), _expireHandler: (null)
+2026-12-17 11:25:26.209 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x10169e620> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x1016d9e40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1719 (elapsed = 0))
+2026-12-17 11:25:26.210 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x10169e620> for task identifier: 1
+2026-12-17 11:25:26.211 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-17 11:25:26.226 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:26.227 Df TheoWatch[43752:1e7d5] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:26.235 A  TheoWatch[43752:1e7d5] (PepperUICore) Scene handleEvent
+2026-12-17 11:25:26.236 Df TheoWatch[43752:1e7d5] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: at.binisoft.theo.watchkitapp  persistentID: at.binisoft.theo.watchkitapp
+2026-12-17 11:25:26.276 Df TheoWatch[43752:1e7d5] [com.apple.network:activity] Unsetting the global parent activity (null)
+2026-12-17 11:25:26.276 Df TheoWatch[43752:1e7d5] [com.apple.network:activity] Unset the global parent activity
+2026-12-17 11:25:26.277 Df TheoWatch[43752:1e7d5] [com.apple.app_launch_measurement:ApplicationLaunch] alm_release_pageins_recording_assertion: releasing pageins recording assertion
+2026-12-17 11:25:26.600 A  TheoWatch[43752:1e7e4] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:25:26.624 A  TheoWatch[43752:1e7e4] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:25:40.131 Df TheoWatch[44844:1f031] [com.apple.xpc:connection] [0x102015680] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-17 11:25:40.404 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] WKApplicationExtensionMain:127: applicationDelegateClassName=SwiftUI.ExtensionDelegate
+2026-12-17 11:25:40.409 Df TheoWatch[44844:1f031] [com.apple.xpc:connection] [0x102059b80] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-17 11:25:40.416 A  TheoWatch[44844:1f03d] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-17 11:25:40.418 Df TheoWatch[44844:1f046] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-17 11:25:40.418 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:SaltUICore] SaltUICore was linked successfully!
+2026-12-17 11:25:40.419 Df TheoWatch[44844:1f03a] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-17 11:25:40.419 Df TheoWatch[44844:1f03a] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-17 11:25:40.419 Df TheoWatch[44844:1f031] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-17 11:25:40.420 Df TheoWatch[44844:1f03a] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x1022a4cd0>
+2026-12-17 11:25:40.420 Df TheoWatch[44844:1f031] [com.apple.runningboard:connection] Initializing connection
+2026-12-17 11:25:40.420 Df TheoWatch[44844:1f031] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-17 11:25:40.420 Df TheoWatch[44844:1f03e] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-17 11:25:40.421 Df TheoWatch[44844:1f031] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-17 11:25:40.421 Df TheoWatch[44844:1f03d] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-17 11:25:40.421 Df TheoWatch[44844:1f03d] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-17 11:25:40.421 Df TheoWatch[44844:1f03d] [com.apple.xpc:connection] [0x10205a080] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-17 11:25:40.422 Df TheoWatch[44844:1f03d] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-17 11:25:40.423 Df TheoWatch[44844:1f03d] [com.apple.runningboard:connection] Identity resolved as app<at.binisoft.theo.watchkitapp((null))>
+2026-12-17 11:25:40.423 Df TheoWatch[44844:1f03e] [com.apple.xpc:connection] [0x102059a40] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:25:40.423 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplication init]:58: Inited
+2026-12-17 11:25:40.424 Df TheoWatch[44844:1f031] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-17 11:25:40.424 A  TheoWatch[44844:1f03d] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:25:40.424 Df TheoWatch[44844:1f03a] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x1022a4cd0>
+2026-12-17 11:25:40.425 Df TheoWatch[44844:1f031] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-17 11:25:40.425 Df TheoWatch[44844:1f03a] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x1022dd0c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1734 (elapsed = 0).
+2026-12-17 11:25:40.426 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-17 11:25:40.426 Df TheoWatch[44844:1f031] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x1022c74e0; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-17 11:25:40.426 Df TheoWatch[44844:1f031] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x1021be760 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-17 11:25:40.426 Df TheoWatch[44844:1f031] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x1021be760 com.apple.frontboard.systemappservices> sent handshake
+2026-12-17 11:25:40.426 Df TheoWatch[44844:1f031] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x1022e1680>
+2026-12-17 11:25:40.427 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-17 11:25:40.428 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-17 11:25:40.429 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-17 11:25:40.429 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-17 11:25:40.429 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-17 11:25:40.430 Df TheoWatch[44844:1f031] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-17 11:25:40.431 Df TheoWatch[44844:1f031] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:25:40.431 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:40.431 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-17 11:25:40.431 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-17 11:25:40.431 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-17 11:25:40.431 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:40.431 Df TheoWatch[44844:1f031] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:25:40.432 Df TheoWatch[44844:1f031] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:25:40.432 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-17 11:25:40.433 Df TheoWatch[44844:1f031] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-17 11:25:40.433 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-17 11:25:40.433 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:40.433 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-17 11:25:40.434 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-17 11:25:40.434 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-17 11:25:40.434 Df TheoWatch[44844:1f03a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-17 11:25:40.434 Df TheoWatch[44844:1f031] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x10205aa80> for initial
+2026-12-17 11:25:40.434 Df TheoWatch[44844:1f045] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <CUISWatchKitApplicationSceneTransitionContext> on FBSSceneTransitionContext
+2026-12-17 11:25:40.434 Df TheoWatch[44844:1f031] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x10205aa80> for CADisplay KVO
+2026-12-17 11:25:40.435 Df TheoWatch[44844:1f045] [com.apple.FrontBoard:SceneExtension] PUICApplicationSceneSettings setting counterpart class: PUICMutableApplicationSceneSettings
+2026-12-17 11:25:40.435 Df TheoWatch[44844:1f045] [com.apple.FrontBoard:SceneExtension] Realizing settings extension PUICApplicationSceneSettingsExtension on FBSSceneSettings
+2026-12-17 11:25:40.435 Df TheoWatch[44844:1f045] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-17 11:25:40.436 Df TheoWatch[44844:1f045] [com.apple.FrontBoard:SceneExtension] PUICApplicationSceneClientSettings setting counterpart class: PUICMutableApplicationSceneClientSettings
+2026-12-17 11:25:40.436 Df TheoWatch[44844:1f045] [com.apple.FrontBoard:SceneExtension] Realizing settings extension PUICApplicationSceneClientSettingsExtension on FBSSceneClientSettings
+2026-12-17 11:25:40.437 Df TheoWatch[44844:1f045] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-17 11:25:40.437 Df TheoWatch[44844:1f031] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-17 11:25:40.438 Df TheoWatch[44844:1f045] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <PUICApplicationSceneTransitionContextInterface> on FBSSceneTransitionContext
+2026-12-17 11:25:40.438 Df TheoWatch[44844:1f045] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-17 11:25:40.461 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate application:didFinishLaunchingSuspendedWithOptions:]:780: launched suspended
+2026-12-17 11:25:40.461 Df TheoWatch[44844:1f031] [com.apple.watchkit:extension_loading] -[SPExtensionConnection _setupApp]:353: at.binisoft.theo.watchkitapp
+2026-12-17 11:25:40.462 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] setMainExtensionAndApplicationBundles:24: extensionBundle: /Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app, appBundle /Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app
+2026-12-17 11:25:40.462 Df TheoWatch[44844:1f031] [com.apple.watchkit:extension_loading] +[SPRemoteInterface startRemoteInterfaceWithBundle:]:308: startRemoteInterfaceWithBundle:NSBundle </Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app> (loaded)
+2026-12-17 11:25:40.462 Df TheoWatch[44844:1f031] [com.apple.watchkit:extension_loading] -[SPRemoteInterface createExtensionDelegateWithClassName:]:3862: SwiftUI.ExtensionDelegate
+2026-12-17 11:25:40.462 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface createExtensionDelegateWithClassName:]:3876: Created WKExtensionDelegate of class SwiftUI.ExtensionDelegate
+2026-12-17 11:25:40.463 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface _extensionDelegateDidChange]:3883: delegate <SwiftUI.ExtensionDelegate: 0x1022a91a0> _handlesBGTasks=1
+2026-12-17 11:25:40.463 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] +[SPRemoteInterface _remoteIdentifier]_block_invoke:344: ComF:->ComD Gizmo app identifier at.binisoft.theo.watchkitapp
+2026-12-17 11:25:40.463 Df TheoWatch[44844:1f031] [com.apple.watchkit:extension_loading] -[SPRemoteInterface setApplicationConnection:]:4091: connection=<SPExtensionConnection: 0x10204c000>
+2026-12-17 11:25:40.463 Df TheoWatch[44844:1f031] [com.apple.watchkit:extension_loading] -[SPRemoteInterface extensionDidBeginUsingWithLaunchEnv:launchArgs:launchedSuspendedNotInDock:]:3951: did begin using
+2026-12-17 11:25:40.463 Df TheoWatch[44844:1f031] [com.apple.watchkit:extension_loading] -[SPRemoteInterface extensionDidBeginUsingWithLaunchEnv:launchArgs:launchedSuspendedNotInDock:]:3970: no complication implemented so not instantiating complication server.
+2026-12-17 11:25:40.463 Df TheoWatch[44844:1f031] [com.apple.watchkit:extension_loading] -[SPExtensionConnection _setupApp]:378: Set up native app for at.binisoft.theo.watchkitapp
+2026-12-17 11:25:40.464 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]_block_invoke:873: Got applicationRootInterfaceControllerClass SwiftUI.InterfaceController from extensionDelegate
+2026-12-17 11:25:40.464 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]:933: self.hasReceivedNonClockKitEvent == NO
+2026-12-17 11:25:40.464 Df TheoWatch[44844:1f031] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-17 11:25:40.465 Df TheoWatch[44844:1f031] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-17 11:25:40.466 Df TheoWatch[44844:1f031] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-17 11:25:40.466 Df TheoWatch[44844:1f031] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-17 11:25:40.468 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate didReceiveNonClockKitEvent]:3358: firstNonClockKitEvent=1
+2026-12-17 11:25:40.469 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPExtensionConnection connectWithIdentifier:completion:]_block_invoke:282: connecting to gizmoappd for serverIdentifier=at.binisoft.theo.watchkitapp clientIdentifier=AF2C0001
+2026-12-17 11:25:40.469 Df TheoWatch[44844:1f031] [com.apple.xpc:connection] [0x10204c500] activating connection: mach=true listener=false peer=false name=com.apple.gizmoappd
+2026-12-17 11:25:40.470 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPExtensionConnection connectWithIdentifier:completion:]_block_invoke:291: Began suspended launch
+2026-12-17 11:25:40.470 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]:945: root view controller hasn't loaded yet
+2026-12-17 11:25:40.470 A  TheoWatch[44844:1f031] (PepperUICore) Scene didInitializeWithEvent
+2026-12-17 11:25:40.472 Df TheoWatch[44844:1f031] [com.apple.app_launch_measurement:ApplicationLaunch] alm_acquire_pageins_recording_assertion: acquired pageins recording assertion!
+2026-12-17 11:25:40.476 Df TheoWatch[44844:1f031] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 2 -> 2, <UIWindowScene: 0x102363a00> (at.binisoft.theo.watchkitapp)
+2026-12-17 11:25:40.479 Df TheoWatch[44844:1f031] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomWatch to LastOneWins
+2026-12-17 11:25:40.480 Df TheoWatch[44844:1f031] [com.apple.UIKit:EventDeferring] [0x1023423e0] Initialized with scene: <UIWindowScene: 0x102363a00>; behavior: <_UIEventDeferringBehavior_Default: 0x102312280>; availableForProcess: 1, systemShellManagesKeyboardFocus: 0
+2026-12-17 11:25:40.480 Df TheoWatch[44844:1f031] [com.apple.BacklightServices:scenes] 0x10234b810 setDelegate:<0x102318db0 _UIBacklightEnvironment> hasDelegate:YES for environment:at.binisoft.theo.watchkitapp
+2026-12-17 11:25:40.480 Df TheoWatch[44844:1f031] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10204cb40; >
+2026-12-17 11:25:40.480 Df TheoWatch[44844:1f031] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10204cdc0; >
+2026-12-17 11:25:40.481 Df TheoWatch[44844:1f03d] [com.apple.watchkit:default] -[SPExtensionConnection setExtensionIsDebugging:]:1014: for at.binisoft.theo.watchkitapp, extensionIsDebugging=0
+2026-12-17 11:25:40.481 Df TheoWatch[44844:1f031] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10204cf00; >
+2026-12-17 11:25:40.483 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:40.484 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:40.486 Df TheoWatch[44844:1f031] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10204cb40; >
+2026-12-17 11:25:40.496 Df TheoWatch[44844:1f031] [com.apple.xpc:connection] [0x10204d680] activating connection: mach=true listener=false peer=false name=com.apple.Carousel.CSLSDetentService
+2026-12-17 11:25:40.498 Df TheoWatch[44844:1f045] [com.apple.Carousel:detents] received preferences
+2026-12-17 11:25:40.498 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]_block_invoke_2:973: Calling applicationDidFinishLaunching on <SwiftUI.ExtensionDelegate: 0x1022a91a0>
+2026-12-17 11:25:40.498 Df TheoWatch[44844:1f045] [com.apple.Carousel:detents] CSLSDetentServiceConnection: service com.apple.Carousel.CSLSDetentService connected
+2026-12-17 11:25:40.498 Df TheoWatch[44844:1f045] [com.apple.Carousel:detents] received detents, mapped by type {
+}
+2026-12-17 11:25:40.500 Df TheoWatch[44844:1f03d] [com.apple.xpc:connection] [0x102043d80] activating connection: mach=true listener=false peer=false name=com.apple.usernotifications.remotenotificationservice
+2026-12-17 11:25:40.500 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] spUtils_ExtensionLinkedOnOrAfterEmperor_block_invoke:837: linkedOnOrAfter=1
+2026-12-17 11:25:40.500 Df TheoWatch[44844:1f031] [com.apple.watchkit:bg_app_refresh] -[WKRefreshBackgroundTask initWithUserInfo:]:114: Created <WKApplicationRefreshBackgroundTask: 0x1022f2080>, barTaskUUID=7FD6F66A-887F-471A-8F70-93C69907401E
+2026-12-17 11:25:40.500 Df TheoWatch[44844:1f031] [com.apple.watchkit:bg_app_refresh] -[SPRemoteInterface scheduleBackgroundRefreshTask:preferredDate:userInfo:trackingUUID:scheduledCompletion:]:4214: schedule background task for bundleID at.binisoft.theo.watchkitapp taskKey bktaskapp, preferredDate = Thu Dec 17 11:55:40 2026, userInfoUUID = 14479956-AB1A-4EE8-AD9C-30E152E051E0, trackingUUID = 173CA47E-F74E-4C84-B471-5CFCF5640987
+2026-12-17 11:25:40.501 Df TheoWatch[44844:1f031] [com.apple.xpc:connection] [0x102043c00] activating connection: mach=true listener=false peer=false name=com.apple.Carousel.CSLSBackgroundTaskRequestService
+2026-12-17 11:25:40.505 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPExtensionConnection interfaceViewController:createCompanionControllerClass:properties:initializationContextID:info:gestureDescriptions:interfaceControllerCreationCompletion:]:1753: GizF:<-GizApp controllerClass=SwiftUI.InterfaceController
+2026-12-17 11:25:40.505 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface createViewController:className:properties:contextID:info:gestureDescriptions:clientIdentifier:interfaceControllerCreationCompletion:]_block_invoke_3:3149: !!! Create controller - clientIdentifier:AF2C0001, viewControllerIdentifier:AF2C0002, className:SwiftUI.InterfaceController
+2026-12-17 11:25:40.505 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:25:40.505 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2439: registering controller <SwiftUI.InterfaceController: 0x1058b33a0> with id AF2C0002 and clientIdentifier AF2C0001
+2026-12-17 11:25:40.505 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2452: _interfaceControllers={
+    AF2C0002 = "<SwiftUI.InterfaceController: 0x1058b33a0>";
+}
+2026-12-17 11:25:40.505 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2462: Found 0 pending blocks for view controller with ID AF2C0002. Executing them now.
+2026-12-17 11:25:40.506 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:25:40.520 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:40.528 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:40.529 Df TheoWatch[44844:1f031] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-17 11:25:40.529 Df TheoWatch[44844:1f031] [com.apple.UIKit:KeyWindow] UIWindowScene: 0x102363a00: Window became key in scene: UIWindow: 0x102180800; contextId: 0xCEBC9A9F: reason: UIWindowScene: 0x102363a00: Window requested to become key in scene: 0x102180800
+2026-12-17 11:25:40.530 Df TheoWatch[44844:1f031] [com.apple.UIKit:KeyWindow] Key window needs update: 1; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x102363a00; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x102180800; reason: UIWindowScene: 0x102363a00: Window requested to become key in scene: 0x102180800
+2026-12-17 11:25:40.530 Df TheoWatch[44844:1f031] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x102180800; contextId: 0xCEBC9A9F; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:at.binisoft.theo.watchkitapp
+2026-12-17 11:25:40.530 Df TheoWatch[44844:1f031] [com.apple.UIKit:EventDeferring] [0x1023423e0] Begin local event deferring requested for token: 0x102317d80; environments: 1; reason: UIWindowScene: 0x102363a00: Begin event deferring in keyboardFocus for window: 0x102180800
+2026-12-17 11:25:40.531 Df TheoWatch[44844:1f031] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-17 11:25:40.531 Df TheoWatch[44844:1f031] [com.apple.xpc:connection] [0x10204ee40] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:25:40.532 Df TheoWatch[44844:1f031] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureNegativeInteraction: 0x1022f0960>) installed: NO -> YES
+2026-12-17 11:25:40.532 Df TheoWatch[44844:1f031] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUICrownPressDismissGestureInteraction: 0x1058eb4c0>) installed: NO -> YES
+2026-12-17 11:25:40.532 Df TheoWatch[44844:1f045] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-17 11:25:40.534 Df TheoWatch[44844:1f031] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureNegativeInteraction: 0x1022f0960> -> <UIWindow: 0x102180800; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x10230e630>; backgroundColor = <UIDynamicSystemColor: 0x1022f9340; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x1022f9e80>>
+2026-12-17 11:25:40.534 Df TheoWatch[44844:1f031] [com.apple.WatchGestures:ui] didMoveToView: <WAGUICrownPressDismissGestureInteraction: 0x1058eb4c0> -> <UIWindow: 0x102180800; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x105926a80>; backgroundColor = <UIDynamicSystemColor: 0x1022f9340; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x1022f9e80>>
+2026-12-17 11:25:40.535 Df TheoWatch[44844:1f031] [com.apple.WatchGestures:WatchGesturesApplication] Enabled default watch gesture pinch interactions for key window: <UIWindow: 0x102180800; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x105926a80>; backgroundColor = <UIDynamicSystemColor: 0x1022f9340; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x1022f9e80>>
+2026-12-17 11:25:40.536 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate applicationWillEnterForeground:]:677: isSuspended=1, isSuspendedUnderLock=0, isSuspendedEventsOnly=0
+2026-12-17 11:25:40.536 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface forwardDidEnterForegroundToScenesInViewController:]:3567: viewControllerID=AF2C0002
+2026-12-17 11:25:40.536 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate applicationWillEnterForeground:]:705: Updating appState
+2026-12-17 11:25:40.536 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]:3505: Updating appState to 0, suspendedUnderLock=0
+2026-12-17 11:25:40.536 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]_block_invoke:3509: GizF:<-GizApp state=0, suspendedUnderLock=0
+2026-12-17 11:25:40.536 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[WKApplication setApplicationState:]:74: Updating appState from 1 to 0
+2026-12-17 11:25:40.536 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[WKExtension setApplicationState:]:109: Updating appState from 1 to 0
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]:1023: Updating appState
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]:3505: Updating appState to 0, suspendedUnderLock=0
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]_block_invoke:3509: GizF:<-GizApp state=0, suspendedUnderLock=0
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[WKApplication setApplicationState:]:74: Updating appState from 0 to 0
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[WKExtension setApplicationState:]:109: Updating appState from 0 to 0
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]_block_invoke:1041: creating os_transaction appActive-9919D46A-97CD-4E8D-889B-89FDB442649E
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]_block_invoke:1047: Calling applicationDidBecomeActive on <SwiftUI.ExtensionDelegate: 0x1022a91a0>
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPExtensionConnection interfaceViewControllerActivate:]:1771: GizF:<-GizApp vcID=AF2C0002
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface _createActiveViewControllerTransaction:]:4729: created os_transaction activeVC-AF2C0002-2A6E3A73-62BE-4815-9A2A-D2CD4580A321, _activeViewControllerTransactions={
+    AF2C0002 = "<OS_os_transaction: activeVC-AF2C0002-2A6E3A73-62BE-4815-9A2A-D2CD4580A321>";
+}
+2026-12-17 11:25:40.537 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] +[SPRemoteInterface setControllerActive:]:1140: after setting AF2C0002 active, __controllerActive={
+    AF2C0002 = 1;
+}
+2026-12-17 11:25:40.538 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:25:40.538 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface _activateViewController:clientIdentifier:]:3273: Calling willActivate for AF2C0002
+2026-12-17 11:25:40.538 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:25:40.538 Df TheoWatch[44844:1f031] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: at.binisoft.theo.watchkitapp  persistentID: at.binisoft.theo.watchkitapp
+2026-12-17 11:25:40.538 Df TheoWatch[44844:1f031] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2048 -> 6144; animating application lifecycle event: 0
+2026-12-17 11:25:40.538 Df TheoWatch[44844:1f031] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6144 -> 4096; animating application lifecycle event: 0
+2026-12-17 11:25:40.538 Df TheoWatch[44844:1f031] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4096 -> 0; animating application lifecycle event: 0
+2026-12-17 11:25:40.539 Df TheoWatch[44844:1f031] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-17 11:25:40.541 Df TheoWatch[44844:1f045] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-17 11:25:40.546 Df TheoWatch[44844:1f045] [com.apple.xpc:session] [0x1022f3200] Session created.
+2026-12-17 11:25:40.546 Df TheoWatch[44844:1f045] [com.apple.xpc:session] [0x1022f3200] Session created from connection [0x10204ca00]
+2026-12-17 11:25:40.546 Df TheoWatch[44844:1f045] [com.apple.xpc:connection] [0x10204ca00] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-17 11:25:40.546 Df TheoWatch[44844:1f045] [com.apple.xpc:session] [0x1022f3200] Session activated
+2026-12-17 11:25:40.565 A  TheoWatch[44844:1f031] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-17 11:25:40.715 Df TheoWatch[44844:1f031] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-17 11:25:40.716 Df TheoWatch[44844:1f031] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureViewInteraction: 0x102060b40>) installed: NO -> YES
+2026-12-17 11:25:40.717 Df TheoWatch[44844:1f031] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureViewInteraction: 0x102060b40> -> <SwiftUI.UpdateCoalescingCollectionView: 0x102142a00; baseClass = UICollectionView; frame = (0 0; 0 0); clipsToBounds = YES; gestureRecognizers = <NSArray: 0x105ade7c0>; layer = <CALayer: 0x1058f1b60>; contentOffset: {0, 0}; contentSize: {0, 0}; adjustedContentInset: {0, 0, 0, 0}; layout: <PUICListCollectionViewLayout: 0x105aeaa00>; dataSource: (null)>
+2026-12-17 11:25:40.794 Df TheoWatch[44844:1f031] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureViewInteraction: 0x102065540>) installed: NO -> YES
+2026-12-17 11:25:40.799 Df TheoWatch[44844:1f031] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureViewInteraction: 0x102065540> -> <SwiftUI.UpdateCoalescingCollectionView: 0x105bcdc00; baseClass = UICollectionView; frame = (0 0; 0 0); clipsToBounds = YES; gestureRecognizers = <NSArray: 0x105c2c640>; layer = <CALayer: 0x105c1f540>; contentOffset: {0, 0}; contentSize: {0, 0}; adjustedContentInset: {0, 0, 0, 0}; layout: <PUICListCollectionViewLayout: 0x10222df80>; dataSource: (null)>
+2026-12-17 11:25:41.164 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:41.164 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:41.166 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:41.167 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:41.256 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:41.256 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:41.273 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface finishActivatingVCWithID:completion:]:3396: interfaceViewControllerId is active, calling block immediately = AF2C0002
+2026-12-17 11:25:41.273 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:25:41.273 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPRemoteInterface didAppearViewController:clientIdentifier:]_block_invoke_4:3340: Calling didAppear for AF2C0002
+2026-12-17 11:25:41.273 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:25:41.273 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:41.274 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:41.274 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:41.274 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:41.274 Df TheoWatch[44844:1f031] [com.apple.UIKit:ExternalGestureCollector] Active external gesture recognizers did change: <_UIExternalGestureCollection: 0x10b43c280; active gestures: "doubleTap, flick">
+2026-12-17 11:25:41.275 Df TheoWatch[44844:1f031] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-17 11:25:41.276 Df TheoWatch[44844:1f031] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x1022dd0c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1734 (elapsed = 0), _expireHandler: (null)
+2026-12-17 11:25:41.276 Df TheoWatch[44844:1f031] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x1022a4cd0> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x1022dd0c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1734 (elapsed = 0))
+2026-12-17 11:25:41.276 Df TheoWatch[44844:1f031] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x1022a4cd0> for task identifier: 1
+2026-12-17 11:25:41.287 Df TheoWatch[44844:1f031] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-17 11:25:41.295 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:25:41.295 Df TheoWatch[44844:1f031] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:25:41.302 A  TheoWatch[44844:1f031] (PepperUICore) Scene handleEvent
+2026-12-17 11:25:41.303 Df TheoWatch[44844:1f031] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: at.binisoft.theo.watchkitapp  persistentID: at.binisoft.theo.watchkitapp
+2026-12-17 11:25:41.352 Df TheoWatch[44844:1f031] [com.apple.network:activity] Unsetting the global parent activity (null)
+2026-12-17 11:25:41.352 Df TheoWatch[44844:1f031] [com.apple.network:activity] Unset the global parent activity
+2026-12-17 11:25:41.352 Df TheoWatch[44844:1f031] [com.apple.app_launch_measurement:ApplicationLaunch] alm_release_pageins_recording_assertion: releasing pageins recording assertion
+2026-12-17 11:25:41.589 A  TheoWatch[44844:1f03d] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:25:41.666 A  TheoWatch[44844:1f03a] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:26:01.469 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPExtensionConnection connectWithIdentifier:completion:]_block_invoke:294: ending suspended launch after 20.0 secs.
+2026-12-17 11:26:01.470 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPExtensionConnection endSuspendedLaunch]:2114: Ending suspended launch
+2026-12-17 11:26:01.472 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPExtensionConnection endSuspendedLaunch]_block_invoke:2121: Ended suspended launch
+2026-12-17 11:26:01.473 Df TheoWatch[44844:1f031] [com.apple.watchkit:default] -[SPApplicationDelegate _releaseActivityAssertion]:2881: _inSuspendedLaunch=1, _activatingUIAssertion=(null)
+2026-12-17 11:26:08.147 Df TheoWatch[45155:1f500] [com.apple.xpc:connection] [0x104415680] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-17 11:26:08.436 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] WKApplicationExtensionMain:127: applicationDelegateClassName=SwiftUI.ExtensionDelegate
+2026-12-17 11:26:08.438 Df TheoWatch[45155:1f500] [com.apple.xpc:connection] [0x104459b80] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-17 11:26:08.445 A  TheoWatch[45155:1f507] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-17 11:26:08.445 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:SaltUICore] SaltUICore was linked successfully!
+2026-12-17 11:26:08.446 Df TheoWatch[45155:1f504] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-17 11:26:08.446 Df TheoWatch[45155:1f504] [com.apple.xpc:connection] [0x10445a080] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:26:08.448 Df TheoWatch[45155:1f50e] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-17 11:26:08.449 Df TheoWatch[45155:1f500] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-17 11:26:08.451 Df TheoWatch[45155:1f500] [com.apple.runningboard:connection] Initializing connection
+2026-12-17 11:26:08.451 Df TheoWatch[45155:1f500] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-17 11:26:08.451 Df TheoWatch[45155:1f500] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-17 11:26:08.451 Df TheoWatch[45155:1f506] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-17 11:26:08.452 Df TheoWatch[45155:1f506] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-17 11:26:08.453 Df TheoWatch[45155:1f506] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x1046e4910>
+2026-12-17 11:26:08.453 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplication init]:58: Inited
+2026-12-17 11:26:08.453 Df TheoWatch[45155:1f500] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-17 11:26:08.453 Df TheoWatch[45155:1f506] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-17 11:26:08.454 Df TheoWatch[45155:1f506] [com.apple.xpc:connection] [0x10445aa80] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-17 11:26:08.454 Df TheoWatch[45155:1f500] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-17 11:26:08.455 Df TheoWatch[45155:1f500] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x1046f0000; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-17 11:26:08.455 Df TheoWatch[45155:1f507] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-17 11:26:08.456 Df TheoWatch[45155:1f500] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x10458e300 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-17 11:26:08.456 Df TheoWatch[45155:1f500] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x10458e300 com.apple.frontboard.systemappservices> sent handshake
+2026-12-17 11:26:08.456 Df TheoWatch[45155:1f500] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x1046f1c40>
+2026-12-17 11:26:08.458 Df TheoWatch[45155:1f507] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-17 11:26:08.458 Df TheoWatch[45155:1f507] [com.apple.runningboard:connection] Identity resolved as app<at.binisoft.theo.watchkitapp((null))>
+2026-12-17 11:26:08.458 Df TheoWatch[45155:1f500] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-17 11:26:08.458 Df TheoWatch[45155:1f506] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x1046e4910>
+2026-12-17 11:26:08.458 Df TheoWatch[45155:1f500] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:26:08.458 Df TheoWatch[45155:1f506] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x10469a9c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1762 (elapsed = 0).
+2026-12-17 11:26:08.458 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-17 11:26:08.459 Df TheoWatch[45155:1f500] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:26:08.459 Df TheoWatch[45155:1f500] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-17 11:26:08.459 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-17 11:26:08.459 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-17 11:26:08.460 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-17 11:26:08.460 Df TheoWatch[45155:1f500] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-17 11:26:08.460 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-17 11:26:08.461 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-17 11:26:08.461 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-17 11:26:08.463 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-17 11:26:08.463 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-17 11:26:08.463 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-17 11:26:08.463 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <CUISWatchKitApplicationSceneTransitionContext> on FBSSceneTransitionContext
+2026-12-17 11:26:08.464 Df TheoWatch[45155:1f500] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x104459a40> for initial
+2026-12-17 11:26:08.464 Df TheoWatch[45155:1f506] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-17 11:26:08.464 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] PUICApplicationSceneSettings setting counterpart class: PUICMutableApplicationSceneSettings
+2026-12-17 11:26:08.464 A  TheoWatch[45155:1f510] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:26:08.465 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension PUICApplicationSceneSettingsExtension on FBSSceneSettings
+2026-12-17 11:26:08.465 Df TheoWatch[45155:1f500] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x104459a40> for CADisplay KVO
+2026-12-17 11:26:08.466 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-17 11:26:08.467 Df TheoWatch[45155:1f506] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-17 11:26:08.467 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] PUICApplicationSceneClientSettings setting counterpart class: PUICMutableApplicationSceneClientSettings
+2026-12-17 11:26:08.468 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension PUICApplicationSceneClientSettingsExtension on FBSSceneClientSettings
+2026-12-17 11:26:08.470 Df TheoWatch[45155:1f506] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-17 11:26:08.470 Df TheoWatch[45155:1f500] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-17 11:26:08.472 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-17 11:26:08.472 Df TheoWatch[45155:1f506] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-17 11:26:08.472 Df TheoWatch[45155:1f506] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-17 11:26:08.473 Df TheoWatch[45155:1f506] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-17 11:26:08.473 Df TheoWatch[45155:1f506] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-17 11:26:08.473 Df TheoWatch[45155:1f506] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-17 11:26:08.473 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <PUICApplicationSceneTransitionContextInterface> on FBSSceneTransitionContext
+2026-12-17 11:26:08.474 Df TheoWatch[45155:1f50f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-17 11:26:08.496 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate application:didFinishLaunchingSuspendedWithOptions:]:780: launched suspended
+2026-12-17 11:26:08.496 Df TheoWatch[45155:1f500] [com.apple.watchkit:extension_loading] -[SPExtensionConnection _setupApp]:353: at.binisoft.theo.watchkitapp
+2026-12-17 11:26:08.497 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] setMainExtensionAndApplicationBundles:24: extensionBundle: /Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app, appBundle /Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app
+2026-12-17 11:26:08.497 Df TheoWatch[45155:1f500] [com.apple.watchkit:extension_loading] +[SPRemoteInterface startRemoteInterfaceWithBundle:]:308: startRemoteInterfaceWithBundle:NSBundle </Users/runner/Library/Developer/CoreSimulator/Devices/05A7E919-E0AE-4FA6-828F-FED366D3127E/data/Containers/Bundle/Application/F2D80DBF-EF73-4F8D-8790-2433FA9D4B8E/TheoWatch.app> (loaded)
+2026-12-17 11:26:08.497 Df TheoWatch[45155:1f500] [com.apple.watchkit:extension_loading] -[SPRemoteInterface createExtensionDelegateWithClassName:]:3862: SwiftUI.ExtensionDelegate
+2026-12-17 11:26:08.498 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface createExtensionDelegateWithClassName:]:3876: Created WKExtensionDelegate of class SwiftUI.ExtensionDelegate
+2026-12-17 11:26:08.498 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface _extensionDelegateDidChange]:3883: delegate <SwiftUI.ExtensionDelegate: 0x1046e9d40> _handlesBGTasks=1
+2026-12-17 11:26:08.498 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] +[SPRemoteInterface _remoteIdentifier]_block_invoke:344: ComF:->ComD Gizmo app identifier at.binisoft.theo.watchkitapp
+2026-12-17 11:26:08.498 Df TheoWatch[45155:1f500] [com.apple.watchkit:extension_loading] -[SPRemoteInterface setApplicationConnection:]:4091: connection=<SPExtensionConnection: 0x104414a00>
+2026-12-17 11:26:08.498 Df TheoWatch[45155:1f500] [com.apple.watchkit:extension_loading] -[SPRemoteInterface extensionDidBeginUsingWithLaunchEnv:launchArgs:launchedSuspendedNotInDock:]:3951: did begin using
+2026-12-17 11:26:08.498 Df TheoWatch[45155:1f500] [com.apple.watchkit:extension_loading] -[SPRemoteInterface extensionDidBeginUsingWithLaunchEnv:launchArgs:launchedSuspendedNotInDock:]:3970: no complication implemented so not instantiating complication server.
+2026-12-17 11:26:08.498 Df TheoWatch[45155:1f500] [com.apple.watchkit:extension_loading] -[SPExtensionConnection _setupApp]:378: Set up native app for at.binisoft.theo.watchkitapp
+2026-12-17 11:26:08.499 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]_block_invoke:873: Got applicationRootInterfaceControllerClass SwiftUI.InterfaceController from extensionDelegate
+2026-12-17 11:26:08.499 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]:933: self.hasReceivedNonClockKitEvent == NO
+2026-12-17 11:26:08.499 Df TheoWatch[45155:1f500] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-17 11:26:08.500 Df TheoWatch[45155:1f500] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-17 11:26:08.501 Df TheoWatch[45155:1f500] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-17 11:26:08.501 Df TheoWatch[45155:1f500] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-17 11:26:08.503 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate didReceiveNonClockKitEvent]:3358: firstNonClockKitEvent=1
+2026-12-17 11:26:08.503 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPExtensionConnection connectWithIdentifier:completion:]_block_invoke:282: connecting to gizmoappd for serverIdentifier=at.binisoft.theo.watchkitapp clientIdentifier=B0630001
+2026-12-17 11:26:08.503 Df TheoWatch[45155:1f500] [com.apple.xpc:connection] [0x10444c3c0] activating connection: mach=true listener=false peer=false name=com.apple.gizmoappd
+2026-12-17 11:26:08.504 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPExtensionConnection connectWithIdentifier:completion:]_block_invoke:291: Began suspended launch
+2026-12-17 11:26:08.504 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]:945: root view controller hasn't loaded yet
+2026-12-17 11:26:08.504 A  TheoWatch[45155:1f500] (PepperUICore) Scene didInitializeWithEvent
+2026-12-17 11:26:08.506 Df TheoWatch[45155:1f500] [com.apple.app_launch_measurement:ApplicationLaunch] alm_acquire_pageins_recording_assertion: acquired pageins recording assertion!
+2026-12-17 11:26:08.511 Df TheoWatch[45155:1f500] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 2 -> 2, <UIWindowScene: 0x104763a00> (at.binisoft.theo.watchkitapp)
+2026-12-17 11:26:08.513 Df TheoWatch[45155:1f500] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomWatch to LastOneWins
+2026-12-17 11:26:08.513 Df TheoWatch[45155:1f500] [com.apple.UIKit:EventDeferring] [0x1046f7b10] Initialized with scene: <UIWindowScene: 0x104763a00>; behavior: <_UIEventDeferringBehavior_Default: 0x10470da20>; availableForProcess: 1, systemShellManagesKeyboardFocus: 0
+2026-12-17 11:26:08.515 Df TheoWatch[45155:1f500] [com.apple.BacklightServices:scenes] 0x1047014a0 setDelegate:<0x104701ad0 _UIBacklightEnvironment> hasDelegate:YES for environment:at.binisoft.theo.watchkitapp
+2026-12-17 11:26:08.519 Df TheoWatch[45155:1f500] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10444cb40; >
+2026-12-17 11:26:08.519 Df TheoWatch[45155:1f500] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10444cb40; >
+2026-12-17 11:26:08.519 Df TheoWatch[45155:1f500] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10444cf00; >
+2026-12-17 11:26:08.524 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:08.524 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:08.525 Df TheoWatch[45155:1f500] [com.apple.UIKit:UIBacklightEnvironment] Updated traitOverrides: <UITraitCollection: 0x10444cb40; >
+2026-12-17 11:26:08.531 Df TheoWatch[45155:1f50f] [com.apple.watchkit:default] -[SPExtensionConnection setExtensionIsDebugging:]:1014: for at.binisoft.theo.watchkitapp, extensionIsDebugging=0
+2026-12-17 11:26:08.535 Df TheoWatch[45155:1f500] [com.apple.xpc:connection] [0x10444c780] activating connection: mach=true listener=false peer=false name=com.apple.Carousel.CSLSDetentService
+2026-12-17 11:26:08.537 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate application:_didFinishLaunchingWithOptions:]_block_invoke_2:973: Calling applicationDidFinishLaunching on <SwiftUI.ExtensionDelegate: 0x1046e9d40>
+2026-12-17 11:26:08.537 Df TheoWatch[45155:1f504] [com.apple.Carousel:detents] received preferences
+2026-12-17 11:26:08.537 Df TheoWatch[45155:1f504] [com.apple.Carousel:detents] CSLSDetentServiceConnection: service com.apple.Carousel.CSLSDetentService connected
+2026-12-17 11:26:08.537 Df TheoWatch[45155:1f504] [com.apple.Carousel:detents] received detents, mapped by type {
+}
+2026-12-17 11:26:08.538 Df TheoWatch[45155:1f50d] [com.apple.xpc:connection] [0x104741080] activating connection: mach=true listener=false peer=false name=com.apple.usernotifications.remotenotificationservice
+2026-12-17 11:26:08.540 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] spUtils_ExtensionLinkedOnOrAfterEmperor_block_invoke:837: linkedOnOrAfter=1
+2026-12-17 11:26:08.540 Df TheoWatch[45155:1f500] [com.apple.watchkit:bg_app_refresh] -[WKRefreshBackgroundTask initWithUserInfo:]:114: Created <WKApplicationRefreshBackgroundTask: 0x1046dbac0>, barTaskUUID=DFA1EA0F-38BD-45AA-8E16-9F5B98ACAD92
+2026-12-17 11:26:08.540 Df TheoWatch[45155:1f500] [com.apple.watchkit:bg_app_refresh] -[SPRemoteInterface scheduleBackgroundRefreshTask:preferredDate:userInfo:trackingUUID:scheduledCompletion:]:4214: schedule background task for bundleID at.binisoft.theo.watchkitapp taskKey bktaskapp, preferredDate = Thu Dec 17 11:56:08 2026, userInfoUUID = 0506CA7A-8309-49F1-A254-3DBF350E4BD7, trackingUUID = DC76D9C0-D3AA-44EB-90D0-4AFB642240ED
+2026-12-17 11:26:08.540 Df TheoWatch[45155:1f500] [com.apple.xpc:connection] [0x104740f00] activating connection: mach=true listener=false peer=false name=com.apple.Carousel.CSLSBackgroundTaskRequestService
+2026-12-17 11:26:08.543 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPExtensionConnection interfaceViewController:createCompanionControllerClass:properties:initializationContextID:info:gestureDescriptions:interfaceControllerCreationCompletion:]:1753: GizF:<-GizApp controllerClass=SwiftUI.InterfaceController
+2026-12-17 11:26:08.543 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface createViewController:className:properties:contextID:info:gestureDescriptions:clientIdentifier:interfaceControllerCreationCompletion:]_block_invoke_3:3149: !!! Create controller - clientIdentifier:B0630001, viewControllerIdentifier:B0630002, className:SwiftUI.InterfaceController
+2026-12-17 11:26:08.544 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:26:08.544 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2439: registering controller <SwiftUI.InterfaceController: 0x107cb2680> with id B0630002 and clientIdentifier B0630001
+2026-12-17 11:26:08.544 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2452: _interfaceControllers={
+    B0630002 = "<SwiftUI.InterfaceController: 0x107cb2680>";
+}
+2026-12-17 11:26:08.544 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface _registerInterfaceController:interfaceControllerID:interfaceControllerClientID:applicationRootController:]:2462: Found 0 pending blocks for view controller with ID B0630002. Executing them now.
+2026-12-17 11:26:08.544 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:26:08.583 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:08.622 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:08.622 Df TheoWatch[45155:1f500] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-17 11:26:08.622 Df TheoWatch[45155:1f500] [com.apple.UIKit:KeyWindow] UIWindowScene: 0x104763a00: Window became key in scene: UIWindow: 0x104582800; contextId: 0x5BF931A9: reason: UIWindowScene: 0x104763a00: Window requested to become key in scene: 0x104582800
+2026-12-17 11:26:08.622 Df TheoWatch[45155:1f500] [com.apple.UIKit:KeyWindow] Key window needs update: 1; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x104763a00; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x104582800; reason: UIWindowScene: 0x104763a00: Window requested to become key in scene: 0x104582800
+2026-12-17 11:26:08.623 Df TheoWatch[45155:1f500] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x104582800; contextId: 0x5BF931A9; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:at.binisoft.theo.watchkitapp
+2026-12-17 11:26:08.623 Df TheoWatch[45155:1f500] [com.apple.UIKit:EventDeferring] [0x1046f7b10] Begin local event deferring requested for token: 0x1046a6fa0; environments: 1; reason: UIWindowScene: 0x104763a00: Begin event deferring in keyboardFocus for window: 0x104582800
+2026-12-17 11:26:08.623 Df TheoWatch[45155:1f500] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-17 11:26:08.623 Df TheoWatch[45155:1f500] [com.apple.xpc:connection] [0x10444ed00] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-17 11:26:08.656 Df TheoWatch[45155:1f500] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureNegativeInteraction: 0x1046a1810>) installed: NO -> YES
+2026-12-17 11:26:08.656 Df TheoWatch[45155:1f50f] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-17 11:26:08.657 Df TheoWatch[45155:1f500] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUICrownPressDismissGestureInteraction: 0x107cebfc0>) installed: NO -> YES
+2026-12-17 11:26:08.664 Df TheoWatch[45155:1f500] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureNegativeInteraction: 0x1046a1810> -> <UIWindow: 0x104582800; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x104706830>; backgroundColor = <UIDynamicSystemColor: 0x104733180; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x1046d7b00>>
+2026-12-17 11:26:08.666 Df TheoWatch[45155:1f500] [com.apple.WatchGestures:ui] didMoveToView: <WAGUICrownPressDismissGestureInteraction: 0x107cebfc0> -> <UIWindow: 0x104582800; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x107d232a0>; backgroundColor = <UIDynamicSystemColor: 0x104733180; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x1046d7b00>>
+2026-12-17 11:26:08.666 Df TheoWatch[45155:1f500] [com.apple.WatchGestures:WatchGesturesApplication] Enabled default watch gesture pinch interactions for key window: <UIWindow: 0x104582800; frame = (0 0; 208 248); tintColor = kCGColorSpaceModelRGB 0.89 0.678 0.133 1; gestureRecognizers = <NSArray: 0x107d232a0>; backgroundColor = <UIDynamicSystemColor: 0x104733180; name = _windowBackgroundColor>; layer = <UIWindowLayer: 0x1046d7b00>>
+2026-12-17 11:26:08.671 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate applicationWillEnterForeground:]:677: isSuspended=1, isSuspendedUnderLock=0, isSuspendedEventsOnly=0
+2026-12-17 11:26:08.672 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface forwardDidEnterForegroundToScenesInViewController:]:3567: viewControllerID=B0630002
+2026-12-17 11:26:08.672 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate applicationWillEnterForeground:]:705: Updating appState
+2026-12-17 11:26:08.672 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]:3505: Updating appState to 0, suspendedUnderLock=0
+2026-12-17 11:26:08.672 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]_block_invoke:3509: GizF:<-GizApp state=0, suspendedUnderLock=0
+2026-12-17 11:26:08.672 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[WKApplication setApplicationState:]:74: Updating appState from 1 to 0
+2026-12-17 11:26:08.672 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[WKExtension setApplicationState:]:109: Updating appState from 1 to 0
+2026-12-17 11:26:08.673 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]:1023: Updating appState
+2026-12-17 11:26:08.673 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]:3505: Updating appState to 0, suspendedUnderLock=0
+2026-12-17 11:26:08.673 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate _updateAppState:]_block_invoke:3509: GizF:<-GizApp state=0, suspendedUnderLock=0
+2026-12-17 11:26:08.673 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[WKApplication setApplicationState:]:74: Updating appState from 0 to 0
+2026-12-17 11:26:08.673 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[WKExtension setApplicationState:]:109: Updating appState from 0 to 0
+2026-12-17 11:26:08.673 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]_block_invoke:1041: creating os_transaction appActive-28727FB1-DA38-4759-93EA-06BD85ED8EE6
+2026-12-17 11:26:08.673 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPApplicationDelegate applicationDidBecomeActive:]_block_invoke:1047: Calling applicationDidBecomeActive on <SwiftUI.ExtensionDelegate: 0x1046e9d40>
+2026-12-17 11:26:08.673 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPExtensionConnection interfaceViewControllerActivate:]:1771: GizF:<-GizApp vcID=B0630002
+2026-12-17 11:26:08.674 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface _createActiveViewControllerTransaction:]:4729: created os_transaction activeVC-B0630002-9B9F4B34-E8DD-43A0-8281-1B3C3CEF4390, _activeViewControllerTransactions={
+    B0630002 = "<OS_os_transaction: activeVC-B0630002-9B9F4B34-E8DD-43A0-8281-1B3C3CEF4390>";
+}
+2026-12-17 11:26:08.674 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] +[SPRemoteInterface setControllerActive:]:1140: after setting B0630002 active, __controllerActive={
+    B0630002 = 1;
+}
+2026-12-17 11:26:08.674 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:26:08.674 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface _activateViewController:clientIdentifier:]:3273: Calling willActivate for B0630002
+2026-12-17 11:26:08.674 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:26:08.681 Df TheoWatch[45155:1f500] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: at.binisoft.theo.watchkitapp  persistentID: at.binisoft.theo.watchkitapp
+2026-12-17 11:26:08.681 Df TheoWatch[45155:1f500] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2048 -> 6144; animating application lifecycle event: 0
+2026-12-17 11:26:08.681 Df TheoWatch[45155:1f500] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6144 -> 4096; animating application lifecycle event: 0
+2026-12-17 11:26:08.681 Df TheoWatch[45155:1f500] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4096 -> 0; animating application lifecycle event: 0
+2026-12-17 11:26:08.682 Df TheoWatch[45155:1f500] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-17 11:26:08.682 Df TheoWatch[45155:1f50f] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-17 11:26:08.683 Df TheoWatch[45155:1f50f] [com.apple.xpc:session] [0x1046a21c0] Session created.
+2026-12-17 11:26:08.683 Df TheoWatch[45155:1f50f] [com.apple.xpc:session] [0x1046a21c0] Session created from connection [0x10444c640]
+2026-12-17 11:26:08.683 Df TheoWatch[45155:1f50f] [com.apple.xpc:connection] [0x10444c640] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-17 11:26:08.683 Df TheoWatch[45155:1f50f] [com.apple.xpc:session] [0x1046a21c0] Session activated
+2026-12-17 11:26:08.732 A  TheoWatch[45155:1f500] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-17 11:26:08.902 Df TheoWatch[45155:1f500] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-17 11:26:08.903 Df TheoWatch[45155:1f500] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureViewInteraction: 0x104460b40>) installed: NO -> YES
+2026-12-17 11:26:08.904 Df TheoWatch[45155:1f500] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureViewInteraction: 0x104460b40> -> <SwiftUI.UpdateCoalescingCollectionView: 0x104542a00; baseClass = UICollectionView; frame = (0 0; 0 0); clipsToBounds = YES; gestureRecognizers = <NSArray: 0x107edec80>; layer = <CALayer: 0x107fa0000>; contentOffset: {0, 0}; contentSize: {0, 0}; adjustedContentInset: {0, 0, 0, 0}; layout: <PUICListCollectionViewLayout: 0x107eeaa00>; dataSource: (null)>
+2026-12-17 11:26:09.035 Df TheoWatch[45155:1f500] [com.apple.WatchGestures:ui] WAGUIGestureRecognizerInstaller(<WAGUIPrimaryGestureViewInteraction: 0x10446c280>) installed: NO -> YES
+2026-12-17 11:26:09.036 Df TheoWatch[45155:1f500] [com.apple.WatchGestures:ui] didMoveToView: <WAGUIPrimaryGestureViewInteraction: 0x10446c280> -> <SwiftUI.UpdateCoalescingCollectionView: 0x1046fce00; baseClass = UICollectionView; frame = (0 0; 0 0); clipsToBounds = YES; gestureRecognizers = <NSArray: 0x10812dcc0>; layer = <CALayer: 0x1081313e0>; contentOffset: {0, 0}; contentSize: {0, 0}; adjustedContentInset: {0, 0, 0, 0}; layout: <PUICListCollectionViewLayout: 0x107ff5f80>; dataSource: (null)>
+2026-12-17 11:26:09.187 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:09.188 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:26:09.192 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:09.194 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:26:09.275 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:09.277 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:26:09.309 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:09.310 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:26:09.326 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface finishActivatingVCWithID:completion:]:3396: interfaceViewControllerId is active, calling block immediately = B0630002
+2026-12-17 11:26:09.326 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] spUtils_enterAPICallbackCriticalSection:624: __isInAPICallbackCriticalSectionRefCount=1
+2026-12-17 11:26:09.326 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] -[SPRemoteInterface didAppearViewController:clientIdentifier:]_block_invoke_4:3340: Calling didAppear for B0630002
+2026-12-17 11:26:09.326 Df TheoWatch[45155:1f500] [com.apple.watchkit:default] spUtils_exitAPICallbackCriticalSection:631: __isInAPICallbackCriticalSectionRefCount=0
+2026-12-17 11:26:09.326 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:09.327 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:26:09.327 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:09.329 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:26:09.329 Df TheoWatch[45155:1f500] [com.apple.UIKit:ExternalGestureCollector] Active external gesture recognizers did change: <_UIExternalGestureCollection: 0x108249c50; active gestures: "doubleTap, flick">
+2026-12-17 11:26:09.331 Df TheoWatch[45155:1f500] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-17 11:26:09.332 Df TheoWatch[45155:1f500] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x10469a9c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1762 (elapsed = 1), _expireHandler: (null)
+2026-12-17 11:26:09.332 Df TheoWatch[45155:1f500] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x1046e4910> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x10469a9c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1762 (elapsed = 1))
+2026-12-17 11:26:09.332 Df TheoWatch[45155:1f500] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x1046e4910> for task identifier: 1
+2026-12-17 11:26:09.332 Df TheoWatch[45155:1f500] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-17 11:26:09.341 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] [at.binisoft.theo.watchkitapp] updating status bar hidden = NO
+2026-12-17 11:26:09.342 Df TheoWatch[45155:1f500] [com.apple.PepperUICore:Navigation] status bar hidden updated to 0
+2026-12-17 11:26:09.349 A  TheoWatch[45155:1f500] (PepperUICore) Scene handleEvent
+2026-12-17 11:26:09.350 Df TheoWatch[45155:1f500] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: at.binisoft.theo.watchkitapp  persistentID: at.binisoft.theo.watchkitapp
+2026-12-17 11:26:09.392 Df TheoWatch[45155:1f500] [com.apple.network:activity] Unsetting the global parent activity (null)
+2026-12-17 11:26:09.392 Df TheoWatch[45155:1f500] [com.apple.network:activity] Unset the global parent activity
+2026-12-17 11:26:09.392 Df TheoWatch[45155:1f500] [com.apple.app_launch_measurement:ApplicationLaunch] alm_release_pageins_recording_assertion: releasing pageins recording assertion
+2026-12-17 11:26:09.612 A  TheoWatch[45155:1f510] (RunningBoardServices) didChangeInheritances
+2026-12-17 11:26:09.708 A  TheoWatch[45155:1f50d] (RunningBoardServices) didChangeInheritances
