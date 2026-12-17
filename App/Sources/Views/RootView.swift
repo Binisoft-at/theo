@@ -259,13 +259,54 @@ struct RootView: View {
     }
 }
 
+private struct DetailZoomKey: EnvironmentKey {
+    static let defaultValue: Namespace.ID? = nil
+}
+
+extension EnvironmentValues {
+    /// Where a task's details zoom out of: its line in the list (iPhone and iPad).
+    var detailZoom: Namespace.ID? {
+        get { self[DetailZoomKey.self] }
+        set { self[DetailZoomKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// This line is where its details zoom out of and back into.
+    @ViewBuilder
+    func detailZoomSource(_ id: String, in namespace: Namespace.ID?) -> some View {
+        #if os(iOS)
+        if let namespace {
+            matchedTransitionSource(id: id, in: namespace)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+
+    /// The details sheet grows out of the line that was tapped and shrinks back into it.
+    @ViewBuilder
+    func detailZoomTransition(_ id: String, in namespace: Namespace.ID) -> some View {
+        #if os(iOS)
+        navigationTransition(.zoom(sourceID: id, in: namespace))
+        #else
+        self
+        #endif
+    }
+}
+
 /// Toasts and the sheets any page can open. Shared by the app window and the tour's practice page.
 struct AppChrome: ViewModifier {
     @Bindable var app: AppModel
     let accent: Color
 
+    @Namespace private var detailZoom
+
     func body(content: Content) -> some View {
         content
+            .environment(\.detailZoom, detailZoom)
             .overlay(alignment: .bottom) {
                 toastLayer
             }
@@ -273,6 +314,7 @@ struct AppChrome: ViewModifier {
                 TaskDetailView(task: task)
                     .tint(accent)
                     .theoStoredTextSize()
+                    .detailZoomTransition(task.rowID, in: detailZoom)
                     // A new line opened in Details and closed without anything goes, as it
                     // would when left in the list.
                     // After the sheet's own last save of what was typed, not before it.

@@ -316,19 +316,29 @@ struct DayReviewView: View {
     }
 
     /// The day against the average: green and pointing up when it's ahead, a calm grey when
-    /// it's behind. The arrow sits right before its words; a second line wraps under them.
+    /// it's behind. The figure says it in one short line; what a usual day is follows below it,
+    /// smaller and quieter, both aligned after the arrow.
     private func comparisonLine(delta: Double, average: Double) -> some View {
         let ahead = delta >= 0
-        let text = "\(DayReview.signed(delta)) against a usual day (\(PowerHours.format((average * 100).rounded() / 100)), the average of the days with work in the last \(compareDays) days)"
+        let text = "\(DayReview.signed(delta)) vs. a usual day"
+        let usual = "Usual day ~\(PowerHours.format((average * 100).rounded() / 100)): the average of the days with work in the last \(compareDays) days"
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: ahead ? "arrow.up.right" : "arrow.down.right")
                 .contentTransition(.symbolEffect(.replace))
                 .accessibilityHidden(true)
-            Text(text)
-                .modifier(RollingFigures(text: text))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text)
+                    .modifier(RollingFigures(text: text))
+                Text(usual)
+                    .theoFont(.caption)
+                    .foregroundStyle(.secondary)
+                    .modifier(RollingFigures(text: usual))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .theoFont(.subheadline, weight: .medium)
         .foregroundStyle(ahead ? Tint.done : Color.secondary)
+        .accessibilityElement(children: .combine)
     }
 
     private var bestDayLine: some View {

@@ -28,6 +28,7 @@ struct TaskRowView: View {
     @AppStorage(Prefs.showNotesPreview) private var showNotesPreview = true
     @State private var checkedPreview = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.detailZoom) private var detailZoom
     @Environment(AppModel.self) private var app
 
     private var displayDone: Bool { task.isDone || checkedPreview }
@@ -123,6 +124,8 @@ struct TaskRowView: View {
             checkedPreview = false
             onToggle()
         }
+        // Its details grow out of this line and shrink back into it.
+        .detailZoomSource(task.rowID, in: detailZoom)
     }
 
     @ViewBuilder
@@ -310,9 +313,15 @@ struct TaskMetaLine: View {
     private var hasContent: Bool {
         // Split up so the type checker doesn't have to solve one long chain of `!= nil`s.
         if task.dueLocal != nil || task.recurrence != nil || estimateText != nil { return true }
-        if !task.tags.isEmpty || task.isOngoing || plannedToShow != nil { return true }
+        if !shownTags.isEmpty || task.isOngoing || plannedToShow != nil { return true }
         if style.showGroup && task.group != nil { return true }
         return style.parentTitle != nil || task.traitProposalGroupID != nil
+    }
+
+    /// Its tags, without the one the page is about (on #bills, "#bills" on every line says nothing).
+    private var shownTags: [String] {
+        guard let hidden = style.hiddenTag else { return task.tags }
+        return task.tags.filter { $0 != hidden }
     }
 
     /// "Ongoing · yesterday": an ongoing task and when it was last checked off.
@@ -366,7 +375,7 @@ struct TaskMetaLine: View {
     var body: some View {
         let carried = carriedDays
         if carried >= 1 || hasContent {
-            HStack(spacing: 10) {
+            MetaLineLayout(spacing: 10) {
                 if let due = task.dueLocal {
                     dueLabel(due)
                         .layoutPriority(2)
@@ -421,15 +430,18 @@ struct TaskMetaLine: View {
                             .foregroundStyle(group.color.color)
                     }
                     .layoutPriority(-1)
+                    .metaDroppable()
                 }
-                let tags = task.tags
+                let tags = shownTags
                 ForEach(Array(tags.prefix(Self.tagLimit)), id: \.self) { tag in
                     TagChip(tag: tag)
                         .layoutPriority(-1)
+                        .metaDroppable()
                 }
                 if tags.count > Self.tagLimit {
                     Text("+\(tags.count - Self.tagLimit)")
                         .layoutPriority(-1)
+                        .metaDroppable()
                         .help(tags.dropFirst(Self.tagLimit).map { "#" + $0 }.joined(separator: " "))
                         .accessibilityLabel("\(tags.count - Self.tagLimit) more tags")
                 }
@@ -437,6 +449,7 @@ struct TaskMetaLine: View {
                     Label("\(carried)d", systemImage: "arrow.uturn.forward")
                         .foregroundStyle(carried >= 3 ? Color.orange : Color.secondary)
                         .layoutPriority(-1)
+                        .metaDroppable()
                         .help(carriedHelp(carried))
                         .accessibilityLabel("Carried over \(carried) day\(carried == 1 ? "" : "s")")
                 }
@@ -626,6 +639,85 @@ struct TraitProposalMenu: View {
             result.append((one.summary.first ?? "Deadline", one))
         }
         return result.count > 1 ? result : []
+    }
+}
+
+/// Marks a part of a task's small line that is left out whole when the line has no room for it.
+private struct MetaDroppable: LayoutValueKey {
+    static let defaultValue = false
+}
+
+extension View {
+    /// Left out whole, not cut to "…", when the line has no room for it.
+    func metaDroppable() -> some View {
+        layoutValue(key: MetaDroppable.self, value: true)
+    }
+}
+
+/// A task's small line, in one row: each part at its own width, in order. When the row runs out
+/// of room, the parts marked droppable (group, tags, days carried over) that don't fit are left
+/// out whole, so the line never ends in "Ho…" or "#…". What still doesn't fit (a long parent
+/// title) is shortened, the lowest layout priority first, as in an HStack.
+struct MetaLineLayout: Layout {
+    var spacing: CGFloat = 10
+
+    /// The width each part gets; nil: left out.
+    private func partWidths(for available: CGFloat?, subviews: Subviews) -> [CGFloat?] {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }
+        guard let available else { return ideal }
+        let indices = Array(subviews.indices)
+        func total(_ included: [Bool]) -> CGFloat {
+            let shown = indices.filter { included[$0] }
+            return shown.reduce(0) { $0 + ideal[$1] } + spacing * CGFloat(max(shown.count - 1, 0))
+        }
+        var included = subviews.map { !$0[MetaDroppable.self] }
+        for index in indices where !included[index] {
+            included[index] = true
+            if total(included) > available + 0.5 { included[index] = false }
+        }
+        var result: [CGFloat?] = indices.map { included[$0] ? ideal[$0] : nil }
+        var excess = total(included) - available
+        if excess > 0.5 {
+            let order = indices.filter { included[$0] }.sorted { subviews[$0].priority < subviews[$1].priority }
+            for index in order where excess > 0.5 {
+                guard let width = result[index] else { continue }
+                let cut = min(excess, width)
+                result[index] = width - cut
+                excess -= cut
+            }
+        }
+        return result
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let widths = partWidths(for: proposal.width, subviews: subviews)
+        var size = CGSize.zero
+        var shown = 0
+        for index in subviews.indices {
+            guard let width = widths[index] else { continue }
+            let part = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil))
+            size.width += width
+            size.height = max(size.height, part.height)
+            shown += 1
+        }
+        size.width += spacing * CGFloat(max(shown - 1, 0))
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = partWidths(for: bounds.width, subviews: subviews)
+        var x = bounds.minX
+        for index in subviews.indices {
+            guard let width = widths[index] else {
+                // Left out: placed far off the line, where it's never seen.
+                subviews[index].place(at: CGPoint(x: bounds.minX - 100_000, y: bounds.midY), anchor: .leading,
+                                      proposal: .unspecified)
+                continue
+            }
+            subviews[index].place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+                                  proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
     }
 }
 

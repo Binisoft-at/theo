@@ -242,34 +242,37 @@ struct TaskStats {
     }
 }
 
-/// A row of small figures for a group or a list: open, Power Hours, overdue, due soon, done today.
+/// The figures on top of a group or a list, set like a line of type rather than a row of
+/// buttons: open, Power Hours, overdue, due soon, done today. No capsules, the colour only on
+/// the icons; a line too long for the screen goes on below instead of scrolling out of sight.
 struct TaskStatsBar: View {
     let stats: TaskStats
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                figure("\(stats.open)", "open", symbol: "circle", color: nil)
-                figure(PowerHours.number(stats.openHours), "PH left", symbol: "timer", color: Tint.powerHours)
-                if stats.overdue > 0 {
-                    figure("\(stats.overdue)", "overdue", symbol: "exclamationmark.circle", color: Tint.overdue)
-                }
-                if stats.dueSoon > 0 {
-                    figure("\(stats.dueSoon)", "due in 7 days", symbol: "calendar", color: Tint.deadline)
-                }
+        FlowLayout(spacing: 16, lineSpacing: 6) {
+            figure("\(stats.open)", "open", symbol: "circle", color: nil)
+            figure(PowerHours.number(stats.openHours), "PH left", symbol: "timer", color: Tint.powerHours)
+            if stats.overdue > 0 {
+                figure("\(stats.overdue)", "overdue", symbol: "exclamationmark.circle", color: Tint.overdue)
+            }
+            if stats.dueSoon > 0 {
+                figure("\(stats.dueSoon)", "due in 7 days", symbol: "calendar", color: Tint.deadline)
+            }
+            // Nothing done yet isn't news.
+            if stats.doneToday > 0 {
                 figure("\(stats.doneToday)", stats.doneTodayHours > 0 ? "done today · \(PowerHours.format(stats.doneTodayHours))" : "done today",
                        symbol: "checkmark.circle", color: Tint.done)
             }
-            .padding(.vertical, 2)
         }
-        .scrollClipDisabled()
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// One figure: its meaning's colour on the icon only, a rounded number that rolls when it
     /// changes, and a quiet label. `color` nil = the accent chosen in Settings.
     private func figure(_ value: String, _ label: String, symbol: String, color: Color?) -> some View {
         let iconStyle: AnyShapeStyle = color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(TintShapeStyle.tint)
-        return HStack(spacing: 6) {
+        return HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: symbol)
                 .theoFont(.caption, weight: .semibold)
                 .foregroundStyle(iconStyle)
@@ -280,9 +283,48 @@ struct TaskStatsBar: View {
                 .theoFont(.caption)
                 .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Capsule().fill(Color.secondary.opacity(0.1)))
+        .fixedSize()
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Parts side by side, in order, going on in the next line when a line is full (like words).
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 6
+
+    /// Where each part goes, and the size of the whole.
+    private func arrange(width available: CGFloat?, subviews: Subviews) -> (points: [CGPoint], size: CGSize) {
+        let limit = available ?? .infinity
+        var points: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var widest: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > limit {
+                y += lineHeight + lineSpacing
+                x = 0
+                lineHeight = 0
+            }
+            points.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return (points, CGSize(width: widest, height: y + lineHeight))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let points = arrange(width: bounds.width, subviews: subviews).points
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX + points[index].x, y: bounds.minY + points[index].y),
+                          proposal: .unspecified)
+        }
     }
 }

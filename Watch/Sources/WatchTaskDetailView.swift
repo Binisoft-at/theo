@@ -176,7 +176,7 @@ struct WatchTaskDetailView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            WatchTaskMeta(task: task, today: model.dayStart, showGroup: true)
+            WatchTaskMeta(task: task, today: model.dayStart, showGroup: true, wraps: true)
         }
     }
 

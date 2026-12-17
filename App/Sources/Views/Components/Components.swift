@@ -232,18 +232,26 @@ struct ChipButton: View {
         color == .accentColor ? (AccentChoice(rawValue: accentRaw) ?? .notes).color : color
     }
 
+    /// Off, a chip steps back: grey words on a faint capsule, only its icon in its colour, so a
+    /// row of them reads as quiet choices and the one that's on stands out.
     var body: some View {
+        let onInk = fill.onFillForeground(in: environment)
         Button(action: action) {
             HStack(spacing: 4) {
-                if let symbol { Image(systemName: symbol).imageScale(.small) }
+                if let symbol {
+                    Image(systemName: symbol)
+                        .imageScale(.small)
+                        .foregroundStyle(isOn ? AnyShapeStyle(onInk) : AnyShapeStyle(fill))
+                }
                 Text(title)
+                    .foregroundStyle(isOn ? AnyShapeStyle(onInk) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
             }
             .theoFont(.subheadline, weight: .medium)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .foregroundStyle(isOn ? fill.onFillForeground(in: environment) : Color.primary)
             .background {
-                Capsule().fill(isOn ? AnyShapeStyle(fill.gradient) : AnyShapeStyle(Color.secondary.opacity(0.12)))
+                Capsule(style: .continuous)
+                    .fill(isOn ? AnyShapeStyle(fill.gradient) : AnyShapeStyle(Color.secondary.opacity(0.09)))
             }
             .contentShape(Capsule())
         }

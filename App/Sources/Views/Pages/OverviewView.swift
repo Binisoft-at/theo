@@ -107,8 +107,8 @@ struct OverviewView: View {
         let doneHours: Double = PageBuilder.estimateTotals(doneWeek, fullSections: cache.full).done
         let accent: Color = (AccentChoice(rawValue: accentRaw) ?? .notes).color
         let overdueTint: Color = stats.overdue > 0 ? Tint.overdue : Color.gray
-        let plannedLabel: String = "planned today · \(PowerHours.number(plannedHours)) PH left"
-        let doneLabel: String = "done in 7 days · \(PowerHours.format(doneHours))"
+        let plannedDetail: String = "\(PowerHours.number(plannedHours)) PH left"
+        let doneDetail: String = PowerHours.format(doneHours)
         return LazyVGrid(columns: tiles, spacing: 12) {
             tile("\(stats.open)", number: Double(stats.open), label: "open tasks", symbol: "tray.full.fill", color: accent, opens: .allTasks)
                 .simultaneousGesture(TapGesture().onEnded { Self.showAllOpen() })
@@ -116,8 +116,8 @@ struct OverviewView: View {
                 .simultaneousGesture(TapGesture().onEnded { Self.showAllOpen() })
             tile("\(stats.overdue)", number: Double(stats.overdue), label: "overdue", symbol: "exclamationmark.circle", color: overdueTint, opens: .upcoming)
             tile("\(stats.dueSoon)", number: Double(stats.dueSoon), label: "due in 7 days", symbol: "calendar", color: Tint.deadline, opens: .upcoming)
-            tile("\(planned.count)", number: Double(planned.count), label: plannedLabel, symbol: "sun.max.fill", color: Tint.today, opens: .today)
-            tile("\(doneWeek.count)", number: Double(doneWeek.count), label: doneLabel, symbol: "checkmark", color: Tint.done, opens: .history)
+            tile("\(planned.count)", number: Double(planned.count), label: "planned today", detail: plannedDetail, symbol: "sun.max.fill", color: Tint.today, opens: .today)
+            tile("\(doneWeek.count)", number: Double(doneWeek.count), label: "done in 7 days", detail: doneDetail, symbol: "checkmark", color: Tint.done, opens: .history)
         }
     }
 
@@ -129,7 +129,8 @@ struct OverviewView: View {
         UserDefaults.standard.removeObject(forKey: Prefs.allTasksQuery)
     }
 
-    private func tile(_ value: String, number: Double, label: String, symbol: String, color: Color, opens page: SidebarItem) -> some View {
+    private func tile(_ value: String, number: Double, label: String, detail: String? = nil, symbol: String, color: Color,
+                      opens page: SidebarItem) -> some View {
         DrillDown(page, hoverRadius: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 8) {
@@ -141,11 +142,20 @@ struct OverviewView: View {
                         .minimumScaleFactor(0.7)
                         .rollingNumber(number)
                 }
-                Text(label)
-                    .theoFont(.subheadline, weight: .medium)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2, reservesSpace: true)
-                    .multilineTextAlignment(.leading)
+                // What it counts, and a figure about it on a quieter line of its own (every
+                // tile keeps that line, so they stay the same height).
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label)
+                        .theoFont(.subheadline, weight: .medium)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Text(detail ?? "")
+                        .theoFont(.caption, weight: .medium)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1, reservesSpace: true)
+                        .modifier(RollingFigures(text: detail ?? ""))
+                }
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -1679,11 +1679,15 @@ struct PlanRow: View {
     }
     #endif
 
+    /// A line under a day's plan starts with that day's mark; a column of them reads calmer at
+    /// text size with soft rays (hierarchical) than as large, solid suns.
     private var icon: some View {
         Image(systemName: symbol)
-            .theoFont(.title3)
+            .theoFont(.body, weight: .semibold)
+            .symbolRenderingMode(.hierarchical)
             .foregroundStyle(iconColor)
-            .frame(width: 26)
+            .frame(width: 26, height: 24)
+            .contentShape(Rectangle())
             .contentTransition(.symbolEffect(.replace))
     }
 

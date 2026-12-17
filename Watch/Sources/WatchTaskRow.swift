@@ -181,17 +181,34 @@ struct WatchTaskMeta: View {
     var showGroup: Bool = false
     /// Left open on an earlier day's plan: which day ("↪ Yesterday"), in Today's orange.
     var showsLeftOver: Bool = false
+    /// On the task's own screen: the whole line, wrapped, instead of what fits on one line.
+    var wraps: Bool = false
 
     var body: some View {
-        if let line {
-            line
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+        if wraps {
+            if let full = line(group: true, tags: true) {
+                styled(full)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else if let full = line(group: true, tags: true) {
+            // A part that doesn't fit is left out whole (tags first, then the group) instead of
+            // ending the line in "Ho…" or "#…".
+            ViewThatFits(in: .horizontal) {
+                styled(full).lineLimit(1)
+                if let noTags = line(group: true, tags: false) { styled(noTags).lineLimit(1) }
+                if let bare = line(group: false, tags: false) { styled(bare).lineLimit(1) }
+                styled(full).lineLimit(1)
+            }
         }
     }
 
-    private var line: Text? {
+    private func styled(_ text: Text) -> some View {
+        text
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+    }
+
+    private func line(group showsGroup: Bool, tags showsTags: Bool) -> Text? {
         var parts: [Text] = []
         if showsLeftOver, task.isLeftOver(before: today), let planned = task.plannedDay {
             let day = DateText.due(planned, hasTime: false, today: today)
@@ -207,12 +224,12 @@ struct WatchTaskMeta: View {
         if task.isOngoing, let logged = task.lastDoneAt, logged >= today, logged < DayBoundary.current.end(ofDayStarting: today) {
             parts.append(Text("\(Image(systemName: "checkmark")) logged today").foregroundStyle(Tint.done))
         }
-        if showGroup, let group = task.group, group.deletedAt == nil {
+        if showGroup, showsGroup, let group = task.group, group.deletedAt == nil {
             // The group's colour goes on its icon; the name stays grey like the rest of the line.
             let icon: Text = Text(Image(systemName: group.symbol)).foregroundStyle(group.color.color)
             parts.append(Text("\(icon) \(group.displayName)"))
         }
-        if !task.tags.isEmpty {
+        if showsTags, !task.tags.isEmpty {
             parts.append(Text(task.tags.map { "#" + $0 }.joined(separator: " ")))
         }
         guard var result = parts.first else { return nil }

@@ -328,6 +328,23 @@ struct QuickEntryBar: View {
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
+        #if os(iOS)
+        // While typing, the lines behind the chips and the field soften into a frosted fade, so
+        // what floats above the keyboard reads on its own instead of on top of the list's words.
+        .background(alignment: .bottom) {
+            if focused || confirmation != nil {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .mask {
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                    .padding(.top, -24)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        #endif
         #if os(macOS)
         // As wide as the list above it, not the whole window.
         .frame(maxWidth: 920)
@@ -575,10 +592,14 @@ struct QuickEntryBar: View {
     /// the others make room.
     private var controls: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            chipRow
-                .padding(.horizontal, 4)
-                .padding(.vertical, 2)
-                .animation(Motion.resolved(Motion.tap), value: chipsState)
+            // One glass for all chips: they're drawn together, and a chip that comes or goes
+            // flows out of its neighbour instead of popping in on its own.
+            GlassEffectContainer(spacing: 4) {
+                chipRow
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .animation(Motion.resolved(Motion.tap), value: chipsState)
         }
         .scrollClipDisabled()
     }

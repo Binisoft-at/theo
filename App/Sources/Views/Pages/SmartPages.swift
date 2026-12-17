@@ -224,13 +224,9 @@ struct GroupPageHeader: View {
         .foregroundStyle(reached ? Tint.overdue : Tint.deadline)
     }
 
-    /// The figures beside the icon: clipped on the left so they don't scroll over it, and
-    /// running on to the screen's edge on the right like any row of chips.
+    /// The figures beside the icon, going on below when they don't fit on one line.
     private func figuresBesideIcon(_ stats: TaskStats) -> some View {
         TaskStatsBar(stats: stats)
-            .contentMargins(.trailing, edgeBleed, for: .scrollContent)
-            .clipped()
-            .padding(.trailing, -edgeBleed)
     }
 
     /// What the group hands to tasks placed in it; tap to change it.
@@ -267,8 +263,6 @@ struct GroupPageHeader: View {
         VStack(alignment: .leading, spacing: 12) {
             if let stats {
                 TaskStatsBar(stats: stats)
-                    .contentMargins(.horizontal, edgeBleed, for: .scrollContent)
-                    .padding(.horizontal, -edgeBleed)
             }
             Text("Everything you threw in quickly. Drag tasks onto a group, or swipe left → Move.")
                 .theoFont(.callout)
@@ -348,7 +342,7 @@ struct TagView: View {
             task.tags.contains(tag) && (!task.isDone || (task.completedAt ?? .distantPast) >= dayStart)
         }
         let rows = PageBuilder.labeled(Sections.byGroup(tagged, groups: groups),
-                                       options: PageBuilder.Options(completed: .bottom, style: RowStyle(showDeferred: true), rankDay: dayStart))
+                                       options: PageBuilder.Options(completed: .bottom, style: RowStyle(showDeferred: true, hiddenTag: tag), rankDay: dayStart))
         let toPlan = tagged.filter { !$0.isDone && !$0.isPlanned(for: dayStart) }
         Group {
             if rows.isEmpty {

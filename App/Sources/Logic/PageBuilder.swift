@@ -51,6 +51,8 @@ struct RowStyle {
     /// A subtask shown without its parent (the parent isn't on the page): the parent's title,
     /// so the line keeps its context.
     var parentTitle: String?
+    /// On a tag's page: that tag, which its lines don't repeat.
+    var hiddenTag: String?
 }
 
 /// The flat row model behind every task list. Headers are rows too, exactly like headings

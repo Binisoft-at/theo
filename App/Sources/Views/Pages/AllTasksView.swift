@@ -93,8 +93,6 @@ struct AllTasksView: View {
         let isEmpty: Bool = rows.isEmpty
         return VStack(alignment: .leading, spacing: 12) {
             TaskStatsBar(stats: TaskStats(matched, today: app.dayStart))
-                .contentMargins(.horizontal, edgeBleed, for: .scrollContent)
-                .padding(.horizontal, -edgeBleed)
             if savedView == nil {
                 quickSwitch(current: query)
             }
