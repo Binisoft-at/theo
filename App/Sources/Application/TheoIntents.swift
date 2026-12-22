@@ -870,6 +870,23 @@ struct TheoShortcuts: AppShortcutsProvider {
             shortTitle: "Open Task",
             systemImageName: "arrow.up.forward.app"
         )
+        AppShortcut(
+            intent: StartFocusIntent(),
+            phrases: [
+                "Start focus in \(.applicationName)",
+                "Focus with \(.applicationName)",
+            ],
+            shortTitle: "Start Focus",
+            systemImageName: "scope"
+        )
+        AppShortcut(
+            intent: StopFocusIntent(),
+            phrases: [
+                "Stop focus in \(.applicationName)",
+            ],
+            shortTitle: "Stop Focus",
+            systemImageName: "stop.circle"
+        )
     }
 }
 
@@ -905,9 +922,10 @@ enum TheoIntentError: Error, CustomLocalizedStringResourceConvertible {
     }
 }
 
-/// The app's one model, or a friendly error. Never builds a second container.
+/// The app's one model, or a friendly error. Never builds a second container. Also used by the
+/// focus timer's intents (FocusIntents.swift).
 @MainActor
-private func theoModel() throws -> AppModel {
+func theoModel() throws -> AppModel {
     guard let app = AppModel.shared else { throw TheoIntentError.notRunning }
     if Persistence.storeKind == .memory && !Persistence.isDemo { throw TheoIntentError.storageUnavailable }
     return app

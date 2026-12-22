@@ -173,6 +173,52 @@
         }
       }
     },
+    "Start focus in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Fokus in ${applicationName} starten",
+              "Starte den Fokus in ${applicationName}",
+              "Mit ${applicationName} fokussieren"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Start focus in ${applicationName}",
+              "Focus with ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Stop focus in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Fokus in ${applicationName} beenden",
+              "Beende den Fokus in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Stop focus in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
     "What's left in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

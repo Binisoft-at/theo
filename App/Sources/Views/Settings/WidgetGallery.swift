@@ -12,6 +12,11 @@ struct WidgetGallery: View {
         ProcessInfo.processInfo.arguments.contains("-TheoWidgetGallery")
     }
 
+    /// iPhone, with `-TheoFocusActivity` as well: the focus timer's Live Activity instead.
+    private static var showsFocusActivity: Bool {
+        ProcessInfo.processInfo.arguments.contains("-TheoFocusActivity")
+    }
+
     var body: some View {
         let store = app.store
         let snapshot = WidgetSnapshot.build(tasks: store.liveTasks(), groups: store.liveGroups())
@@ -26,17 +31,15 @@ struct WidgetGallery: View {
         }
     }
 
-    /// iPhone: one screen, small and the Lock Screen side by side. Mac: everything in a row.
+    /// iPhone: one screen, small and the Lock Screen side by side (or the focus timer's Live
+    /// Activity). Mac: everything in a row.
     @ViewBuilder
     private func tiles(_ page: WidgetSnapshot.Page) -> some View {
         #if os(iOS)
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                small(page)
-                WidgetGalleryLockScreen(page: page)
-            }
-            medium(page)
-            large(page)
+        if Self.showsFocusActivity {
+            WidgetGalleryFocusActivity()
+        } else {
+            todayTiles(page)
         }
         #else
         HStack(alignment: .top, spacing: 14) {
@@ -50,6 +53,19 @@ struct WidgetGallery: View {
         }
         #endif
     }
+
+    #if os(iOS)
+    private func todayTiles(_ page: WidgetSnapshot.Page) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                small(page)
+                WidgetGalleryLockScreen(page: page)
+            }
+            medium(page)
+            large(page)
+        }
+    }
+    #endif
 
     private func small(_ page: WidgetSnapshot.Page?) -> some View {
         WidgetGalleryTile(width: 170, height: 170) {
@@ -115,6 +131,91 @@ private struct WidgetGalleryLockScreen: View {
         .foregroundStyle(.white)
         .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .environment(\.colorScheme, .dark)
+    }
+}
+
+/// The focus timer's Live Activity with made-up timers, on a dark Lock Screen: running on a task
+/// (with Done), paused without one (with Stop), and the small version the Apple Watch's Smart
+/// Stack shows, during focus and during a break. Only drawn: the buttons do nothing here.
+private struct WidgetGalleryFocusActivity: View {
+    var body: some View {
+        let now = Date()
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Lock Screen")
+                .font(.headline)
+            lockScreen(Self.running(now))
+            lockScreen(Self.paused(now))
+            Text("Apple Watch")
+                .font(.headline)
+            HStack(spacing: 14) {
+                watch(Self.running(now))
+                watch(Self.resting(now))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func lockScreen(_ state: FocusActivityAttributes.ContentState) -> some View {
+        FocusActivityView(state: state)
+            .frame(maxWidth: 370)
+            .foregroundStyle(.white)
+            .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .environment(\.colorScheme, .dark)
+    }
+
+    private func watch(_ state: FocusActivityAttributes.ContentState) -> some View {
+        FocusActivitySmallView(state: state)
+            .padding(6)
+            .frame(width: 178, height: 92, alignment: .leading)
+            .foregroundStyle(.white)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .environment(\.colorScheme, .dark)
+    }
+
+    /// Round 2 on a task, 32 minutes to go.
+    private static func running(_ now: Date) -> FocusActivityAttributes.ContentState {
+        let end = now.addingTimeInterval(32 * 60)
+        return FocusActivityAttributes.ContentState(
+            title: "Write the project report",
+            isBreak: false,
+            phaseStart: end.addingTimeInterval(-50 * 60),
+            phaseEnd: end,
+            pausedRemaining: nil,
+            breakEnd: end.addingTimeInterval(10 * 60),
+            rounds: 1,
+            hasTask: true
+        )
+    }
+
+    /// Paused on nothing in particular, 19:30 left.
+    private static func paused(_ now: Date) -> FocusActivityAttributes.ContentState {
+        let left: Double = 19 * 60 + 30
+        let end = now.addingTimeInterval(left)
+        return FocusActivityAttributes.ContentState(
+            title: "",
+            isBreak: false,
+            phaseStart: end.addingTimeInterval(-50 * 60),
+            phaseEnd: end,
+            pausedRemaining: left,
+            breakEnd: nil,
+            rounds: 0,
+            hasTask: false
+        )
+    }
+
+    /// A break, 7 minutes to go.
+    private static func resting(_ now: Date) -> FocusActivityAttributes.ContentState {
+        let end = now.addingTimeInterval(7 * 60)
+        return FocusActivityAttributes.ContentState(
+            title: "Write the project report",
+            isBreak: true,
+            phaseStart: end.addingTimeInterval(-10 * 60),
+            phaseEnd: end,
+            pausedRemaining: nil,
+            breakEnd: nil,
+            rounds: 2,
+            hasTask: true
+        )
     }
 }
 #endif

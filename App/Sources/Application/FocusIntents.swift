@@ -1,0 +1,216 @@
+import AppIntents
+import Foundation
+import TheoCore
+
+// The focus timer for Siri, Shortcuts, the Action button, Control Center and the Live Activity's
+// buttons. They all run inside Theo on its one model (`theoModel()`), so the timer, its banners
+// and the Live Activity change together. On iPhone and iPad they're `LiveActivityIntent`s: the
+// system runs them in Theo's process (starting it in the background if needed), where they may
+// start or update the Live Activity. The widget extension has stand-ins with the same names for
+// the buttons and the control (Widgets/Sources/Extension/FocusActivityIntents.swift).
+
+// MARK: - Siri and Shortcuts
+
+/// "Start Focus": the timer on a task, or on the top task of today's plan. A timer that's
+/// already there goes on instead: a pause or a break ends.
+struct StartFocusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Start Focus"
+    static let description = IntentDescription("Starts Theo's focus timer: one Power Hour of focus, then a break. Without a task it focuses on the top task of today's plan; a paused timer goes on.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Task")
+    var task: TaskEntity?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Start focus on \(\.$task)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let app = try theoModel()
+        app.refreshDay()
+        let message = try FocusIntentSupport.start(on: task, in: app)
+        await FocusIntentSupport.settle()
+        return .result(dialog: "\(message)")
+    }
+}
+
+/// "Stop Focus": ends the timer and books the time focused on its task.
+struct StopFocusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Stop Focus"
+    static let description = IntentDescription("Stops Theo's focus timer and books the time focused on its task.")
+    static let openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let app = try theoModel()
+        app.refreshDay()
+        let message = FocusIntentSupport.stop(in: app)
+        await FocusIntentSupport.settle()
+        return .result(dialog: "\(message)")
+    }
+}
+
+/// What the focus intents share.
+@MainActor
+enum FocusIntentSupport {
+    /// The model for the Live Activity's buttons and the control, which answer nothing: nil
+    /// where the timer isn't mirrored outside Theo (no real store).
+    static func model() -> AppModel? {
+        guard let app = AppModel.shared, app.mirrorsFocus else { return nil }
+        return app
+    }
+
+    /// Starts the timer on `entity` (nil: today's top task, or the timer that's there goes on)
+    /// and says what's running: "Focusing on “Write the report” until 11:13."
+    static func start(on entity: TaskEntity?, in app: AppModel) throws -> String {
+        // A phase that ran out while Theo was asleep is caught up first.
+        app.tickFocus()
+        var picked: TaskItem?
+        if let entity {
+            guard let task = app.store.task(id: entity.id), task.deletedAt == nil else { throw TheoIntentError.taskGone }
+            guard !task.isDone else {
+                let name = task.trimmedTitle.isEmpty ? entity.title : task.trimmedTitle
+                return "“\(name)” is already done."
+            }
+            picked = task
+        }
+        if let session = app.focus, entity == nil || session.taskID == entity?.id {
+            if session.phase == .focus && !session.isPaused {
+                return "Already " + focusingText(app)
+            }
+            app.continueFocus()
+        } else {
+            app.startFocus(on: picked ?? app.nextFocusTask(), show: false)
+        }
+        return focusingText(app).capitalizedFirst
+    }
+
+    /// Stops the timer (booking the time) and says today's total.
+    static func stop(in app: AppModel) -> String {
+        app.tickFocus()
+        guard let session = app.focus else {
+            #if os(iOS)
+            // The Live Activity's Stop: one left behind without a timer goes away too.
+            FocusActivityBridge.setNeedsUpdate(for: app)
+            #endif
+            return "The focus timer isn't running."
+        }
+        let name: String? = session.taskID == nil ? nil : session.title
+        app.stopFocus()
+        let hours = FocusLog.seconds(on: Date()) / (PowerHours.minutesPerPH * 60)
+        let total = "Today: " + PowerHours.format(hours) + " focused."
+        guard let name else { return "Focus stopped. " + total }
+        return "Stopped focusing on “\(name)”. " + total
+    }
+
+    /// "focusing on “Write the report” until 11:13." (lower case: it can follow "Already").
+    private static func focusingText(_ app: AppModel) -> String {
+        guard let session = app.focus else { return "not focusing." }
+        let now = Date()
+        let end = now.addingTimeInterval(session.remaining(at: now)).formatted(date: .omitted, time: .shortened)
+        let what = session.taskID == nil ? "" : " on “\(session.title)”"
+        return "focusing\(what) until \(end)."
+    }
+
+    /// Before an intent returns: Theo keeps running a little (the booked time reaches iCloud),
+    /// and the Live Activity is up to date.
+    static func settle() async {
+        #if os(iOS)
+        IntentBackgroundHold.begin()
+        await FocusActivityBridge.settle()
+        #endif
+    }
+}
+
+private extension String {
+    /// "focusing …" → "Focusing …".
+    var capitalizedFirst: String {
+        guard let initial = first else { return self }
+        return initial.uppercased() + String(dropFirst())
+    }
+}
+
+#if os(iOS)
+extension StartFocusIntent: LiveActivityIntent {}
+extension StopFocusIntent: LiveActivityIntent {}
+
+// MARK: - The Live Activity's buttons and the control
+
+/// The Live Activity's first button: Pause, or Resume (Start, when the next round waits).
+struct PauseResumeFocusIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Pause or Resume Focus"
+    static let openAppWhenRun: Bool = false
+    /// Only for the Live Activity's button; Shortcuts and Siri have Start Focus and Stop Focus.
+    static let isDiscoverable: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if let app = FocusIntentSupport.model() {
+            app.tickFocus()
+            app.togglePauseFocus()
+            // Also without a timer: an activity left behind goes away.
+            FocusActivityBridge.setNeedsUpdate(for: app)
+        }
+        await FocusIntentSupport.settle()
+        return .result()
+    }
+}
+
+/// The Live Activity's "+5 min": five minutes more of the phase (focus or break).
+struct AddFocusTimeIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Five More Minutes"
+    static let openAppWhenRun: Bool = false
+    static let isDiscoverable: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if let app = FocusIntentSupport.model() {
+            app.tickFocus()
+            app.addFocusMinutes(5)
+            FocusActivityBridge.setNeedsUpdate(for: app)
+        }
+        await FocusIntentSupport.settle()
+        return .result()
+    }
+}
+
+/// The Live Activity's Done: stops the timer (booking the time) and checks its task off, as the
+/// timer's Task Done does.
+struct FinishFocusTaskIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Finish Focus Task"
+    static let openAppWhenRun: Bool = false
+    static let isDiscoverable: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if let app = FocusIntentSupport.model() {
+            app.tickFocus()
+            app.finishFocusTask()
+            FocusActivityBridge.setNeedsUpdate(for: app)
+        }
+        await FocusIntentSupport.settle()
+        return .result()
+    }
+}
+
+/// Control Center's, the Lock Screen's and the Action button's "Start Focus": the timer on the
+/// top task of today's plan, or the one that's there goes on. Theo stays in the background; the
+/// Live Activity shows the timer.
+struct StartFocusFromControlIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Start Focus"
+    static let openAppWhenRun: Bool = false
+    /// Only for the control; Shortcuts and Siri have Start Focus.
+    static let isDiscoverable: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if let app = FocusIntentSupport.model() {
+            app.refreshDay()
+            _ = try? FocusIntentSupport.start(on: nil, in: app)
+        }
+        await FocusIntentSupport.settle()
+        return .result()
+    }
+}
+#endif

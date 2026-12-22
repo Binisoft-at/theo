@@ -1,5 +1,4 @@
 import SwiftUI
-import Combine
 import TheoCore
 
 /// Not started, running or paused: what the timer's start and stop haptics follow.
@@ -31,13 +30,15 @@ private struct FocusHaptics: ViewModifier {
 
 /// The focus timer: one Power Hour of focus (50 minutes by default), then a break. Focused
 /// time is booked on the task and counts toward today's total.
+///
+/// Only the dial's figures and arc redraw every second (`FocusDialClock`); the totals and the
+/// backdrop follow every few seconds, and the page itself only when the session changes. The
+/// phase ends on time by itself (`endPhaseOnTime()`), not by checking every second.
 struct FocusView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.self) private var environment
 
-    private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    @State private var now = Date()
     /// Stopped to switch to something else: the task's stand, to note where it was left.
     @State private var standTask: TaskItem?
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
@@ -77,9 +78,9 @@ struct FocusView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                FocusBackdrop(
-                    progress: app.focus.map { FocusPhaseClock.progress(of: $0, at: now) } ?? 0,
-                    dimmed: app.focus?.isPaused ?? true,
+                FocusBackdropClock(
+                    session: app.focus,
+                    length: app.focus.map { FocusPhaseClock.length(of: $0) } ?? 0,
                     color: phaseColor
                 )
                 .ignoresSafeArea()
@@ -94,7 +95,7 @@ struct FocusView: View {
                 }
             }
         }
-        .onReceive(clock) { tick($0) }
+        .task(id: app.focus) { await endPhaseOnTime() }
         .modifier(FocusHaptics(state: runState, rounds: app.focus?.rounds ?? 0))
         #if os(macOS)
         .frame(minWidth: 400, idealWidth: 460, minHeight: 460, idealHeight: 640)
@@ -103,28 +104,36 @@ struct FocusView: View {
         #endif
     }
 
-    /// Every second: the clock the ring reads, and the session's own bookkeeping.
-    private func tick(_ date: Date) {
-        now = date
-        app.tickFocus(now: date)
+    /// Ends the phase when it runs out (the break starts, or the next round waits for a tap):
+    /// one wait per phase instead of a check every second. Starts again with every change of
+    /// the session (Pause, Resume, +5 min, the next phase).
+    private func endPhaseOnTime() async {
+        // Waits again if it woke a little early (the session counts by the wall clock).
+        while let session = app.focus, !session.isPaused {
+            let left = session.remaining(at: Date())
+            guard left > 0 else { break }
+            try? await Task.sleep(for: .seconds(left + 0.05))
+            guard !Task.isCancelled else { return }
+        }
+        guard app.focus?.isPaused == false else { return }
+        Motion.animate(Motion.layout) { app.tickFocus() }
     }
 
     private func running(_ session: FocusSession) -> some View {
-        let remaining = session.remaining(at: now)
-        // Measured against the whole phase: after Resume or +5 min the ring goes on from where
-        // it was.
-        let progress = FocusPhaseClock.progress(of: session, at: now)
         let isRest = session.phase == .rest
+        // Measured against the whole phase: after Resume or +5 min the ring goes on from where
+        // it was. Read when the session changes, not every second.
+        let length = FocusPhaseClock.length(of: session)
         // A task deleted meanwhile (here or on another device) is no task: the time can be
-        // booked on another one.
-        let task = session.taskID.flatMap { app.store.task(id: $0) }.flatMap { $0.deletedAt == nil ? $0 : nil }
+        // booked on another one. Looked up when the session changes, not every second.
+        let task = app.currentFocusTask()
         let content = VStack(spacing: 22) {
             header(session, isRest: isRest)
-            ring(session, remaining: remaining, progress: progress, isRest: isRest)
+            ring(session, length: length, isRest: isRest)
             roundDots(session.rounds)
             mainControls(session, isRest: isRest)
             moreControls(task: task, bookable: task == nil, isRest: isRest)
-            totals(task: task)
+            FocusTotals(session: session, task: task)
             Spacer(minLength: 0)
         }
         // On a small screen or at a large text size it scrolls instead of being cut off.
@@ -165,41 +174,15 @@ struct FocusView: View {
 
     /// The dial: a bezel of minute ticks around a thick ring that fills in the phase's colour,
     /// glowing softly, with a bright head where the time is. In the middle the time left in
-    /// large light figures that roll down second by second, and when the phase ends.
-    private func ring(_ session: FocusSession, remaining: TimeInterval, progress: Double, isRest: Bool) -> some View {
-        let seconds = Int(remaining.rounded(.up))
-        let time = Self.clockText(remaining)
-        let figures: Color = session.isPaused ? Color.secondary : Color.primary
-        let ends = now.addingTimeInterval(remaining).formatted(date: .omitted, time: .shortened)
-        return ZStack {
-            FocusDial(progress: progress, color: phaseColor, glowing: !session.isPaused)
-            VStack(spacing: 2) {
-                // A display figure sized for the fixed dial, like a glyph: it doesn't follow
-                // the text size.
-                Text(time)
-                    .font(.system(size: 64, weight: .light, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(figures)
-                    .contentTransition(.numericText(countsDown: true))
-                    .animation(Motion.resolved(Motion.tap), value: seconds)
-                Group {
-                    if session.isPaused {
-                        Label("Paused", systemImage: "pause.fill")
-                    } else {
-                        Label("Ends \(ends)", systemImage: isRest ? "cup.and.saucer" : "bell")
-                    }
-                }
-                .labelStyle(.titleAndIcon)
-                .theoFont(.subheadline, weight: .medium)
-                .foregroundStyle(.secondary)
-                .contentTransition(.opacity)
-            }
+    /// large light figures that roll down second by second, and when the phase ends. The bezel
+    /// is drawn once; only the arc and the figures follow the clock.
+    private func ring(_ session: FocusSession, length: TimeInterval, isRest: Bool) -> some View {
+        ZStack {
+            FocusDialFace()
+            FocusDialClock(session: session, length: length, color: phaseColor, isRest: isRest)
         }
         .frame(width: FocusDial.side, height: FocusDial.side)
         .animation(Motion.resolved(Motion.layout), value: session.isPaused)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(isRest ? "Break" : "Focus")
-        .accessibilityValue("\(time) left")
     }
 
     /// A dot for every focus round done; a new one pops in with a little bounce.
@@ -237,7 +220,7 @@ struct FocusView: View {
                 app.stopFocus()
             }
             Button {
-                Motion.animate(Motion.tap) { togglePause(paused) }
+                Motion.animate(Motion.tap) { app.togglePauseFocus() }
             } label: {
                 Image(systemName: paused ? "play.fill" : "pause.fill")
                     .font(.system(size: 30, weight: .semibold))
@@ -251,7 +234,7 @@ struct FocusView: View {
             .shadow(color: phaseColor.opacity(0.35), radius: 18, y: 8)
             .accessibilityLabel(title)
             roundButton("+5 min", symbol: "goforward.5") {
-                Motion.animate(Motion.tap) { addFiveMinutes() }
+                Motion.animate(Motion.tap) { app.addFocusMinutes(5) }
             }
         }
     }
@@ -274,24 +257,6 @@ struct FocusView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
         }
-    }
-
-    /// The phase keeps its whole length across the pause, for the ring (`FocusPhaseClock`).
-    private func togglePause(_ paused: Bool) {
-        let before = app.focus
-        if paused {
-            app.resumeFocus()
-        } else {
-            app.pauseFocus()
-        }
-        if let before { FocusPhaseClock.carry(from: before, to: app.focus) }
-    }
-
-    /// Five minutes more, which the ring counts as part of the phase.
-    private func addFiveMinutes() {
-        let before = app.focus
-        app.extendFocus(minutes: 5)
-        if let before { FocusPhaseClock.carry(from: before, to: app.focus, adding: 5 * 60) }
     }
 
     /// Skip Break while resting, a task to book the time on (`bookable`: the timer runs on
@@ -322,12 +287,9 @@ struct FocusView: View {
             }
             if let task, !task.isDone, task.deletedAt == nil {
                 Button {
-                    // Stop first: the running stretch is booked before an ongoing task logs
-                    // its finished copy, so the time lands on today's copy.
-                    app.stopFocus()
-                    if !task.isDone {
-                        Motion.animate(Motion.list) { app.toggle(task) }
-                    }
+                    // Stops first, so the running stretch is booked before an ongoing task logs
+                    // its finished copy (the time lands on today's copy), then checks it off.
+                    app.finishFocusTask(animation: Motion.resolved(Motion.list))
                 } label: {
                     Label("Task Done", systemImage: "checkmark.circle.fill")
                 }
@@ -376,26 +338,205 @@ struct FocusView: View {
                 }
                 .buttonStyle(.glass)
                 .controlSize(.large)
-                totals(task: nil)
+                FocusTotals(session: nil, task: nil)
             }
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
     }
 
-    /// Today's focused Power Hours, and this task's, rolling as time is booked.
-    private func totals(task: TaskItem?) -> some View {
+    /// How far the phase has run by `date`, from 0 (just started) to 1 (over), measured against
+    /// its full `length` (`FocusPhaseClock`).
+    static func progress(of session: FocusSession, length: TimeInterval, at date: Date) -> Double {
+        guard length > 0 else { return 0 }
+        return min(max((length - session.remaining(at: date)) / length, 0), 1)
+    }
+
+    static func clockText(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds.rounded(.up))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+/// The timer's dial: a bezel of sixty minute ticks around a thick ring that fills in the
+/// phase's colour (a little deeper towards its head), glowing softly while it runs, with a bright
+/// dot at its head where the time is. Its measures.
+private enum FocusDial {
+    static let side: CGFloat = 272
+    static let lineWidth: CGFloat = 16
+    /// From the dial's edge to the middle of the ring: room for the ticks outside it.
+    static let inset: CGFloat = 26
+}
+
+/// What doesn't move: the bezel's ticks and the ring's track, drawn once (two shapes, not sixty
+/// views).
+private struct FocusDialFace: View {
+    var body: some View {
+        ZStack {
+            FocusDialTicks(major: false)
+                .fill(Color.primary.opacity(0.13))
+            FocusDialTicks(major: true)
+                .fill(Color.primary.opacity(0.32))
+            Circle()
+                .stroke(Palette.track, lineWidth: FocusDial.lineWidth)
+                .padding(FocusDial.inset)
+        }
+        .frame(width: FocusDial.side, height: FocusDial.side)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The bezel's minute marks in one path: every fifth (`major`) longer, or the others.
+private struct FocusDialTicks: Shape {
+    let major: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let width: CGFloat = major ? 2 : 1.2
+        let height: CGFloat = major ? 8 : 4
+        let side = min(rect.width, rect.height)
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        // Centred 5 points in from the top of the dial, before turning.
+        let mark = CGRect(x: center.x - width / 2, y: center.y - side / 2 + 5 - height / 2, width: width, height: height)
+        let shape = Path(roundedRect: mark, cornerRadius: width / 2)
+        var path = Path()
+        for index in 0..<60 where (index % 5 == 0) == major {
+            let angle = CGFloat(index) * .pi / 30
+            let turn = CGAffineTransform(translationX: center.x, y: center.y)
+                .rotated(by: angle)
+                .translatedBy(x: -center.x, y: -center.y)
+            path.addPath(shape, transform: turn)
+        }
+        return path
+    }
+}
+
+/// The ring's coloured arc and its bright head, at `progress` (0...1). No animation of its own:
+/// it moves a hair a second, and Pause, Resume, +5 min and a new phase animate it where they
+/// happen.
+private struct FocusDialArc: View {
+    let progress: Double
+    let color: Color
+    let glowing: Bool
+
+    var body: some View {
+        let shown = min(max(progress, 0), 1)
+        let end = max(shown, 0.0001)
+        ZStack {
+            Circle()
+                .trim(from: 0, to: end)
+                .stroke(
+                    AngularGradient(colors: [color.opacity(0.55), color], center: .center, startAngle: .zero, endAngle: .degrees(360 * end)),
+                    style: StrokeStyle(lineWidth: FocusDial.lineWidth, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+                .padding(FocusDial.inset)
+                .shadow(color: color.opacity(glowing ? 0.45 : 0), radius: 12)
+            Circle()
+                .fill(.white)
+                .frame(width: 7, height: 7)
+                .shadow(color: .black.opacity(0.25), radius: 1)
+                .offset(y: -(FocusDial.side / 2 - FocusDial.inset))
+                .rotationEffect(.degrees(360 * shown))
+                .opacity(shown > 0.004 ? 1 : 0)
+        }
+        .frame(width: FocusDial.side, height: FocusDial.side)
+        .animation(Motion.resolved(Motion.layout), value: glowing)
+    }
+}
+
+/// The part of the dial that follows the clock: the arc and, in the middle, the time left in
+/// large light figures that roll down second by second, over when the phase ends. Its seconds
+/// are the session's own, so each figure shows for a whole second; while paused it stands still.
+private struct FocusDialClock: View {
+    let session: FocusSession
+    /// The phase's full length (`FocusPhaseClock`).
+    let length: TimeInterval
+    let color: Color
+    let isRest: Bool
+
+    var body: some View {
+        TimelineView(.periodic(from: Self.secondStart(of: session), by: session.isPaused ? 3600 : 1)) { context in
+            face(remaining: session.remaining(at: context.date), date: context.date)
+        }
+    }
+
+    /// When the figure shown changes: the stretch's start, plus its fraction of a second (a
+    /// stretch after Resume needn't be whole seconds), plus a hair.
+    private static func secondStart(of session: FocusSession) -> Date {
+        let fraction = session.duration.truncatingRemainder(dividingBy: 1)
+        return session.startedAt.addingTimeInterval(fraction + 0.02)
+    }
+
+    private func face(remaining: TimeInterval, date: Date) -> some View {
+        let seconds = Int(remaining.rounded(.up))
+        let time = FocusView.clockText(remaining)
+        let figures: Color = session.isPaused ? Color.secondary : Color.primary
+        return ZStack {
+            FocusDialArc(
+                progress: FocusView.progress(of: session, length: length, at: date),
+                color: color,
+                glowing: !session.isPaused
+            )
+            .accessibilityHidden(true)
+            VStack(spacing: 2) {
+                // A display figure sized for the fixed dial, like a glyph: it doesn't follow
+                // the text size.
+                Text(time)
+                    .font(.system(size: 64, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(figures)
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(Motion.resolved(Motion.tap), value: seconds)
+                status
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(isRest ? "Break" : "Focus")
+            .accessibilityValue("\(time) left")
+        }
+    }
+
+    /// "Ends 11:13" (the end doesn't move while the phase runs), or "Paused".
+    private var status: some View {
+        let ends = session.startedAt.addingTimeInterval(session.duration).formatted(date: .omitted, time: .shortened)
+        return Group {
+            if session.isPaused {
+                Label("Paused", systemImage: "pause.fill")
+            } else {
+                Label("Ends \(ends)", systemImage: isRest ? "cup.and.saucer" : "bell")
+            }
+        }
+        .labelStyle(.titleAndIcon)
+        .theoFont(.subheadline, weight: .medium)
+        .foregroundStyle(.secondary)
+        .contentTransition(.opacity)
+    }
+}
+
+/// Today's focused Power Hours, and this task's, rolling as time is booked. They move by
+/// 0,01 PH every half minute, so they're read every few seconds, not every second.
+private struct FocusTotals: View {
+    let session: FocusSession?
+    let task: TaskItem?
+
+    var body: some View {
+        let ticking = session.map { $0.phase == .focus && !$0.isPaused } ?? false
+        TimelineView(.periodic(from: .now, by: ticking ? 5 : 3600)) { context in
+            lines(now: context.date)
+        }
+    }
+
+    private func lines(now: Date) -> some View {
         let phPerSecond = 1 / (PowerHours.minutesPerPH * 60)
         // The running stretch is only booked on pause, stop or the end of the phase: counted
         // here as it runs, so the numbers move with the clock instead of jumping at the end.
-        let live: Double = app.focus.map { $0.phase == .focus ? $0.elapsed(at: now) : 0 } ?? 0
+        let live: Double = session.map { $0.phase == .focus ? $0.elapsed(at: now) : 0 } ?? 0
         let today = (FocusLog.seconds(on: now) + live) * phPerSecond
         return VStack(spacing: 4) {
             Text("Today: \(PowerHours.format(today)) focused")
                 .theoFont(.subheadline, weight: .medium)
                 .rollingNumber(today)
             if let task {
-                let running: Double = app.focus?.taskID == task.uuid ? live : 0
+                let running: Double = session?.taskID == task.uuid ? live : 0
                 let spent = (task.focusSeconds + running) * phPerSecond
                 Text(task.estimate > 0
                      ? "On this task: \(PowerHours.number(spent)) of \(PowerHours.format(task.estimate))"
@@ -407,65 +548,25 @@ struct FocusView: View {
         }
         .padding(.top, 6)
     }
-
-    static func clockText(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds.rounded(.up))
-        return String(format: "%d:%02d", total / 60, total % 60)
-    }
 }
 
-/// The timer's dial: a bezel of sixty minute ticks around a thick ring that fills in the
-/// phase's colour (a little deeper towards its head), glowing softly while it runs, with a bright
-/// dot at its head where the time is.
-private struct FocusDial: View {
-    let progress: Double
+/// The backdrop's light follows the phase every few seconds: it rises over the whole phase, too
+/// slowly for a step to show.
+private struct FocusBackdropClock: View {
+    let session: FocusSession?
+    /// The phase's full length (`FocusPhaseClock`).
+    let length: TimeInterval
     let color: Color
-    let glowing: Bool
-
-    static let side: CGFloat = 272
-    private static let lineWidth: CGFloat = 16
-    /// From the dial's edge to the middle of the ring: room for the ticks outside it.
-    private static let inset: CGFloat = 26
 
     var body: some View {
-        let shown = min(max(progress, 0), 1)
-        let end = max(shown, 0.0001)
-        ZStack {
-            ForEach(0..<60, id: \.self) { index in
-                tick(major: index % 5 == 0)
-                    .rotationEffect(.degrees(Double(index) * 6))
-            }
-            Circle()
-                .stroke(Palette.track, lineWidth: Self.lineWidth)
-                .padding(Self.inset)
-            Circle()
-                .trim(from: 0, to: end)
-                .stroke(
-                    AngularGradient(colors: [color.opacity(0.55), color], center: .center, startAngle: .zero, endAngle: .degrees(360 * end)),
-                    style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-                .padding(Self.inset)
-                .shadow(color: color.opacity(glowing ? 0.45 : 0), radius: 12)
-            Circle()
-                .fill(.white)
-                .frame(width: 7, height: 7)
-                .shadow(color: .black.opacity(0.25), radius: 1)
-                .offset(y: -(Self.side / 2 - Self.inset))
-                .rotationEffect(.degrees(360 * shown))
-                .opacity(shown > 0.004 ? 1 : 0)
+        let ticking = session.map { !$0.isPaused } ?? false
+        TimelineView(.periodic(from: .now, by: ticking ? 5 : 3600)) { context in
+            FocusBackdrop(
+                progress: session.map { FocusView.progress(of: $0, length: length, at: context.date) } ?? 0,
+                dimmed: session?.isPaused ?? true,
+                color: color
+            )
         }
-        .frame(width: Self.side, height: Self.side)
-        .animation(Motion.resolved(Motion.layout), value: shown)
-        .animation(Motion.resolved(Motion.layout), value: glowing)
-    }
-
-    /// One minute mark on the bezel; every fifth is longer.
-    private func tick(major: Bool) -> some View {
-        Capsule()
-            .fill(Color.primary.opacity(major ? 0.32 : 0.13))
-            .frame(width: major ? 2 : 1.2, height: major ? 8 : 4)
-            .offset(y: -(Self.side / 2 - 5))
     }
 }
 

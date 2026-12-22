@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import UserNotifications
 import TheoCore
 
@@ -33,6 +34,22 @@ struct FocusSession: Codable, Equatable {
     func elapsed(at now: Date) -> TimeInterval {
         isPaused ? 0 : duration - remaining(at: now)
     }
+}
+
+/// The focus timer's banners ("Focus done", "Break's over"): their categories and buttons, which
+/// `ReminderScheduler` registers and answers. They come in one thread, and they carry
+/// `userInfo["focus"]`, so a tap opens the timer. Plain constants, readable from the
+/// notification center's own thread.
+enum FocusAlerts {
+    /// "Focus done" (the break has started): Skip Break, End Focus.
+    static let doneCategory = "theo.focus.done"
+    /// "Break's over": Start Focus, End Focus.
+    static let breakCategory = "theo.focus.break"
+    /// Skip Break and Start Focus: the next focus stretch starts now.
+    static let nextAction = "theo.focus.next"
+    static let stopAction = "theo.focus.stop"
+    static let thread = "theo.focus"
+    static let userInfoKey = "focus"
 }
 
 /// Focused time per logical day on this device, for the totals.
@@ -83,10 +100,36 @@ extension AppModel {
             UserDefaults.standard.removeObject(forKey: Self.focusKey)
         }
         scheduleFocusNotification()
+        #if os(iOS)
+        // The Lock Screen and the Dynamic Island follow, once this change is complete (Pause,
+        // Resume and +5 min note the phase's full length right after saving).
+        FocusActivityBridge.setNeedsUpdate(for: self)
+        #endif
     }
 
-    /// Starts focusing on a task (or on nothing in particular) and shows the timer.
-    func startFocus(on task: TaskItem?) {
+    /// The timer shows outside Theo (the Live Activity) only for the real one: never for the
+    /// tour's practice page, the screenshot demo or the in-memory store Theo falls back to.
+    var mirrorsFocus: Bool {
+        !isSandbox && !Persistence.isDemo && Persistence.storeKind != .memory
+    }
+
+    /// The task the timer runs on, unless it was deleted meanwhile (here or on another device).
+    func currentFocusTask() -> TaskItem? {
+        guard let id = focus?.taskID, let task = store.task(id: id), task.deletedAt == nil else { return nil }
+        return task
+    }
+
+    /// What "Start Focus" from Siri, Shortcuts or Control Center focuses on: today's top task,
+    /// ranked as the timer's own picks rank it; nil when nothing is open on today's plan.
+    func nextFocusTask() -> TaskItem? {
+        let store = self.store
+        let open = store.liveTasks().filter { !$0.isDone }
+        return FocusSuggestions.topTasks(open, groups: store.liveGroups(), app: self).first
+    }
+
+    /// Starts focusing on a task (or on nothing in particular). `show`: opens the timer too (not
+    /// from Siri, Shortcuts or a control, which can run with Theo in the background).
+    func startFocus(on task: TaskItem?, show: Bool = true) {
         if let current = focus { logStretch(current, now: Date()) }
         focus = FocusSession(
             taskID: task?.uuid,
@@ -96,7 +139,62 @@ extension AppModel {
             duration: focusMinutes * 60
         )
         saveFocus()
-        showFocus = true
+        if show { showFocus = true }
+    }
+
+    /// Pause, or go on after one (also the next round that waits for a tap). The phase keeps its
+    /// whole length across the pause, for the ring (`FocusPhaseClock`). The timer's big button,
+    /// the Live Activity and Siri all come here.
+    func togglePauseFocus() {
+        guard let before = focus else { return }
+        if before.isPaused {
+            resumeFocus()
+        } else {
+            pauseFocus()
+        }
+        FocusPhaseClock.carry(from: before, to: focus)
+    }
+
+    /// `minutes` more of the current phase (focus or break), which the ring counts as part of it.
+    func addFocusMinutes(_ minutes: Double) {
+        guard let before = focus else { return }
+        extendFocus(minutes: minutes)
+        FocusPhaseClock.carry(from: before, to: focus, adding: minutes * 60)
+    }
+
+    /// Gets going again: a break ends early, and a paused phase (or the next round waiting for a
+    /// tap) goes on. A phase that ran out while Theo was asleep is caught up first.
+    func continueFocus() {
+        tickFocus()
+        if focus?.phase == .rest { skipBreak() }
+        if focus?.isPaused == true { togglePauseFocus() }
+    }
+
+    /// Task Done: the timer stops first, so the running stretch is booked before an ongoing task
+    /// logs its finished copy (the time lands on today's copy); then the task is checked off,
+    /// with `animation` (nil: none).
+    func finishFocusTask(animation: Animation? = nil) {
+        let task = currentFocusTask()
+        stopFocus()
+        guard let task, !task.isDone else { return }
+        withAnimation(animation) { toggle(task) }
+    }
+
+    /// A focus banner: a tap opens the timer, Skip Break and Start Focus start the next focus
+    /// stretch, End Focus stops (booking the time). A phase that ran out while Theo was asleep
+    /// is caught up first, so the buttons act on the timer as it really is.
+    func handleFocusNotification(action: String) {
+        tickFocus()
+        switch action {
+        case UNNotificationDefaultActionIdentifier:
+            presentFocusFromOutside()
+        case FocusAlerts.nextAction:
+            continueFocus()
+        case FocusAlerts.stopAction:
+            stopFocus(close: false)
+        default:
+            break
+        }
     }
 
     func pauseFocus() {
@@ -143,9 +241,13 @@ extension AppModel {
         finishPhase(now: Date())
     }
 
-    /// Called every second while a timer is visible (the focus sheet, Today's pill), and when the
-    /// app becomes active.
+    /// Called when a phase runs out while a timer is visible (the focus sheet, Today's pill, the
+    /// Mac's menu bar), and when the app becomes active.
     func tickFocus(now: Date = Date()) {
+        #if os(iOS)
+        // Once after launch: the Lock Screen shows the timer as it was loaded (or nothing).
+        FocusActivityBridge.updateOnceAfterLaunch(for: self)
+        #endif
         guard let session = focus, !session.isPaused, session.remaining(at: now) <= 0 else { return }
         finishPhase(now: now)
     }
@@ -227,6 +329,9 @@ extension AppModel {
             content.title = "Focus done"
             content.body = "\(session.title): time for a \(Int(breakMinutes))-minute break."
             content.sound = .default
+            content.categoryIdentifier = FocusAlerts.doneCategory
+            content.threadIdentifier = FocusAlerts.thread
+            content.userInfo = [FocusAlerts.userInfoKey: "done"]
             requests.append(UNNotificationRequest(identifier: Self.focusNotificationID, content: content,
                                                   trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false)))
             requests.append(breakOverRequest(after: left + breakMinutes * 60))
@@ -251,6 +356,9 @@ extension AppModel {
         content.title = "Break's over"
         content.body = "Ready for the next focus stretch?"
         content.sound = .default
+        content.categoryIdentifier = FocusAlerts.breakCategory
+        content.threadIdentifier = FocusAlerts.thread
+        content.userInfo = [FocusAlerts.userInfoKey: "break"]
         return UNNotificationRequest(identifier: Self.breakNotificationID, content: content,
                                      trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false))
     }
