@@ -14,45 +14,102 @@ struct CheckCircle: View {
 
     /// Goes up each time the circle gets checked, for the burst.
     @State private var bursts = 0
+    /// On a selected Mac line (and wherever the system draws a strong highlight behind it) the
+    /// circle turns white, as the line's text does: a red ring or an accent disc would vanish
+    /// into the highlight.
+    @Environment(\.backgroundProminence) private var prominence
+    #if os(macOS)
+    /// The pointer is over it: a faint check shows what a click does.
+    @State private var hovering = false
+    #endif
+
+    private var onHighlight: Bool { prominence == .increased }
 
     private var ringColor: Color {
-        priority == .normal ? Color.secondary.opacity(0.5) : priority.color
+        if onHighlight { return Color.white.opacity(0.9) }
+        return priority == .normal ? Color.secondary.opacity(0.5) : priority.color
     }
+
+    private var washColor: Color {
+        guard priority != .normal else { return .clear }
+        return onHighlight ? Color.white.opacity(0.15) : priority.color.opacity(0.1)
+    }
+
+    private var fillStyle: AnyShapeStyle {
+        onHighlight ? AnyShapeStyle(Color.white) : AnyShapeStyle(TintShapeStyle.tint)
+    }
+
+    private var checkStyle: AnyShapeStyle {
+        onHighlight ? AnyShapeStyle(TintShapeStyle.tint) : AnyShapeStyle(Color.white)
+    }
+
+    private var checkStroke: StrokeStyle {
+        StrokeStyle(lineWidth: max(1.8, size * 0.1), lineCap: .round, lineJoin: .round)
+    }
+
+    /// The invisible margin around the circle that still takes the tap. On iPhone and iPad it
+    /// makes a target of at least 44 points (Apple's minimum for a finger); the circle takes no
+    /// more room for it (see `body`). The Mac's pointer needs only the small margin it always had.
+    private var hitMargin: CGFloat {
+        #if os(iOS)
+        max(Self.layoutMargin, (44 - size) / 2)
+        #else
+        Self.layoutMargin
+        #endif
+    }
+
+    /// The room the circle takes around itself in a layout, as it always has.
+    private static let layoutMargin: CGFloat = 4
 
     var body: some View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .fill(priority == .normal ? Color.clear : priority.color.opacity(0.1))
+                    .fill(washColor)
                     .opacity(done ? 0 : 1)
                 Circle()
                     .strokeBorder(ringColor, lineWidth: priority == .normal ? 1.6 : 1.9)
                     .opacity(done ? 0 : 1)
+                #if os(macOS)
+                CheckmarkShape()
+                    .stroke(ringColor.opacity(0.55), style: StrokeStyle(lineWidth: max(1.6, size * 0.09), lineCap: .round, lineJoin: .round))
+                    .frame(width: size * 0.46, height: size * 0.36)
+                    .offset(y: size * 0.01)
+                    .opacity(hovering && !done ? 1 : 0)
+                #endif
                 Circle()
-                    .fill(.tint)
+                    .fill(fillStyle)
                     .scaleEffect(done ? 1 : 0.3)
                     .opacity(done ? 1 : 0)
                 CheckmarkShape()
                     .trim(from: 0, to: done ? 1 : 0)
-                    .stroke(.white, style: StrokeStyle(lineWidth: max(1.8, size * 0.1), lineCap: .round, lineJoin: .round))
+                    .stroke(checkStyle, style: checkStroke)
                     .frame(width: size * 0.46, height: size * 0.36)
                     .offset(y: size * 0.01)
                     .animation(Motion.resolved(.easeOut(duration: 0.28).delay(done ? 0.08 : 0)), value: done)
             }
             .frame(width: size, height: size)
-            .overlay { CompletionBurst(trigger: bursts) }
+            .overlay { CompletionBurst(trigger: bursts, color: onHighlight ? Color.white : nil) }
             .animation(Motion.resolved(Motion.celebrate), value: done)
-            .padding(4)
+            .padding(hitMargin)
             .contentShape(Rectangle())
         }
         // Borderless inside list rows: a custom button style there can make the whole row act
         // as the button. The fill's spring is the feedback.
         .buttonStyle(.borderless)
+        // The wider target overlaps what's around it instead of pushing it away.
+        .padding(Self.layoutMargin - hitMargin)
         .accessibilityLabel(done ? "Mark as not done" : "Mark as done")
         .sensoryFeedback(.success, trigger: done) { old, new in new && !old }
         .onChange(of: done) { old, new in
             if new && !old { bursts += 1 }
         }
+        #if os(macOS)
+        .onHover { inside in
+            Motion.animate(Motion.hover) { hovering = inside }
+        }
+        .help(done ? "Mark as Not Done" : "Mark as Done (Space)")
+        #endif
     }
 }
 
