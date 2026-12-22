@@ -28,9 +28,11 @@ struct TheoWatchApp: App {
             WatchStore.container = container
         }
         WatchBackground.start(writer: widgets)
-        // What's ticked off on the wrist reaches iCloud before watchOS suspends Theo.
+        // What's ticked off on the wrist reaches iCloud before watchOS suspends Theo, and
+        // Today's sync line knows about the account, uploads and saves that fail.
         if Persistence.storeKind == .cloud && !Persistence.isDemo {
             WatchUploadHold.start(container: container)
+            WatchSyncState.shared.start(container: container)
         }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import CloudKit
 import CoreData
 import SwiftData
 import Observation
@@ -7,8 +8,8 @@ import TheoCore
 
 /// Keeps the watch current while Theo isn't open on it: iCloud's silent pushes (a change on the
 /// iPhone or Mac) and a refresh about every half hour wake it, let the store bring in the
-/// changes and rebuild the complications. Also remembers when iCloud last delivered, for the
-/// "Synced 18:32" line on Today.
+/// changes and rebuild the complications. Also follows iCloud's events for the line on Today:
+/// when iCloud last delivered ("Synced 18:32"), and what keeps failing (`WatchSyncState`).
 @MainActor
 enum WatchBackground {
     /// The complications' writer (nil for the demo and a store that couldn't be opened).
@@ -22,16 +23,23 @@ enum WatchBackground {
         observer = NotificationCenter.default.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification,
                                                           object: nil, queue: .main) { note in
             guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
-                    as? NSPersistentCloudKitContainer.Event,
-                  event.type == .import else { return }
+                    as? NSPersistentCloudKitContainer.Event else { return }
             // Read here, so only plain values cross into the main actor.
+            let type = event.type
             let end = event.endDate
             let succeeded = event.succeeded
+            let diagnosis = event.error.map { SyncDiagnosis.diagnose($0) }
             MainActor.assumeIsolated {
-                WatchSyncState.shared.importChanged(running: end == nil)
-                guard let end, succeeded else { return }
-                UserDefaults.standard.set(end, forKey: lastSyncKey)
-                WatchSyncState.shared.lastSync = end
+                let sync = WatchSyncState.shared
+                if type == .import {
+                    sync.importChanged(running: end == nil)
+                    if let end, succeeded {
+                        UserDefaults.standard.set(end, forKey: lastSyncKey)
+                        sync.lastSync = end
+                    }
+                }
+                guard end != nil else { return }
+                sync.eventEnded(type, succeeded: succeeded, diagnosis: diagnosis)
             }
         }
     }
@@ -42,6 +50,20 @@ enum WatchBackground {
     /// The next background refresh, in about half an hour (watchOS decides exactly when).
     static func scheduleNext() {
         WKApplication.shared().scheduleBackgroundRefresh(withPreferredDate: Date().addingTimeInterval(30 * 60), userInfo: nil) { _ in }
+    }
+
+    /// A background refresh (about every half hour): no push says anything changed, so it
+    /// doesn't wait for an import that usually never comes. Only one that is already running
+    /// (a launch in the background starts one) gets to finish first; otherwise the
+    /// complications are written right away, and only when a rebuild waits or it's a new day.
+    static func refresh() async {
+        // A launch in the background starts iCloud's import within a moment.
+        try? await Task.sleep(for: .seconds(1))
+        if WatchSyncState.shared.importing {
+            await catchUp()
+        } else {
+            writer?.flushIfPending()
+        }
     }
 
     /// Gives iCloud a moment to bring in what changed, then rebuilds the complications: as soon
@@ -69,8 +91,11 @@ enum WatchBackground {
 }
 
 /// How current the watch is, for the line at the bottom of Today: when iCloud last brought
-/// changes, and whether it is bringing some right now. Observed, so the line follows along
-/// while Today is on screen.
+/// changes, whether it is bringing some right now, and what keeps going wrong: the account
+/// (signed out, needs attention), changes made here that don't reach iCloud, or a save that
+/// failed on the watch itself. The watch writes to iCloud on its own (check-offs, new tasks),
+/// so "Synced 18:32" alone could hide that. Observed, so the line follows along while Today is
+/// on screen. Read the same way as on iPhone and Mac (`SyncState.resolve`, `SyncDiagnosis`).
 @MainActor
 @Observable
 final class WatchSyncState {
@@ -80,10 +105,179 @@ final class WatchSyncState {
     var importing = false
     /// When iCloud last brought this watch up to date.
     var lastSync: Date? = UserDefaults.standard.object(forKey: WatchBackground.lastSyncKey) as? Date
+    /// The iCloud account, as CloudKit reports it for Theo's container.
+    private(set) var account: SyncSignals.Account = .unknown
+    /// Problems of each side; only lasting ones show (`SyncTrouble`).
+    private(set) var uploads = SyncTrouble()
+    private(set) var downloads = SyncTrouble()
+    private(set) var setup = SyncTrouble()
+    /// A save on the watch failed (Apple's words), until a save works again.
+    private(set) var saveError: String?
+    /// When the wait for the first delivery began: the launch, or an account switch.
+    private(set) var firstSyncWaitStart = Date()
     /// When the running import began.
     @ObservationIgnored private var importStarted: Date?
+    @ObservationIgnored private var cloudContainer: CKContainer?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var lastAccountCheck: Date?
+    /// An account switch was announced; the next iCloud setup announces it once more.
+    @ObservationIgnored private var resetFollowUpPending = false
 
     private init() {}
+
+    /// Screenshots (`-TheoFirstSync` with the demo data): a new watch before the first delivery.
+    private static var demoFirstSync: Bool {
+        Persistence.isDemo && ProcessInfo.processInfo.arguments.contains("-TheoFirstSync")
+    }
+
+    /// Starts following the account and the saves of `container`. Only for the real iCloud
+    /// store (never the demo data or a store kept in memory); iCloud's events come through
+    /// `WatchBackground`.
+    func start(container: ModelContainer) {
+        guard observers.isEmpty else { return }
+        if let identifier = AppIdentifiers.appCloudKitContainer {
+            cloudContainer = CKContainer(identifier: identifier)
+        }
+        let center = NotificationCenter.default
+        // Signed in or out, into another account, or the account needs confirming.
+        observers.append(center.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshAccount(force: true) }
+        })
+        // `TaskStore.save()` failed: what was just done here may be lost, so Today says so.
+        observers.append(center.addObserver(forName: Notification.Name("TheoSaveFailed"), object: nil, queue: .main) { [weak self] note in
+            let message = note.userInfo?["message"] as? String
+            MainActor.assumeIsolated { self?.saveFailed(message) }
+        })
+        // A save that went through: the store works again.
+        observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let self, self.saveError != nil, let saved = note.object as? ModelContext,
+                      saved.container === container else { return }
+                self.saveError = nil
+            }
+        })
+        refreshAccount(force: true)
+    }
+
+    // MARK: What Today shows
+
+    /// The one sync state, worked out as on iPhone and Mac. The watch doesn't follow the
+    /// connection: trouble from being offline passes by itself and never shows anyway.
+    var state: SyncState {
+        if Self.demoFirstSync { return .waitingForFirstSync }
+        guard !Persistence.isDemo else { return .demo }
+        let store: SyncSignals.Store
+        switch Persistence.storeKind {
+        case .cloud: store = .cloud
+        case .local: store = .local
+        case .memory: store = .memory
+        }
+        return SyncState.resolve(SyncSignals(
+            store: store,
+            account: account,
+            isOnline: true,
+            showsActivity: importing,
+            lastImport: lastSync,
+            uploadFailure: uploads.lasting,
+            downloadFailure: downloads.lasting ?? setup.lasting,
+            firstImportDone: lastSync != nil
+        ))
+    }
+
+    /// An empty Today on a new watch (or after an account switch) says the tasks are on their
+    /// way instead of "Nothing Planned", for 45 seconds at most after the wait began.
+    func waitsForFirstSync(hasTasks: Bool, at now: Date = Date()) -> Bool {
+        FirstSyncWait.showsPlaceholder(state: state, hasTasks: hasTasks, since: firstSyncWaitStart, now: now,
+                                       limit: FirstSyncWait.watchLimit)
+    }
+
+    /// When an empty Today stops waiting for the first delivery (it redraws then).
+    var firstSyncDeadline: Date { firstSyncWaitStart.addingTimeInterval(FirstSyncWait.watchLimit) }
+
+    // MARK: Following iCloud
+
+    /// An iCloud event ended (`WatchBackground` follows them). Only lasting trouble shows: a
+    /// definitive problem at once, others after two failures in a row, passing ones never.
+    func eventEnded(_ type: NSPersistentCloudKitContainer.EventType, succeeded: Bool, diagnosis: SyncDiagnosis.Result?) {
+        switch type {
+        case .import:
+            if succeeded {
+                downloads.succeeded()
+            } else if let diagnosis {
+                downloads.failed(diagnosis.message, passing: diagnosis.passing, definitive: diagnosis.definitive)
+            }
+        case .export:
+            if succeeded {
+                uploads.succeeded()
+            } else if let diagnosis {
+                uploads.failed(diagnosis.message, passing: diagnosis.passing, definitive: diagnosis.definitive)
+            }
+        case .setup:
+            if resetFollowUpPending {
+                // iCloud has set up after an account switch: the complications look once more.
+                resetFollowUpPending = false
+                StoreReset.announce(after: 2)
+            }
+            if succeeded {
+                setup.succeeded()
+            } else if let diagnosis {
+                // Sync didn't start: worth saying at once, unless it's only the connection.
+                setup.failed(diagnosis.message, passing: diagnosis.passing, definitive: true)
+            }
+        @unknown default:
+            break
+        }
+    }
+
+    /// Asks CloudKit about the account (at most every five minutes unless `force`), and notices
+    /// a sign-out or another account since the last look (`StoreReset`). "Couldn't tell" keeps
+    /// what was known.
+    func refreshAccount(force: Bool = false) {
+        guard let cloudContainer else { return }
+        let now = Date()
+        if !force, let lastAccountCheck, now.timeIntervalSince(lastAccountCheck) < 5 * 60 { return }
+        lastAccountCheck = now
+        Task { @MainActor [weak self] in
+            guard let status = try? await cloudContainer.accountStatus() else { return }
+            self?.apply(status)
+            if await StoreReset.isSwitch(status, container: cloudContainer) {
+                self?.accountSwitched()
+            }
+        }
+    }
+
+    private func apply(_ status: CKAccountStatus) {
+        let next: SyncSignals.Account
+        switch status {
+        case .available: next = .available
+        case .noAccount: next = .noAccount
+        case .restricted, .temporarilyUnavailable: next = .needsAttention
+        case .couldNotDetermine: return
+        @unknown default: return
+        }
+        if account != next { account = next }
+    }
+
+    /// Signed out or into another account: the watch waits for the new account's first
+    /// delivery, and the complications let go of the old account's tasks (`StoreReset`).
+    private func accountSwitched() {
+        lastSync = nil
+        UserDefaults.standard.removeObject(forKey: WatchBackground.lastSyncKey)
+        uploads = SyncTrouble()
+        downloads = SyncTrouble()
+        setup = SyncTrouble()
+        firstSyncWaitStart = Date()
+        resetFollowUpPending = true
+        StoreReset.announce(after: 5)
+    }
+
+    /// A save failed: Today's line says so, and the watch buzzes once (not again while saves
+    /// keep failing).
+    private func saveFailed(_ message: String?) {
+        let first = saveError == nil
+        saveError = message ?? "Unknown error"
+        if first { WKInterfaceDevice.current().play(.failure) }
+    }
 
     /// An iCloud import began or ended. One whose end never arrives (Theo was suspended
     /// meanwhile) stops showing "Updating…" after a minute.
@@ -209,7 +403,7 @@ final class TheoWatchDelegate: NSObject, WKApplicationDelegate {
                     // The next one is booked first: if watchOS ends this one early, the chain
                     // of refreshes doesn't break.
                     WatchBackground.scheduleNext()
-                    await WatchBackground.catchUp()
+                    await WatchBackground.refresh()
                     refresh.setTaskCompletedWithSnapshot(false)
                 }
             } else {

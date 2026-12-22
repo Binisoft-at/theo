@@ -19,6 +19,9 @@ struct WatchTodayView: View {
     @AppStorage("watch.showDoneToday") private var showDone = false
     /// Bumped each time a waiting task is put on today's plan, for the haptic (its row leaves).
     @State private var plannedCount = 0
+    /// The wait for iCloud's first delivery ran out ("Nothing Planned" shows again).
+    @State private var firstSyncExpired = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
 
     /// Open tasks and those finished in the last two weeks (as on iPhone): today's page, what's
@@ -134,22 +137,61 @@ struct WatchTodayView: View {
         }
         .overlay {
             if page.isEmpty && waiting.isEmpty && added == nil && model.focus == nil {
-                ContentUnavailableView {
-                    Label {
-                        Text("Nothing Planned")
-                    } icon: {
-                        Image(systemName: "calendar.badge.plus")
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(Tint.planned)
-                    }
-                } description: {
-                    Text("Plan your day on iPhone or Mac, or tap + to add a task.")
+                if !firstSyncExpired && WatchSyncState.shared.waitsForFirstSync(hasTasks: !tasks.isEmpty) {
+                    firstSyncWait
+                } else {
+                    nothingPlannedOverlay
                 }
-                .allowsHitTesting(false)
-                .padding(.top, 20)
-                .transition(.opacity)
             }
         }
+        .task(id: WatchSyncState.shared.firstSyncDeadline) {
+            firstSyncExpired = false
+            let left = WatchSyncState.shared.firstSyncDeadline.timeIntervalSinceNow
+            guard left > 0 else {
+                firstSyncExpired = true
+                return
+            }
+            try? await Task.sleep(for: .seconds(left))
+            if !Task.isCancelled { firstSyncExpired = true }
+        }
+    }
+
+    /// Nothing on today's plan and nothing left from earlier.
+    private var nothingPlannedOverlay: some View {
+        ContentUnavailableView {
+            Label {
+                Text("Nothing Planned")
+            } icon: {
+                Image(systemName: "calendar.badge.plus")
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Tint.planned)
+            }
+        } description: {
+            Text("Plan your day on iPhone or Mac, or tap + to add a task.")
+        }
+        .allowsHitTesting(false)
+        .padding(.top, 20)
+        .transition(.opacity)
+    }
+
+    /// A new watch (or another iCloud account) before iCloud's first delivery: the tasks are on
+    /// their way, rather than "Nothing Planned", which would read as if they were gone.
+    private var firstSyncWait: some View {
+        ContentUnavailableView {
+            Label {
+                Text("Loading from iCloud")
+            } icon: {
+                Image(systemName: "icloud.and.arrow.down")
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.tint)
+                    .symbolEffect(.pulse, isActive: !reduceMotion)
+            }
+        } description: {
+            Text("Your tasks arrive in a moment.")
+        }
+        .allowsHitTesting(false)
+        .padding(.top, 20)
+        .transition(.opacity)
     }
 
     /// The day only when it isn't the calendar's (after midnight, before "New day starts at"):
@@ -184,15 +226,30 @@ struct WatchTodayView: View {
         .transition(.opacity)
     }
 
-    /// How current the page is: iCloud bringing changes right now, when it last did, or that
-    /// it doesn't sync. Follows along while Today is on screen (`WatchSyncState`).
+    /// How current the page is: a save that failed here, that it doesn't sync, what keeps
+    /// going wrong with iCloud (signed out, the account, changes that don't go up), iCloud
+    /// bringing changes right now, or when it last did. One line; VoiceOver reads the whole
+    /// story. Follows along while Today is on screen (`WatchSyncState`).
     @ViewBuilder private var syncNote: some View {
         if !Persistence.isDemo {
             let sync = WatchSyncState.shared
+            let state = sync.state
             Group {
-                if Persistence.storeKind != .cloud {
+                if let saveError = sync.saveError {
+                    Label("Couldn't save", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityLabel(Text("Couldn't save on this watch: \(saveError)"))
+                } else if Persistence.storeKind != .cloud {
                     Label("Not syncing: iCloud isn't available on this watch.", systemImage: "exclamationmark.icloud")
                         .foregroundStyle(.orange)
+                } else if let problem = state.shortProblem {
+                    Label(problem, systemImage: state.symbolName)
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityLabel(Text(Self.problemDetail(state).map { problem + ". " + $0 } ?? problem))
                 } else if sync.importing {
                     Label("Updating…", systemImage: "arrow.triangle.2.circlepath")
                         .foregroundStyle(.secondary)
@@ -203,6 +260,16 @@ struct WatchTodayView: View {
             }
             .font(.footnote)
             .listRowBackground(Color.clear)
+        }
+    }
+
+    /// What VoiceOver adds to a sync problem: the whole message, or what to do.
+    private static func problemDetail(_ state: SyncState) -> String? {
+        switch state {
+        case .uploadsFailing(let message), .failing(let message): return message
+        case .accountNeedsAttention: return SyncDiagnosis.accountAttentionMessage
+        case .signedOut: return "Sign in to iCloud on your iPhone to sync Theo on this watch."
+        default: return nil
         }
     }
 

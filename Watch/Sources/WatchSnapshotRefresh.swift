@@ -17,6 +17,8 @@ struct WatchSnapshotRefresh: ViewModifier {
                 switch phase {
                 case .active:
                     writer?.refreshIfStale()
+                    // Signed out or into another account meanwhile (looked at now and then).
+                    WatchSyncState.shared.refreshAccount()
                 case .inactive:
                     WatchUploadHold.holdIfNeeded()
                 case .background:
