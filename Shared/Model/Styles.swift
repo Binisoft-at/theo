@@ -75,6 +75,28 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         case .graphite: .gray
         }
     }
+
+    /// The accent for words and thin glyphs (a date line, a link, a chevron). `color` stays for
+    /// fills, rings and washes; as text on a light page most accents are too pale (Notes Yellow
+    /// is about 2:1 on white), so light mode gets a deeper shade of the same hue that reads at
+    /// 4.5:1 or better, also on the accent's own faint wash. Dark mode keeps the accent itself.
+    var ink: Color {
+        switch self {
+        case .notes: Color(light: Color(red: 0.56, green: 0.39, blue: 0.0), dark: color)
+        case .orange: Color(light: Color(red: 0.70, green: 0.31, blue: 0.0), dark: color)
+        case .blue: Color(light: Color(red: 0.0, green: 0.38, blue: 0.82), dark: color)
+        case .indigo: color
+        case .green: Color(light: Color(red: 0.10, green: 0.47, blue: 0.20), dark: color)
+        case .pink: Color(light: Color(red: 0.78, green: 0.05, blue: 0.30), dark: color)
+        case .graphite: Color(light: Color(red: 0.42, green: 0.42, blue: 0.44), dark: color)
+        }
+    }
+}
+
+extension Tint {
+    /// Today's orange (also a passed deadline's) for words on a light page, as on a pale orange
+    /// capsule: the same deeper shade as the orange accent's ink. Orange itself in dark mode.
+    static var todayInk: Color { AccentChoice.orange.ink }
 }
 
 enum AppearanceChoice: String, CaseIterable, Identifiable {
