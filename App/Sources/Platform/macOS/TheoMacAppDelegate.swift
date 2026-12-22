@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import CoreServices
+import SwiftData
 import SwiftUI
 
 /// Theo's main window, the one with the pages, told apart from Settings, the Quick Add panel and
@@ -97,12 +98,19 @@ enum MainWindow {
 
 /// The menu bar icon. It is the one SwiftUI view that exists right after launch, so it
 /// makes sure the main window is open (apps with a menu bar extra can start without it) and
-/// hands `MainWindow` the way to open another. While a focus timer runs it shows the time left
-/// ("⏱ 23:41", a cup during a break, a pause sign while paused), and it ends a phase that ran
-/// out even with every window closed, so the break starts on time.
+/// hands `MainWindow` the way to open another (the main window hands it over too, for when the
+/// icon is hidden). While a focus timer runs it shows the time left ("⏱ 23:41", a cup during a
+/// break, a pause sign while paused), and it ends a phase that ran out even with every window
+/// closed, so the break starts on time. Otherwise a check mark, with how many tasks today still
+/// has open when Settings asks for it.
 struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(AppModel.self) private var app
+    @AppStorage(MenuBarStyle.preferenceKey) private var styleRaw = MenuBarStyle.icon.rawValue
+    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false })
+    private var openTasks: [TaskItem]
+    @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil })
+    private var groups: [TaskGroup]
     /// The clock the time left is read on, every second while a phase runs.
     @State private var now = Date()
 
@@ -138,8 +146,21 @@ struct MenuBarLabel: View {
             Text("\(Image(systemName: symbol)) \(FocusView.clockText(session.remaining(at: now)))")
                 .monospacedDigit()
         } else {
-            Image(systemName: "checkmark.circle")
+            // Counted only when it's shown; nothing left open shows the check alone.
+            let count = styleRaw == MenuBarStyle.count.rawValue ? todayCount : 0
+            if count > 0 {
+                Text("\(Image(systemName: "checkmark.circle")) \(count)")
+                    .monospacedDigit()
+            } else {
+                Image(systemName: "checkmark.circle")
+            }
         }
+    }
+
+    /// Open tasks on today's page, counted as the sidebar counts Today.
+    private var todayCount: Int {
+        let today = app.dayStart
+        return openTasks.activeOnly(groups).filter { PageBuilder.isOnToday($0, dayStart: today) }.count
     }
 }
 

@@ -35,6 +35,7 @@ struct SettingsView: View {
     #if os(macOS)
     @AppStorage(HotKeyChoice.preferenceKey) private var hotKeyRaw = HotKeyChoice.standard.rawValue
     @AppStorage(HotKeyTarget.preferenceKey) private var hotKeyTargetRaw = HotKeyTarget.standard.rawValue
+    @AppStorage(MenuBarStyle.preferenceKey) private var menuBarStyleRaw = MenuBarStyle.icon.rawValue
     #endif
     @State private var restoreCandidate: URL?
     @State private var pickBackupFile = false
@@ -359,6 +360,14 @@ struct SettingsView: View {
                 SettingLabel("Opens", symbol: "macwindow", color: .gray)
             }
             .disabled(hotKeyRaw == HotKeyChoice.off.rawValue)
+            // A notched MacBook's menu bar has little room: the icon can go (or show today's count).
+            Picker(selection: $menuBarStyleRaw) {
+                ForEach(MenuBarStyle.allCases) { style in
+                    Text(style.title).tag(style.rawValue)
+                }
+            } label: {
+                SettingLabel("Menu Bar", symbol: "menubar.rectangle", color: .gray)
+            }
             // Theo starts with the Mac (its menu bar list and Quick Add are there from the start).
             Toggle(isOn: Binding(get: { OpenAtLogin.shared.isEnabled || OpenAtLogin.shared.needsApproval },
                                  set: { OpenAtLogin.shared.set($0) })) {
@@ -716,12 +725,16 @@ struct SettingsView: View {
     #endif
 
     #if os(macOS)
-    /// What the Quick Add shortcut does, for the setting picked.
+    /// What the Quick Add shortcut does, for the setting picked, and what works without the menu
+    /// bar icon.
     private var quickAddFooter: String {
+        let menuBar = MenuBarStyle(rawValue: menuBarStyleRaw) == .hidden
+            ? " With the menu bar icon hidden, the shortcut, the Dock icon and Services → Add to Theo still work."
+            : " The menu bar icon works too."
         if HotKeyTarget(rawValue: hotKeyTargetRaw) == .window {
-            return "Press it in any app: Theo comes to the front with the cursor in the bar at the bottom, ready for a new task. The menu bar icon works too."
+            return "Press it in any app: Theo comes to the front with the cursor in the bar at the bottom, ready for a new task." + menuBar
         }
-        return "Press it in any app: a small panel opens in front of it, and Theo stays in the background. Return adds the task, ⇧Return adds it and keeps the panel open for the next one, Esc closes it. Pasted lines become one task each. The menu bar icon works too."
+        return "Press it in any app: a small panel opens in front of it, and Theo stays in the background. Return adds the task, ⇧Return adds it and keeps the panel open for the next one, Esc closes it. Pasted lines become one task each." + menuBar
     }
     #endif
 
