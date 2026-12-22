@@ -289,7 +289,7 @@ enum PageBuilder {
 
         var rows: [ListRow] = []
         let shown = includeQuickEntry ? tasks : byGroup.values.flatMap { $0 }
-        let page = PageContext(nesting: nestingSections(shown, options: options), allGroups: allGroups(forProgressOf: groups))
+        let shared = PageContext(nesting: nestingSections(shown, options: options), allGroups: allGroups(forProgressOf: groups))
         if includeQuickEntry {
             appendSection(
                 into: &rows,
@@ -298,7 +298,7 @@ enum PageBuilder {
                 tasks: quick,
                 collapsed: quickEntryCollapsed,
                 options: options,
-                page: page,
+                page: shared,
                 placeholder: "Dump anything here. Sort it later."
             )
         }
@@ -314,7 +314,7 @@ enum PageBuilder {
                 tasks: byGroup[group.uuid] ?? [],
                 collapsed: group.isCollapsed,
                 options: options,
-                page: page,
+                page: shared,
                 placeholder: nil,
                 level: level
             )
@@ -431,9 +431,9 @@ enum PageBuilder {
         guard let groupID else { return taskRows(own, options: options) }
         let inside = Set(GroupTree.descendants(of: groupID, in: groups).map(\.uuid))
         let shown = tasks.filter { task in task.groupID.map { $0 == groupID || inside.contains($0) } ?? false }
-        let page = PageContext(nesting: nestingSections(shown, options: options),
+        let shared = PageContext(nesting: nestingSections(shown, options: options),
                                allGroups: allGroups(forProgressOf: groups.filter { inside.contains($0.uuid) }))
-        var rows = taskRows(own, options: options, nesting: page.nesting)
+        var rows = taskRows(own, options: options, nesting: shared.nesting)
         let ordered = GroupTree.ordered(groups).filter { inside.contains($0.group.uuid) }
         let base = ordered.map(\.level).min() ?? 0
         var foldedBelow: Int?
@@ -447,7 +447,7 @@ enum PageBuilder {
                 tasks: tasks.filter { $0.groupID == group.uuid },
                 collapsed: group.isCollapsed,
                 options: options,
-                page: page,
+                page: shared,
                 placeholder: nil,
                 level: level - base
             )
