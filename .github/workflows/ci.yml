@@ -234,8 +234,8 @@ jobs:
           APP=build/Build/Products/Debug-watchsimulator/TheoWatch.app
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for r,l in d.items() if 'watchOS' in r for x in l if x['name'].startswith('Apple Watch')]; c.sort(key=lambda x: ('Series' not in x['name'], 'Ultra' in x['name'])); print(c[0]['udid'] if c else '')")
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='watchOS' and x.get('isAvailable')]; print(r[-1]['identifier'] if r else '')")
           if [ -z "$UDID" ]; then
-            RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='watchOS' and x.get('isAvailable')]; print(r[-1]['identifier'] if r else '')")
             DEVICE_TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; t=[x for x in json.load(sys.stdin)['devicetypes'] if x.get('productFamily')=='Apple Watch' and 'Series' in x['name']]; print(t[-1]['identifier'] if t else '')")
             UDID=$(xcrun simctl create "CI Watch" "$DEVICE_TYPE" "$RUNTIME")
           fi
@@ -257,7 +257,28 @@ jobs:
           wshoot watch-tomorrow -TheoScreen tomorrow
           wshoot watch-focus -TheoScreen focus
           wshoot watch-firstsync -TheoFirstSync
-          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "TheoWatch"' --style compact > shots/watch-log.txt 2>&1 || true
+          wshoot watch-group -TheoScreen group
+          wshoot watch-project -TheoScreen project
+          # Always On (wrist down): -TheoAlwaysOn comes last, it takes no value.
+          wshoot watch-aod-today -TheoAlwaysOn
+          wshoot watch-aod-focus -TheoScreen focus -TheoAlwaysOn
+          xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "TheoWatch"' --style compact > shots/watch-log.txt 2>&1 || true
+          xcrun simctl shutdown "$UDID" || true
+          # The small watch (41 or 42 mm): what doesn't fit there.
+          SMALL_TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; t=[x for x in json.load(sys.stdin)['devicetypes'] if x.get('productFamily')=='Apple Watch' and 'Series' in x['name'] and ('42mm' in x['name'] or '41mm' in x['name'])]; print(t[-1]['identifier'] if t else '')")
+          if [ -n "$SMALL_TYPE" ] && [ -n "$RUNTIME" ]; then
+            SMALL_UDID=$(xcrun simctl create "CI Watch Small" "$SMALL_TYPE" "$RUNTIME" || true)
+            if [ -n "$SMALL_UDID" ]; then
+              UDID=$SMALL_UDID
+              xcrun simctl boot "$UDID" || true
+              xcrun simctl bootstatus "$UDID" -b
+              xcrun simctl install "$UDID" "$APP"
+              wshoot watch-small-today
+              wshoot watch-small-detail -TheoScreen detail
+              wshoot watch-small-focus -TheoScreen focus
+              xcrun simctl shutdown "$UDID" || true
+            fi
+          fi
 
       # Only on GitHub's Macs: on a self-hosted Mac, screencapture would grab that Mac's screen.
       - name: macOS screenshot

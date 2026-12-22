@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UserNotifications
 import WatchKit
+import WidgetKit
 import TheoCore
 
 /// A focus timer started on the watch for one task: one Power Hour of focus (or the length set
@@ -60,9 +61,6 @@ struct WatchFocusSession: Codable, Equatable {
 }
 
 extension WatchModel {
-    /// The local notification that says a focus stretch is over while Theo isn't on screen.
-    private static let focusNotificationID = "theo.watch.focus"
-
     /// One Power Hour (50 minutes) unless iPhone or Mac set another length (synced).
     var focusMinutes: Double {
         let value = UserDefaults.standard.integer(forKey: Prefs.focusMinutes)
@@ -110,15 +108,43 @@ extension WatchModel {
         focusChanged()
     }
 
-    /// The time is up (seen on screen, or when Theo comes back): books it and taps the wrist.
+    /// Five more minutes (or `seconds`), as on iPhone: the end moves on, the ring's full circle
+    /// grows with it, and a paused timer gets them when it goes on.
+    func extendFocus(by seconds: TimeInterval = 300) {
+        guard var session = focus else { return }
+        if let left = session.pausedRemaining {
+            session.pausedRemaining = left + seconds
+        } else {
+            session.duration += seconds
+        }
+        session.total += seconds
+        focus = session
+        focusChanged()
+    }
+
+    /// Done, as on iPhone: the timer stops first (its time is booked, so an ongoing task's
+    /// logged copy carries it), then the task is checked off, with Undo on the page underneath.
+    /// A task finished or deleted meanwhile is left as it is.
+    func finishFocusTask(context: ModelContext) {
+        guard let session = focus else { return }
+        stopFocus()
+        let store = TaskStore(context: context)
+        guard let task = store.task(id: session.taskID), task.deletedAt == nil, !task.isDone else { return }
+        WKInterfaceDevice.current().play(.success)
+        Motion.animate { store.setDone([task], true) }
+        noteChecked(task)
+    }
+
+    /// The time is up (wherever Theo is, see `WatchRootView`, or when Theo comes back): books it
+    /// and taps the wrist with the system's notification tap, which stands out from a check-off.
     /// Returns whether it was.
     @discardableResult
     func finishFocusIfOver(now: Date = Date()) -> Bool {
         guard let session = focus, !session.isPaused, session.remaining(at: now) <= 0 else { return false }
         book(session.duration, on: session.taskID)
-        WKInterfaceDevice.current().play(.success)
+        WKInterfaceDevice.current().play(.notification)
         focus = nil
-        focusChanged()
+        focusChanged(timeIsUp: true)
         return true
     }
 
@@ -132,13 +158,21 @@ extension WatchModel {
         store.addFocusTime(task, seconds: seconds)
     }
 
-    /// Keeps the session and the end-of-focus notification in step with the timer.
-    private func focusChanged() {
+    /// Keeps the session, the watch face's countdown and the end-of-focus notification in step
+    /// with the timer. `timeIsUp`: it ran out, so its "Focus done" is due this very moment and
+    /// stays: it taps the wrist in Always On too (`WatchNotificationPresenter` keeps it quiet
+    /// while Theo is in use, where the tap above has played).
+    private func focusChanged(timeIsUp: Bool = false) {
         WatchFocusSession.save(focus)
         // The demo (screenshots) asks for nothing: no permission prompt over the screen.
         guard !Persistence.isDemo else { return }
+        FocusOnFace.write(focus.map {
+            FocusOnFace(title: $0.title, end: $0.end, total: $0.total, pausedRemaining: $0.pausedRemaining)
+        })
+        WidgetCenter.shared.reloadTimelines(ofKind: FocusOnFace.widgetKind)
+        guard !timeIsUp else { return }
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [Self.focusNotificationID])
+        center.removePendingNotificationRequests(withIdentifiers: [WatchNotificationPresenter.focusID])
         guard let session = focus, !session.isPaused else { return }
         let seconds = session.remaining(at: Date())
         guard seconds >= 1 else { return }
@@ -147,7 +181,7 @@ extension WatchModel {
         content.body = session.title
         content.sound = .default
         let request = UNNotificationRequest(
-            identifier: Self.focusNotificationID,
+            identifier: WatchNotificationPresenter.focusID,
             content: content,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
         )
@@ -161,11 +195,53 @@ extension WatchModel {
     }
 }
 
+/// Lets a notification show while Theo is on screen: without a delegate, watchOS drops every
+/// banner for the app in front, Always On with the wrist down included, so "Focus done" never
+/// tapped the wrist there. The timer's own "Focus done" only goes to the list while Theo is in
+/// use (the timer has tapped the wrist itself then); in Always On, and for everything else, it
+/// comes as usual. Tapping one still just opens Theo (no `didReceive`). Set at launch, never for
+/// the demo (`TheoWatchDelegate`).
+final class WatchNotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = WatchNotificationPresenter()
+    /// The local notification that says a focus stretch is over while Theo isn't on screen.
+    static let focusID = "theo.watch.focus"
+
+    // The completion-handler form, answered on the main thread, as on iPhone and Mac
+    // (`ReminderScheduler`): the `async` form hands the answer back on another thread.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let ownFocus = notification.request.identifier == WatchNotificationPresenter.focusID
+        let answer = WatchPresentationAnswer(completionHandler)
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                let inUse = WKApplication.shared().applicationState == .active
+                let options: UNNotificationPresentationOptions = ownFocus && inUse ? [.list] : [.banner, .list, .sound]
+                answer.call(options)
+            }
+        }
+    }
+}
+
+/// The system's answer handler, handed to the main thread and called there once.
+private final class WatchPresentationAnswer: @unchecked Sendable {
+    private let handler: (UNNotificationPresentationOptions) -> Void
+
+    init(_ handler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        self.handler = handler
+    }
+
+    func call(_ options: UNNotificationPresentationOptions) {
+        handler(options)
+    }
+}
+
 /// The focus timer: a calm ring that empties as the time runs, the minutes left in the middle
-/// and the task under it. Pause and Stop sit in the bottom bar (Double Tap pauses and resumes);
-/// in Always On only the ring and the time stay.
+/// and the task under it. Pause, Done (checks the task off) and Stop sit in the bottom bar
+/// (Double Tap pauses and resumes), five more minutes at the top; in Always On only the ring and
+/// the time stay. The time running out is noticed wherever Theo is (`WatchRootView`).
 struct WatchFocusView: View {
     @Environment(WatchModel.self) private var model
+    @Environment(\.modelContext) private var context
     @Environment(\.isLuminanceReduced) private var dimmed
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
@@ -218,6 +294,21 @@ struct WatchFocusView: View {
         }
         .padding(.horizontal, 8)
         .toolbar {
+            // Up top, out of the ring's way (on a small watch it needs the room): grey and
+            // quiet like Stop, a light glyph on it.
+            ToolbarItem(placement: .topBarTrailing) {
+                if !dimmed {
+                    Button {
+                        Motion.animate(Motion.tap) { model.extendFocus() }
+                    } label: {
+                        Image(systemName: "goforward.5")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.white)
+                    }
+                    .tint(.gray)
+                    .accessibilityLabel(Text("5 more minutes"))
+                }
+            }
             ToolbarItemGroup(placement: .bottomBar) {
                 if !dimmed {
                     Button {
@@ -234,6 +325,17 @@ struct WatchFocusView: View {
                     .handGestureShortcut(.primaryAction)
                     .accessibilityLabel(session.isPaused ? Text("Resume") : Text("Pause"))
                     Spacer()
+                    // Done green with a dark check, like Done in a task's details.
+                    Button {
+                        model.finishFocusTask(context: context)
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.black)
+                    }
+                    .tint(Tint.done)
+                    .accessibilityLabel(Text("Done: check off the task"))
+                    Spacer()
                     // Quieter than Pause: grey, with a light glyph.
                     Button {
                         model.stopFocus()
@@ -246,14 +348,6 @@ struct WatchFocusView: View {
                     .accessibilityLabel(Text("Stop and book the time"))
                 }
             }
-        }
-        // The time runs out while the timer is on screen.
-        .task(id: session) {
-            guard !session.isPaused else { return }
-            let left = session.remaining(at: Date())
-            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
-            guard !Task.isCancelled else { return }
-            Motion.animate { _ = model.finishFocusIfOver() }
         }
         .accessibilityElement(children: .contain)
     }

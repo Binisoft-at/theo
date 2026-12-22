@@ -12,6 +12,9 @@ struct TodayWidgetEntry: TimelineEntry {
     var accent: String? = nil
     /// How much Theo matters at this moment, for the Smart Stacks on iPhone, iPad and the watch.
     var relevance: TimelineEntryRelevance? = nil
+    /// A focus timer running on the watch (`FocusOnFace`): the watch's Today complication counts
+    /// it down instead of the day. Always nil on iPhone, iPad and Mac.
+    var focus: FocusOnFace? = nil
 }
 
 /// Reads the snapshot Theo wrote (`WidgetSnapshot.load()`): an entry for now, one for when the
@@ -74,7 +77,8 @@ struct TodayWidgetProvider: TimelineProvider {
         // Each score holds until the next entry.
         for index in entries.indices {
             let until = index + 1 < entries.count ? entries[index + 1].date : nil
-            entries[index].relevance = relevance(entries[index].page, at: entries[index].date, until: until)
+            entries[index].relevance = relevance(entries[index].page, tomorrow: entries[index].tomorrow,
+                                                 at: entries[index].date, until: until)
         }
         return entries
     }
@@ -89,13 +93,16 @@ struct TodayWidgetProvider: TimelineProvider {
 
     /// How much Theo matters at `date`, relative to its other moments: most in the hour before
     /// a task due at a set time, then in the morning, then with overdue tasks, a little on any
-    /// other day with work left, and not at all once nothing is open or waiting.
-    static func relevance(_ page: WidgetSnapshot.Page?, at date: Date, until next: Date?) -> TimelineEntryRelevance? {
+    /// other day with work left or, once the day's plan is done, with tomorrow's planned (the
+    /// evening check, when the widgets show it), and not at all once nothing is open, waiting or
+    /// planned for tomorrow.
+    static func relevance(_ page: WidgetSnapshot.Page?, tomorrow: WidgetSnapshot.Page? = nil, at date: Date,
+                          until next: Date?) -> TimelineEntryRelevance? {
         guard let page else { return nil }
         let span = morning(of: page)
         let score: Float
         if page.open == 0 && (page.waiting ?? 0) == 0 {
-            score = 0
+            score = WidgetStyle.tomorrowToShow(page, tomorrow: tomorrow) != nil ? 15 : 0
         } else if WidgetStyle.timedNext(page, at: date) != nil {
             score = 80
         } else if date >= span.start && date < span.end {

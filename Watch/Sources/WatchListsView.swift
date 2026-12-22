@@ -43,6 +43,15 @@ struct WatchListsView: View {
             }
         }
         .navigationTitle("Lists")
+        .onAppear {
+            // Screenshots: the first group's page (or the first project's).
+            guard let pick = model.opensFirstGroup else { return }
+            let ordered = GroupTree.ordered(groups)
+            let item = pick == .project ? ordered.first(where: { $0.group.isProject }) : ordered.first
+            guard let item else { return }
+            model.opensFirstGroup = nil
+            model.show(.group(item.group.uuid))
+        }
     }
 
     /// `countIsAlert`: the count is something to act on (due by today), in orange.
@@ -132,7 +141,8 @@ struct WatchPriorityView: View {
     }
 }
 
-/// A list of labeled sections (Upcoming, Priority).
+/// A list of labeled sections (Upcoming, Priority). Only open tasks: one checked off or
+/// deleted leaves, with Undo at the top for a few seconds.
 struct WatchSectionList: View {
     let sections: [LabeledSection]
     let emptyTitle: LocalizedStringKey
@@ -143,8 +153,16 @@ struct WatchSectionList: View {
     /// Day sections (Upcoming): the heading names the day, so a line shows only a due time.
     var hidesDueDay = false
 
+    @Environment(WatchModel.self) private var model
+
     var body: some View {
+        let offersUndo = model.offersUndo
         List {
+            if offersUndo {
+                Section {
+                    WatchUndoRow()
+                }
+            }
             ForEach(sections, id: \.key) { section in
                 Section {
                     ForEach(section.tasks, id: \.uuid) { task in
@@ -156,7 +174,7 @@ struct WatchSectionList: View {
             }
         }
         .overlay {
-            if sections.isEmpty {
+            if sections.isEmpty && !offersUndo {
                 ContentUnavailableView {
                     Label {
                         Text(emptyTitle)
@@ -176,8 +194,9 @@ struct WatchSectionList: View {
 
 /// One group (or Quick Entry), as the iPhone shows it: its own tasks, then each subgroup that's
 /// switched on under a small header with its path ("Clients › Acme"). Open tasks are ranked by
-/// importance and urgency, the ones finished today sit at the bottom of their level. Projects
-/// show their progress.
+/// importance and urgency, the ones finished today sit at the bottom of their level (a tap
+/// takes one back). Projects show their progress. A task deleted with a swipe can be brought
+/// back for a few seconds.
 struct WatchGroupView: View {
     let groupID: UUID?
 
@@ -206,6 +225,8 @@ struct WatchGroupView: View {
         let subgroups = WatchPage.subgroupSections(of: groupID, tasks: tasks, groups: groups, sections: sections, dayStart: model.dayStart)
         // Just added here: what was understood, with Off Plan and Undo, for a few seconds.
         let added = model.lastAdded.flatMap { $0.modelContext != nil && $0.deletedAt == nil ? $0 : nil }
+        // Finished tasks stay on this page, so only a delete needs its Undo row.
+        let offersUndo = !model.undoableDeleted.isEmpty
         List {
             if let group, group.isProject {
                 Section {
@@ -213,6 +234,9 @@ struct WatchGroupView: View {
                 }
             }
             Section {
+                if offersUndo {
+                    WatchUndoRow(showsChecked: false)
+                }
                 if let added {
                     WatchAddedRow(task: added)
                 }
@@ -237,7 +261,7 @@ struct WatchGroupView: View {
             }
         }
         .overlay {
-            if rows.isEmpty && subgroups.isEmpty && added == nil && !(group?.isProject ?? false) {
+            if rows.isEmpty && subgroups.isEmpty && added == nil && !offersUndo && !(group?.isProject ?? false) {
                 ContentUnavailableView {
                     Label {
                         Text("No Open Tasks")

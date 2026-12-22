@@ -3,6 +3,7 @@ import CloudKit
 import CoreData
 import SwiftData
 import Observation
+import UserNotifications
 import WatchKit
 import TheoCore
 
@@ -387,6 +388,11 @@ final class TheoWatchDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() {
         WKApplication.shared().registerForRemoteNotifications()
         MainActor.assumeIsolated { WatchBackground.scheduleNext() }
+        // "Focus done" (and any other banner for Theo) also shows while Theo is in front; the
+        // demo asks for nothing.
+        if !Persistence.isDemo {
+            UNUserNotificationCenter.current().delegate = WatchNotificationPresenter.shared
+        }
     }
 
     /// iCloud's silent push: something changed on another device.

@@ -143,13 +143,14 @@
 
 ### Apple Watch
 
-- Tasks show as soon as you raise your wrist; Add Task is the + at the top right of Today and
-  every group.
+- Tasks show as soon as you raise your wrist; Add Task is the + at the top right of Today,
+  Tomorrow and every group.
 - **Double Tap** checks off the top task on Today (with "Done · Undo" for a moment) and marks a
   task done in its details.
 - A task's details have Done and Today/Tomorrow in a bar at the bottom, a Plan section and a
   Power Hours picker. **Focus** on a task starts a timer that keeps counting with the screen
-  dimmed, taps your wrist when it's over and books the time on the task.
+  dimmed and on the watch face, has +5 min and Done (checks the task off), taps your wrist when
+  it's over, whatever page is open, and books the time on the task.
 - Lists → **Tomorrow** shows tomorrow's plan. "Left from Earlier" shows the three most pressing
   tasks and folds the rest away.
 - **Siri on the watch itself**: "Add to Theo", "What's left in Theo".
@@ -636,7 +637,7 @@
 - **Tomorrow** moves a task onto tomorrow's plan. A small badge shows for how many days a task has been on the plan without getting done.
 - **Import from Notes**: paste a daily note and Theo turns its checklists into tasks and its headings into groups.
 - **Mac**: keyboard-first (⌘N, ⌘1–9, ⇧⌘O Overview, ⇧⌘A All Tasks, ⌘F, Space to complete, Return to edit, Esc to finish, ← / → to fold, ⌘[ / ⌘], ⌥⌘1–3 priority, ⌥⌘J Today, ⌥⌘L Tomorrow), ⌃⌥⌘N Quick Add panel from any app, a menu-bar list in Today's order with quick entry, a Dock menu and a Settings window.
-- **Apple Watch**: Today on your wrist. Tap a task to check it off, swipe for Tomorrow (Today on tasks that aren't on today) / details / delete, add tasks by voice (understands the same `morgen 17 Uhr !! @group` shortcuts, counted from Theo's day), plus Upcoming, Priority and every group. Ongoing tasks show "✓ logged today". Change priority, deadline, group or position from the task's details. It syncs straight through iCloud, so it works without the phone nearby.
+- **Apple Watch**: Today on your wrist. Tap a task to check it off, swipe for Tomorrow (Today on tasks that aren't on today) / Focus / details / delete, with "Undo" at the top of the page for a few seconds after a check-off or a delete, add tasks by voice (understands the same `morgen 17 Uhr !! @group` shortcuts, counted from Theo's day), plus Tomorrow, Upcoming, Priority and every group. Ongoing tasks show "✓ logged today". Correct the title, add or check off subtasks, change priority, deadline, group or position from the task's details. It syncs straight through iCloud, so it works without the phone nearby.
 - Light / Dark / System appearance, accent colors (Notes Yellow by default), Liquid Glass on iOS 26 and macOS 26.
 
 ## Tech
