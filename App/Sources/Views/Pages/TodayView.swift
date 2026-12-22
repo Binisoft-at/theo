@@ -31,6 +31,9 @@ struct TodayView: View {
     @AppStorage(Prefs.quickEntryCollapsed) private var quickCollapsed = false
     @AppStorage(Prefs.todayGrouping) private var groupingRaw = TodayGrouping.ranked.rawValue
     @State private var filter: TaskFilter = .all
+    /// What a usual day gets done and what the day before got done, kept between renders: they
+    /// change only when something is finished, so typing into a line doesn't recount a week.
+    @State private var weekCache: WeekFigures?
 
     init(dayStart: Date) {
         self.dayStart = dayStart
@@ -86,6 +89,48 @@ struct TodayView: View {
         return result
     }
 
+    /// What the week's figures are read from: the page's day and the finished lines the query
+    /// holds (how many, the latest, their Power Hours). Cheap to take on every render.
+    private struct DoneSignature: Hashable {
+        var day: Date
+        var count = 0
+        var latest = Date.distantPast
+        var estimates = 0.0
+    }
+
+    /// The figures that only move when something is finished (or unfinished).
+    private struct WeekFigures {
+        let signature: DoneSignature
+        /// Power Hours a usual day gets done (0 until there's enough history to tell).
+        let usual: Double
+        /// Finished on the day before the page's, for the empty page's link to its review.
+        let doneDayBefore: [TaskItem]
+    }
+
+    private func doneSignature() -> DoneSignature {
+        var signature = DoneSignature(day: dayStart)
+        for task in tasks where task.isDone {
+            signature.count += 1
+            signature.estimates += task.estimate
+            if let finishedAt = task.completedAt, finishedAt > signature.latest { signature.latest = finishedAt }
+        }
+        return signature
+    }
+
+    /// The kept figures while they're current, else counted afresh (`body` then keeps them).
+    private func weekFigures(_ signature: DoneSignature, sections: [UUID?: [TaskItem]]) -> WeekFigures {
+        if let weekCache, weekCache.signature == signature { return weekCache }
+        let lastWeek = finishedLastWeek()
+        // What a usual day gets done, the way the Day Review counts a day (the page's own
+        // sections hold those lines: no second fetch).
+        let usual = DayReview.activeAverage(lastWeek.map {
+            DayReview.Day(start: $0.key, powerHours: PageBuilder.estimateTotals($0.value, fullSections: sections).done,
+                          done: $0.value.count)
+        })
+        let dayBefore = DayBoundary.current.dayStart(byAdding: -1, to: dayStart)
+        return WeekFigures(signature: signature, usual: usual, doneDayBefore: lastWeek[dayBefore] ?? [])
+    }
+
     var body: some View {
         let kind = PageDay(dayStart, today: app.dayStart)
         let active = tasks.activeOnly(groups)
@@ -102,7 +147,7 @@ struct TodayView: View {
             $0.isDone && (kind == .past ? $0.wasPlanned(on: dayStart) : $0.isPlanned(for: dayStart))
         }.count
         let extraDone = visible.count - open - done
-        let estimates = PageBuilder.estimateTotals(visible, fullSections: sections)
+        // The day's Power Hours left and done in one pass, with their tutoring (WITL) part.
         let splits = PageBuilder.estimateSplits(visible, fullSections: sections)
         // What earlier days left open is offered on today only.
         let carry = kind == .today
@@ -112,13 +157,10 @@ struct TodayView: View {
         // done), so ticking a task off doesn't shuffle the chips under the finger.
         let openTags = Set(visible.filter { !$0.isDone }.flatMap { $0.tags })
         let chipTags = Sections.tags(in: visible).filter(openTags.contains)
-        let lastWeek = finishedLastWeek()
-        // What a usual day gets done, the way the Day Review counts a day (the page's own
-        // sections hold those lines: no second fetch).
-        let usual = DayReview.activeAverage(lastWeek.map {
-            DayReview.Day(start: $0.key, powerHours: PageBuilder.estimateTotals($0.value, fullSections: sections).done,
-                          done: $0.value.count)
-        })
+        let signature = doneSignature()
+        let week = weekFigures(signature, sections: sections)
+        // Nothing on the day's plan: the prompt to plan it says so, and the header steps back.
+        let showsPlanPrompt = open + done == 0 && (kind != .past || visible.isEmpty)
 
         // A past day shows what happened: no new lines planned into it, no reordering.
         TaskListView(rows: rows, allowsReorder: kind != .past && grouping.allowsReorder && filter == .all,
@@ -129,24 +171,30 @@ struct TodayView: View {
                 open: open,
                 done: done,
                 extraDone: extraDone,
-                openEstimate: estimates.open,
-                doneEstimate: estimates.done,
+                openEstimate: splits.open.total,
+                doneEstimate: splits.done.total,
                 openWITL: splits.open.witl,
                 doneWITL: splits.done.witl,
-                usual: usual,
+                usual: week.usual,
                 carry: carry,
                 offersCarryOver: kind == .today && open + done > 0,
+                isBlank: showsPlanPrompt,
+                // An empty page has nothing to filter (a filter that's on stays to be turned off).
+                showsFilters: !visible.isEmpty || filter != .all,
                 filter: $filter,
                 tags: chipTags
             )
-            if open + done == 0 && (kind != .past || visible.isEmpty) {
+            if showsPlanPrompt {
                 PlanPrompt(
                     dayStart: dayStart,
                     kind: kind,
                     carry: carry,
-                    doneYesterday: lastWeek[DayBoundary.current.dayStart(byAdding: -1, to: dayStart)] ?? []
+                    doneYesterday: week.doneDayBefore
                 )
             }
+        }
+        .onChange(of: signature, initial: true) {
+            if weekCache?.signature != week.signature { weekCache = week }
         }
         .navigationTitle(DateText.pageName(dayStart, today: app.dayStart))
         #if os(iOS)
