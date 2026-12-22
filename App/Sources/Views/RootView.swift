@@ -148,9 +148,28 @@ struct RootView: View {
             .onChange(of: app.showInspector) { _, shown in
                 UserDefaults.standard.set(shown, forKey: "inspector.shown")
             }
+            #else
+            // iPad: a task's details in a column beside the list, as on the Mac, so the list
+            // stays in view. (A narrow window shows the sheet instead: see `AppChrome`.)
+            .inspector(isPresented: padDetailsShown) {
+                PadDetailsColumn()
+                    .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
+            }
             #endif
         }
     }
+
+    #if os(iOS)
+    /// The iPad's details column is open while a task's details are asked for.
+    private var padDetailsShown: Binding<Bool> {
+        Binding(
+            get: { app.detailTask != nil },
+            set: { shown in
+                if !shown { app.detailTask = nil }
+            }
+        )
+    }
+    #endif
 
     var body: some View {
         @Bindable var app = app
@@ -303,6 +322,29 @@ struct AppChrome: ViewModifier {
     let accent: Color
 
     @Namespace private var detailZoom
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    /// The task whose details show as a sheet: on iPhone, in a narrow iPad window and on the
+    /// tour's practice page. A wide iPad window shows them in a column beside the list instead
+    /// (`PadDetailsColumn`), so the sheet stays away there.
+    @MainActor
+    private var detailSheetTask: Binding<TaskItem?> {
+        #if os(iOS)
+        let inColumn = sizeClass != .compact && !app.isSandbox
+        let model = app
+        return Binding(
+            get: { inColumn ? nil : model.detailTask },
+            set: { task in
+                // A sheet closing as the window widens hands its task to the column.
+                if task != nil || !inColumn { model.detailTask = task }
+            }
+        )
+        #else
+        return $app.detailTask
+        #endif
+    }
 
     func body(content: Content) -> some View {
         content
@@ -310,15 +352,21 @@ struct AppChrome: ViewModifier {
             .overlay(alignment: .bottom) {
                 toastLayer
             }
-            .sheet(item: $app.detailTask) { task in
+            .sheet(item: detailSheetTask) { task in
                 TaskDetailView(task: task)
                     .tint(accent)
                     .theoStoredTextSize()
                     .detailZoomTransition(task.rowID, in: detailZoom)
                     // A new line opened in Details and closed without anything goes, as it
                     // would when left in the list.
-                    // After the sheet's own last save of what was typed, not before it.
-                    .onDisappear { Task { @MainActor in app.store.discardIfEmpty(task) } }
+                    // After the sheet's own last save of what was typed, not before it. Not
+                    // when the sheet only made way for the iPad's details column (the window
+                    // widened): the same task is still open there.
+                    .onDisappear {
+                        Task { @MainActor in
+                            if app.detailTask !== task { app.store.discardIfEmpty(task) }
+                        }
+                    }
             }
             .sheet(item: $app.standTask) { task in
                 StandSheet(task: task)

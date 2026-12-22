@@ -384,7 +384,8 @@ struct TutorialCoach: View {
                     .theoFont(.headline)
                     .id(titleKey)
                     .transition(.blurReplace)
-                Text("Step \(index + 1) of \(count)")
+                // A single tip from More Tips isn't a step of anything.
+                (count == 1 ? Text("Tip") : Text("Step \(index + 1) of \(count)"))
                     .theoFont(.caption)
                     .foregroundStyle(.secondary)
                     .rollingNumber(index)
@@ -425,6 +426,9 @@ struct TutorialCoach: View {
         HStack(spacing: 12) {
             TourProgress(index: index, count: count)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // One tip alone has no way to go.
+                .opacity(count > 1 ? 1 : 0)
+                .accessibilityHidden(count < 2)
             if index > 0 {
                 Button("Back", action: onBack)
                     .buttonStyle(.borderless)

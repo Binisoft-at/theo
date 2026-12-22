@@ -6,7 +6,57 @@ import TheoCore
 import AppKit
 #endif
 
+/// Settings' four groups: the Mac's tabs, and on iPhone and iPad the four rows of the first
+/// page, each opening its own. Both show the same sections (`SettingsView.sections(for:)`).
+enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
+    case general, remindersFocus, connections, backupsHelp
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .remindersFocus: "Reminders & Focus"
+        case .connections: "Connections"
+        case .backupsHelp: "Backups & Help"
+        }
+    }
+
+    /// The Mac's tab symbol.
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .remindersFocus: "bell.badge"
+        case .connections: "icloud"
+        case .backupsHelp: "externaldrive"
+        }
+    }
+
+    /// The iPhone's tile: the same symbol, filled, on a colour of its own.
+    var tileSymbol: String {
+        switch self {
+        case .general: "gearshape.fill"
+        case .remindersFocus: "bell.badge.fill"
+        case .connections: "icloud.fill"
+        case .backupsHelp: "externaldrive.fill"
+        }
+    }
+
+    var tileColor: Color {
+        switch self {
+        case .general: .gray
+        case .remindersFocus: .red
+        case .connections: .blue
+        case .backupsHelp: .green
+        }
+    }
+}
+
 struct SettingsView: View {
+    /// iPhone and iPad: nil is the first page with the four groups, a pane is the page of that
+    /// group. The Mac shows every pane as a tab of one window and leaves this nil.
+    let pane: SettingsPane?
+
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     /// For the swatches' check: dark on bright colours, white on the others.
@@ -36,7 +86,7 @@ struct SettingsView: View {
     @AppStorage(HotKeyChoice.preferenceKey) private var hotKeyRaw = HotKeyChoice.standard.rawValue
     @AppStorage(HotKeyTarget.preferenceKey) private var hotKeyTargetRaw = HotKeyTarget.standard.rawValue
     #endif
-    @State private var restoreCandidate: URL?
+    @State private var restoreCandidate: URL? = nil
     @State private var pickBackupFile = false
     /// The badge is on but notifications (and so badges) are off for Theo in the system settings.
     @State private var badgeBlocked = false
@@ -44,80 +94,132 @@ struct SettingsView: View {
     @State private var resentToThalia = false
     /// What the last backup action here did ("Backed up at 14:32", "Restored 84 tasks"), shown
     /// in Settings itself: the toast is in the window (or under the sheet) behind it.
-    @State private var backupNote: (text: String, failed: Bool)?
+    @State private var backupNote: (text: String, failed: Bool)? = nil
     #if os(macOS)
     /// The Mac's Settings window has tabs, like other Mac apps.
-    enum Tab: Hashable { case general, reminders, sync, data }
-    @State private var tab: Tab = SettingsView.launchSection == nil ? .general : .sync
+    @State private var tab: SettingsPane = SettingsView.launchPane ?? .general
+    /// More Tips, in a sheet of its own (the Settings window has no pages to push).
+    @State private var showsTips = false
+    #else
+    /// `-TheoScreen settings-…` (screenshots): the group pushed open at launch, and More Tips in it.
+    @State private var opensLaunchPane = false
+    @State private var opensLaunchTips = false
     #endif
+
+    init(pane: SettingsPane? = nil) {
+        self.pane = pane
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
             settingsForm
                 .task {
-                    guard let section = Self.launchSection else { return }
+                    guard showsLaunchSection, let section = Self.launchSection else { return }
                     try? await Task.sleep(for: .milliseconds(800))
                     proxy.scrollTo(section, anchor: .top)
                 }
         }
     }
 
-    /// iPhone and iPad: one long list, like the Settings app. Mac: four tabs.
+    /// The page that holds the section a launch argument asks for.
+    private var showsLaunchSection: Bool {
+        #if os(macOS)
+        true
+        #else
+        pane != nil && pane == Self.launchPane
+        #endif
+    }
+
+    /// Whether this page shows the settings themselves (not only the list of groups), and so
+    /// reacts to their changes. Only one page does, so a change isn't handled twice.
+    private var showsSections: Bool {
+        #if os(macOS)
+        true
+        #else
+        pane != nil
+        #endif
+    }
+
+    /// iPhone and iPad: the four groups, each opening its page. Mac: four tabs.
     @ViewBuilder
     private var settingsContent: some View {
         #if os(macOS)
         TabView(selection: $tab) {
-            tabForm {
-                appearanceSection
-                dailyPageSection
-                tasksSection
-                quickAddSection
-                badgeSection
+            tabForm { sections(for: .general) }
+                .tabItem { Label(SettingsPane.general.title, systemImage: SettingsPane.general.symbol) }
+                .tag(SettingsPane.general)
+            tabForm { sections(for: .remindersFocus) }
+                .tabItem { Label(SettingsPane.remindersFocus.title, systemImage: SettingsPane.remindersFocus.symbol) }
+                .tag(SettingsPane.remindersFocus)
+            tabForm { sections(for: .connections) }
+                .tabItem { Label(SettingsPane.connections.title, systemImage: SettingsPane.connections.symbol) }
+                .tag(SettingsPane.connections)
+            tabForm { sections(for: .backupsHelp) }
+                .tabItem { Label(SettingsPane.backupsHelp.title, systemImage: SettingsPane.backupsHelp.symbol) }
+                .tag(SettingsPane.backupsHelp)
+        }
+        .sheet(isPresented: $showsTips) {
+            NavigationStack {
+                MoreTipsView(onTry: tryTip)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsTips = false }
+                        }
+                    }
             }
-            .tabItem { Label("General", systemImage: "gearshape") }
-            .tag(Tab.general)
-            tabForm {
-                ReminderSettingsSection()
-                focusSection
-                reviewSection
-            }
-            .tabItem { Label("Reminders & Focus", systemImage: "bell.badge") }
-            .tag(Tab.reminders)
-            tabForm {
-                syncSection
-                thaliaSection
-                CalendarSettingsSection()
-            }
-            .tabItem { Label("Connections", systemImage: "icloud") }
-            .tag(Tab.sync)
-            tabForm {
-                backupSection
-                dataSection
-                helpSection
-                versionSection
-            }
-            .tabItem { Label("Backups & Help", systemImage: "externaldrive") }
-            .tag(Tab.data)
+            .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 640)
         }
         #else
-        Form {
+        if let pane {
+            Form {
+                sections(for: pane)
+            }
+            .formStyle(.grouped)
+            .navigationBarTitleDisplayMode(.inline)
+            // More Tips at launch (screenshots), pushed on top of this page.
+            .navigationDestination(isPresented: $opensLaunchTips) {
+                MoreTipsView(onTry: tryTip)
+            }
+            .task {
+                guard pane == .backupsHelp, Self.launchOpensTips else { return }
+                try? await Task.sleep(for: .milliseconds(400))
+                opensLaunchTips = true
+            }
+        } else {
+            paneList
+        }
+        #endif
+    }
+
+    /// The sections of one group, the same on the Mac's tab and on the iPhone's page.
+    @ViewBuilder
+    private func sections(for pane: SettingsPane) -> some View {
+        switch pane {
+        case .general:
             appearanceSection
             dailyPageSection
             tasksSection
+            #if os(macOS)
+            quickAddSection
+            #endif
             badgeSection
+        case .remindersFocus:
             ReminderSettingsSection()
-            reviewSection
             focusSection
+            reviewSection
+        case .connections:
             syncSection
             thaliaSection
             CalendarSettingsSection()
-            helpSection
+        case .backupsHelp:
             backupSection
             dataSection
+            helpSection
+            #if os(macOS)
+            // On iPhone and iPad the version is under the four groups.
             versionSection
+            #endif
         }
-        .formStyle(.grouped)
-        #endif
     }
 
     #if os(macOS)
@@ -131,24 +233,82 @@ struct SettingsView: View {
     private func closeSettingsWindow() {
         NSApp.keyWindow?.performClose(nil)
     }
+    #else
+    /// The first page on iPhone and iPad: four rows, like the Mac's tabs, each with what's set
+    /// there in one line, and the version underneath.
+    private var paneList: some View {
+        Form {
+            Section {
+                ForEach(SettingsPane.allCases) { item in
+                    NavigationLink(value: item) {
+                        SettingsPaneRow(pane: item, summary: summary(of: item))
+                    }
+                }
+            } footer: {
+                Text("Theo \(Self.version) — your daily page, on steroids.")
+                    .theoFont(.footnote)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationDestination(for: SettingsPane.self) { item in
+            SettingsView(pane: item)
+        }
+        // The group a launch argument asks for (screenshots), once the sheet is up.
+        .navigationDestination(isPresented: $opensLaunchPane) {
+            if let launch = Self.launchPane {
+                SettingsView(pane: launch)
+            }
+        }
+        .task {
+            guard Self.launchPane != nil else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            opensLaunchPane = true
+        }
+    }
+
+    /// What's set in a group, in a few words: "Notes Yellow · Large Text".
+    private func summary(of pane: SettingsPane) -> String {
+        switch pane {
+        case .general:
+            let accentTitle = (AccentChoice(rawValue: accentRaw) ?? .notes).title
+            let size = TextSizeChoice(rawValue: textSizeRaw) ?? .platformDefault
+            // "Large Text", but "System Text Size" (it follows the system's).
+            let sizeTitle = size == .system ? "System Text Size" : "\(size.title) Text"
+            return "\(accentTitle) · \(sizeTitle)"
+        case .remindersFocus:
+            return "Focus \(focusMinutes) min · Break \(breakMinutes) min"
+        case .connections:
+            if let storageStatus { return storageStatus }
+            var parts = ["iCloud"]
+            if ThaliaSettings.shared.deliver { parts.append("Thalia") }
+            if app.calendarExport.isEnabled { parts.append("Calendar") }
+            return parts.joined(separator: " · ")
+        case .backupsHelp:
+            guard let last = app.backups.lastBackup else { return "Backups · Tour & Tips" }
+            return "Backed up \(last.formatted(.relative(presentation: .named))) · Tips"
+        }
+    }
     #endif
 
     private var settingsForm: some View {
         settingsContent
-        .navigationTitle("Settings")
+        .navigationTitle(pane?.title ?? "Settings")
         .onChange(of: dayStartHour) { _, _ in
-            app.refreshDay()
+            if showsSections { app.refreshDay() }
         }
         .task {
             // "Export Backup" shares what's there now, not a copy from this morning. Once the
             // sheet has slid up: writing it on the way in made the opening stutter.
+            guard pane == nil else { return }
             do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
             if let last = app.backups.lastBackup, Date().timeIntervalSince(last) > 3600 {
                 try? app.backups.backUpNow()
             }
         }
         .onChange(of: badgeMode) { _, mode in
-            badgeModeChanged(mode)
+            if showsSections { badgeModeChanged(mode) }
         }
         #if os(macOS)
         .onChange(of: hotKeyRaw) { _, raw in
@@ -157,7 +317,7 @@ struct SettingsView: View {
         #else
         .task {
             // Notifications may have been switched off in the Settings app since.
-            if badgeMode == "today" {
+            if showsSections, badgeMode == "today" {
                 let blocked = await Self.badgesBlocked()
                 Motion.animate(Motion.list) { badgeBlocked = blocked }
             }
@@ -166,7 +326,14 @@ struct SettingsView: View {
         #if os(iOS)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }
+                Button("Done") {
+                    // A group's page would only go back with `dismiss`: Done closes Settings.
+                    if pane == nil {
+                        dismiss()
+                    } else {
+                        app.showSettings = false
+                    }
+                }
             }
         }
         #else
@@ -429,8 +596,10 @@ struct SettingsView: View {
         } header: {
             Text("Day Review")
         } footer: {
-            Text("Tap the ring on Today (or press ⌘9 on the Mac) to see what got done, during the day and after. Its Show menu has the same switches, and the finished tasks export as CSV from there.")
-                .theoFont(.footnote)
+            SettingsFootnote(
+                "Tap the ring on Today (or press ⌘9 on the Mac) to see what got done, during the day and after.",
+                more: "Its Show menu has the same switches, and the finished tasks export as CSV from there."
+            )
         }
     }
 
@@ -534,24 +703,46 @@ struct SettingsView: View {
         } header: {
             Text("Thalia")
         } footer: {
-            Text(german: "Erledigte Aufgaben und ihre Power-Hours gehen an Thalia, je Gruppe in die Thalia-Kategorie aus dem Gruppen-Editor. Der Schalter gilt auf allen Geräten. Thalia übernimmt die Werte, sobald Thalia auf diesem Gerät geöffnet wird. „Alles neu an Thalia senden“ schickt die letzten 62 Tage so, wie sie auf diesem Gerät stehen: am besten auf dem Gerät, das gerade alles hat.")
-                .theoFont(.footnote)
+            SettingsFootnote(
+                "Erledigte Aufgaben und ihre Power-Hours gehen an Thalia, je Gruppe in die Thalia-Kategorie aus dem Gruppen-Editor.",
+                more: "Der Schalter gilt auf allen Geräten. Thalia übernimmt die Werte, sobald Thalia auf diesem Gerät geöffnet wird. „Alles neu an Thalia senden“ schickt die letzten 62 Tage so, wie sie auf diesem Gerät stehen: am besten auf dem Gerät, das gerade alles hat.",
+                german: true
+            )
         }
     }
 
     static let thaliaSectionID = "settings.thalia"
     static let calendarSectionID = "settings.calendar"
+
+    /// What follows `-TheoScreen` (screenshots), if anything.
+    private static var launchScreen: String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-TheoScreen"), index + 1 < args.count else { return nil }
+        return args[index + 1]
+    }
+
     /// `-TheoScreen settings-thalia` / `settings-calendar` (screenshots): the section Settings
     /// opens at.
     static var launchSection: String? {
-        let args = ProcessInfo.processInfo.arguments
-        guard let index = args.firstIndex(of: "-TheoScreen"), index + 1 < args.count else { return nil }
-        switch args[index + 1] {
+        switch launchScreen {
         case "settings-thalia": return thaliaSectionID
         case "settings-calendar": return calendarSectionID
         default: return nil
         }
     }
+
+    /// The group that holds the section or page a launch argument asks for: the Mac's tab, the
+    /// iPhone's page pushed open.
+    static var launchPane: SettingsPane? {
+        switch launchScreen {
+        case "settings-thalia", "settings-calendar": return .connections
+        case "settings-tips": return .backupsHelp
+        default: return nil
+        }
+    }
+
+    /// `-TheoScreen settings-tips` (screenshots): More Tips open.
+    static var launchOpensTips: Bool { launchScreen == "settings-tips" }
 
     private var helpSection: some View {
         Section {
@@ -571,6 +762,7 @@ struct SettingsView: View {
             } label: {
                 ActionLabel("Take the Tour", symbol: "graduationcap")
             }
+            moreTipsLink
             Button {
                 showWhatsNew()
             } label: {
@@ -580,13 +772,53 @@ struct SettingsView: View {
             Text("Help")
         } footer: {
             #if os(macOS)
-            Text("A hands-on tour of adding, subtasks, priorities, gestures and undo, on a practice page. What's New shows only the latest additions. Keyboard shortcuts are listed at the bottom of the sidebar.")
+            Text("The tour shows every feature, hands-on, on a practice page. More Tips explains one at a time, What's New only the latest. Keyboard shortcuts are listed at the bottom of the sidebar.")
                 .theoFont(.footnote)
             #else
-            Text("A hands-on tour of adding, subtasks, priorities, gestures and undo, on a practice page. What's New shows only the latest additions.")
+            Text("The tour shows every feature, hands-on, on a practice page. More Tips explains one at a time, What's New only the latest.")
                 .theoFont(.footnote)
             #endif
         }
+    }
+
+    /// Every gesture and feature by topic, each a tap away: its words, and Try It on the
+    /// practice page.
+    @ViewBuilder
+    private var moreTipsLink: some View {
+        #if os(macOS)
+        Button {
+            showsTips = true
+        } label: {
+            ActionLabel("More Tips…", symbol: "lightbulb")
+        }
+        #else
+        NavigationLink {
+            MoreTipsView(onTry: tryTip)
+        } label: {
+            ActionLabel("More Tips", symbol: "lightbulb")
+        }
+        #endif
+    }
+
+    /// One tip on the practice page: Settings steps aside first, as for the whole tour.
+    private func tryTip(_ step: TutorialStep) {
+        let model = app
+        #if os(iOS)
+        model.showSettings = false
+        Task { @MainActor in
+            // Let the settings sheet finish closing before the tour covers the screen.
+            try? await Task.sleep(for: .milliseconds(450))
+            model.startTour([step])
+        }
+        #else
+        showsTips = false
+        Task { @MainActor in
+            // The tips sheet first, then the Settings window, then the tour in the main window.
+            try? await Task.sleep(for: .milliseconds(350))
+            NSApp.keyWindow?.performClose(nil)
+            model.startTour([step])
+        }
+        #endif
     }
 
     private var backupSection: some View {
@@ -655,8 +887,10 @@ struct SettingsView: View {
             Text("Backups")
         } footer: {
             #if os(iOS)
-            Text("Besides iCloud, Theo writes a full copy of all tasks and groups every day and keeps the last \(BackupManager.keep). They're in Files → On My iPhone → Theo → Backups, and in your iPhone's own backup. Restoring replaces everything, after one more copy of what's there now.")
-                .theoFont(.footnote)
+            SettingsFootnote(
+                "Besides iCloud, Theo writes a full copy of all tasks and groups every day and keeps the last \(BackupManager.keep).",
+                more: "They're in Files → On My iPhone → Theo → Backups, and in your iPhone's own backup. Restoring replaces everything, after one more copy of what's there now."
+            )
             #else
             Text("Besides iCloud, Theo writes a full copy of all tasks and groups every day and keeps the last \(BackupManager.keep). Restoring replaces everything, after one more copy of what's there now.")
                 .theoFont(.footnote)
@@ -818,6 +1052,76 @@ struct SettingsView: View {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
         return "\(short) (\(build))"
+    }
+}
+
+#if os(iOS)
+/// One of the first page's four groups: its tile, its name, and what's set there in one line.
+private struct SettingsPaneRow: View {
+    let pane: SettingsPane
+    let summary: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            IconTile(symbol: pane.tileSymbol, color: pane.tileColor)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(pane.title)
+                Text(summary)
+                    .theoFont(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            // The line between rows starts under the name, as with the tiles' other rows.
+            .alignmentGuide(.listRowSeparatorLeading) { dimensions in dimensions[.leading] }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+}
+#endif
+
+/// A section's footer that would run long: its first sentence, and the rest behind "More about
+/// this" on iPhone and iPad, so the settings around it stay close together. The Mac's wider
+/// window shows all of it.
+private struct SettingsFootnote: View {
+    let lead: String
+    let more: String
+    /// German text (Thalia's): read out in German, and its button says so too.
+    let german: Bool
+
+    @State private var expanded = false
+
+    init(_ lead: String, more: String, german: Bool = false) {
+        self.lead = lead
+        self.more = more
+        self.german = german
+    }
+
+    var body: some View {
+        #if os(macOS)
+        text(lead + " " + more)
+            .theoFont(.footnote)
+        #else
+        VStack(alignment: .leading, spacing: 6) {
+            text(lead)
+            if expanded {
+                text(more)
+                    .transition(.opacity)
+            }
+            Button {
+                Motion.animate(Motion.list) { expanded.toggle() }
+            } label: {
+                text(expanded ? (german ? "Weniger" : "Less") : (german ? "Mehr dazu" : "More about this"))
+                    .theoFont(.footnote, weight: .semibold)
+            }
+            .buttonStyle(.borderless)
+        }
+        .theoFont(.footnote)
+        #endif
+    }
+
+    private func text(_ string: String) -> Text {
+        german ? Text(german: string) : Text(verbatim: string)
     }
 }
 

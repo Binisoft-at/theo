@@ -94,8 +94,72 @@ struct TutorialTests {
         #expect(TutorialCatalog.steps.last?.id == "finish")
     }
 
-    @Test func firstRunGetsEverything() {
-        #expect(TutorialCatalog.steps(newerThan: 0).count == TutorialCatalog.steps.count)
+    /// A new user starts with the basics, not every step there is.
+    @Test func firstRunGetsTheEssentials() {
+        let first = TutorialCatalog.steps(newerThan: 0)
+        #expect(first.map(\.id) == TutorialCatalog.essentials.map(\.id))
+        #expect(first.count < TutorialCatalog.steps.count)
+        #expect(first.count >= 8 && first.count <= 12)
+    }
+
+    @Test func everyEssentialStepExists() {
+        let ids = Set(TutorialCatalog.steps.map(\.id))
+        for id in TutorialCatalog.essentialIDs {
+            #expect(ids.contains(id), "\(id)")
+        }
+        #expect(Set(TutorialCatalog.essentialIDs).count == TutorialCatalog.essentialIDs.count)
+        #expect(TutorialCatalog.essentials.count == TutorialCatalog.essentialIDs.count)
+    }
+
+    @Test func essentialsStartWithWelcomeAndEndWithFinish() {
+        #expect(TutorialCatalog.essentials.first?.id == "welcome")
+        #expect(TutorialCatalog.essentials.last?.id == "finish")
+    }
+
+    /// The essentials keep the tour's order (Plan's steps open Plan, the ones after close it).
+    @Test func essentialsKeepTheToursOrder() {
+        let order = TutorialCatalog.steps.map(\.id)
+        let positions = TutorialCatalog.essentials.compactMap { order.firstIndex(of: $0.id) }
+        #expect(positions == positions.sorted())
+    }
+
+    @Test func essentialsAndAdvancedSplitTheTour() {
+        let essential = Set(TutorialCatalog.essentials.map(\.id))
+        let advanced = Set(TutorialCatalog.advanced.map(\.id))
+        #expect(TutorialCatalog.essentials.count + TutorialCatalog.advanced.count == TutorialCatalog.steps.count)
+        #expect(essential.isDisjoint(with: advanced))
+    }
+
+    /// More Tips lists every step once (not the welcome and finish cards), the basics first.
+    @Test func moreTipsListEveryStepOnce() {
+        let chapters = TutorialCatalog.tipChapters
+        let listed = chapters.flatMap { $0.steps.map(\.id) }
+        let expected = TutorialCatalog.steps.map(\.id).filter { $0 != "welcome" && $0 != "finish" }
+        #expect(listed.count == expected.count)
+        #expect(Set(listed) == Set(expected))
+        #expect(chapters.first?.chapter == .basics)
+        #expect(chapters.allSatisfy { !$0.steps.isEmpty })
+        #expect(Set(chapters.map(\.id)).count == chapters.count)
+    }
+
+    @Test func tipChaptersSortSteps() {
+        #expect(TutorialCatalog.chapter(for: "add") == .basics)
+        #expect(TutorialCatalog.chapter(for: "plan-tree") == .planning)
+        #expect(TutorialCatalog.chapter(for: "thalia") == .connections)
+        #expect(TutorialCatalog.chapter(for: "witl") == .powerHours)
+        #expect(TutorialCatalog.chapter(for: "custom-reminder") == .reminders)
+        // A step without a chapter of its own still shows somewhere.
+        #expect(TutorialCatalog.chapter(for: "no-such-step") == .lists)
+        for chapter in TutorialChapter.allCases {
+            #expect(!chapter.title.isEmpty && !chapter.symbol.isEmpty, "\(chapter)")
+        }
+    }
+
+    /// Existing users still get only what's new, not the essentials again.
+    @Test func essentialsDontChangeWhatsNew() {
+        let steps = TutorialCatalog.steps(newerThan: 1)
+        #expect(steps.first?.id == "whats-new")
+        #expect(!steps.contains { $0.id == "welcome" })
     }
 
     @Test func earlierTourGetsWhatsNew() {
