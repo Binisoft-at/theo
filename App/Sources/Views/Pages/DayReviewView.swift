@@ -25,7 +25,7 @@ struct DayReviewView: View {
     @AppStorage(Prefs.reviewCompareDays) private var compareDays = 7
     @State private var savingRange: ReviewExport.Range?
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
-    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
+    @AppStorage(Prefs.buddyPresence, store: UserDefaults.standard) private var presenceRaw = BuddyPresence.standard.rawValue
 
     private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
     private var showsBuddy: Bool { (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure }

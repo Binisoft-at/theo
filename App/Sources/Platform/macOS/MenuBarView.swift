@@ -214,12 +214,12 @@ struct MenuBarView: View {
         }
     }
 
-    /// Nothing left on today's page: Theo with his check (Today's sun when he's hidden) and a
-    /// quiet line.
+    /// Nothing on today's page: Theo, calm (Today's sun when he's hidden), and a quiet line.
+    /// He looks happy only where a day's plan got done.
     private var emptyToday: some View {
         VStack(spacing: 6) {
             if (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure {
-                TheoBuddy(mood: .happy, detail: .avatar)
+                TheoBuddy(mood: .neutral, detail: .avatar)
                     .frame(width: 28, height: 28)
             } else {
                 Image(systemName: "sun.max.fill")

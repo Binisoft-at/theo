@@ -570,7 +570,7 @@ struct PageEmptyState: View {
     var buddy: TheoBuddy.Mood? = nil
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
+    @AppStorage(Prefs.buddyPresence, store: UserDefaults.standard) private var presenceRaw = BuddyPresence.standard.rawValue
 
     private var presence: BuddyPresence { BuddyPresence(rawValue: presenceRaw) ?? .standard }
 

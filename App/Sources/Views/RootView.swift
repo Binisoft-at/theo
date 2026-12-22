@@ -88,7 +88,10 @@ struct RootView: View {
             }
             Tab("Lists", systemImage: "list.bullet", value: PhoneTab.lists) {
                 NavigationStack(path: $app.phonePath) {
+                    // The iPhone's Lists page lies on Theo's canvas, like the pages it opens
+                    // (the iPad's sidebar and the Mac's keep the system's).
                     SidebarView(usesSelection: false, showsDayPages: false)
+                        .theoPageBackground()
                         .navigationDestination(for: SidebarItem.self) { item in
                             DetailRouter(selection: item, dayStart: app.dayStart)
                                 .onAppear { app.selection = item }

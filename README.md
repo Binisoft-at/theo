@@ -19,9 +19,10 @@
 
 - **Meet Theo**: a small blue notebook with three rings, a folded corner and a big mint check.
   Theo shows up where a page is empty (a day with nothing planned, an empty list) and when a
-  day's plan is done, and stays out of the way everywhere else: never while you type, never on
-  the focus timer, never over your numbers. Everything Theo stands for is also written next to
-  it.
+  day's plan is done, and stays out of the way everywhere else: never on the focus timer, never
+  over your numbers, one Theo per page at most. Everything Theo stands for is also written next
+  to it. On the Apple Watch and in the widgets Theo stays small and still, on empty and
+  all-done states only.
 - **Settings → General → Appearance → Theo**: Full (a bigger Theo), Compact (the standard, a
   smaller one) or Quiet (no figure at all; every page and message stays). It's set per device.
 - **Theo Blue** is the new standard colour. A colour you picked earlier stays; Notes Yellow and
@@ -683,7 +684,7 @@
 - **Import from Notes**: paste a daily note and Theo turns its checklists into tasks and its headings into groups.
 - **Mac**: keyboard-first (⌘N, ⌘1–9, ⇧⌘O Overview, ⇧⌘A All Tasks, ⌘F, Space to complete, Return to edit, Esc to finish, ← / → to fold, ⌘[ / ⌘], ⌥⌘1–3 priority, ⌥⌘J Today, ⌥⌘L Tomorrow), ⌃⌥⌘N Quick Add panel from any app, a menu-bar list in Today's order with quick entry, a Dock menu and a Settings window.
 - **Apple Watch**: Today on your wrist. Tap a task to check it off, swipe for Tomorrow (Today on tasks that aren't on today) / Focus / details / delete, with "Undo" at the top of the page for a few seconds after a check-off or a delete, add tasks by voice (understands the same `morgen 17 Uhr !! @group` shortcuts, counted from Theo's day), plus Tomorrow, Upcoming, Priority and every group. Ongoing tasks show "✓ logged today". Correct the title, add or check off subtasks, change priority, deadline, group or position from the task's details. It syncs straight through iCloud, so it works without the phone nearby.
-- Light / Dark / System appearance, accent colors (Notes Yellow by default), Liquid Glass on iOS 26 and macOS 26.
+- Light / Dark / System appearance, accent colors (Theo Blue by default), Liquid Glass on iOS 26 and macOS 26.
 
 ## Tech
 

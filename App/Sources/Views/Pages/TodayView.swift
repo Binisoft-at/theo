@@ -473,7 +473,7 @@ struct TodayHeader: View {
     /// The calendar to jump to any day is open.
     @State private var picksDay = false
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
-    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
+    @AppStorage(Prefs.buddyPresence, store: UserDefaults.standard) private var presenceRaw = BuddyPresence.standard.rawValue
     #if os(macOS)
     @Environment(\.textScale) private var textScale
     private var ringSide: CGFloat { 58 * textScale }
@@ -504,7 +504,8 @@ struct TodayHeader: View {
     /// The plan is all done and Theo is shown (Settings): he holds up his check in the ring's
     /// place. Quiet keeps the ring with its check.
     private var showsBuddy: Bool {
-        dayComplete && (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure
+        // The tour's practice page leaves him out: the tour card beside it shows Theo already.
+        dayComplete && !app.isSandbox && (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure
     }
 
     /// The small words beside (or under) the big figures, which say how many are left; the ring
@@ -1263,7 +1264,7 @@ struct PlanPrompt: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
-    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
+    @AppStorage(Prefs.buddyPresence, store: UserDefaults.standard) private var presenceRaw = BuddyPresence.standard.rawValue
     /// The wait for the first delivery ran out (a delivery that never comes doesn't keep the
     /// page waiting; the sync line still says what's going on).
     @State private var firstSyncExpired = false
