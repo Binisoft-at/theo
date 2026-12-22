@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import TheoCore
 #if os(iOS)
 import UIKit
 #elseif os(macOS)
@@ -107,27 +108,38 @@ enum WidgetBridge {
 }
 
 extension AppModel {
-    /// The links widgets and Control Center open (RootView's `onOpenURL`):
-    /// `theo://today`, `theo://task/<id>` (that task, or Today when it's gone) and
-    /// `theo://quick-entry` (the cursor in the new-task field).
+    /// The `theo://` links (`TheoLink`) the widgets, Control Center, Shortcuts, Handoff and the
+    /// calendar's appointments open (RootView's `onOpenURL`): a page (`theo://plan`,
+    /// `theo://group/<id>`; Today when it's gone), a task (`theo://task/<id>`; Today when it's
+    /// gone), the new-task field (`theo://quick-entry`), the Mac's Quick Add panel
+    /// (`theo://quick-add`) and the focus timer (`theo://focus`). Anything else opens Today.
     func openLink(_ url: URL) {
-        guard url.scheme?.lowercased() == "theo" else { return }
+        guard url.scheme?.lowercased() == TheoLink.scheme else { return }
         // Theo may have slept overnight: the links mean the current day.
         refreshDay()
+        // A link Theo doesn't know (an older or mistyped one) opens Today.
+        let link = TheoLink(url: url) ?? .page(.today)
         #if os(macOS)
+        if link == .quickAdd {
+            // The floating panel in front of whatever is open; Theo's window stays where it is.
+            // A moment later, so the link's own activation of Theo can't close it again.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                QuickAddPanel.shared.show()
+            }
+            return
+        }
         NSApp.activate()
         #endif
-        let host = url.host()?.lowercased() ?? ""
-        switch host {
-        case "task":
-            let idText = url.pathComponents.first { $0 != "/" } ?? ""
-            if let id = UUID(uuidString: idText), let task = store.task(id: id), task.deletedAt == nil {
+        switch link {
+        case .task(let id):
+            if let task = store.task(id: id), task.deletedAt == nil {
                 // Also while a sheet is open on the iPhone (it's closed first).
                 presentFromOutside(task)
             } else {
                 go(.today)
             }
-        case "quick-entry":
+        case .quickEntry, .quickAdd:
             #if os(iOS)
             // Still on its way to the front: RootView asks again once the scene is active.
             if UIApplication.shared.applicationState != .active {
@@ -135,8 +147,14 @@ extension AppModel {
             }
             #endif
             requestQuickEntry()
-        default:
-            go(.today)
+        case .focus:
+            openFocusFromLink()
+        case .page, .group, .savedView, .tag:
+            if let item = SidebarItem(link: link), let live = liveLinkTarget(item) {
+                go(live)
+            } else {
+                go(.today)
+            }
         }
         #if os(macOS)
         // A minimised window: bring it back (MainWindow.reopen() does nothing while a window
@@ -145,6 +163,55 @@ extension AppModel {
             try? await Task.sleep(for: .milliseconds(400))
             MainWindow.reopen()
         }
+        #endif
+    }
+
+    /// The page, if what it shows is still there: a group or saved view deleted since the link
+    /// was made (or on another device) gives nil.
+    private func liveLinkTarget(_ item: SidebarItem) -> SidebarItem? {
+        switch item {
+        case .group(let id):
+            return store.group(id: id) == nil ? nil : item
+        case .view(let id):
+            return store.liveViews().contains { $0.uuid == id } ? item : nil
+        default:
+            return item
+        }
+    }
+
+    /// The focus timer from a link (`theo://focus`: Shortcuts, the focus Live Activity), over
+    /// whatever page is open. On iPhone and iPad another sheet closes first, as for a task
+    /// (`presentFromOutside(_:)`): SwiftUI can't put a sheet over another one. (Private and
+    /// named apart from the focus timer's own `presentFocusFromOutside()`, so both build.)
+    private func openFocusFromLink() {
+        #if os(iOS)
+        guard !showFocus else { return }
+        let otherSheet = detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil
+            || dateBatch != nil || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil
+            || showImport || showSettings || showCalendar
+        guard otherSheet else {
+            showFocus = true
+            return
+        }
+        detailTask = nil
+        standTask = nil
+        standOverview = nil
+        moveBatch = nil
+        dateBatch = nil
+        tagBatch = nil
+        planBatch = nil
+        groupEditor = nil
+        reviewDay = nil
+        showImport = false
+        showSettings = false
+        showCalendar = false
+        Task { @MainActor [weak self] in
+            // Long enough for the sheet's closing animation.
+            try? await Task.sleep(for: .milliseconds(700))
+            self?.showFocus = true
+        }
+        #else
+        showFocus = true
         #endif
     }
 }

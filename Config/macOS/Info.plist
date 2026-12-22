@@ -69,6 +69,13 @@
 	<string>$(SHARED_APP_GROUP)</string>
 	<key>SharedCloudKitContainer</key>
 	<string>$(SHARED_CLOUDKIT_CONTAINER)</string>
+	<key>TheoActivityPrefix</key>
+	<string>$(APP_BUNDLE_ID)</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>$(APP_BUNDLE_ID).task</string>
+		<string>$(APP_BUNDLE_ID).page</string>
+	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
