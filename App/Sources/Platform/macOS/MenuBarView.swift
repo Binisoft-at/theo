@@ -26,6 +26,7 @@ private struct MenuBarBlock: Identifiable {
 /// order as Today.
 struct MenuBarView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.openSettings) private var openSettings
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false }, sort: \TaskItem.sortOrder)
     private var openTasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
@@ -39,6 +40,9 @@ struct MenuBarView: View {
     /// the main window).
     @State private var confirmation: String?
     @State private var confirmationID = UUID()
+    /// The line ↓ ↑ picked while the field is empty: Return ticks it off, ⇧Return shows it in
+    /// Theo. The panel then works without the mouse.
+    @State private var highlightID: String?
 
     /// Top-level tasks listed before "+N more".
     private static let shownBlocks = 10
@@ -50,6 +54,11 @@ struct MenuBarView: View {
             .filter { !$0.isDone && PageBuilder.isOnToday($0, dayStart: app.dayStart) }
         let tickedHere = ticked.filter { $0.modelContext != nil && !$0.isDeleted && $0.deletedAt == nil && $0.isDone }
         let all = blocks(today + tickedHere, groupedFrom: openTasks + tickedHere)
+        let openBlocks = all.filter { !$0.isDone }
+        // The lines ↓ ↑ walk through, in the order shown: the open ones listed before "+N more".
+        let keyLines: [String] = openBlocks.prefix(Self.shownBlocks).flatMap { block in
+            block.lines.filter { !$0.task.isDone }.map(\.id)
+        }
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(DateText.pageTitle(app.dayStart))
@@ -66,12 +75,12 @@ struct MenuBarView: View {
                     .transition(.opacity)
             }
 
-            field
+            field(lines: keyLines)
 
             if all.isEmpty {
                 emptyToday
             } else {
-                list(open: all.filter { !$0.isDone }, done: all.filter(\.isDone))
+                list(open: openBlocks, done: all.filter(\.isDone))
             }
 
             Divider()
@@ -80,6 +89,14 @@ struct MenuBarView: View {
                     MainWindow.reopen()
                 }
                 Spacer()
+                // The menu bar style, the Quick Add key and Open at Login are set there.
+                Button("Settings…") {
+                    // Theo to the front first: from the menu bar, Settings would otherwise open
+                    // behind the app in front.
+                    NSApp.activate()
+                    openSettings()
+                }
+                .foregroundStyle(.secondary)
                 Button("Quit") { NSApplication.shared.terminate(nil) }
                     .foregroundStyle(.secondary)
             }
@@ -95,7 +112,12 @@ struct MenuBarView: View {
             app.refreshDay()
             ticked = []
             confirmation = nil
+            highlightID = nil
             focused = true
+        }
+        // Typing goes back to adding: Return adds what's typed, not the line picked.
+        .onChange(of: text) { _, typed in
+            if !typed.isEmpty { highlightID = nil }
         }
         .onDisappear {
             // Ticked lines stay struck through only until the panel closes.
@@ -108,8 +130,9 @@ struct MenuBarView: View {
         }
     }
 
-    /// The capture field, with what the last add did underneath.
-    private var field: some View {
+    /// The capture field, with what the last add did underneath. `lines`: the open lines ↓ ↑
+    /// walk through while it's empty.
+    private func field(lines: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Image(systemName: "plus.circle.fill")
@@ -119,6 +142,11 @@ struct MenuBarView: View {
                 TextField("Quick entry — e.g. “Call Ana tomorrow 5pm !!”", text: $text)
                     .textFieldStyle(.plain)
                     .focused($focused)
+                    // With nothing typed, ↓ ↑ pick one of today's lines, Return ticks it off and
+                    // ⇧Return shows it in Theo (plain Return: the Task menu has ⌘Return).
+                    .onKeyPress(.downArrow) { step(by: 1, through: lines) }
+                    .onKeyPress(.upArrow) { step(by: -1, through: lines) }
+                    .onKeyPress(.return, phases: .down) { press in returnPressed(press, lines: lines) }
                     .onSubmit(add)
             }
             .padding(12)
@@ -142,39 +170,45 @@ struct MenuBarView: View {
 
     /// The first open blocks, "+N more", then what was ticked off here.
     private func list(open: [MenuBarBlock], done: [MenuBarBlock]) -> some View {
-        ScrollView {
-            // A task and its subtasks sit closer together than one task to the next.
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(open.prefix(Self.shownBlocks)) { block in
-                    blockView(block)
-                }
-                if open.count > Self.shownBlocks {
-                    Button {
-                        MainWindow.reopen()
-                        app.go(.today)
-                    } label: {
-                        // Lined up with the titles (the lines' hover inset, the circle, the gap).
-                        Text("+\(open.count - Self.shownBlocks) more · Open Theo")
-                            .theoFont(.caption, weight: .medium)
-                            .foregroundStyle(.tint)
-                            .padding(.leading, 38)
-                            .padding(.vertical, 4)
-                    }
-                    .buttonStyle(.plain)
-                }
-                if !done.isEmpty {
-                    Divider()
-                        .padding(.vertical, 4)
-                        .padding(.horizontal, 6)
-                    ForEach(done) { block in
+        ScrollViewReader { proxy in
+            ScrollView {
+                // A task and its subtasks sit closer together than one task to the next.
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(open.prefix(Self.shownBlocks)) { block in
                         blockView(block)
+                    }
+                    if open.count > Self.shownBlocks {
+                        Button {
+                            MainWindow.reopen()
+                            app.go(.today)
+                        } label: {
+                            // Lined up with the titles (the lines' hover inset, the circle, the gap).
+                            Text("+\(open.count - Self.shownBlocks) more · Open Theo")
+                                .theoFont(.caption, weight: .medium)
+                                .foregroundStyle(.tint)
+                                .padding(.leading, 38)
+                                .padding(.vertical, 4)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if !done.isEmpty {
+                        Divider()
+                            .padding(.vertical, 4)
+                            .padding(.horizontal, 6)
+                        ForEach(done) { block in
+                            blockView(block)
+                        }
                     }
                 }
             }
+            // The lines' hover fill reaches a little past the column the header and field stand in.
+            .padding(.horizontal, -6)
+            .frame(maxHeight: 360)
+            // The line picked with ↓ ↑ comes into sight.
+            .onChange(of: highlightID) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
         }
-        // The lines' hover fill reaches a little past the column the header and field stand in.
-        .padding(.horizontal, -6)
-        .frame(maxHeight: 360)
     }
 
     /// Nothing left on today's page: Today's sun and a quiet line.
@@ -222,7 +256,8 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(block.lines) { line in
                 lineView(line)
-                    .modifier(MenuLineHover())
+                    .modifier(MenuLineHover(isHighlighted: highlightID == line.id))
+                    .id(line.id)
             }
         }
     }
@@ -346,6 +381,38 @@ struct MenuBarView: View {
         return app.store.liveTasks()
             .filter { $0.isDone && $0.loggedFor == id }
             .max { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) }
+    }
+
+    /// ↓ (+1) or ↑ (-1) with the field empty: the next or previous of today's open lines. ↑ from
+    /// the first one leaves the lines (the field alone again).
+    private func step(by delta: Int, through lines: [String]) -> KeyPress.Result {
+        guard text.isEmpty, !lines.isEmpty else { return .ignored }
+        guard let current = highlightID, let index = lines.firstIndex(of: current) else {
+            highlightID = delta > 0 ? lines.first : lines.last
+            return .handled
+        }
+        let next = index + delta
+        highlightID = next < 0 ? nil : lines[min(next, lines.count - 1)]
+        return .handled
+    }
+
+    /// Return on the line picked with ↓ ↑: ticks it off (the pick moves on to the next open
+    /// line), or with ⇧ shows it in Theo. Without a pick, or with text typed, Return adds.
+    private func returnPressed(_ press: KeyPress, lines: [String]) -> KeyPress.Result {
+        guard text.isEmpty, let id = highlightID,
+              let task = openTasks.first(where: { $0.rowID == id }) else { return .ignored }
+        if press.modifiers.contains(.shift) {
+            show(task)
+            return .handled
+        }
+        let index = lines.firstIndex(of: id)
+        tick(task)
+        // An ongoing task stays open (a logged copy was ticked), and so does the pick.
+        if task.isDone, let index {
+            let rest = lines.filter { $0 != id }
+            highlightID = rest.isEmpty ? nil : rest[min(index, rest.count - 1)]
+        }
+        return .handled
     }
 
     /// A click on a title: Theo comes forward with the task selected and its details open.
@@ -527,9 +594,11 @@ private struct MenuBarFocusControl: View {
     }
 }
 
-/// A soft fill under a line while the pointer is over it, the way a menu marks the item it's
-/// on, so the line reads as something to click.
+/// A soft fill under a line while the pointer is over it (or it's picked with ↓ ↑), the way a
+/// menu marks the item it's on, so the line reads as something to click.
 private struct MenuLineHover: ViewModifier {
+    /// Picked with the arrow keys.
+    var isHighlighted = false
     @State private var isHovered = false
 
     func body(content: Content) -> some View {
@@ -538,7 +607,7 @@ private struct MenuLineHover: ViewModifier {
             .padding(.vertical, 3)
             .background {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.secondary.opacity(isHovered ? 0.12 : 0))
+                    .fill(Color.secondary.opacity(isHovered || isHighlighted ? 0.12 : 0))
             }
             .onHover { inside in
                 Motion.animate(Motion.hover) { isHovered = inside }
