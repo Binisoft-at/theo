@@ -137,7 +137,7 @@ struct PlanView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let label = focusLabel {
                     FocusFilterNote(groups: label) {
-                        Motion.animate(Motion.list) { app.focusFilterLifted = true }
+                        app.liftFocusFilter()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Space.m)

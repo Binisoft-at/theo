@@ -36,7 +36,7 @@ struct WatchTaskRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     titleText
                         .lineLimit(3)
-                    WatchTaskMeta(task: task, today: model.dayStart, showGroup: showGroup)
+                    WatchTaskMeta(task: task, today: model.dayStart, showGroup: showGroup, hidesPlannedDay: hidesPlannedDay)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -193,6 +193,8 @@ struct WatchTaskMeta: View {
     var showsLeftOver: Bool = false
     /// On the task's own screen: the whole line, wrapped, instead of what fits on one line.
     var wraps: Bool = false
+    /// On a page that is itself one day's plan (Tomorrow), the planned day would only repeat it.
+    var hidesPlannedDay = false
 
     var body: some View {
         if wraps {

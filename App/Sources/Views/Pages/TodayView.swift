@@ -553,7 +553,7 @@ struct TodayHeader: View {
             summaryCard
             if let focusGroups {
                 FocusFilterNote(groups: focusGroups) {
-                    Motion.animate(Motion.list) { app.focusFilterLifted = true }
+                    app.liftFocusFilter()
                 }
                 .transition(.scale(scale: 0.96, anchor: .topLeading).combined(with: .opacity))
             }

@@ -556,7 +556,11 @@ final class WidgetSnapshotWriter {
             try snapshot.write()
             written = snapshot
             WidgetCenter.shared.reloadAllTimelines()
-            Self.didWrite?(snapshot)
+            // The watch follows no Focus (its own snapshot shows every group): it gets the
+            // whole day, so its face doesn't switch between the two.
+            if let didWrite = Self.didWrite {
+                didWrite(FocusFilterState.groupIDs == nil ? snapshot : WidgetSnapshot.build(tasks: tasks, groups: groups, focus: nil))
+            }
         } catch {
             print("Theo: widget snapshot not written: \(error)")
         }

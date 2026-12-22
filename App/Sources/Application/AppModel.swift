@@ -219,6 +219,14 @@ final class AppModel {
     /// Today's "Show All": the Focus filter is set aside until the Focus changes.
     var focusFilterLifted = false
 
+    /// "Show All" on Today or Plan: every group until the Focus changes.
+    func liftFocusFilter() {
+        guard !focusFilterLifted else { return }
+        Motion.animate(Motion.list) { focusFilterLifted = true }
+        // The app icon's badge counts what Today shows.
+        reminders?.scheduleSoon()
+    }
+
     /// The Focus's groups as Today, Plan, the menu bar panel and "What's Left Today" apply them
     /// (`focusFiltered(_:ids:)`): nil shows every group.
     var focusFilterShown: Set<UUID>? {
@@ -233,6 +241,8 @@ final class AppModel {
             focusFilterIDs = ids
             focusFilterLifted = false
         }
+        // The app icon's badge counts what Today shows.
+        reminders?.scheduleSoon()
     }
 
     /// The model used by the scene; lets UIKit callbacks (Home Screen quick actions), notification

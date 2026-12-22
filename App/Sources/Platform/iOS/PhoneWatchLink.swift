@@ -26,6 +26,9 @@ enum PhoneWatchLink {
     /// A later transfer, booked while the last one went out a moment ago.
     private static var scheduled: Task<Void, Never>?
     private static var lastSent: Date?
+    /// The last snapshot handed on: one that only a Focus change rewrote on the iPhone is the
+    /// same for the watch and isn't sent again (the day's transfers are few).
+    private static var lastHanded: WidgetSnapshot?
 
     /// Sets up the connection to the watch (iPhone only: an iPad has none).
     static func start() {
@@ -45,6 +48,8 @@ enum PhoneWatchLink {
         // The watch has no "This Week" widget: a smaller transfer.
         forWatch.week = nil
         forWatch.usualPowerHours = nil
+        if let lastHanded, lastHanded.hasSameContent(as: forWatch) { return }
+        lastHanded = forWatch
         // Read now: by the time a booked transfer goes, iCloud may have delivered more than
         // this snapshot shows.
         waiting = Waiting(snapshot: forWatch, phoneImport: AppModel.shared?.sync.lastImport)
