@@ -846,17 +846,17 @@ struct TodayHeader: View {
         let meter = PowerMeter(done: doneEstimate, open: openEstimate, usual: usual, warns: isOverplanned)
             // The words say the same.
             .accessibilityHidden(true)
+        // The figures are never cut to "…": beside the meter they keep their whole width (and
+        // the next layout is taken when they don't fit); under it they wrap.
         let figures = HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: "timer")
                 .imageScale(.small)
                 .accessibilityHidden(true)
             Text(estimateText)
-                .lineLimit(1)
                 .modifier(RollingFigures(text: estimateText))
         }
         let usualLabel = usualText.map { text in
             Text(text)
-                .lineLimit(1)
                 .modifier(RollingFigures(text: text))
         }
         let line = ViewThatFits(in: .horizontal) {
@@ -864,7 +864,9 @@ struct TodayHeader: View {
                 meter
                     .frame(minWidth: Self.meterMinWidth, maxWidth: .infinity)
                 figures
+                    .fixedSize()
                 usualLabel
+                    .fixedSize()
             }
             HStack(alignment: .center, spacing: Space.s) {
                 meter
@@ -873,11 +875,14 @@ struct TodayHeader: View {
                     figures
                     usualLabel
                 }
+                .fixedSize()
             }
             VStack(alignment: .leading, spacing: 6) {
                 meter
                 figures
+                    .fixedSize(horizontal: false, vertical: true)
                 usualLabel
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .theoFont(.caption, weight: .medium)

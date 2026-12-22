@@ -76,8 +76,8 @@
   time, the small widget, the Lock Screen and the watch show it as next, with its time; Smart
   Stacks bring Theo up in the morning and before such tasks.
 - **New**: Power Hours on the Lock Screen and watch faces; Today in extra large on iPad and Mac
-  (today and tomorrow side by side); **List**, any group's open tasks with check-off (choose
-  the group under Edit Widget); **This Week**, Power Hours planned per day against a usual day.
+  (today and tomorrow side by side); **List**, any group's open tasks ranked as on its page,
+  subgroups included, with check-off (choose the group under Edit Widget); **This Week**, Power Hours planned per day against a usual day.
   On the Mac, Add to Theo in Control Center and the menu bar.
 
 ### Apple Watch

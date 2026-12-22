@@ -133,6 +133,20 @@ enum DemoData {
         permit.estimate = 0.25
         permit.dueDate = todayKey
         permit.createdAt = cal.date(byAdding: .day, value: -5, to: Date()) ?? Date()
+        // Planned for the days ahead: tomorrow's page, the watch's Tomorrow and the This Week
+        // widget have something to show.
+        let daysAhead: [(title: String, group: TaskGroup, hours: Double, offset: Int)] = [
+            ("Prepare the sprint review", work, 1.0, 1), ("Call the landlord", home, 0.25, 1),
+            ("Draft the newsletter", launch, 1.5, 2), ("Long run", health, 1.0, 3),
+        ]
+        for (title, group, hours, offset) in daysAhead {
+            let ahead = store.addTask(ParsedEntry(title: title), defaultGroupID: group.uuid, placement: .bottom)
+            ahead.importance = Matrix.importance(forLevel: 5)
+            ahead.priority = Matrix.priority(forImportance: ahead.importance)
+            ahead.estimate = hours
+            ahead.plannedDay = calendarDay(offset)
+            ahead.plannedSince = todayKey
+        }
         // Work hands its tasks 1 PH and #work; a task that had its own estimate shows the
         // suggestion instead of being changed.
         admin.isActive = false

@@ -646,6 +646,19 @@ final class AppModel {
         store.save()
     }
 
+    #if os(iOS)
+    /// Screenshots: Settings once the window has its final size. Presented at once, an iPad's
+    /// sheet could go up while the window still switched from the phone's tabs to the split
+    /// view, and be gone again.
+    private func presentSettingsAtLaunch() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            ShotLog.note("settings presented")
+            self?.showSettings = true
+        }
+    }
+    #endif
+
     private func applyLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-TheoTour") { startTour() }
@@ -692,13 +705,13 @@ final class AppModel {
                 opensSettingsAtLaunch = true
                 #else
                 // Settings' four groups.
-                showSettings = true
+                presentSettingsAtLaunch()
                 #endif
             case "settings-thalia", "settings-calendar", "settings-tips":
                 // The group with that section, scrolled to it (`SettingsView.launchSection`);
                 // More Tips opened.
                 #if os(iOS)
-                showSettings = true
+                presentSettingsAtLaunch()
                 #endif
             case "group-thalia":
                 // The Work group with a Thalia category, its editor opened at the Thalia section.
@@ -761,7 +774,11 @@ final class AppModel {
                 // With -TheoRemindersOpen: a task with a time, whose reminders can be shown.
                 let timed = args.contains("-TheoRemindersOpen")
                     ? store.liveTasks().first { !$0.isDone && $0.dueHasTime && $0.dueDate != nil } : nil
-                guard let task = timed ?? topTaskPlannedToday() else { return }
+                guard let task = timed ?? topTaskPlannedToday() else {
+                    ShotLog.note("no task for the details")
+                    return
+                }
+                ShotLog.note("details for \(task.title), \(detailFirst ? "sheet or iPad column" : "Mac column")")
                 if detailFirst {
                     detailTask = task
                 } else {
@@ -867,5 +884,16 @@ private struct MoveSnapshot {
         task.repeatAnchorDay = repeatAnchorDay
         task.traitProposalGroupID = traitProposalGroupID
         task.touch()
+    }
+}
+
+/// Screenshot runs (-TheoDemo) only: a line in the system log for each step the launch
+/// arguments take, so CI's log shows where a screenshot went wrong.
+enum ShotLog {
+    static let isOn = ProcessInfo.processInfo.arguments.contains("-TheoDemo")
+
+    static func note(_ text: @autoclosure () -> String) {
+        guard isOn else { return }
+        NSLog("TheoShot: %@", text())
     }
 }

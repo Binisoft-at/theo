@@ -185,6 +185,7 @@ struct RootView: View {
         Binding(
             get: { app.detailTask != nil },
             set: { shown in
+                ShotLog.note("iPad details column \(shown ? "shown" : "closed")")
                 if !shown { app.detailTask = nil }
             }
         )
@@ -209,6 +210,9 @@ struct RootView: View {
                 SettingsView()
             }
             .tint(accent.color)
+        }
+        .onChange(of: app.showSettings) { _, shown in
+            ShotLog.note("settings \(shown ? "up" : "closed")")
         }
         .fullScreenCover(item: $app.tour) { request in
             TutorialView(steps: request.steps) { app.finishTour() }

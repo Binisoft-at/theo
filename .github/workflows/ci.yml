@@ -182,6 +182,7 @@ jobs:
           shoot widgets-focus-dark -TheoWidgetGallery -TheoFocusActivity
           shoot widgets-kinds-dark -TheoWidgetGallery -TheoWidgetKinds
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "Theo"' --style compact > shots/ios-log.txt 2>&1 || true
+          grep "TheoShot" shots/ios-log.txt > shots/ios-steps.txt || true
 
       # The iPad: the reading width, the details column beside the list, Settings' groups.
       - name: iPad screenshots
@@ -214,6 +215,8 @@ jobs:
           pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
           pshoot ipad-plan-light -TheoScreen plan
           pshoot ipad-settings-light -TheoScreen settings
+          xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "Theo"' --style compact > shots/ipad-log.txt 2>&1 || true
+          grep "TheoShot" shots/ipad-log.txt > shots/ipad-steps.txt || true
           xcrun simctl shutdown "$UDID" || true
 
       - name: Watch screenshots

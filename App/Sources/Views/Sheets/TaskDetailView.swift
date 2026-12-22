@@ -730,16 +730,15 @@ struct TaskDetailView: View {
     /// half height: the deadline, the Power Hours, the priority and the group. Each pill shows
     /// what's set and opens a menu; the sections below hold the rest.
     private var glanceRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.s) {
-                deadlineMenu
-                estimateMenu
-                priorityMenu
-                groupMenu
-            }
-            .padding(.vertical, 2)
+        // All four in view: a pill that doesn't fit goes on the next line instead of being cut
+        // at the sheet's edge.
+        FlowLayout(spacing: Space.s, lineSpacing: Space.s) {
+            deadlineMenu
+            estimateMenu
+            priorityMenu
+            groupMenu
         }
-        .scrollClipDisabled()
+        .padding(.vertical, 2)
         #if os(iOS)
         .padding(.leading, Self.titleInset)
         #endif
