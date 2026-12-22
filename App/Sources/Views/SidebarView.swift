@@ -271,12 +271,14 @@ struct SidebarView: View {
 
             #if os(iOS)
             // The sync state at the foot of the list (the Mac has it under the sidebar). The
-            // iPhone shows it only when there's something to say.
-            Section {
-                SyncFooter(hidesWhenQuiet: !showsDayPages)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: Space.m, bottom: 0, trailing: Space.m))
+            // iPhone shows it only when there's something to say, and then leaves no empty row.
+            if showsDayPages || !app.sync.state.isQuiet(at: .now) {
+                Section {
+                    SyncFooter(hidesWhenQuiet: !showsDayPages)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: Space.m, bottom: 0, trailing: Space.m))
+                }
             }
             #endif
         }
