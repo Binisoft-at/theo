@@ -284,7 +284,9 @@ struct TheoCommands: Commands {
         CommandGroup(replacing: .help) {
             Button("Theo Tour") { app.startTour() }
             #if os(macOS)
-            Button("Keyboard Shortcuts") { MainWindow.opener?(id: "shortcuts") }
+            Button("Keyboard Shortcuts") {
+                if let open = MainWindow.opener { open(id: "shortcuts") }
+            }
                 .keyboardShortcut("/")
             #endif
         }

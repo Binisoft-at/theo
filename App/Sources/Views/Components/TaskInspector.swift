@@ -204,6 +204,11 @@ private struct InspectorActionButton: View {
     let color: Color
     let action: () -> Void
 
+    private var tooltip: String {
+        guard let shortcut else { return title }
+        return title + " (" + shortcut + ")"
+    }
+
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
@@ -215,7 +220,7 @@ private struct InspectorActionButton: View {
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
         .controlSize(.large)
-        .help(shortcut.map { "\(title) (\($0))" } ?? title)
+        .help(tooltip)
         .accessibilityLabel(title)
     }
 }
