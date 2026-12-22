@@ -5,6 +5,10 @@ import WidgetKit
 /// with the widgets' own views: how they look without a device. Shown instead of the app when
 /// Theo starts with `-TheoWidgetGallery` (screenshots use the demo data, `-TheoDemo`). Nothing
 /// is written to the widgets from here.
+///
+/// Two more moments for screenshots: `-TheoWidgetEvening` (today's plan all done, so the
+/// widgets list tomorrow's tasks; the open ones stand in for them) and `-TheoWidgetTimed` (half
+/// an hour before the first task due at a set time today, which then comes up as "next").
 struct WidgetGallery: View {
     @Environment(AppModel.self) private var app
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
@@ -13,11 +17,21 @@ struct WidgetGallery: View {
         ProcessInfo.processInfo.arguments.contains("-TheoWidgetGallery")
     }
 
+    private static var showsEvening: Bool {
+        ProcessInfo.processInfo.arguments.contains("-TheoWidgetEvening")
+    }
+
+    private static var showsTimed: Bool {
+        ProcessInfo.processInfo.arguments.contains("-TheoWidgetTimed")
+    }
+
     var body: some View {
         let store = app.store
-        let snapshot = WidgetSnapshot.build(tasks: store.liveTasks(), groups: store.liveGroups())
+        let built = WidgetSnapshot.build(tasks: store.liveTasks(), groups: store.liveGroups())
+        let snapshot = WidgetGallery.showsEvening ? WidgetGallery.evening(built) : built
+        let now = WidgetGallery.showsTimed ? WidgetGallery.beforeFirstTimedTask(snapshot.today) : Date()
         ScrollView {
-            tiles(snapshot.today, tomorrow: snapshot.tomorrow)
+            tiles(snapshot.today, tomorrow: snapshot.tomorrow, now: now)
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -32,45 +46,81 @@ struct WidgetGallery: View {
 
     /// iPhone: one screen, small and the Lock Screen side by side. Mac: everything in a row.
     @ViewBuilder
-    private func tiles(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page) -> some View {
+    private func tiles(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page, now: Date) -> some View {
         #if os(iOS)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
-                small(page, tomorrow: tomorrow)
-                WidgetGalleryLockScreen(page: page)
+                small(page, tomorrow: tomorrow, now: now)
+                WidgetGalleryLockScreen(page: page, now: now)
             }
-            medium(page, tomorrow: tomorrow)
-            large(page, tomorrow: tomorrow)
+            medium(page, tomorrow: tomorrow, now: now)
+            large(page, tomorrow: tomorrow, now: now)
         }
         #else
         HStack(alignment: .top, spacing: 14) {
             VStack(spacing: 14) {
-                small(page, tomorrow: tomorrow)
+                small(page, tomorrow: tomorrow, now: now)
                 // Before Theo has written anything.
-                small(nil, tomorrow: nil)
+                small(nil, tomorrow: nil, now: now)
             }
-            medium(page, tomorrow: tomorrow)
-            large(page, tomorrow: tomorrow)
+            medium(page, tomorrow: tomorrow, now: now)
+            large(page, tomorrow: tomorrow, now: now)
         }
         #endif
     }
 
-    private func small(_ page: WidgetSnapshot.Page?, tomorrow: WidgetSnapshot.Page?) -> some View {
+    private func small(_ page: WidgetSnapshot.Page?, tomorrow: WidgetSnapshot.Page?, now: Date) -> some View {
         WidgetGalleryTile(width: 170, height: 170) {
-            TodayWidgetView(page: page, size: .small, tomorrow: tomorrow)
+            TodayWidgetView(page: page, size: .small, now: now, tomorrow: tomorrow)
         }
     }
 
-    private func medium(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page) -> some View {
+    private func medium(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page, now: Date) -> some View {
         WidgetGalleryTile(width: 354, height: 170) {
-            TodayWidgetView(page: page, size: .medium, tomorrow: tomorrow)
+            TodayWidgetView(page: page, size: .medium, now: now, tomorrow: tomorrow)
         }
     }
 
-    private func large(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page) -> some View {
+    private func large(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page, now: Date) -> some View {
         WidgetGalleryTile(width: 354, height: 376) {
-            TodayWidgetView(page: page, size: .large, tomorrow: tomorrow)
+            TodayWidgetView(page: page, size: .large, now: now, tomorrow: tomorrow)
         }
+    }
+
+    /// `-TheoWidgetEvening`: everything planned for today done, and today's open planned tasks
+    /// planned for tomorrow instead (their deadlines a day later, so they read as before).
+    private static func evening(_ snapshot: WidgetSnapshot) -> WidgetSnapshot {
+        var result = snapshot
+        var today = snapshot.today
+        var tomorrow = snapshot.tomorrow
+        let calendar = Calendar.current
+        tomorrow.lines = today.lines.filter { $0.isPlanned }.map { line in
+            var moved = line
+            moved.due = line.due.map { calendar.date(byAdding: .day, value: 1, to: $0) ?? $0 }
+            return moved
+        }
+        tomorrow.open = today.open
+        tomorrow.powerHoursLeft = today.powerHoursLeft
+        today.done += today.open
+        today.plannedDone = (today.plannedDone ?? snapshot.today.done) + today.open
+        today.powerHoursDone += today.powerHoursLeft
+        today.open = 0
+        today.powerHoursLeft = 0
+        today.waiting = 0
+        today.folded = 0
+        today.overdue = 0
+        today.lines = []
+        result.today = today
+        result.tomorrow = tomorrow
+        return result
+    }
+
+    /// `-TheoWidgetTimed`: half an hour before the first task due at a set time on the page
+    /// (now when there's none).
+    private static func beforeFirstTimedTask(_ page: WidgetSnapshot.Page) -> Date {
+        let times = page.lines.compactMap { line in line.dueHasTime ? line.due : nil }
+        guard let first = times.min() else { return Date() }
+        return first.addingTimeInterval(-1800)
     }
 }
 
@@ -100,19 +150,22 @@ private struct WidgetGalleryTile<Content: View>: View {
 /// The Lock Screen families, white on a dark wallpaper like the real thing.
 private struct WidgetGalleryLockScreen: View {
     let page: WidgetSnapshot.Page
+    let now: Date
 
+    // Fits the small widget's 170 points: the rectangular one needs its full height for the
+    // headline and a task on two lines.
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             TodayInlineView(page: page)
                 .font(.caption)
                 .lineLimit(1)
             HStack(spacing: 8) {
                 TodayCircularView(page: page)
-                    .frame(width: 58, height: 58)
+                    .frame(width: 50, height: 50)
                 TodayCircularView(page: nil)
-                    .frame(width: 58, height: 58)
+                    .frame(width: 50, height: 50)
             }
-            TodayRectangularView(page: page)
+            TodayRectangularView(page: page, now: now)
                 .frame(height: 72)
         }
         .padding(10)

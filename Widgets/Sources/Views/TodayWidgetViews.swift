@@ -44,7 +44,7 @@ struct TodayWidgetView: View {
             if size == .small {
                 TodaySmallView(page: page, now: now, tomorrow: tomorrow)
             } else {
-                TodayListView(page: page, size: size, now: now, tomorrow: tomorrow)
+                TodayListView(page: page, size: size, tomorrow: tomorrow)
             }
         } else {
             TodayNoSnapshotView()
@@ -165,7 +165,6 @@ struct TodayFootnote: View {
 struct TodayListView: View {
     let page: WidgetSnapshot.Page
     let size: TodayWidgetSize
-    var now: Date = Date()
     var tomorrow: WidgetSnapshot.Page? = nil
 
     var body: some View {
