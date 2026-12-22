@@ -151,9 +151,11 @@ extension WatchModel {
             content: content,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
         )
-        // Asked once, the first time a timer starts; after that this answers at once.
-        Task {
+        // Asked once, the first time a timer starts; after that this answers at once. Paused
+        // or stopped while the question was open: nothing to announce any more.
+        Task { [weak self] in
             _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            guard let self, self.focus == session else { return }
             try? await center.add(request)
         }
     }

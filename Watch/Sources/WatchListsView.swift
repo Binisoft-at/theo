@@ -30,7 +30,7 @@ struct WatchListsView: View {
             }
             Section("Groups") {
                 link(.group(nil), title: String(localized: "Quick Entry"), symbol: "tray.and.arrow.down.fill", color: .teal,
-                     count: counts[nil] ?? 0)
+                     count: counts[UUID?.none] ?? 0)
                 // Page order, each subgroup indented right under its parent (as on iPhone).
                 ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
                     link(.group(item.group.uuid), title: item.group.displayName, symbol: item.group.symbol,

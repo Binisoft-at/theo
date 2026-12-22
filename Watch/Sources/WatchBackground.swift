@@ -105,7 +105,7 @@ enum WatchUploadHold {
         observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { note in
             MainActor.assumeIsolated {
                 guard let saved = note.object as? ModelContext, saved.container === container else { return }
-                lastSave = Date()
+                WatchUploadHold.lastSave = Date()
             }
         })
         observers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification,
@@ -115,7 +115,7 @@ enum WatchUploadHold {
                   event.type == .export, event.endDate != nil else { return }
             let started = event.startDate
             let succeeded = event.succeeded
-            MainActor.assumeIsolated { exportFinished(started: started, succeeded: succeeded) }
+            MainActor.assumeIsolated { WatchUploadHold.exportFinished(started: started, succeeded: succeeded) }
         })
     }
 
@@ -135,13 +135,15 @@ enum WatchUploadHold {
         let hold = DispatchSemaphore(value: 0)
         semaphore = hold
         ProcessInfo.processInfo.performExpiringActivity(withReason: "Theo: send changes to iCloud") { expired in
-            // Called a second time with `expired` when watchOS wants the time back.
+            // Called a second time with `expired` when watchOS wants the time back (or only
+            // that way, when it grants none): the wait below ends, and so does the hold.
             if expired {
                 hold.signal()
+                Task { @MainActor in WatchUploadHold.release(hold) }
                 return
             }
             _ = hold.wait(timeout: .now() + 20)
-            Task { @MainActor in release(hold) }
+            Task { @MainActor in WatchUploadHold.release(hold) }
         }
     }
 

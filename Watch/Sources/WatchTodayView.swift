@@ -44,6 +44,9 @@ struct WatchTodayView: View {
         let total = page.count - done.count + plannedDone
         let hours = today.hours
         let caption = dayCaption
+        // The header only when it has something to say.
+        let hasHours = hours.open > 0 || hours.done > 0
+        let showsProgress = total > 0 || caption != nil || hasHours
         let carry = CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: model.dayStart, sections: sections)
         let waiting = carry.leftOver + carry.dueUnplanned
         // Just added, or just checked off: a row at the top for a few seconds.
@@ -51,7 +54,7 @@ struct WatchTodayView: View {
         let checked = model.lastChecked.flatMap { $0.modelContext != nil && $0.deletedAt == nil && $0.isDone ? $0 : nil }
         List {
             Section {
-                if total > 0 || caption != nil || hours.open > 0 || hours.done > 0 {
+                if showsProgress {
                     WatchProgressRow(
                         caption: caption,
                         done: plannedDone,
