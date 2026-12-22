@@ -371,8 +371,7 @@ private struct WidgetSettingsInputs: Equatable {
 /// groups change, when the next logical day starts, when the time zone changes and (on the Mac)
 /// when it wakes. It's written only when something the widgets show changed, and then the
 /// widgets reload. The iPhone/iPad/Mac app starts it through `WidgetBridge`, the watch app in
-/// `TheoWatchApp`; both
-/// also call it when they come to the front or leave.
+/// `TheoWatchApp`; both also call it when they come to the front or leave.
 ///
 /// It reads only what Today reads: open tasks and those finished in the last two weeks, not the
 /// whole history.
