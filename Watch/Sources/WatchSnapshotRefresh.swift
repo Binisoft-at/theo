@@ -1,9 +1,12 @@
 import SwiftUI
 
 /// The complications' snapshot as the watch app comes and goes: rebuilt when it comes to the
-/// front on a new day (not on every wrist raise) and written right away before it goes to the
-/// background.
+/// front on a new day (not on every wrist raise), and written before it goes to the background
+/// only when a rebuild is waiting or it's out of date (not on every wrist-down).
 /// The writer itself follows saves, syncs and the day change.
+///
+/// Leaving the screen also gets what was just changed on to iCloud (`WatchUploadHold`) and
+/// books the next background refresh, so the chain of refreshes survives one that never ran.
 struct WatchSnapshotRefresh: ViewModifier {
     let writer: WidgetSnapshotWriter?
     @Environment(\.scenePhase) private var scenePhase
@@ -12,9 +15,16 @@ struct WatchSnapshotRefresh: ViewModifier {
         content
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
-                case .active: writer?.refreshIfStale()
-                case .background: writer?.writeNow()
-                default: break
+                case .active:
+                    writer?.refreshIfStale()
+                case .inactive:
+                    WatchUploadHold.holdIfNeeded()
+                case .background:
+                    writer?.flushIfPending()
+                    WatchBackground.scheduleNext()
+                    WatchUploadHold.holdIfNeeded()
+                @unknown default:
+                    break
                 }
             }
     }

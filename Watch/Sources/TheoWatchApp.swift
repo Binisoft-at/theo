@@ -24,8 +24,14 @@ struct TheoWatchApp: App {
             widgets = nil
         } else {
             widgets = WidgetSnapshotWriter(container: container)
+            // Siri and the focus timer write here; never to the demo data or a store in memory.
+            WatchStore.container = container
         }
         WatchBackground.start(writer: widgets)
+        // What's ticked off on the wrist reaches iCloud before watchOS suspends Theo.
+        if Persistence.storeKind == .cloud && !Persistence.isDemo {
+            WatchUploadHold.start(container: container)
+        }
     }
 
     var body: some Scene {

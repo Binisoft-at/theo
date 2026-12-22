@@ -4,11 +4,14 @@ import WatchKit
 import TheoCore
 
 /// Today's page, in the order of the iPhone's Today and the complication: one ranked list
-/// across groups, subtasks under their task. Tap a task to check it off; finished tasks collect
-/// under "Done Today". What earlier days left open (or what's due without a plan) waits below,
-/// one tap from today's plan.
+/// across groups, subtasks under their task. Tap a task to check it off (or Double Tap for the
+/// top one); finished tasks collect under "Done Today". What earlier days left open (or what's
+/// due without a plan) waits below, one tap from today's plan. + in the corner adds a task.
 struct WatchTodayView: View {
     @Environment(WatchModel.self) private var model
+    @Environment(\.modelContext) private var context
+    /// Always On (wrist down): the glow and the sync line step back.
+    @Environment(\.isLuminanceReduced) private var dimmed
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
     private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
@@ -38,26 +41,45 @@ struct WatchTodayView: View {
         let done = WatchPage.completed(page)
         // The ring counts the day's plan; something finished without a plan doesn't fill it.
         let plannedDone = done.filter { $0.isPlanned(for: model.dayStart) }.count
+        let total = page.count - done.count + plannedDone
         let hours = today.hours
+        let caption = dayCaption
+        // The header only when it has something to say.
+        let hasHours = hours.open > 0 || hours.done > 0
+        let showsProgress = total > 0 || caption != nil || hasHours
         let carry = CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: model.dayStart, sections: sections)
         let waiting = carry.leftOver + carry.dueUnplanned
+        // Just added, or just checked off: a row at the top for a few seconds.
+        let added = model.lastAdded.flatMap { $0.modelContext != nil && $0.deletedAt == nil ? $0 : nil }
+        let checked = model.lastChecked.flatMap { $0.modelContext != nil && $0.deletedAt == nil && $0.isDone ? $0 : nil }
         List {
             Section {
-                WatchProgressRow(
-                    caption: model.dayStart.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
-                    done: plannedDone,
-                    total: page.count - done.count + plannedDone,
-                    powerHoursLeft: hours.open,
-                    powerHoursDone: hours.done
-                )
-                WatchAddTaskRow(groupID: nil, plansFor: model.dayStart)
+                if showsProgress {
+                    WatchProgressRow(
+                        caption: caption,
+                        done: plannedDone,
+                        total: total,
+                        powerHoursLeft: hours.open,
+                        powerHoursDone: hours.done
+                    )
+                }
+                if let focus = model.focus {
+                    WatchFocusRow(session: focus)
+                }
+                if let added {
+                    WatchAddedRow(task: added)
+                }
+                if let checked {
+                    undoRow(checked)
+                }
             }
             if !rows.isEmpty {
                 Section {
                     ForEach(rows) { row in
                         // Lines from all groups mix here: a task says which group it's from (its
-                        // subtasks don't repeat it).
-                        WatchTaskRow(task: row.task, depth: row.depth, showGroup: row.depth == 0)
+                        // subtasks don't repeat it). The top one answers Double Tap.
+                        WatchTaskRow(task: row.task, depth: row.depth, showGroup: row.depth == 0,
+                                     isUpNext: row.id == rows.first?.id)
                     }
                 }
             }
@@ -75,15 +97,23 @@ struct WatchTodayView: View {
             if !done.isEmpty {
                 WatchDoneSection(tasks: done, isExpanded: $showDone)
             }
-            Section {
-                syncNote
+            if !dimmed {
+                Section {
+                    syncNote
+                }
             }
         }
         .navigationTitle("Today")
-        // A glow of the accent from the top, like Apple's own watch apps.
+        .toolbar {
+            // Lists sits in the other corner (`WatchRootView`).
+            ToolbarItem(placement: .topBarTrailing) {
+                WatchAddButton(groupID: nil, plansFor: model.dayStart)
+            }
+        }
+        // A glow of the accent from the top, like Apple's own watch apps; faint in Always On.
         .containerBackground(
             LinearGradient(
-                colors: [(AccentChoice(rawValue: accentRaw) ?? .notes).color.opacity(0.45), .clear],
+                colors: [(AccentChoice(rawValue: accentRaw) ?? .notes).color.opacity(dimmed ? 0.12 : 0.45), .clear],
                 startPoint: .top,
                 endPoint: .center
             ),
@@ -91,12 +121,19 @@ struct WatchTodayView: View {
         )
         .sensoryFeedback(.selection, trigger: plannedCount)
         .onAppear {
+            // Screenshots: a timer that has run for a while on the first task.
+            if model.opensFocus, let first = rows.first?.task {
+                model.opensFocus = false
+                model.startFocus(on: first, startedAt: Date().addingTimeInterval(-12 * 60))
+                model.show(.focus)
+                return
+            }
             guard model.opensFirstTask, let first = rows.first?.task else { return }
             model.opensFirstTask = false
             model.show(.task(first))
         }
         .overlay {
-            if page.isEmpty && waiting.isEmpty {
+            if page.isEmpty && waiting.isEmpty && added == nil && model.focus == nil {
                 ContentUnavailableView {
                     Label {
                         Text("Nothing Planned")
@@ -106,23 +143,60 @@ struct WatchTodayView: View {
                             .foregroundStyle(Tint.planned)
                     }
                 } description: {
-                    Text("Plan your day on iPhone or Mac, or add a task above.")
+                    Text("Plan your day on iPhone or Mac, or tap + to add a task.")
                 }
                 .allowsHitTesting(false)
-                .padding(.top, 60)
+                .padding(.top, 20)
                 .transition(.opacity)
             }
         }
     }
 
-    /// How current the page is: when iCloud last brought changes, or that it doesn't sync.
+    /// The day only when it isn't the calendar's (after midnight, before "New day starts at"):
+    /// otherwise the clock already says it, and the tasks get the room.
+    private var dayCaption: String? {
+        if Calendar.current.isDate(model.dayStart, inSameDayAs: Date()) { return nil }
+        return model.dayStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    /// A task checked off a moment ago (it went to "Done Today"): one tap brings it back.
+    private func undoRow(_ task: TaskItem) -> some View {
+        let title = task.trimmedTitle.isEmpty ? String(localized: "Untitled") : task.trimmedTitle
+        return Button {
+            Motion.animate {
+                TaskStore(context: context).setDone([task], false)
+                model.lastChecked = nil
+            }
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Done · Undo")
+                    Text(title)
+                        .font(.footnote)
+                        .lineLimit(1)
+                }
+            } icon: {
+                Image(systemName: "arrow.uturn.backward")
+            }
+            .foregroundStyle(.secondary)
+        }
+        .accessibilityLabel(Text("Undo: mark \(title) as not done"))
+        .transition(.opacity)
+    }
+
+    /// How current the page is: iCloud bringing changes right now, when it last did, or that
+    /// it doesn't sync. Follows along while Today is on screen (`WatchSyncState`).
     @ViewBuilder private var syncNote: some View {
         if !Persistence.isDemo {
+            let sync = WatchSyncState.shared
             Group {
                 if Persistence.storeKind != .cloud {
                     Label("Not syncing: iCloud isn't available on this watch.", systemImage: "exclamationmark.icloud")
                         .foregroundStyle(.orange)
-                } else if let last = WatchBackground.lastSync {
+                } else if sync.importing {
+                    Label("Updating…", systemImage: "arrow.triangle.2.circlepath")
+                        .foregroundStyle(.secondary)
+                } else if let last = sync.lastSync {
                     Text("Synced \(last.formatted(date: Calendar.current.isDateInToday(last) ? .omitted : .abbreviated, time: .shortened))")
                         .foregroundStyle(.secondary)
                 }
@@ -161,31 +235,57 @@ struct WatchTodayView: View {
 }
 
 /// What earlier days left open and what's due by today without a plan (the iPhone's carry-over
-/// strip, the complication's lines after the plan), below today's list.
+/// strip, the complication's lines after the plan), below today's list. The first three (the
+/// most pressing, as CarryOver ranks them) show; the rest fold away under "N More".
 struct WatchCarryOverSection: View {
     let tasks: [TaskItem]
     /// A task was put on today's plan.
     var onPlan: () -> Void = {}
 
+    /// Shown before the rest fold away.
+    private static let visible = 3
+    @AppStorage("watch.showAllWaiting") private var showAll = false
+
     var body: some View {
+        let shown = showAll ? tasks : Array(tasks.prefix(Self.visible))
         Section {
-            ForEach(tasks, id: \.uuid) { task in
+            ForEach(shown, id: \.uuid) { task in
                 WatchCarryOverRow(task: task, onPlan: onPlan)
             }
+            if tasks.count > Self.visible {
+                Button {
+                    Motion.animate { showAll.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(showAll ? "Show Less" : "\(tasks.count - Self.visible) More")
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 4)
+                        // Turns to point down while the rest is open.
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .rotationEffect(.degrees(showAll ? 90 : 0))
+                    }
+                }
+            }
         } header: {
-            WatchSectionHeader(title: String(localized: "Left from Earlier"), symbol: "arrow.uturn.forward", color: Tint.today)
+            WatchSectionHeader(title: String(localized: "Left from Earlier") + " · \(tasks.count)",
+                               symbol: "arrow.uturn.forward", color: Tint.today)
         }
     }
 }
 
-/// A waiting task with its one-tap "Today": the tap puts it (with its subtasks) on today's plan,
-/// and it moves up into today's list. Swipe right for Done, left for Details.
+/// A waiting task: the sun in the check's place says one tap puts it (with its subtasks) on
+/// today's plan, and it moves up into today's list. As tall as a task row. Swipe right for
+/// Done or Tomorrow, left for Details.
 struct WatchCarryOverRow: View {
     let task: TaskItem
     var onPlan: () -> Void = {}
 
     @Environment(WatchModel.self) private var model
     @Environment(\.modelContext) private var context
+    /// The circle grows with the watch's text size, like a task row's check.
+    @ScaledMetric(relativeTo: .body) private var circle: CGFloat = 22
     private var store: TaskStore { TaskStore(context: context) }
 
     var body: some View {
@@ -193,15 +293,21 @@ struct WatchCarryOverRow: View {
             onPlan()
             Motion.animate { store.plan([task], for: model.dayStart) }
         } label: {
-            VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .top, spacing: 10) {
+                // Today's sun on Today's orange, as on the swipe action and in the details.
+                Image(systemName: "sun.max")
+                    .font(.system(size: circle * 0.55, weight: .semibold))
+                    .foregroundStyle(Tint.today)
+                    .frame(width: circle, height: circle)
+                    .overlay(Circle().strokeBorder(Tint.today, lineWidth: 2))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     titleText
                         .lineLimit(3)
                     WatchTaskMeta(task: task, today: model.dayStart, showGroup: true, showsLeftOver: true)
                 }
-                todayButton
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 2)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -209,6 +315,7 @@ struct WatchCarryOverRow: View {
                 // Straight away: the row leaves before a view could play it.
                 WKInterfaceDevice.current().play(.success)
                 Motion.animate { store.setDone([task], true) }
+                model.noteChecked(task)
             } label: {
                 Label("Done", systemImage: "checkmark")
             }
@@ -239,30 +346,22 @@ struct WatchCarryOverRow: View {
         let marks: Text = Text(task.priority.marks).fontWeight(.heavy).foregroundStyle(task.priority.color)
         return Text("\(marks) \(title)")
     }
-
-    /// Today's sun on Today's orange, as on the swipe action and in the details.
-    private var todayButton: some View {
-        Label("Today", systemImage: "sun.max.fill")
-            .labelStyle(.titleAndIcon)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.black)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(Tint.today.gradient, in: Capsule())
-            .accessibilityHidden(true)
-    }
 }
 
 /// "3 of 8 done" beside a ring that fills as tasks get done, like the iPhone's Today header (top
 /// of Today and of project pages), with the Power Hours still open under it. With nothing on the
-/// page, just the caption.
+/// page, just the caption (if any).
 struct WatchProgressRow: View {
-    let caption: String
+    /// A small grey line above the count (the day, a project's deadline); nil leaves it out.
+    let caption: String?
     let done: Int
     let total: Int
     /// Power Hours still open on the page, and finished on it (shown once nothing is left).
     var powerHoursLeft: Double = 0
     var powerHoursDone: Double = 0
+
+    /// The ring grows with the watch's text size, beside the count it belongs to.
+    @ScaledMetric(relativeTo: .headline) private var ring: CGFloat = 30
 
     /// "2,5 PH left", or "1,5 PH done" once nothing is left.
     private var hoursText: String? {
@@ -275,12 +374,14 @@ struct WatchProgressRow: View {
         HStack(spacing: 10) {
             if total > 0 {
                 WatchProgressRing(progress: Double(done) / Double(total))
-                    .frame(width: 34, height: 34)
+                    .frame(width: ring, height: ring)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(caption)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                if let caption {
+                    Text(caption)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 if total > 0 {
                     Text("\(done) of \(total) done")
                         .font(.headline)

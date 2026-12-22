@@ -1,0 +1,58 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add a task to ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Aufgabe zu ${applicationName} hinzufügen",
+              "Füge eine Aufgabe zu ${applicationName} hinzu",
+              "Neue Aufgabe in ${applicationName}",
+              "Neue ${applicationName} Aufgabe",
+              "Zu ${applicationName} hinzufügen"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Add a task to ${applicationName}",
+              "New ${applicationName} task",
+              "Add to ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "What's left in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Was ist noch offen in ${applicationName}",
+              "Was steht heute in ${applicationName} an",
+              "Was ist heute in ${applicationName} offen",
+              "${applicationName} heute"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "What's left in ${applicationName}",
+              "${applicationName} today"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
