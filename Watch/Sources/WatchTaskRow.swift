@@ -270,10 +270,10 @@ struct WatchTaskMeta: View {
 /// the logical day.
 @MainActor
 enum WatchCapture {
-    /// Adds the task `text` describes and says what was understood ("Added: Work · due Fri ·
-    /// on today"); nil when there's nothing to add. `plansFor`: on Today, the day new tasks
-    /// are planned for (unless they're due on a later day, as on iPhone, Mac and with Siri).
-    static func add(_ text: String, groupID: UUID?, plansFor: Date?, context: ModelContext) -> (task: TaskItem, summary: String)? {
+    /// Adds the task `text` describes and says what was understood ("Work · due Fri · on
+    /// today"); nil when there's nothing to add. `plansFor`: on Today, the day new tasks are
+    /// planned for (unless they're due on a later day, as on iPhone, Mac and with Siri).
+    static func add(_ text: String, groupID: UUID?, plansFor: Date?, context: ModelContext) -> (task: TaskItem, details: String)? {
         let store = TaskStore(context: context)
         let refs = store.liveGroups().map { QuickParser.GroupRef(id: $0.uuid, name: $0.displayName, parentID: $0.parentUUID) }
         let today = DayBoundary.current.start(of: Date())
@@ -295,7 +295,7 @@ enum WatchCapture {
             estimate: task.estimate, defaultEstimate: store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: task.recurrence, ongoing: task.isOngoing, plannedDay: task.plannedDayLocal)
         if let plansFor, task.isPlanned(for: plansFor) { summary += " · on today" }
-        return (task, "Added: " + summary)
+        return (task, summary)
     }
 }
 
@@ -324,7 +324,7 @@ struct WatchAddButton: View {
     private func add(_ text: String) {
         guard let added = WatchCapture.add(text, groupID: groupID, plansFor: plansFor, context: context) else { return }
         WKInterfaceDevice.current().play(.success)
-        Motion.animate { model.noteAdded(added.task, summary: added.summary) }
+        Motion.animate { model.noteAdded(added.task, summary: "Added: " + added.details) }
     }
 }
 

@@ -145,6 +145,13 @@ enum WatchUploadHold {
         }
     }
 
+    /// Siri just saved a task while Theo runs in the background: hold right away, without
+    /// waiting for the save's notice to arrive.
+    static func holdAfterSave() {
+        if lastSave == nil { lastSave = Date() }
+        holdIfNeeded()
+    }
+
     /// The hold is over (the upload went through, or the time ran out): the next one may start.
     private static func release(_ hold: DispatchSemaphore) {
         if semaphore === hold { semaphore = nil }
