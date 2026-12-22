@@ -62,8 +62,8 @@ struct HandoffActivities: ViewModifier {
     }
 
     /// Opens the task handed over. One made on the other device a moment ago (on the watch,
-    /// often) may still be on its way through iCloud: then it opens once iCloud has delivered
-    /// (about ten seconds at most), or Today if it still isn't there.
+    /// often) may still be on its way through iCloud: then it opens as soon as it has arrived
+    /// (ten seconds at most), or Today if it still isn't there.
     @MainActor
     private func continueTask(_ id: UUID, url: URL) {
         guard app.store.task(id: id) == nil else {
@@ -72,7 +72,11 @@ struct HandoffActivities: ViewModifier {
         }
         let model = app
         Task { @MainActor in
-            await WidgetBridge.waitForImport()
+            var waited = 0
+            while model.store.task(id: id) == nil, waited < 20 {
+                try? await Task.sleep(for: .milliseconds(500))
+                waited += 1
+            }
             model.openLink(url)
         }
     }
