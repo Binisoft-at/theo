@@ -1,0 +1,396 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch %@"
+          }
+        }
+      }
+    },
+    "%@ open today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ heute offen"
+          }
+        }
+      }
+    },
+    "%@ still open from earlier days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ noch offen von früheren Tagen"
+          }
+        }
+      }
+    },
+    "1 still open from an earlier day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 noch offen von einem früheren Tag"
+          }
+        }
+      }
+    },
+    "Added “%@” to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ zu %@ hinzugefügt"
+          }
+        }
+      }
+    },
+    "Added “%@” to %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ zu %@ hinzugefügt."
+          }
+        }
+      }
+    },
+    "Checked off “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ abgehakt."
+          }
+        }
+      }
+    },
+    "Logged “%@”. It stays on your list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ eingetragen. Die Aufgabe bleibt auf deiner Liste."
+          }
+        }
+      }
+    },
+    "Nothing open on today's plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts offen auf dem Plan für heute"
+          }
+        }
+      }
+    },
+    "Open Theo once, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne Theo einmal und versuch es dann noch mal."
+          }
+        }
+      }
+    },
+    "That day is over. Pick today or a later day." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Tag ist vorbei. Wähle heute oder einen späteren Tag."
+          }
+        }
+      }
+    },
+    "That group isn't in Theo any more." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Gruppe ist nicht mehr in Theo."
+          }
+        }
+      }
+    },
+    "That task isn't in Theo any more." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Aufgabe ist nicht mehr in Theo."
+          }
+        }
+      }
+    },
+    "Theo couldn't open your tasks, so nothing would be kept. Open Theo to see what's wrong." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo konnte deine Aufgaben nicht öffnen, darum würde nichts gespeichert. Öffne Theo, um zu sehen, was los ist."
+          }
+        }
+      }
+    },
+    "There's no task to add. Say or type it, for example “Call Anna tomorrow at 5”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da ist keine Aufgabe zum Hinzufügen. Sag oder tippe sie, zum Beispiel „Anna morgen um 17 Uhr anrufen“."
+          }
+        }
+      }
+    },
+    "due %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fällig %@"
+          }
+        }
+      }
+    },
+    "every %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jeden %@"
+          }
+        }
+      }
+    },
+    "every %@ days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alle %@ Tage"
+          }
+        }
+      }
+    },
+    "every %@ months" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alle %@ Monate"
+          }
+        }
+      }
+    },
+    "every %@ weeks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alle %@ Wochen"
+          }
+        }
+      }
+    },
+    "every day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "täglich"
+          }
+        }
+      }
+    },
+    "every half year" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jedes halbe Jahr"
+          }
+        }
+      }
+    },
+    "every month" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jeden Monat"
+          }
+        }
+      }
+    },
+    "every quarter" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jedes Quartal"
+          }
+        }
+      }
+    },
+    "every week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jede Woche"
+          }
+        }
+      }
+    },
+    "every weekday" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "werktags"
+          }
+        }
+      }
+    },
+    "every year" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jedes Jahr"
+          }
+        }
+      }
+    },
+    "next: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "als Nächstes: %@"
+          }
+        }
+      }
+    },
+    "on today's plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "auf dem Plan für heute"
+          }
+        }
+      }
+    },
+    "ongoing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "laufend"
+          }
+        }
+      }
+    },
+    "planned for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "für %@ geplant"
+          }
+        }
+      }
+    },
+    "repeats %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "wiederholt sich %@"
+          }
+        }
+      }
+    },
+    "today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "heute"
+          }
+        }
+      }
+    },
+    "tomorrow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "morgen"
+          }
+        }
+      }
+    },
+    "yesterday" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gestern"
+          }
+        }
+      }
+    },
+    "“%@” is already done." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist schon erledigt."
+          }
+        }
+      }
+    },
+    "“%@” is on today's plan." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ steht auf dem Plan für heute."
+          }
+        }
+      }
+    },
+    "“%@” is on tomorrow's plan." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ steht auf dem Plan für morgen."
+          }
+        }
+      }
+    },
+    "“%@” is planned for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist für %@ geplant."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

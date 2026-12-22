@@ -28,6 +28,31 @@
         }
       }
     },
+    "Add a task to ${group} in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Aufgabe zu ${group} in ${applicationName} hinzufügen",
+              "Füge eine Aufgabe zu ${group} in ${applicationName} hinzu",
+              "Neue ${group} Aufgabe in ${applicationName}",
+              "Neue Aufgabe für ${group} in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Add a task to ${group} in ${applicationName}",
+              "New ${group} task in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
     "Complete a task in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -48,6 +73,31 @@
             "values" : [
               "Complete a task in ${applicationName}",
               "Check off a task in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Open ${page} in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Öffne ${page} in ${applicationName}",
+              "Zeig ${page} in ${applicationName}",
+              "${page} in ${applicationName} öffnen",
+              "${page} in ${applicationName} anzeigen"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Open ${page} in ${applicationName}",
+              "Show ${page} in ${applicationName}"
             ]
           }
         }
