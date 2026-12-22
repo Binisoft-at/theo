@@ -84,7 +84,7 @@ struct TheoApp: App {
                 .padding(20)
                 .frame(width: 380)
                 .theoStoredTextSize()
-                .modifier(LiveAccentTint())
+                .modifier(LiveTheoLook())
         }
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
@@ -95,7 +95,7 @@ struct TheoApp: App {
             SettingsView()
                 .environment(app)
                 .modelContainer(app.container)
-                .modifier(LiveAccentTint())
+                .modifier(LiveTheoLook())
                 // The rows at Theo's text size too (inside the size, which they read).
                 .theoBodyFont()
                 .theoStoredTextSize()
@@ -113,6 +113,9 @@ struct TheoApp: App {
                 .environment(app)
                 .modelContainer(app.container)
                 .theoStoredTextSize()
+                // The accent picked in Settings (its + icon, check circles, the focus line), not
+                // the app's built-in yellow, and Theo's Light / Dark setting.
+                .modifier(LiveTheoLook())
         } label: {
             MenuBarLabel()
                 .environment(app)
@@ -585,13 +588,17 @@ private struct TodayViewOptions: View {
     }
 }
 
-/// The accent as a tint that follows the setting (picked in Settings or arriving from another
-/// device), for the Settings window, which sits outside the main window's tint.
-private struct LiveAccentTint: ViewModifier {
+/// Theo's accent and its Light / Dark setting, live (picked in Settings or arriving from another
+/// device), for the windows outside RootView, which sets them for the main window: Settings,
+/// Keyboard Shortcuts and the menu bar panel.
+private struct LiveTheoLook: ViewModifier {
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.appearance) private var appearanceRaw = AppearanceChoice.system.rawValue
 
     func body(content: Content) -> some View {
-        content.tint((AccentChoice(rawValue: accentRaw) ?? .notes).color)
+        content
+            .tint((AccentChoice(rawValue: accentRaw) ?? .notes).color)
+            .preferredColorScheme((AppearanceChoice(rawValue: appearanceRaw) ?? .system).colorScheme)
     }
 }
 #endif
