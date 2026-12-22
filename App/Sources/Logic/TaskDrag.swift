@@ -62,7 +62,7 @@ enum TaskDrag {
     static let prefix = "theo-task:"
     /// The most lines dropped text turns into tasks, so a whole page dropped by mistake stays
     /// manageable (the toast says when there was more).
-    static let maxDroppedLines = 50
+    static let maxDroppedLines = 20
 
     /// The text a drag of these tasks carries.
     static func payload(_ ids: [UUID]) -> String {
