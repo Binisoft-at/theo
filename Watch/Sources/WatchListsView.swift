@@ -13,20 +13,24 @@ struct WatchListsView: View {
     var body: some View {
         // Switched off, or inside a group that is: dimmed, as in the iPhone's sidebar.
         let off = GroupTree.inactiveIDs(groups)
+        // Worked out once per redraw: the open tasks outside switched-off groups, and how many
+        // open tasks each group holds (one pass, not one per row).
+        let active = openTasks.activeOnly(groups)
+        let counts = Dictionary(grouping: openTasks, by: \.groupID).mapValues(\.count)
         List {
             Section {
                 // The same colours as these pages have in the iPhone's and Mac's sidebar.
-                link(.upcoming, title: "Upcoming", symbol: "calendar", color: .red, count: upcomingCount)
+                link(.upcoming, title: "Upcoming", symbol: "calendar", color: .red, count: upcomingCount(active))
                 link(.priority, title: "Priority", symbol: "exclamationmark.3", color: .pink,
-                     count: openTasks.activeOnly(groups).filter { $0.priority != .normal }.count)
+                     count: active.filter { $0.priority != .normal }.count)
             }
             Section("Groups") {
                 link(.group(nil), title: String(localized: "Quick Entry"), symbol: "tray.and.arrow.down.fill", color: .teal,
-                     count: openTasks.filter { $0.groupID == nil }.count)
+                     count: counts[nil] ?? 0)
                 // Page order, each subgroup indented right under its parent (as on iPhone).
                 ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
                     link(.group(item.group.uuid), title: item.group.displayName, symbol: item.group.symbol,
-                         color: item.group.color.color, count: openTasks.filter { $0.groupID == item.group.uuid }.count,
+                         color: item.group.color.color, count: counts[item.group.uuid] ?? 0,
                          level: item.level)
                         .opacity(off.contains(item.group.uuid) ? 0.45 : 1)
                 }
@@ -36,9 +40,10 @@ struct WatchListsView: View {
     }
 
     /// Exactly the tasks the Upcoming page lists, by the same rule as on iPhone
-    /// (`Sections.upcoming`): switched-off groups don't count.
-    private var upcomingCount: Int {
-        Sections.upcoming(openTasks.activeOnly(groups), groups: groups, today: model.dayStart)
+    /// (`Sections.upcoming`): switched-off groups don't count. `active`: the open tasks outside
+    /// switched-off groups.
+    private func upcomingCount(_ active: [TaskItem]) -> Int {
+        Sections.upcoming(active, groups: groups, today: model.dayStart)
             .reduce(0) { $0 + $1.tasks.count }
     }
 
@@ -173,6 +178,17 @@ struct WatchGroupView: View {
     private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
+
+    /// Open tasks and those finished in the last two weeks, as on Today: the page shows only
+    /// open tasks and the ones finished today, and the nesting needs no older history.
+    init(groupID: UUID?) {
+        self.groupID = groupID
+        let since = DayBoundary.current.dayStart(byAdding: -14, to: DayBoundary.current.start(of: Date()))
+        let past = Date.distantPast
+        _tasks = Query(filter: #Predicate<TaskItem> { task in
+            task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
+        }, sort: \TaskItem.sortOrder)
+    }
 
     var body: some View {
         let group = groups.first { $0.uuid == groupID }

@@ -20,6 +20,9 @@ struct WatchTaskDetailView: View {
     @State private var confirmsDelete = false
     /// Just deleted (with its subtasks): the page offers Undo instead of closing.
     @State private var deleted: [TaskItem] = []
+    /// How many subtasks the confirmation names (counted when Delete is tapped, not on every
+    /// redraw: it reads the whole group).
+    @State private var pendingSubtasks = 0
 
     private var store: TaskStore { TaskStore(context: context) }
     private var isPlannedToday: Bool { task.isPlanned(for: model.dayStart) }
@@ -148,15 +151,19 @@ struct WatchTaskDetailView: View {
                 }
             }
 
-            // Counted once per redraw (it reads the whole group).
-            let subtasks = subtaskCount
             Section {
                 Button(role: .destructive) {
-                    if subtasks > 0 { confirmsDelete = true } else { deleteNow() }
+                    let count = subtaskCount
+                    if count > 0 {
+                        pendingSubtasks = count
+                        confirmsDelete = true
+                    } else {
+                        deleteNow()
+                    }
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
-                .confirmationDialog("Delete it with its \(subtasks) subtasks?", isPresented: $confirmsDelete) {
+                .confirmationDialog("Delete it with its \(pendingSubtasks) subtasks?", isPresented: $confirmsDelete) {
                     Button("Delete All", role: .destructive) { deleteNow() }
                 }
             }
