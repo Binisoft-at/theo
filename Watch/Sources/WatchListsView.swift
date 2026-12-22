@@ -113,8 +113,6 @@ struct WatchUpcomingView: View {
         WatchSectionList(
             sections: Sections.upcoming(openTasks.activeOnly(groups), groups: groups, today: model.dayStart).filter { !$0.tasks.isEmpty },
             emptyTitle: "Nothing Scheduled",
-            emptySymbol: "calendar",
-            emptyColor: .red,
             emptyText: "Tasks with a deadline show up here.",
             hidesDueDay: true
         )
@@ -133,8 +131,6 @@ struct WatchPriorityView: View {
         WatchSectionList(
             sections: Sections.byPriority(openTasks.activeOnly(groups), groups: groups, includeNone: false).filter { !$0.tasks.isEmpty },
             emptyTitle: "No Priorities",
-            emptySymbol: "exclamationmark.3",
-            emptyColor: .pink,
             emptyText: "Say \"!!\" when adding a task, or set a priority in its details."
         )
         .navigationTitle("Priority")
@@ -145,10 +141,8 @@ struct WatchPriorityView: View {
 /// deleted leaves, with Undo at the top for a few seconds.
 struct WatchSectionList: View {
     let sections: [LabeledSection]
+    /// Shown with Theo (still, neutral) while the list is empty.
     let emptyTitle: LocalizedStringKey
-    let emptySymbol: String
-    /// The page's colour, for the empty state's symbol (the same as its icon in Lists).
-    var emptyColor: Color = .secondary
     let emptyText: LocalizedStringKey
     /// Day sections (Upcoming): the heading names the day, so a line shows only a due time.
     var hidesDueDay = false
@@ -179,9 +173,7 @@ struct WatchSectionList: View {
                     Label {
                         Text(emptyTitle)
                     } icon: {
-                        Image(systemName: emptySymbol)
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(emptyColor)
+                        WatchEmptyBuddy()
                     }
                 } description: {
                     Text(emptyText)
@@ -266,9 +258,7 @@ struct WatchGroupView: View {
                     Label {
                         Text("No Open Tasks")
                     } icon: {
-                        Image(systemName: group?.symbol ?? "tray.and.arrow.down.fill")
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(group?.color.color ?? .teal)
+                        WatchEmptyBuddy()
                     }
                 } description: {
                     Text("Tap + to add one.")

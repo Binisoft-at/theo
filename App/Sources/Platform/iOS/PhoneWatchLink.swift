@@ -48,6 +48,8 @@ enum PhoneWatchLink {
         // The watch has no "This Week" widget: a smaller transfer.
         forWatch.week = nil
         forWatch.usualPowerHours = nil
+        // Nor does it show Theo's figure: changing that setting sends nothing.
+        forWatch.buddy = nil
         if let lastHanded, lastHanded.hasSameContent(as: forWatch) { return }
         lastHanded = forWatch
         // Read now: by the time a booked transfer goes, iCloud may have delivered more than

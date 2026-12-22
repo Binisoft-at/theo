@@ -69,7 +69,8 @@ struct TodayWidgetView: View {
 }
 
 /// Small: the count still to do in a ring that fills as the day gets done, the next task and
-/// the Power Hours left.
+/// the Power Hours left. Once nothing is open or waiting, Theo stands in the sun's place, as
+/// tall as the ring: happy when the plan is all done, neutral with nothing planned.
 struct TodaySmallView: View {
     let page: WidgetSnapshot.Page
     var now: Date = Date()
@@ -80,14 +81,24 @@ struct TodaySmallView: View {
             HStack(alignment: .top) {
                 TodayCountRing(page: page)
                 Spacer(minLength: 4)
-                TodaySunIcon()
-                    .font(.title3)
+                if let mood = WidgetStyle.buddyMood(page) {
+                    WidgetBuddy(mood: mood, side: 44) {
+                        sun
+                    }
+                } else {
+                    sun
+                }
             }
             Spacer(minLength: 2)
             nextTask
             TodayFootnote(page: page, tomorrow: WidgetStyle.tomorrowToShow(page, tomorrow: tomorrow))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var sun: some View {
+        TodaySunIcon()
+            .font(.title3)
     }
 
     /// "Next" and the task Today ranks first, or, in the hour before a task due at a set time,
@@ -211,7 +222,7 @@ struct TodayListView: View {
                 TodayCompactHeader(page: page)
             }
             if planned.isEmpty {
-                TodayEmptyMessage(page: page)
+                TodayEmptyMessage(page: page, buddySide: size.hasLargeHeader ? 48 : 36)
             }
             TodayLineList(lines: planned, day: page.dayStart)
             if !unplanned.isEmpty {
@@ -672,20 +683,25 @@ struct TodayMoreText: View {
 }
 
 /// "All planned done" (green) or "Nothing planned" (indigo, the planning colour). With nothing
-/// planned, a tap on the widget opens Plan (`TodayWidgetView`).
+/// planned, a tap on the widget opens Plan (`TodayWidgetView`). Once nothing waits either,
+/// Theo stands in the symbol's place (`WidgetStyle.buddyMood`).
 struct TodayEmptyMessage: View {
     let page: WidgetSnapshot.Page
+    /// Theo's size, in points: 36 on medium, a little more on large.
+    var buddySide: CGFloat = 36
 
     /// Something on the day's plan got done (the same test as the title's).
     private var plannedDone: Bool { (page.plannedDone ?? page.done) > 0 }
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: plannedDone ? "checkmark.circle.fill" : "calendar.badge.plus")
-                .font(.title3)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(plannedDone ? WidgetTint.done : WidgetTint.planned)
-                .widgetAccentable()
+            if let mood = WidgetStyle.buddyMood(page) {
+                WidgetBuddy(mood: mood, side: buddySide) {
+                    symbol
+                }
+            } else {
+                symbol
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(WidgetStyle.emptyTitle(page))
                     .font(.subheadline.weight(.semibold))
@@ -695,6 +711,14 @@ struct TodayEmptyMessage: View {
             }
             .lineLimit(1)
         }
+    }
+
+    private var symbol: some View {
+        Image(systemName: plannedDone ? "checkmark.circle.fill" : "calendar.badge.plus")
+            .font(.title3)
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(plannedDone ? WidgetTint.done : WidgetTint.planned)
+            .widgetAccentable()
     }
 }
 

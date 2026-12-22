@@ -163,9 +163,7 @@ struct WatchTodayView: View {
             Label {
                 Text("Nothing Planned")
             } icon: {
-                Image(systemName: "calendar.badge.plus")
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(Tint.planned)
+                WatchEmptyBuddy()
             }
         } description: {
             Text("Plan your day on iPhone or Mac, or tap + to add a task.")
@@ -202,17 +200,18 @@ struct WatchTodayView: View {
         return model.dayStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 
-    /// Everything on today's plan is checked off: a quiet note, not a button. Never "all done"
-    /// while earlier days left something open or something is due.
+    /// Everything on today's plan is checked off: a quiet note, not a button, under Theo (happy,
+    /// still: no movement on the watch). Never "all done" while earlier days left something
+    /// open or something is due.
     private func allDone(waiting: Int) -> some View {
-        Label {
+        VStack(spacing: 6) {
+            TheoBuddy(mood: .happy, detail: .avatar)
+                .frame(width: 44, height: 44)
             Text(waiting > 0 ? "Planned done · \(waiting) left from earlier or due." : "All done for today.")
                 .foregroundStyle(.secondary)
-        } icon: {
-            Image(systemName: "checkmark.circle.fill")
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.tint)
+                .multilineTextAlignment(.center)
         }
+        .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
     }
 
@@ -227,6 +226,17 @@ struct WatchTodayView: View {
                 .foregroundStyle(Tint.planned)
         }
         .listRowBackground(Color.clear)
+    }
+}
+
+/// Theo (still, neutral) in place of the symbol on a watch page's empty state: Today or
+/// Tomorrow with nothing planned, an empty group or list. Always the small figure (the watch
+/// has no buddy setting) and never moving; the texts beside it say what it means. Not for
+/// errors.
+struct WatchEmptyBuddy: View {
+    var body: some View {
+        TheoBuddy(mood: .neutral, detail: .avatar)
+            .frame(width: 40, height: 40)
     }
 }
 

@@ -97,6 +97,8 @@ enum WatchPhoneLink {
         // same once it has caught up, and isn't written again.
         forFace.week = nil
         forFace.usualPowerHours = nil
+        // Nor does it show Theo's figure (`WidgetSnapshot.currentBuddy` is nil there).
+        forFace.buddy = nil
         // Written now, or the face already shows the same from an earlier one the iPhone sent.
         let showsPhoneSnapshot = defaults.object(forKey: shownKey) != nil
         if writer.writeReceived(forFace) || showsPhoneSnapshot {
