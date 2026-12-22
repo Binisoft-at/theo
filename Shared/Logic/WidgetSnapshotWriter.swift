@@ -3,12 +3,19 @@ import CoreData
 import SwiftData
 import WidgetKit
 import TheoCore
+#if os(macOS)
+import AppKit
+#endif
 
 // MARK: - Building the snapshot from the store
 
 extension WidgetSnapshot {
-    /// Lines kept per page: the large widget lists 8, with some to spare.
-    static let lineLimit = 10
+    /// Lines kept per page: the large widget lists as many as fit (up to 11), with one to spare.
+    static let lineLimit = 12
+
+    /// A title as long as a widget can ever show: a pasted page of text isn't copied into every
+    /// snapshot (each widget decodes the whole file).
+    static let titleLimit = 160
 
     /// Today's and tomorrow's page, from the same rules as Today: tasks planned for the day in
     /// groups that are on, ranked like Today's default ("Ranked") layout, then what Today's
@@ -27,7 +34,10 @@ extension WidgetSnapshot {
         let tomorrow = boundary.end(ofDayStarting: today)
         let todayPage = page(day: today, end: tomorrow, active: active, sections: sections, folded: folded)
         let tomorrowPage = page(day: tomorrow, end: boundary.end(ofDayStarting: tomorrow), active: active, sections: sections, folded: folded)
-        return WidgetSnapshot(generatedAt: now, today: todayPage, tomorrow: tomorrowPage)
+        var snapshot = WidgetSnapshot(generatedAt: now, today: todayPage, tomorrow: tomorrowPage)
+        // The ring and the glow in the user's colour, as on Today.
+        snapshot.accent = UserDefaults.standard.string(forKey: Prefs.accent)
+        return snapshot
     }
 
     @MainActor
@@ -70,7 +80,7 @@ extension WidgetSnapshot {
     @MainActor
     private static func line(for task: TaskItem, depth: Int, planned: Bool) -> Line {
         let group: TaskGroup? = task.groupID == nil ? nil : task.group
-        let title = task.trimmedTitle
+        let title = String(task.trimmedTitle.prefix(titleLimit))
         return Line(
             id: task.uuid,
             title: title.isEmpty ? "New Task" : title,
@@ -219,11 +229,33 @@ private struct SnapshotLine: ChecklistItem, Estimated {
 
 // MARK: - Writing it
 
+/// What the widgets show besides the tasks: "New day starts at", the subtasks folded on this
+/// device and the accent. Compared as stored (no sorting), so the check that runs on every
+/// change of any setting stays cheap.
+private struct WidgetSettingsInputs: Equatable {
+    var startHour: Int
+    var folded: [String]
+    var accent: String?
+
+    static var current: WidgetSettingsInputs {
+        let defaults = UserDefaults.standard
+        return WidgetSettingsInputs(
+            startHour: DayBoundary.storedStartHour,
+            folded: defaults.stringArray(forKey: Prefs.collapsedTasks) ?? [],
+            accent: defaults.string(forKey: Prefs.accent)
+        )
+    }
+}
+
 /// Keeps the widgets' snapshot current: rebuilt shortly after every save (here or synced from
-/// another device), when the day-start setting or the folded subtasks change, and when the next
-/// logical day starts. It's written only when something the widgets show changed, and then the
-/// widgets reload. The iPhone/iPad/Mac app starts it through `WidgetBridge`, the watch app in
-/// `TheoWatchApp`; both also call it when they come to the front or leave.
+/// another device), when the day-start setting, the folded subtasks or the accent change, when
+/// the next logical day starts, when the time zone changes and (on the Mac) when it wakes. It's
+/// written only when something the widgets show changed, and then the widgets reload. The
+/// iPhone/iPad/Mac app starts it through `WidgetBridge`, the watch app in `TheoWatchApp`; both
+/// also call it when they come to the front or leave.
+///
+/// It reads only what Today reads: open tasks and those finished in the last two weeks, not the
+/// whole history.
 ///
 /// On iPhone, iPad and Mac it also checks off what was checked off in a widget meanwhile
 /// (`WidgetCheckOffs`) before every build, and as soon as a widget says so.
@@ -233,6 +265,17 @@ final class WidgetSnapshotWriter {
     /// ran inside the app: the widget reloads as soon as the intent returns).
     static let refreshRequest = Notification.Name("TheoWidgetSnapshotRefresh")
 
+    /// How long a burst of saves gets to settle before a rebuild. Longer on the watch: its
+    /// complications aren't visible while Theo is open there, and it writes anyway as it goes
+    /// to the background (`flushIfPending()`).
+    private static var settleDelay: Double {
+        #if os(watchOS)
+        return 10
+        #else
+        return 2
+        #endif
+    }
+
     private let container: ModelContainer
     private var pending: Task<Void, Never>?
     private var dayChange: Task<Void, Never>?
@@ -240,7 +283,7 @@ final class WidgetSnapshotWriter {
     /// What the widgets have (read back from the file at launch), so nothing is written twice.
     private var written: WidgetSnapshot?
     /// The settings the last build used; a change rebuilds.
-    private var appliedSettings: String
+    private var appliedSettings: WidgetSettingsInputs
     #if os(macOS)
     /// The Mac looks for widget check-offs now and then, in case their signal didn't arrive.
     private var checkOffPoll: Task<Void, Never>?
@@ -249,7 +292,7 @@ final class WidgetSnapshotWriter {
     init(container: ModelContainer) {
         self.container = container
         written = WidgetSnapshot.load()
-        appliedSettings = WidgetSnapshotWriter.settingsSignature
+        appliedSettings = WidgetSettingsInputs.current
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: WidgetSnapshotWriter.refreshRequest, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.writeNow() }
@@ -269,32 +312,62 @@ final class WidgetSnapshotWriter {
         observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
         observers.append(center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.appliedSettings != WidgetSnapshotWriter.settingsSignature else { return }
+                guard let self, self.appliedSettings != WidgetSettingsInputs.current else { return }
                 self.scheduleSoon()
             }
         })
+        // Travel (the days begin at another moment) and midnight, which a sleeping timer can
+        // miss.
+        for name in [Notification.Name.NSSystemTimeZoneDidChange, Notification.Name.NSCalendarDayChanged] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scheduleSoon(after: 1) }
+            })
+        }
+        #if os(macOS)
+        // A Mac that slept past the start of the new day shows it as soon as it wakes.
+        observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleSoon(after: 2) }
+        })
+        #endif
+        #if os(watchOS)
+        // The watch launches often: today's snapshot already on disk is kept.
+        refreshIfStale()
+        #else
         scheduleSoon()
+        #endif
     }
 
-    /// "New day starts at" and the folded subtasks: both change what the widgets list.
-    private static var settingsSignature: String {
-        let folded = UserDefaults.standard.stringArray(forKey: Prefs.collapsedTasks) ?? []
-        return String(DayBoundary.storedStartHour) + "|" + folded.sorted().joined(separator: ",")
+    /// What's on disk still describes the current day, with today's settings.
+    private var isWrittenCurrent: Bool {
+        guard let written else { return false }
+        let now = Date()
+        return written.today.dayEnd > now
+            && written.today.dayStart == DayBoundary.current.start(of: now)
+            && written.accent == UserDefaults.standard.string(forKey: Prefs.accent)
     }
 
     /// Coming back to the front (the watch on every wrist raise): saves and imports already
     /// schedule a rebuild, so only a new day (or no snapshot yet) needs one here.
     func refreshIfStale() {
-        guard pending == nil else { return }
-        if let written, written.today.dayEnd > Date() { return }
+        guard pending == nil, !isWrittenCurrent else { return }
         scheduleSoon(after: 0.5)
     }
 
-    /// Rebuilds once a burst of saves has settled.
-    func scheduleSoon(after seconds: Double = 2) {
+    /// Writes now only if a rebuild is waiting (a save or an import that hasn't settled yet) or
+    /// what's on disk is out of date (a new day). The watch calls it as it goes to the
+    /// background and after a background wake that brought nothing, instead of rebuilding
+    /// every time.
+    func flushIfPending() {
+        guard pending != nil || !isWrittenCurrent else { return }
+        writeNow()
+    }
+
+    /// Rebuilds once a burst of saves has settled (by default 2 seconds, on the watch 10).
+    func scheduleSoon(after seconds: Double? = nil) {
+        let delay = seconds ?? Self.settleDelay
         pending?.cancel()
         pending = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
+            try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
             self?.writeNow()
         }
@@ -307,13 +380,13 @@ final class WidgetSnapshotWriter {
         #if os(iOS) || os(macOS)
         applyWidgetCheckOffs()
         #endif
-        appliedSettings = Self.settingsSignature
+        appliedSettings = WidgetSettingsInputs.current
         let store = TaskStore(context: container.mainContext)
-        let tasks = store.liveTasks()
+        let tasks = pageTasks()
         let groups = store.liveGroups()
         // An empty store is a new or reinstalled device before iCloud has delivered anything:
         // the widgets keep what they show instead of "Nothing planned".
-        if tasks.isEmpty && groups.isEmpty { return }
+        if tasks.isEmpty && groups.isEmpty && !hasAnyTask() { return }
         let snapshot = WidgetSnapshot.build(tasks: tasks, groups: groups)
         refreshAtNextDay(snapshot.today.dayEnd)
         if let written, written.hasSameContent(as: snapshot) { return }
@@ -324,6 +397,26 @@ final class WidgetSnapshotWriter {
         } catch {
             print("Theo: widget snapshot not written: \(error)")
         }
+    }
+
+    /// What Today reads (TodayView): the open tasks and those finished in the last two weeks.
+    /// Enough for today's and tomorrow's page, the carry-over and the nesting, and it doesn't
+    /// grow with years of finished tasks.
+    private func pageTasks() -> [TaskItem] {
+        let boundary = DayBoundary.current
+        let since = boundary.dayStart(byAdding: -14, to: boundary.start(of: Date()))
+        let past = Date.distantPast
+        let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { task in
+            task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
+        }, sortBy: [SortDescriptor(\TaskItem.sortOrder)])
+        return (try? container.mainContext.fetch(descriptor)) ?? []
+    }
+
+    /// Any task at all, also one finished long ago (only asked when the window is empty).
+    private func hasAnyTask() -> Bool {
+        var descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil })
+        descriptor.fetchLimit = 1
+        return ((try? container.mainContext.fetchCount(descriptor)) ?? 0) > 0
     }
 
     /// A Mac (or an iPhone that keeps Theo running) sees the new day without being touched.

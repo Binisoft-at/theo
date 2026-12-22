@@ -64,6 +64,10 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var generatedAt: Date
     var today: Page
     var tomorrow: Page
+    /// The accent chosen in Settings (`AccentChoice` raw value, e.g. "notes" or "blue"); nil is
+    /// Notes Yellow, and what older snapshots have. The extensions can't read Theo's settings,
+    /// so the widgets learn it from here.
+    var accent: String? = nil
 
     /// The page to show at `date`: today's, tomorrow's once the next day has begun, or nil
     /// once that has passed too (Theo hasn't written anything since).
@@ -75,7 +79,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// Everything but the time it was made: an unchanged snapshot isn't written again.
     func hasSameContent(as other: WidgetSnapshot) -> Bool {
-        version == other.version && today == other.today && tomorrow == other.tomorrow
+        version == other.version && today == other.today && tomorrow == other.tomorrow && accent == other.accent
     }
 }
 
