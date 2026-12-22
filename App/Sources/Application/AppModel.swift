@@ -39,6 +39,12 @@ struct MoveRequest: Equatable {
     let up: Bool
 }
 
+/// A favorite group or view as the Go menu lists it (⌃⌘1–9), in the sidebar's order.
+struct FavoritePage {
+    let item: SidebarItem
+    let title: String
+}
+
 /// iPhone tab bar.
 enum PhoneTab: Hashable {
     case today, plan, overview, lists, search
@@ -208,6 +214,9 @@ final class AppModel {
     var searchText = ""
     /// Set by Find… (⌘F) to put the cursor in the search field; RootView resets it.
     var wantsSearchFocus = false
+    /// The sidebar's Favorites, for the Go menu's ⌃⌘1–9. The sidebar keeps them current (the
+    /// menu can't query the store on every redraw); the last ones stay while it's closed.
+    var favoritePages: [FavoritePage] = []
     /// Selected rows in the current list (macOS + iOS edit mode).
     var selectedRowIDs: Set<String> = []
     /// iOS multi-select mode.

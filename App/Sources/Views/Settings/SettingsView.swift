@@ -514,7 +514,7 @@ struct SettingsView: View {
                 SettingLabel("Quick Add from any app", symbol: "keyboard", color: .gray)
             }
             if let failed = GlobalHotKey.shared.failed, failed.rawValue == hotKeyRaw {
-                Label("Couldn't register \(failed.title): another app already uses it. Pick another shortcut.",
+                Label("Couldn't register \(failed.title): macOS or another app keeps it. Pick another shortcut.",
                       systemImage: "exclamationmark.triangle.fill")
                     .theoFont(.footnote)
                     .foregroundStyle(.orange)

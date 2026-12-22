@@ -49,6 +49,8 @@ struct SidebarView: View {
 
         let favoriteGroups = tree.map(\.group).filter(\.isFavorite)
         let favoriteViews = views.filter(\.isFavorite)
+        // What the Go menu's favorites show: a rename or a new order changes it too.
+        let favoritesSignature: [String] = Self.favoritesKey(groups: favoriteGroups, views: favoriteViews)
 
         sidebarList(selection: usesSelection ? $app.selection : nil) {
             if !showsDayPages {
@@ -84,10 +86,12 @@ struct SidebarView: View {
             }
             if !favoriteGroups.isEmpty || !favoriteViews.isEmpty {
                 Section("Favorites") {
-                    ForEach(favoriteGroups, id: \.uuid) { group in
+                    // The first nine have ⌃⌘1–9 (Go menu), shown while ⌘ is held.
+                    ForEach(Array(favoriteGroups.enumerated()), id: \.element.uuid) { index, group in
                         NavigationLink(value: SidebarItem.group(group.uuid)) {
                             SidebarRow(title: group.displayName, symbol: group.symbol, color: group.color.color,
-                                       count: groupCounts[group.uuid] ?? 0, isOwn: true)
+                                       count: groupCounts[group.uuid] ?? 0, shortcut: Self.favoriteShortcut(index),
+                                       isOwn: true)
                                 .modifier(taskDrop(on: .group(group.uuid)))
                         }
                         .contextMenu {
@@ -98,10 +102,11 @@ struct SidebarView: View {
                             }
                         }
                     }
-                    ForEach(favoriteViews, id: \.uuid) { view in
+                    ForEach(Array(favoriteViews.enumerated()), id: \.element.uuid) { index, view in
                         NavigationLink(value: SidebarItem.view(view.uuid)) {
                             SidebarRow(title: view.displayName, symbol: view.symbol, color: view.color.color,
-                                       count: viewCounts[view.uuid] ?? 0, isOwn: true)
+                                       count: viewCounts[view.uuid] ?? 0,
+                                       shortcut: Self.favoriteShortcut(favoriteGroups.count + index), isOwn: true)
                         }
                         .contextMenu { viewMenu(view) }
                     }
@@ -282,6 +287,10 @@ struct SidebarView: View {
             #endif
         }
         .navigationTitle("Theo")
+        // The Go menu's Favorites (⌃⌘1–9) follow the sidebar's: added, removed, renamed, moved.
+        .onChange(of: favoritesSignature, initial: true) { _, _ in
+            app.favoritePages = Self.favoritePages(groups: favoriteGroups, views: favoriteViews)
+        }
         // A group deleted on another device: its page goes, like one deleted here.
         .onChange(of: groups.map(\.uuid)) { _, ids in
             if case .group(let id)? = app.selection, !ids.contains(id) { app.leaveDeletedGroup(id) }
@@ -418,6 +427,23 @@ extension SidebarView {
         } label: {
             Label("Delete View", systemImage: "trash")
         }
+    }
+
+    /// ⌃⌘1 to ⌃⌘9 for the first nine favorites (groups first, then views, as listed).
+    static func favoriteShortcut(_ index: Int) -> String? {
+        index < 9 ? "⌃⌘\(index + 1)" : nil
+    }
+
+    /// The favorites in the sidebar's order, for the Go menu.
+    static func favoritePages(groups: [TaskGroup], views: [SavedView]) -> [FavoritePage] {
+        groups.map { FavoritePage(item: .group($0.uuid), title: $0.displayName) }
+            + views.map { FavoritePage(item: .view($0.uuid), title: $0.displayName) }
+    }
+
+    /// Which favorites there are, in order, with their names: the Go menu is rebuilt when it
+    /// changes.
+    static func favoritesKey(groups: [TaskGroup], views: [SavedView]) -> [String] {
+        groups.map { "g|\($0.uuid)|\($0.displayName)" } + views.map { "v|\($0.uuid)|\($0.displayName)" }
     }
 
     @ViewBuilder

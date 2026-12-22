@@ -42,6 +42,20 @@ enum MainWindow {
         windows.contains { $0.isMiniaturized }
     }
 
+    /// The window in front (the key one) is a main window, or a sheet or popover on one (the
+    /// tour's practice page, a sheet over the Stand overview). False while Settings, Keyboard
+    /// Shortcuts or the menu bar panel is in front, or no window is open at all: the menu's
+    /// commands then bring the main window forward first, or leave its tasks alone.
+    @MainActor static var ownsKeyWindow: Bool {
+        let mains = windows
+        var window: NSWindow? = NSApp.keyWindow
+        while let current = window {
+            if mains.contains(where: { $0 === current }) { return true }
+            window = current.sheetParent ?? current.parent
+        }
+        return false
+    }
+
     /// Theo to the front with its main window: the one on screen comes forward (in front of
     /// Settings), one in the Dock comes back, and when there's none a new one opens. Works from
     /// anywhere, no SwiftUI environment needed.
@@ -197,6 +211,7 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
         // whenever the Mac happens to check.
         NSApplication.shared.registerForRemoteNotifications()
         MainActor.assumeIsolated {
+            HotKeyChoice.retireRefused()
             GlobalHotKey.shared.apply(HotKeyChoice.stored)
         }
         Task { @MainActor in

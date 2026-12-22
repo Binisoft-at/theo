@@ -90,9 +90,18 @@ struct StandOverviewView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
+                #if os(macOS)
+                // Esc closes it, as every sheet on the Mac (a Mac sheet takes Esc only from a
+                // cancel button).
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+                #else
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
+                #endif
             }
             .sheet(item: $shown) { task in
                 StandSheet(task: task)

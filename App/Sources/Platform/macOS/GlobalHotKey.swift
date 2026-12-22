@@ -6,9 +6,10 @@ import Observation
 /// The key combination for Quick Add from any app (Settings → Quick Add from any app): the
 /// floating panel, or Theo forward with the cursor in the bar at the bottom (`HotKeyTarget`).
 /// Stored per Mac. Never ⌃⌥Space: that's the system's "next input source" shortcut, used by
-/// anyone typing in two languages.
+/// anyone typing in two languages. Never a key with only ⌥ or ⌥⇧ either: macOS 15 and later
+/// refuse those for shortcuts that work from any app.
 enum HotKeyChoice: String, CaseIterable, Identifiable {
-    case ctrlOptCmdN, ctrlOptCmdT, optShiftSpace, off
+    case ctrlOptCmdN, ctrlOptCmdT, shiftCmdSpace, off
 
     /// UserDefaults key (this Mac only).
     static let preferenceKey = "hotkey.quickEntry"
@@ -19,13 +20,23 @@ enum HotKeyChoice: String, CaseIterable, Identifiable {
         UserDefaults.standard.string(forKey: preferenceKey).flatMap(HotKeyChoice.init(rawValue:)) ?? standard
     }
 
+    /// ⌥⇧Space, offered before, becomes the standard key: macOS 15 and later refuse shortcuts
+    /// with only ⌥ and ⇧, so it never worked there. Done before the shortcut is registered, and
+    /// so Settings doesn't show a choice its menu no longer has.
+    static func retireRefused() {
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: preferenceKey) == "optShiftSpace" {
+            defaults.set(standard.rawValue, forKey: preferenceKey)
+        }
+    }
+
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .ctrlOptCmdN: "⌃⌥⌘N"
         case .ctrlOptCmdT: "⌃⌥⌘T"
-        case .optShiftSpace: "⌥⇧Space"
+        case .shiftCmdSpace: "⇧⌘Space"
         case .off: "Off"
         }
     }
@@ -35,7 +46,7 @@ enum HotKeyChoice: String, CaseIterable, Identifiable {
         switch self {
         case .ctrlOptCmdN: return UInt32(kVK_ANSI_N)
         case .ctrlOptCmdT: return UInt32(kVK_ANSI_T)
-        case .optShiftSpace: return UInt32(kVK_Space)
+        case .shiftCmdSpace: return UInt32(kVK_Space)
         case .off: return nil
         }
     }
@@ -44,7 +55,7 @@ enum HotKeyChoice: String, CaseIterable, Identifiable {
     var modifiers: UInt32 {
         switch self {
         case .ctrlOptCmdN, .ctrlOptCmdT: return UInt32(controlKey | optionKey | cmdKey)
-        case .optShiftSpace: return UInt32(optionKey | shiftKey)
+        case .shiftCmdSpace: return UInt32(cmdKey | shiftKey)
         case .off: return 0
         }
     }
@@ -94,7 +105,7 @@ final class GlobalHotKey {
     /// The shortcut that works right now (`.off` while none is registered).
     private(set) var current: HotKeyChoice = .off
     /// The shortcut asked for that couldn't be registered (usually another app, or a second copy
-    /// of Theo, already uses it); nil when it works or is off.
+    /// of Theo, already uses it, or macOS keeps it for itself); nil when it works or is off.
     private(set) var failed: HotKeyChoice?
 
     private init() {}
