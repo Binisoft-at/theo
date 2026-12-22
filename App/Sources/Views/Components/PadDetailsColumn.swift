@@ -1,0 +1,37 @@
+#if os(iOS)
+import SwiftUI
+
+/// iPad in a wide window: the details of the task in `AppModel.detailTask`, in a column beside
+/// the list as on the Mac, so the list stays in view and can still be changed. Done closes the
+/// column; another task's details replace these. A narrow window (Split View, Slide Over) and
+/// the iPhone keep the sheet (`AppChrome`).
+struct PadDetailsColumn: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let task = app.detailTask {
+            NavigationStack {
+                TaskDetailView(task: task, embedded: true)
+                    .navigationTitle("Details")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") {
+                                // What's still typed is added as the details go (their onDisappear).
+                                Motion.animate(Motion.layout) { app.detailTask = nil }
+                            }
+                        }
+                    }
+            }
+            // Another task: new details (and a new query for its group), not the old ones reused.
+            .id(task.uuid)
+            .onDisappear {
+                // A new line opened here and closed without anything goes, as when the sheet
+                // closes. After the details' own last save of what was typed, not before it.
+                let model = app
+                Task { @MainActor in model.store.discardIfEmpty(task) }
+            }
+        }
+    }
+}
+#endif
