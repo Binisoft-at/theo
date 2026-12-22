@@ -5,7 +5,8 @@ import TheoCore
 
 /// One task. Tap checks it off: the circle fills with a small bounce, then the line sinks away
 /// after a short beat, like Notes. Swipe right for Done / Today or Tomorrow, swipe left for
-/// Details / Delete. The first line on Today also answers Double Tap (`isUpNext`).
+/// Focus / Details / Delete. The first line on Today also answers Double Tap (`isUpNext`). A
+/// check-off or a delete can be taken back for a few seconds (`WatchUndoRow`).
 struct WatchTaskRow: View {
     let task: TaskItem
     var depth: Int = 0
@@ -68,8 +69,10 @@ struct WatchTaskRow: View {
                     Label("Done", systemImage: "checkmark")
                 }
                 .tint(Tint.done)
+                // A click straight away, as on a carry-over row: the line may leave the page.
                 if task.isPlanned(for: model.dayStart) {
                     Button {
+                        WKInterfaceDevice.current().play(.click)
                         Motion.animate { store.plan([task], for: DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart)) }
                     } label: {
                         Label("Tomorrow", systemImage: "moon.zzz.fill")
@@ -77,6 +80,7 @@ struct WatchTaskRow: View {
                     .tint(Tint.tomorrow)
                 } else {
                     Button {
+                        WKInterfaceDevice.current().play(.click)
                         Motion.animate { store.plan([task], for: model.dayStart) }
                     } label: {
                         Label("Today", systemImage: "sun.max.fill")
@@ -86,18 +90,32 @@ struct WatchTaskRow: View {
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            // The focus timer on this task, without going through the details (one already
+            // running for it just opens).
+            if !task.isDone {
+                Button {
+                    if model.focus?.taskID != task.uuid { model.startFocus(on: task) }
+                    model.show(.focus)
+                } label: {
+                    Label("Focus", systemImage: "timer")
+                }
+                .tint(Tint.powerHours)
+            }
             Button {
                 model.show(.task(task))
             } label: {
                 Label("Details", systemImage: "ellipsis")
             }
             .tint(.gray)
-            // With subtasks the details page deletes it (it asks first and offers Undo).
+            // With subtasks the details page deletes it (it asks first and offers Undo). On its
+            // own it goes at once, with Undo at the top of the page for a few seconds.
             Button(role: .destructive) {
                 if store.layout(for: task.groupID).block(of: task).count > 1 {
                     model.show(.task(task))
                 } else {
-                    Motion.animate { _ = store.delete([task]) }
+                    let gone = Motion.animate { store.delete([task]) }
+                    model.noteDeleted(gone)
+                    WKInterfaceDevice.current().play(.click)
                 }
             } label: {
                 Label("Delete", systemImage: "trash")
@@ -289,17 +307,12 @@ struct WatchTaskMeta: View {
 @MainActor
 enum WatchCapture {
     /// Adds the task `text` describes and says what was understood ("Work · due Fri · on
-    /// today"); nil when there's nothing to add. `plansFor`: on Today, the day new tasks are
-    /// planned for (unless they're due on a later day, as on iPhone, Mac and with Siri).
+    /// today"); nil when there's nothing to add. `plansFor`: on Today and Tomorrow, the day new
+    /// tasks are planned for (unless they're due on a later day, as on iPhone, Mac and with Siri).
     static func add(_ text: String, groupID: UUID?, plansFor: Date?, context: ModelContext) -> (task: TaskItem, details: String)? {
         let store = TaskStore(context: context)
-        // In page order (each subgroup after its parent, equal places by ID), as on iPhone, so
-        // "@Admin" picks the same group of two that match equally well on every device.
-        let refs = GroupTree.ordered(store.liveGroups()).map { item in
-            QuickParser.GroupRef(id: item.group.uuid, name: item.group.displayName, parentID: item.group.parentUUID)
-        }
         let today = DayBoundary.current.start(of: Date())
-        let entry = QuickParser.parse(text, groups: refs, now: today)
+        let entry = QuickParser.parse(text, groups: groupRefs(store), now: today)
         guard !entry.title.isEmpty else { return nil }
         let placement = NewTaskPlacement(rawValue: UserDefaults.standard.string(forKey: Prefs.newTaskPlacement) ?? "") ?? .bottom
         let task: TaskItem = Motion.animate { () -> TaskItem in
@@ -316,16 +329,90 @@ enum WatchCapture {
             due: task.dueLocal, dueHasTime: task.dueHasTime, today: today, priority: task.priority,
             estimate: task.estimate, defaultEstimate: store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: task.recurrence, ongoing: task.isOngoing, plannedDay: task.plannedDayLocal)
-        if let plansFor, task.isPlanned(for: plansFor) { summary += " · on today" }
+        // Only today's plan: one for another day (Tomorrow's +) already says "planned tomorrow".
+        if let plansFor, task.isPlanned(for: plansFor), DateText.dayDelta(plansFor, today: today) == 0 {
+            summary += " · on today"
+        }
         return (task, summary)
+    }
+
+    /// Adds the subtask `text` describes as the last one under `parent` (in its group, on its
+    /// plan day, as on iPhone); nil when there's nothing to add.
+    @discardableResult
+    static func addSubtask(_ text: String, to parent: TaskItem, context: ModelContext) -> TaskItem? {
+        let store = TaskStore(context: context)
+        let entry = QuickParser.parse(text, groups: groupRefs(store), now: DayBoundary.current.start(of: Date()))
+        guard !entry.title.isEmpty else { return nil }
+        return Motion.animate { store.addSubtask(entry, to: parent) }
+    }
+
+    /// The groups "@Work" can name, in page order (each subgroup after its parent, equal places
+    /// by ID), as on iPhone, so "@Admin" picks the same group of two that match equally well on
+    /// every device.
+    private static func groupRefs(_ store: TaskStore) -> [QuickParser.GroupRef] {
+        GroupTree.ordered(store.liveGroups()).map { item in
+            QuickParser.GroupRef(id: item.group.uuid, name: item.group.displayName, parentID: item.group.parentUUID)
+        }
     }
 }
 
-/// The + in the top corner of Today and of a group page: dictate, scribble or type a task. What
-/// was understood shows as the page's first row for a few seconds (`WatchAddedRow`).
+/// Undo for what was just done with a tap or a swipe, as the page's first row for a few
+/// seconds: a task deleted ("Deleted · Undo") or checked off ("Done · Undo"; pages that list
+/// finished tasks anyway leave it out with `showsChecked`). One tap brings it back.
+struct WatchUndoRow: View {
+    /// Also offers to take back a check-off (not on a group page, where the finished task stays
+    /// and a tap on it takes it back).
+    var showsChecked = true
+
+    @Environment(WatchModel.self) private var model
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        let deleted = model.undoableDeleted
+        if let first = deleted.first {
+            row(deleted.count > 1 ? "Deleted with \(deleted.count - 1) subtasks · Undo" : "Deleted · Undo", title: first) {
+                TaskStore(context: context).restore(deleted)
+                model.lastDeleted = []
+            }
+            .accessibilityLabel(Text("Undo: bring back \(Self.title(of: first))"))
+        } else if showsChecked, let checked = model.undoableChecked {
+            row("Done · Undo", title: checked) {
+                TaskStore(context: context).setDone([checked], false)
+                model.lastChecked = nil
+            }
+            .accessibilityLabel(Text("Undo: mark \(Self.title(of: checked)) as not done"))
+        }
+    }
+
+    private static func title(of task: TaskItem) -> String {
+        task.trimmedTitle.isEmpty ? String(localized: "Untitled") : task.trimmedTitle
+    }
+
+    private func row(_ heading: LocalizedStringKey, title task: TaskItem, undo: @escaping () -> Void) -> some View {
+        Button {
+            Motion.animate { undo() }
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(heading)
+                    Text(Self.title(of: task))
+                        .font(.footnote)
+                        .lineLimit(1)
+                }
+            } icon: {
+                Image(systemName: "arrow.uturn.backward")
+            }
+            .foregroundStyle(.secondary)
+        }
+        .transition(.opacity)
+    }
+}
+
+/// The + in the top corner of Today, Tomorrow and a group page: dictate, scribble or type a
+/// task. What was understood shows as the page's first row for a few seconds (`WatchAddedRow`).
 struct WatchAddButton: View {
     let groupID: UUID?
-    /// On Today, new tasks are planned for today.
+    /// On Today and Tomorrow, new tasks are planned for that day.
     var plansFor: Date?
 
     @Environment(WatchModel.self) private var model

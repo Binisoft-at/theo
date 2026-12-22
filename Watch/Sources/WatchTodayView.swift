@@ -9,7 +9,6 @@ import TheoCore
 /// due without a plan) waits below, one tap from today's plan. + in the corner adds a task.
 struct WatchTodayView: View {
     @Environment(WatchModel.self) private var model
-    @Environment(\.modelContext) private var context
     /// Always On (wrist down): the glow and the sync line step back.
     @Environment(\.isLuminanceReduced) private var dimmed
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
@@ -52,9 +51,9 @@ struct WatchTodayView: View {
         let showsProgress = total > 0 || caption != nil || hasHours
         let carry = CarryOver.compute(open: active.filter { !$0.isDone }, dayStart: model.dayStart, sections: sections)
         let waiting = carry.leftOver + carry.dueUnplanned
-        // Just added, or just checked off: a row at the top for a few seconds.
+        // Just added, checked off or deleted: a row at the top for a few seconds.
         let added = model.lastAdded.flatMap { $0.modelContext != nil && $0.deletedAt == nil ? $0 : nil }
-        let checked = model.lastChecked.flatMap { $0.modelContext != nil && $0.deletedAt == nil && $0.isDone ? $0 : nil }
+        let offersUndo = model.offersUndo
         List {
             Section {
                 if showsProgress {
@@ -72,8 +71,8 @@ struct WatchTodayView: View {
                 if let added {
                     WatchAddedRow(task: added)
                 }
-                if let checked {
-                    undoRow(checked)
+                if offersUndo {
+                    WatchUndoRow()
                 }
             }
             if !rows.isEmpty {
@@ -102,10 +101,12 @@ struct WatchTodayView: View {
             }
             if !dimmed {
                 Section {
-                    syncNote
+                    WatchSyncNote()
                 }
             }
         }
+        // Sections close together: on a small watch the first task shows whole at first glance.
+        .listSectionSpacing(.compact)
         .navigationTitle("Today")
         .toolbar {
             // Lists sits in the other corner (`WatchRootView`).
@@ -136,7 +137,7 @@ struct WatchTodayView: View {
             model.show(.task(first))
         }
         .overlay {
-            if page.isEmpty && waiting.isEmpty && added == nil && model.focus == nil {
+            if page.isEmpty && waiting.isEmpty && added == nil && model.focus == nil && !offersUndo {
                 if !firstSyncExpired && WatchSyncState.shared.waitsForFirstSync(hasTasks: !tasks.isEmpty) {
                     firstSyncWait
                 } else {
@@ -201,36 +202,41 @@ struct WatchTodayView: View {
         return model.dayStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 
-    /// A task checked off a moment ago (it went to "Done Today"): one tap brings it back.
-    private func undoRow(_ task: TaskItem) -> some View {
-        let title = task.trimmedTitle.isEmpty ? String(localized: "Untitled") : task.trimmedTitle
-        return Button {
-            Motion.animate {
-                TaskStore(context: context).setDone([task], false)
-                model.lastChecked = nil
-            }
-        } label: {
-            Label {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Done · Undo")
-                    Text(title)
-                        .font(.footnote)
-                        .lineLimit(1)
-                }
-            } icon: {
-                Image(systemName: "arrow.uturn.backward")
-            }
-            .foregroundStyle(.secondary)
+    /// Everything on today's plan is checked off: a quiet note, not a button. Never "all done"
+    /// while earlier days left something open or something is due.
+    private func allDone(waiting: Int) -> some View {
+        Label {
+            Text(waiting > 0 ? "Planned done · \(waiting) left from earlier or due." : "All done for today.")
+                .foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: "checkmark.circle.fill")
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.tint)
         }
-        .accessibilityLabel(Text("Undo: mark \(title) as not done"))
-        .transition(.opacity)
+        .listRowBackground(Color.clear)
     }
 
-    /// How current the page is: a save that failed here, that it doesn't sync, what keeps
-    /// going wrong with iCloud (signed out, the account, changes that don't go up), iCloud
-    /// bringing changes right now, or when it last did. One line; VoiceOver reads the whole
-    /// story. Follows along while Today is on screen (`WatchSyncState`).
-    @ViewBuilder private var syncNote: some View {
+    /// Nothing on today's plan yet, but earlier days left something (listed below).
+    private var nothingPlanned: some View {
+        Label {
+            Text("Nothing planned yet.")
+                .foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: "calendar.badge.plus")
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Tint.planned)
+        }
+        .listRowBackground(Color.clear)
+    }
+}
+
+/// How current the page is: a save that failed here, that it doesn't sync, what keeps going
+/// wrong with iCloud (signed out, the account, changes that don't go up), iCloud bringing
+/// changes right now, or when it last did. One line; VoiceOver reads the whole story. Follows
+/// along while Today is on screen (`WatchSyncState`). A view of its own, so iCloud's comings and
+/// goings redraw only this line, not the whole of Today (its ranking and nesting).
+private struct WatchSyncNote: View {
+    var body: some View {
         if !Persistence.isDemo {
             let sync = WatchSyncState.shared
             let state = sync.state
@@ -271,33 +277,6 @@ struct WatchTodayView: View {
         case .signedOut: return "Sign in to iCloud on your iPhone to sync Theo on this watch."
         default: return nil
         }
-    }
-
-    /// Everything on today's plan is checked off: a quiet note, not a button. Never "all done"
-    /// while earlier days left something open or something is due.
-    private func allDone(waiting: Int) -> some View {
-        Label {
-            Text(waiting > 0 ? "Planned done · \(waiting) left from earlier or due." : "All done for today.")
-                .foregroundStyle(.secondary)
-        } icon: {
-            Image(systemName: "checkmark.circle.fill")
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.tint)
-        }
-        .listRowBackground(Color.clear)
-    }
-
-    /// Nothing on today's plan yet, but earlier days left something (listed below).
-    private var nothingPlanned: some View {
-        Label {
-            Text("Nothing planned yet.")
-                .foregroundStyle(.secondary)
-        } icon: {
-            Image(systemName: "calendar.badge.plus")
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(Tint.planned)
-        }
-        .listRowBackground(Color.clear)
     }
 }
 
@@ -344,7 +323,7 @@ struct WatchCarryOverSection: View {
 
 /// A waiting task: the sun in the check's place says one tap puts it (with its subtasks) on
 /// today's plan, and it moves up into today's list. As tall as a task row. Swipe right for
-/// Done or Tomorrow, left for Details.
+/// Done or Tomorrow, left for Focus or Details.
 struct WatchCarryOverRow: View {
     let task: TaskItem
     var onPlan: () -> Void = {}
@@ -397,6 +376,14 @@ struct WatchCarryOverRow: View {
             .tint(Tint.tomorrow)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            // The focus timer on this task, as on a task row.
+            Button {
+                if model.focus?.taskID != task.uuid { model.startFocus(on: task) }
+                model.show(.focus)
+            } label: {
+                Label("Focus", systemImage: "timer")
+            }
+            .tint(Tint.powerHours)
             Button {
                 model.show(.task(task))
             } label: {

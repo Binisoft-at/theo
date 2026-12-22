@@ -4,7 +4,7 @@ import TheoCore
 
 /// Tomorrow's plan for the evening check, ranked and nested exactly like Today (Upcoming sorts by
 /// deadline, so a task planned for tomorrow but due next week would hide there). Swipe a task
-/// right to do it today after all.
+/// right to do it today after all. + in the corner adds a task to tomorrow's plan.
 struct WatchTomorrowView: View {
     @Environment(WatchModel.self) private var model
     /// Always On (wrist down): the glow steps back, as on Today.
@@ -30,7 +30,21 @@ struct WatchTomorrowView: View {
         // Every live task by group, so each line nests under its real parent (as on Today).
         let sections = Dictionary(grouping: tasks, by: \.groupID)
         let result = WatchPage.today(page, sections: sections, dayStart: day)
+        // Just added (with what was understood), checked off or deleted: a row at the top for a
+        // few seconds.
+        let added = model.lastAdded.flatMap { $0.modelContext != nil && $0.deletedAt == nil ? $0 : nil }
+        let offersUndo = model.offersUndo
         List {
+            if let added {
+                Section {
+                    WatchAddedRow(task: added)
+                }
+            }
+            if offersUndo {
+                Section {
+                    WatchUndoRow()
+                }
+            }
             if !page.isEmpty {
                 Section {
                     summary(count: page.count, hours: result.hours.open)
@@ -43,7 +57,14 @@ struct WatchTomorrowView: View {
                 }
             }
         }
+        // Sections close together: on a small watch the first task shows whole at first glance.
+        .listSectionSpacing(.compact)
         .navigationTitle("Tomorrow")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                WatchAddButton(groupID: nil, plansFor: day)
+            }
+        }
         // Tomorrow's indigo from the top, the way Today glows in the accent.
         .containerBackground(
             LinearGradient(
@@ -54,7 +75,7 @@ struct WatchTomorrowView: View {
             for: .navigation
         )
         .overlay {
-            if page.isEmpty {
+            if page.isEmpty && added == nil && !offersUndo {
                 ContentUnavailableView {
                     Label {
                         Text("Nothing Planned for Tomorrow")
@@ -64,8 +85,9 @@ struct WatchTomorrowView: View {
                             .foregroundStyle(Tint.tomorrow)
                     }
                 } description: {
-                    Text("Swipe a task right and tap Tomorrow, or plan on iPhone or Mac.")
+                    Text("Tap + to add one, or swipe a task right and tap Tomorrow.")
                 }
+                .allowsHitTesting(false)
                 .transition(.opacity)
             }
         }

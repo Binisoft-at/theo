@@ -1,10 +1,12 @@
 import SwiftUI
 import SwiftData
+import WatchKit
 import TheoCore
 
 /// Everything you'd want to change from the wrist: done and Today or Tomorrow in the bottom bar
-/// (always in reach; Double Tap checks it off), a focus timer, the plan day, Power Hours,
-/// priority, position, deadline, group, delete.
+/// (always in reach; Double Tap checks it off), its subtasks (add one, check one off), a focus
+/// timer, the title (to fix what dictation got wrong), the plan day, Power Hours, priority,
+/// position, deadline, group, delete.
 struct WatchTaskDetailView: View {
     let task: TaskItem
 
@@ -82,6 +84,8 @@ struct WatchTaskDetailView: View {
                     .listRowBackground(Color.clear)
             }
 
+            WatchSubtaskList(task: task)
+
             if !task.isDone {
                 Section {
                     // A focus timer for this task; its time is booked on the task. Already
@@ -102,6 +106,9 @@ struct WatchTaskDetailView: View {
                     } label: {
                         Label("Move to Top", systemImage: "arrow.up.to.line")
                     }
+                    // The title as it is, to fix a word dictation got wrong (dictate, scribble
+                    // or type).
+                    TextField("Title", text: editableTitle)
                 }
 
                 Section("Plan") {
@@ -378,6 +385,18 @@ struct WatchTaskDetailView: View {
         Binding(get: { task.priority }, set: { store.setPriority([task], $0) })
     }
 
+    /// The title, saved as soon as the input is done; an empty one keeps what was there.
+    private var editableTitle: Binding<String> {
+        Binding(get: { task.title }, set: { value in
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed != task.title else { return }
+            task.title = trimmed
+            task.touch()
+            store.save()
+            pickCount += 1
+        })
+    }
+
     private var groupID: Binding<UUID?> {
         Binding(get: { task.groupID }, set: { store.move([task], toGroup: $0) })
     }
@@ -390,6 +409,84 @@ struct WatchTaskDetailView: View {
     private func isDue(on date: Date) -> Bool {
         guard let due = task.dueLocal else { return false }
         return Calendar.current.isDate(due, inSameDayAs: date)
+    }
+}
+
+/// A task's subtasks in its details: the open ones and those finished today (a tap takes one
+/// back), nested as on the group's page, each a task row (tap checks it off, swipe for more).
+/// While the task is open, Add Subtask follows (dictate, scribble or type; "!!", "#tag" and a
+/// deadline work as for any new task). Its own query of the group, so a subtask added or checked
+/// off here shows at once.
+private struct WatchSubtaskList: View {
+    let task: TaskItem
+
+    @Environment(WatchModel.self) private var model
+    @Environment(\.modelContext) private var context
+    @Query private var tasks: [TaskItem]
+    /// Quick Entry also holds the lines a deleted group left behind (as `TaskStore.sectionTasks`).
+    @Query(filter: #Predicate<TaskGroup> { $0.deletedAt != nil })
+    private var goneGroups: [TaskGroup]
+
+    init(task: TaskItem) {
+        self.task = task
+        // A task whose group was deleted counts as Quick Entry's (`groupID` is nil).
+        if let groupID = task.groupID {
+            _tasks = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group?.uuid == groupID },
+                           sort: \TaskItem.sortOrder)
+        } else {
+            _tasks = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group == nil },
+                           sort: \TaskItem.sortOrder)
+        }
+    }
+
+    var body: some View {
+        // The group's stored order and nesting, as `TaskStore.layout(for:)` has it.
+        let layout = SectionLayout(sectionTasks)
+        let base = layout.depth(of: task)
+        // Open, or finished today (an ongoing task's logged copies stay out, as on iPhone).
+        let lines = layout.block(of: task).dropFirst().filter { line in
+            line.loggedFor == nil && (!line.isDone || (line.completedAt ?? .distantPast) >= model.dayStart)
+        }
+        // A subtask deleted with a swipe here: back with one tap for a few seconds (a check-off
+        // stays in the list, struck through, and a tap takes it back).
+        if !model.undoableDeleted.isEmpty {
+            Section {
+                WatchUndoRow(showsChecked: false)
+            }
+        }
+        if lines.isEmpty {
+            if !task.isDone {
+                Section {
+                    addLink
+                }
+            }
+        } else {
+            Section("Subtasks") {
+                ForEach(lines, id: \.uuid) { line in
+                    WatchTaskRow(task: line, depth: max(0, layout.depth(of: line) - base - 1))
+                }
+                if !task.isDone {
+                    addLink
+                }
+            }
+        }
+    }
+
+    private var sectionTasks: [TaskItem] {
+        guard task.groupID == nil else { return tasks }
+        let leftBehind = goneGroups.flatMap { ($0.tasks ?? []).filter { $0.deletedAt == nil } }
+        return tasks + leftBehind
+    }
+
+    private var addLink: some View {
+        TextFieldLink(prompt: Text("New subtask")) {
+            Label("Add Subtask", systemImage: "text.badge.plus")
+        } onSubmit: { text in
+            // A success tap, as for a task added with +.
+            if WatchCapture.addSubtask(text, to: task, context: context) != nil {
+                WKInterfaceDevice.current().play(.success)
+            }
+        }
     }
 }
 

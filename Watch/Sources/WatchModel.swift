@@ -25,13 +25,27 @@ final class WatchModel {
     var path: [WatchRoute] = []
     /// `-TheoScreen detail`: Today opens its first task once it has loaded (screenshots).
     var opensFirstTask = false
+    /// `-TheoScreen group` or `project`: Lists opens the first group, or the first project, once
+    /// it has loaded (screenshots).
+    var opensFirstGroup: GroupPick?
+    /// `-TheoAlwaysOn` with the demo data: every page as in Always On (screenshots).
+    static let forcesAlwaysOn = Persistence.isDemo && ProcessInfo.processInfo.arguments.contains("-TheoAlwaysOn")
+
+    /// Which group the screenshots open.
+    enum GroupPick {
+        case first
+        case project
+    }
 
     /// The task just added (on Today or a group page), with what was understood
     /// ("Added: Work · due Fri · on today"): a row with Off Plan and Undo for a few seconds.
     var lastAdded: TaskItem?
     var lastAddedText = ""
-    /// Checked off a moment ago: Today offers to take it back for a few seconds.
+    /// Checked off a moment ago: the page offers to take it back for a few seconds
+    /// (`WatchUndoRow`).
     var lastChecked: TaskItem?
+    /// Deleted with a swipe a moment ago: the page offers to bring it back for a few seconds.
+    var lastDeleted: [TaskItem] = []
     /// The focus timer running on this watch (kept across launches; see `WatchFocus.swift`).
     var focus: WatchFocusSession? = WatchFocusSession.load()
     /// `-TheoScreen focus`: Today starts a timer on its first task once it has loaded (screenshots).
@@ -74,14 +88,47 @@ final class WatchModel {
         }
     }
 
-    /// `-TheoScreen lists|upcoming|priority|tomorrow|detail|focus` opens a page directly
-    /// (screenshots).
+    /// Offers Undo for tasks just deleted with a swipe, for 5 seconds (or until the next).
+    func noteDeleted(_ tasks: [TaskItem]) {
+        guard !tasks.isEmpty else { return }
+        lastDeleted = tasks
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard let self, self.lastDeleted.elementsEqual(tasks, by: { $0 === $1 }) else { return }
+            Motion.animate { self.lastDeleted = [] }
+        }
+    }
+
+    /// The task checked off a moment ago, while it's still done and here (not taken back on
+    /// another device or synced away meanwhile).
+    var undoableChecked: TaskItem? {
+        lastChecked.flatMap { $0.modelContext != nil && $0.deletedAt == nil && $0.isDone ? $0 : nil }
+    }
+
+    /// The tasks deleted a moment ago, while they're all still deleted and here.
+    var undoableDeleted: [TaskItem] {
+        lastDeleted.allSatisfy { $0.modelContext != nil && $0.deletedAt != nil } ? lastDeleted : []
+    }
+
+    /// Something to take back: a page shows `WatchUndoRow` first.
+    var offersUndo: Bool {
+        undoableChecked != nil || !undoableDeleted.isEmpty
+    }
+
+    /// `-TheoScreen lists|upcoming|priority|tomorrow|group|project|detail|focus` opens a page
+    /// directly (screenshots).
     private func applyLaunchArguments() {
         switch UserDefaults.standard.string(forKey: "TheoScreen") {
         case "lists": path = [.lists]
         case "upcoming": path = [.lists, .upcoming]
         case "priority": path = [.lists, .priority]
         case "tomorrow": path = [.lists, .tomorrow]
+        case "group":
+            path = [.lists]
+            opensFirstGroup = .first
+        case "project":
+            path = [.lists]
+            opensFirstGroup = .project
         case "detail": opensFirstTask = true
         case "focus": opensFocus = true
         default: break
