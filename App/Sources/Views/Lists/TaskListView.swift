@@ -1408,7 +1408,10 @@ struct TaskListView<Header: View>: View {
         guard !providers.contains(where: { $0.hasItemConformingToTypeIdentifier(UTType.theoTasks.identifier) }),
               let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return }
         // The row just above the drop (the ForEach counts `rows`; the page's header isn't one).
-        let above: ListRow? = index > 0 && index <= rows.count ? rows[index - 1] : nil
+        // An empty section's note stands for its heading.
+        var aboveIndex = min(index, rows.count) - 1
+        while aboveIndex >= 0, case .placeholder = rows[aboveIndex] { aboveIndex -= 1 }
+        let above: ListRow? = aboveIndex >= 0 ? rows[aboveIndex] : nil
         let receive: @MainActor (String) -> Void = { text in
             paste(text, below: .below(above))
         }
