@@ -195,6 +195,11 @@ final class AppModel {
 
     /// Set to focus the quick entry field; the field resets it once focused.
     var wantsQuickEntryFocus = false
+    /// Mac: set to hand the keyboard to the list on screen (after Esc in a line, a page picked
+    /// from the Go menu, a search sent), so ↑↓, Space and Return work at once. The list on
+    /// screen takes it and resets it. Set it on `commandTarget`, so the tour's practice list
+    /// takes it while the tour is open.
+    var wantsListFocus = false
     /// Mac and iPad: the toolbar search over every task. While it holds text, the results
     /// replace the page; a page change clears it.
     var searchText = ""
