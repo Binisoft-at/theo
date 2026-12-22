@@ -564,10 +564,16 @@ final class WidgetSnapshotWriter {
         #endif
         if let written, written.hasSameContent(as: snapshot) { return }
         if let shouldYield = Self.shouldYield, shouldYield(snapshot) { return }
+        let dayStartMoved = written.map { $0.today.dayStart != snapshot.today.dayStart } ?? false
         do {
             try snapshot.write()
             written = snapshot
             Self.reloadSnapshotWidgets()
+            #if os(iOS) || os(macOS)
+            // The List widget reads the day's start from here ("New day starts at"), its tasks
+            // from its own file: a new start has to reach it too.
+            if dayStartMoved { WidgetCenter.shared.reloadTimelines(ofKind: WidgetLists.widgetKind) }
+            #endif
             // The watch follows no Focus (its own snapshot shows every group): it gets the
             // whole day, so its face doesn't switch between the two.
             if let didWrite = Self.didWrite {

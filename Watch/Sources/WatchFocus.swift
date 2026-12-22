@@ -142,8 +142,9 @@ extension WatchModel {
     func finishFocusIfOver(now: Date = Date()) -> Bool {
         guard let session = focus, !session.isPaused, session.remaining(at: now) <= 0 else { return false }
         book(session.duration, on: session.taskID)
-        // With the wrist down the "Focus done" notification taps it instead (one tap, not two).
-        if WKApplication.shared().applicationState == .active {
+        // With the wrist down the "Focus done" notification taps it instead (one tap, not two),
+        // unless notifications are turned off for Theo.
+        if WKApplication.shared().applicationState == .active || !Self.notificationsAllowed {
             WKInterfaceDevice.current().play(.notification)
         }
         focus = nil
@@ -160,6 +161,10 @@ extension WatchModel {
         guard let task = store.task(id: taskID), task.deletedAt == nil else { return }
         store.addFocusTime(task, seconds: seconds)
     }
+
+    /// Whether Theo may show notifications, as last answered when a timer started (until then
+    /// assumed, as the timer asks at its first start).
+    static var notificationsAllowed = true
 
     /// The focused task's title was fixed on the wrist: the timer, Today's focus line, the face's
     /// countdown and the "Focus done" notification take the new one.
@@ -200,7 +205,8 @@ extension WatchModel {
         // Asked once, the first time a timer starts; after that this answers at once. Paused
         // or stopped while the question was open: nothing to announce any more.
         Task { [weak self] in
-            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            let allowed = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+            WatchModel.notificationsAllowed = allowed
             guard let self, self.focus == session else { return }
             try? await center.add(request)
         }

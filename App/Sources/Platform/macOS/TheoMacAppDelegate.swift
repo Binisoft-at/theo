@@ -21,6 +21,8 @@ enum MainWindow {
     static func register(_ window: NSWindow) {
         registered.add(window)
         hasRegistered = true
+        // It arrived: the next ask for a new window is a real one again (`openNew`).
+        lastOpened = nil
     }
 
     /// Theo's main windows, on screen or not.
