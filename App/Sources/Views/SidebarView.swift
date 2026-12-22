@@ -413,22 +413,27 @@ extension SidebarView {
         }
     }
 
-    /// A row that takes tasks dragged from the list beside it (Mac and iPad; see `TaskDrag`).
-    /// The iPhone's Lists page has no list beside it, so its rows take none.
+    /// A row that takes tasks dragged from the list beside it, and text dragged from another
+    /// app, which becomes new tasks there (Mac and iPad; see `TaskDrag`). The iPhone's Lists
+    /// page has no list beside it, so its rows take none.
     func taskDrop(on item: SidebarItem) -> TaskDropTarget {
         let model = app
         return TaskDropTarget(isEnabled: usesSelection, onDrop: { texts in
             TaskDrag.drop(texts, on: item, app: model)
+        }, onText: { text in
+            TaskDrag.dropText(text, on: item, app: model)
         })
     }
 }
 
-/// While tasks are dragged over a sidebar row, it lights up in the accent colour and fades when
-/// they move on; dropped there, `onDrop` gets the dragged texts and says whether it took them.
-/// A drop it took makes the row's icon bounce once, with a light tap where there's a finger.
+/// While tasks (or text from another app) are dragged over a sidebar row, it lights up in the
+/// accent colour and fades when they move on. Dropped there, `onDrop` gets the dragged tasks'
+/// texts, or `onText` the dropped text, and says whether it took them. A drop it took makes
+/// the row's icon bounce once, with a light tap where there's a finger.
 struct TaskDropTarget: ViewModifier {
     let isEnabled: Bool
     let onDrop: ([String]) -> Bool
+    let onText: (String) -> Bool
 
     @State private var isTargeted = false
     /// Drops the row took: each one bounces its icon.
@@ -441,8 +446,8 @@ struct TaskDropTarget: ViewModifier {
                 .contentShape(Rectangle())
                 .background { highlight }
                 .symbolEffect(.bounce, value: drops)
-                .dropDestination(for: TaskDragItem.self, action: { items, _ in
-                    let took = onDrop(TaskDrag.payloads(items))
+                .dropDestination(for: SidebarDropItem.self, action: { items, _ in
+                    let took = take(items)
                     if took { drops += 1 }
                     return took
                 }, isTargeted: { targeted in
@@ -453,6 +458,22 @@ struct TaskDropTarget: ViewModifier {
         } else {
             content
         }
+    }
+
+    /// Theo's own lines move or get planned; text from elsewhere becomes tasks (several dragged
+    /// texts one after the other, a line each).
+    private func take(_ items: [SidebarDropItem]) -> Bool {
+        var payloads: [String] = []
+        var texts: [String] = []
+        for item in items {
+            switch item {
+            case .tasks(let drag): payloads.append(drag.payload)
+            case .text(let text): texts.append(text)
+            }
+        }
+        if !payloads.isEmpty { return onDrop(payloads) }
+        guard !texts.isEmpty else { return false }
+        return onText(texts.joined(separator: "\n"))
     }
 
     @ViewBuilder

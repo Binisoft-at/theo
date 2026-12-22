@@ -28,12 +28,41 @@ struct TaskDragItem: Codable, Transferable, Sendable {
     var payload: String { TaskDrag.payload(ids) }
 }
 
+/// What a sidebar row takes when something is dropped on it: Theo's own task lines, or text from
+/// another app (a sentence from Mail, a list from Notes, a line from Safari). Theo's own lines
+/// come first, so a drag of tasks never arrives as their text.
+enum SidebarDropItem: Transferable, Sendable {
+    case tasks(TaskDragItem)
+    case text(String)
+
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation(exporting: { (item: SidebarDropItem) -> TaskDragItem in
+            switch item {
+            case .tasks(let drag): return drag
+            case .text(let text): return TaskDragItem(ids: [], text: text)
+            }
+        }, importing: { (drag: TaskDragItem) -> SidebarDropItem in
+            .tasks(drag)
+        })
+        ProxyRepresentation(exporting: { (item: SidebarDropItem) -> String in
+            switch item {
+            case .tasks(let drag): return drag.text
+            case .text(let text): return text
+            }
+        }, importing: { (text: String) -> SidebarDropItem in
+            .text(text)
+        })
+    }
+}
+
 /// Dragging task lines out of a list onto the sidebar (Mac and iPad). Inside the app the drag
 /// names the tasks ("theo-task:" and their ids, separated by commas, see `TaskDragItem`).
-/// Text without that start (an ordinary text drag) names no task, so dropping it on the
-/// sidebar does nothing.
+/// Text from other apps names no task: it becomes new tasks (`dropText`).
 enum TaskDrag {
     static let prefix = "theo-task:"
+    /// The most lines dropped text turns into tasks, so a whole page dropped by mistake stays
+    /// manageable (the toast says when there was more).
+    static let maxDroppedLines = 50
 
     /// The text a drag of these tasks carries.
     static func payload(_ ids: [UUID]) -> String {
@@ -117,6 +146,80 @@ enum TaskDrag {
         default:
             return false
         }
+    }
+
+    /// Text dropped on a sidebar row: each line becomes a task (a list's indented lines its
+    /// subtasks, ticked-off ones left out, list marks dropped), read the way the bottom bar reads
+    /// it. A group or Quick Entry files them there; Today plans them for today and Plan for
+    /// tomorrow, in Quick Entry unless the text names a group ("@Work"). The toast says how many,
+    /// with Undo. False when there's nothing to add or the row takes no tasks.
+    @MainActor
+    static func dropText(_ text: String, on item: SidebarItem, app: AppModel) -> Bool {
+        let store = app.store
+        let groupID: UUID?
+        var day: Date?
+        let place: String
+        switch item {
+        case .group(let id):
+            guard let group = store.group(id: id) else { return false }
+            groupID = id
+            place = "to “\(group.displayName)”"
+        case .quickEntry:
+            groupID = nil
+            place = "to Quick Entry"
+        case .today:
+            groupID = nil
+            day = app.dayStart
+            place = "for today"
+        case .plan:
+            groupID = nil
+            day = DayBoundary.current.dayStart(byAdding: 1, to: app.dayStart)
+            place = "for tomorrow"
+        default:
+            return false
+        }
+        // The row it was dropped on decides the group; on Today and Plan the text may name one.
+        let filesInRow = day == nil
+        let (lines, cut) = Composer.openLines(text, limit: maxDroppedLines)
+        guard !lines.isEmpty else { return false }
+        let refs = GroupTree.ordered(store.liveGroups()).map { item in
+            QuickParser.GroupRef(id: item.group.uuid, name: item.group.displayName, parentID: item.group.parentUUID)
+        }
+        let placement = NewTaskPlacement(rawValue: UserDefaults.standard.string(forKey: Prefs.newTaskPlacement) ?? "") ?? .bottom
+        // "Top of Section" puts each task above the one before: a list goes in last line first,
+        // so it still reads in its order (a list with subtasks goes in as it is).
+        let flipped = lines.count > 1 && placement == .top && lines.allSatisfy { $0.level == 0 }
+        let ordered: [Composer.Line] = flipped ? Array(lines.reversed()) : lines
+        var parents: [TaskItem] = []
+        var created: [TaskItem] = []
+        var toPlan: [TaskItem] = []
+        Motion.animate(Motion.list) {
+            for line in ordered {
+                var entry = QuickParser.parse(line.title, groups: refs, now: app.dayStart)
+                guard !entry.title.isEmpty else { continue }
+                let task: TaskItem
+                if line.level > 0, line.level <= parents.count {
+                    task = store.addSubtask(entry, to: parents[line.level - 1])
+                } else {
+                    if filesInRow { entry.groupID = groupID }
+                    task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
+                    // "plan Monday" in the text put it there already.
+                    if day != nil, entry.plannedDay == nil { toPlan.append(task) }
+                }
+                parents = Array(parents.prefix(line.level)) + [task]
+                created.append(task)
+            }
+            // Each with its subtasks.
+            if let day, !toPlan.isEmpty { store.plan(toPlan, for: day) }
+        }
+        let added = created
+        guard !added.isEmpty else { return false }
+        let what = added.count == 1 ? "“\(added[0].trimmedTitle)”" : "\(added.count) tasks"
+        let message = "Added \(what) \(place)" + (cut ? " (the first \(maxDroppedLines) lines)" : "")
+        app.show(message, symbol: "plus.circle.fill") {
+            Motion.animate(Motion.list) { store.purge(added) }
+        }
+        return true
     }
 
     @MainActor
