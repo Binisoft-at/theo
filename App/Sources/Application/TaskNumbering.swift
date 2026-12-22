@@ -66,13 +66,9 @@ final class TaskNumbering {
                 if Self.needsNumbers(after: note, in: saved) { self.owed = true }
             }
         })
-        observers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
-                                            queue: .main) { [weak self] note in
-            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
-                    as? NSPersistentCloudKitContainer.Event,
-                  event.type == .import, event.endDate != nil, event.succeeded else { return }
-            MainActor.assumeIsolated { self?.importedSinceLastRun = true }
-        })
+        // Only an import that brought something can need a repair (`CloudImports`): most bring
+        // nothing, and the repairs read every task.
+        observers.append(CloudImports.observe(in: container) { [weak self] in self?.importedSinceLastRun = true })
         // The pass itself runs once saves and imports have settled (`StoreSettled`), first of
         // all, so the widgets, Spotlight and reminders that follow see what it hands out.
         observers.append(StoreSettled.observe(.upkeep, in: container) { [weak self] _ in self?.storeSettled() })
