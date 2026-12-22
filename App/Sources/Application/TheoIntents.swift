@@ -706,8 +706,10 @@ struct TodaySummaryIntent: AppIntent {
         let store = app.store
         let groups = store.liveGroups()
         let tasks = store.liveTasks()
-        // What Today shows: tasks planned for today, outside switched-off groups.
-        let live = tasks.activeOnly(groups)
+        // What Today shows: tasks planned for today, outside switched-off groups and, during a
+        // system Focus, in the groups it shows.
+        let focus = app.focusFilterShown
+        let live = tasks.activeOnly(groups).focusFiltered(groups, ids: focus)
         let open = live.filter { !$0.isDone && $0.isPlanned(for: today) }
         let earlier = live.filter { $0.isLeftOver(before: today) }.count
 
@@ -737,7 +739,7 @@ struct TodaySummaryIntent: AppIntent {
             parts.append(String(localized: "\(count) still open from earlier days", table: "Intents"))
         }
         let full = IntentText.joined(parts)
-        let page = WidgetSnapshot.build(tasks: tasks, groups: groups).today
+        let page = WidgetSnapshot.build(tasks: tasks, groups: groups, focus: focus).today
         return .result(dialog: IntentDialog(full: "\(full)", supporting: "\(short)"), view: TodaySnippetView(page: page))
     }
 

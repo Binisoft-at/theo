@@ -48,8 +48,9 @@ struct TodayView: View {
     private var grouping: TodayGrouping { TodayGrouping(rawValue: groupingRaw) ?? .ranked }
 
     /// `sections`: every live task by group, so a subtask planned without its parent stands on
-    /// its own instead of under whatever line comes before it.
-    private func rows(for visible: [TaskItem], sections: [UUID?: [TaskItem]]) -> [ListRow] {
+    /// its own instead of under whatever line comes before it. `focus`: the groups a system Focus
+    /// shows (nil: all of them).
+    private func rows(for visible: [TaskItem], sections: [UUID?: [TaskItem]], focus: Set<UUID>?) -> [ListRow] {
         let filtered = visible.filter { filter.matches($0, today: dayStart) }
         var options = PageBuilder.Options(completed: completed, style: RowStyle(showGroup: true), collapsedTasks: app.collapsedTaskIDs, rankDay: dayStart)
         options.fullSections = sections
@@ -58,12 +59,16 @@ struct TodayView: View {
             return PageBuilder.rankedRows(filtered, options: options)
         case .groups:
             options.style = RowStyle()
+            // During a Focus only its groups' headings, without Quick Entry.
+            let headings = focus.map { shown in groups.activeOnly.filter { shown.contains($0.uuid) } } ?? groups.activeOnly
             if filter != .all {
                 options.showEmptyPlaceholders = false
-                let rows = PageBuilder.page(tasks: filtered, groups: groups.activeOnly, quickEntryCollapsed: false, options: options)
+                let rows = PageBuilder.page(tasks: filtered, groups: headings, includeQuickEntry: focus == nil,
+                                            quickEntryCollapsed: false, options: options)
                 return Self.droppingEmptySections(rows)
             }
-            return PageBuilder.page(tasks: filtered, groups: groups.activeOnly, quickEntryCollapsed: quickCollapsed, options: options)
+            return PageBuilder.page(tasks: filtered, groups: headings, includeQuickEntry: focus == nil,
+                                    quickEntryCollapsed: quickCollapsed, options: options)
         case .topGroups:
             return PageBuilder.rankedSections(Sections.byTopGroup(filtered, groups: groups.activeOnly), options: options)
         case .deadline:
@@ -133,14 +138,20 @@ struct TodayView: View {
 
     var body: some View {
         let kind = PageDay(dayStart, today: app.dayStart)
-        let active = tasks.activeOnly(groups)
-        // Planned for the day, leaving out groups that are switched off; a past day also keeps
-        // what its plan left open (carried over since).
+        // The groups a system Focus shows (Work, say), until "Show All" (nil: every group).
+        let focus = FocusFilterState.shown(app.focusFilterShown, in: groups)
+        let active = tasks.activeOnly(groups).focusFiltered(to: focus)
+        // Planned for the day, leaving out groups that are switched off (and, during a Focus,
+        // the groups it doesn't show); a past day also keeps what its plan left open (carried
+        // over since).
         let visible = active.filter {
             kind == .past ? $0.isOnPastPage(of: dayStart) : PageBuilder.isOnToday($0, dayStart: dayStart)
         }
+        // New lines typed here during a Focus go to its first group (Quick Entry's would leave
+        // the page at once).
+        let focusHome = focus == nil ? nil : FocusFilterState.chosenGroups(app.focusFilterIDs, in: groups.activeOnly).first?.uuid
         let sections = Dictionary(grouping: tasks, by: \.groupID)
-        let rows = self.rows(for: visible, sections: sections)
+        let rows = self.rows(for: visible, sections: sections, focus: focus)
         let open = visible.filter { !$0.isDone }.count
         // The ring and "all done" count the day's plan; tasks finished without a plan show apart.
         let done = visible.filter {
@@ -163,7 +174,7 @@ struct TodayView: View {
         let showsPlanPrompt = open + done == 0 && (kind != .past || visible.isEmpty)
 
         // A past day shows what happened: no new lines planned into it, no reordering.
-        TaskListView(rows: rows, allowsReorder: kind != .past && grouping.allowsReorder && filter == .all,
+        TaskListView(rows: rows, allowsReorder: kind != .past && grouping.allowsReorder && filter == .all, defaultGroupID: focusHome,
                      plansFor: kind == .past ? nil : dayStart, rankOnly: grouping == .ranked, newLines: filter) {
             TodayHeader(
                 date: dayStart,
@@ -182,7 +193,8 @@ struct TodayView: View {
                 // An empty page has nothing to filter (a filter that's on stays to be turned off).
                 showsFilters: !visible.isEmpty || filter != .all,
                 filter: $filter,
-                tags: chipTags
+                tags: chipTags,
+                focusGroups: focus == nil ? nil : FocusFilterState.label(app.focusFilterIDs, in: groups)
             )
             if showsPlanPrompt {
                 PlanPrompt(
@@ -228,7 +240,7 @@ struct TodayView: View {
         .safeAreaInset(edge: .bottom) {
             // A day gone by takes no new plans.
             if !app.isSelecting && kind != .past {
-                QuickEntryBar(defaultGroupID: nil, placeholder: entryPlaceholder, plansFor: dayStart)
+                QuickEntryBar(defaultGroupID: focusHome, placeholder: entryPlaceholder, plansFor: dayStart)
             }
         }
     }
@@ -436,6 +448,9 @@ struct TodayHeader: View {
     var showsFilters = true
     @Binding var filter: TaskFilter
     let tags: [String]
+    /// "Work": the groups a system Focus shows, named in a note under the card with "Show All";
+    /// nil while every group shows.
+    var focusGroups: String? = nil
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -536,6 +551,12 @@ struct TodayHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             summaryCard
+            if let focusGroups {
+                FocusFilterNote(groups: focusGroups) {
+                    Motion.animate(Motion.list) { app.focusFilterLifted = true }
+                }
+                .transition(.scale(scale: 0.96, anchor: .topLeading).combined(with: .opacity))
+            }
             if showsFilters {
                 filterChips
                     .transition(.opacity)
@@ -1501,6 +1522,49 @@ struct AccentInkForeground: ViewModifier {
 
     func body(content: Content) -> some View {
         content.foregroundStyle((AccentChoice(rawValue: accentRaw) ?? .notes).ink)
+    }
+}
+
+/// Under Today's card while a system Focus shows only some groups (Settings → Focus → Add Filter
+/// → Theo): "Focus: Work · Show All" on one quiet line of glass. A tap shows every group again
+/// until the Focus changes; the Focus itself stays on.
+private struct FocusFilterNote: View {
+    /// "Work", "Work, Errands", "Work +2".
+    let groups: String
+    let showAll: () -> Void
+
+    var body: some View {
+        Button(action: showAll) {
+            HStack(spacing: 6) {
+                Image(systemName: "moon.fill")
+                    .theoFont(.caption, weight: .semibold)
+                    .foregroundStyle(Tint.planned)
+                    .accessibilityHidden(true)
+                Text("Focus: " + groups)
+                    .theoFont(.subheadline, weight: .medium)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Text("·")
+                    .theoFont(.subheadline)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                Text("Show All")
+                    .theoFont(.subheadline, weight: .semibold)
+                    .modifier(AccentInkForeground())
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            // A full 44 points to tap, without taking more of the page's height.
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -6)
+        .accessibilityHint("Shows every group until the Focus changes")
+        .help("Show every group until the Focus changes")
     }
 }
 

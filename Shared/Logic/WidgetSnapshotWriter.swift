@@ -19,14 +19,17 @@ extension WidgetSnapshot {
 
     /// Today's and tomorrow's page, from the same rules as Today: tasks planned for the day in
     /// groups that are on, ranked like Today's default ("Ranked") layout, then what Today's
-    /// carry-over strip offers. Pure: reads the tasks, changes nothing.
+    /// carry-over strip offers. During a system Focus only the groups it shows (`focus`, by
+    /// default the Focus's groups as stored; nil: every group). Pure: reads the tasks, changes
+    /// nothing.
     @MainActor
-    static func build(tasks: [TaskItem], groups: [TaskGroup], now: Date = Date(), boundary: DayBoundary = .current) -> WidgetSnapshot {
+    static func build(tasks: [TaskItem], groups: [TaskGroup], focus: Set<UUID>? = FocusFilterState.groupIDs,
+                      now: Date = Date(), boundary: DayBoundary = .current) -> WidgetSnapshot {
         let live = tasks.filter { $0.deletedAt == nil }
         let liveGroups = groups.filter { $0.deletedAt == nil }
         // Every live task by group, so each line nests under its real parent (as on Today).
         let sections = Dictionary(grouping: live, by: \.groupID)
-        let active = live.activeOnly(liveGroups)
+        let active = live.activeOnly(liveGroups).focusFiltered(liveGroups, ids: focus)
         // Subtasks folded away on Today stay out here too (this device's choice).
         let stored = UserDefaults.standard.stringArray(forKey: Prefs.collapsedTasks) ?? []
         let folded = Set(stored.compactMap(UUID.init(uuidString:)))
@@ -343,27 +346,31 @@ private struct SnapshotLine: ChecklistItem, Estimated {
 // MARK: - Writing it
 
 /// What the widgets show besides the tasks: "New day starts at", the subtasks folded on this
-/// device and the accent. Compared as stored (no sorting), so the check that runs on every
-/// change of any setting stays cheap.
+/// device, the accent and the groups a system Focus shows. Compared as stored (no sorting), so
+/// the check that runs on every change of any setting stays cheap.
 private struct WidgetSettingsInputs: Equatable {
     var startHour: Int
     var folded: [String]
     var accent: String?
+    /// The groups a system Focus shows (`FocusFilterState`): the widgets follow a Focus.
+    var focusGroups: [String]
 
     static var current: WidgetSettingsInputs {
         let defaults = UserDefaults.standard
         return WidgetSettingsInputs(
             startHour: DayBoundary.storedStartHour,
             folded: defaults.stringArray(forKey: Prefs.collapsedTasks) ?? [],
-            accent: defaults.string(forKey: Prefs.accent)
+            accent: defaults.string(forKey: Prefs.accent),
+            focusGroups: defaults.stringArray(forKey: FocusFilterState.key) ?? []
         )
     }
 }
 
 /// Keeps the widgets' snapshot current: rebuilt once saves (here or synced from another
-/// device) have settled (`StoreSettled`), when the day-start setting, the folded subtasks or
-/// the accent change, when the next logical day starts, when the time zone changes and (on the
-/// Mac) when it wakes. It's written only when something the widgets show changed, and then the
+/// device) have settled (`StoreSettled`), when the day-start setting, the folded subtasks, the
+/// accent or a Focus's groups change, when the next logical day starts, when the time zone
+/// changes and (on the Mac) when it wakes. It's written only when something the widgets show
+/// changed, and then the
 /// widgets reload. The iPhone/iPad/Mac app starts it through `WidgetBridge`, the watch app in
 /// `TheoWatchApp`; both also call it when they come to the front or leave.
 ///

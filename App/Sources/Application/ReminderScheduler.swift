@@ -350,7 +350,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let requests = upcoming.prefix(max(0, Self.requestLimit - mornings.count)).map { item in
             UNNotificationRequest(
                 identifier: Reminders.identifier(task: item.task.uuid, offset: item.offset),
-                content: content(for: item.task, offset: item.offset, firing: item.date, subtitle: labels.subtitle(for: item.task)),
+                content: content(for: item.task, offset: item.offset, firing: item.date, subtitle: labels.subtitle(for: item.task),
+                                 criteria: labels.focusCriteria(for: item.task)),
                 trigger: trigger(at: item.date, fixed: true)
             )
         }
@@ -417,7 +418,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    private func content(for task: TaskItem, offset: Int, firing date: Date, subtitle: String) -> UNMutableNotificationContent {
+    /// `criteria`: the task's groups for a Focus filter (`ReminderLabels.focusCriteria(for:)`).
+    private func content(for task: TaskItem, offset: Int, firing date: Date, subtitle: String, criteria: String) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = task.trimmedTitle.isEmpty ? "Task" : task.trimmedTitle
         if !subtitle.isEmpty { content.subtitle = subtitle }
@@ -434,6 +436,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         content.categoryIdentifier = offset < 0 ? Self.lateCategory : Self.category
         content.threadIdentifier = task.uuid.uuidString
         content.userInfo = ["task": task.uuid.uuidString]
+        // A Focus that shows only some groups lets only their reminders through (`TheoFocusFilter`).
+        content.filterCriteria = criteria
         return content
     }
 
@@ -469,6 +473,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         content.categoryIdentifier = Self.category
         content.threadIdentifier = taskID.uuidString
         content.userInfo = ["task": taskID.uuidString]
+        content.filterCriteria = focusCriteria(forTask: taskID)
         let request = UNNotificationRequest(
             identifier: Reminders.snoozeIdentifier(task: taskID),
             content: content,
@@ -485,6 +490,14 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             Reminders.snoozeIdentifier(task: taskID),
             Reminders.legacySnoozePrefix + taskID.uuidString,
         ])
+    }
+
+    /// The groups a task's banner names for a Focus filter (`FocusGroups.criteria`), as the
+    /// rebuild sets them.
+    private func focusCriteria(forTask id: UUID) -> String {
+        let store = TaskStore(context: container.mainContext)
+        let parents = FocusGroups.parents(store.liveGroups().map { $0.focusNode })
+        return FocusGroups.criteria(forGroup: store.task(id: id)?.groupID, parents: parents)
     }
 
     /// Where a task is, for its banners: "SL-3 · Work › Admin · in: Plan the trip".
@@ -781,12 +794,21 @@ private final class MainThreadCompletion: @unchecked Sendable {
 private final class ReminderLabels {
     private let store: TaskStore
     private let groups: [TaskGroup]
+    /// Each group's parent, for the Focus filter's criteria.
+    private let parents: [UUID: UUID]
     private var layouts: [UUID?: SectionLayout] = [:]
     private var known: [UUID: String] = [:]
 
     init(store: TaskStore, groups: [TaskGroup]) {
         self.store = store
         self.groups = groups
+        self.parents = FocusGroups.parents(groups.map { $0.focusNode })
+    }
+
+    /// The task's group and every group it sits in, for a Focus filter: a Focus that shows
+    /// "Work" lets the reminders of "Work › Clients" through too; Quick Entry's stay quiet.
+    func focusCriteria(for task: TaskItem) -> String {
+        FocusGroups.criteria(forGroup: task.groupID, parents: parents)
     }
 
     func subtitle(for task: TaskItem) -> String {

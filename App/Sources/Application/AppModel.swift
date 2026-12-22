@@ -213,6 +213,28 @@ final class AppModel {
     /// iOS multi-select mode.
     var isSelecting = false
 
+    /// The groups a system Focus shows (`FocusFilterState`, written by `TheoFocusFilter`); nil
+    /// while no Focus filters Theo. Never on the tour's practice page.
+    private(set) var focusFilterIDs: Set<UUID>?
+    /// Today's "Show All": the Focus filter is set aside until the Focus changes.
+    var focusFilterLifted = false
+
+    /// The Focus's groups as Today, Plan, the menu bar panel and "What's Left Today" apply them
+    /// (`focusFiltered(_:ids:)`): nil shows every group.
+    var focusFilterShown: Set<UUID>? {
+        focusFilterLifted ? nil : focusFilterIDs
+    }
+
+    /// The Focus's groups changed (a Focus turned on or off, its filter edited): the pages
+    /// follow, and a "Show All" from before no longer holds.
+    func applyFocusFilter(_ ids: Set<UUID>?) {
+        guard ids != focusFilterIDs else { return }
+        Motion.animate(Motion.list) {
+            focusFilterIDs = ids
+            focusFilterLifted = false
+        }
+    }
+
     /// The model used by the scene; lets UIKit callbacks (Home Screen quick actions), notification
     /// actions and App Intents reach it. Strong, so Siri/Shortcuts still find it when Theo was
     /// launched in the background without a window.
@@ -264,6 +286,9 @@ final class AppModel {
         self.calendarExport = CalendarExporter(inert: isSandbox || (!Persistence.isDemo && Persistence.storeKind == .memory))
         guard !isSandbox else { return }
         focus = Self.loadFocus()
+        // A Focus that turned on while Theo wasn't running (RootView asks the system again once
+        // a window is up).
+        focusFilterIDs = FocusFilterState.groupIDs
         // One-time repairs only on the real store: on the in-memory fallback they would mark
         // themselves done without touching anything.
         if realStore {
@@ -795,6 +820,12 @@ final class AppModel {
             }
         }
         if args.contains("-TheoPeek") { seedDemoPeek() }
+        // A Focus that shows only the demo's Work group: Today's note under its card, and Plan
+        // and the menu bar panel without the other groups.
+        if args.contains("-TheoFocusFilter"), let work = store.liveGroups().first(where: { $0.name == "Work" }) {
+            focusFilterIDs = [work.uuid]
+            ShotLog.note("Focus filter on Work")
+        }
         if args.contains("-TheoRadialDemo") {
             // The circular picker opened from the send button, pointing at 1 PH.
             Task { @MainActor in
