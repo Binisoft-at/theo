@@ -51,6 +51,9 @@ struct SectionHeaderRow: View {
     /// Around the + : 28 + 2 × 8 = 44 points to tap.
     private static let addTouchMargin: CGFloat = 8
 
+    /// At accessibility sizes the title may take a second line instead of ending in "Quick…".
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     #if os(macOS)
     @Environment(\.textScale) private var textScale
     private var ringSize: CGFloat { 12 * textScale }
@@ -65,7 +68,7 @@ struct SectionHeaderRow: View {
                 Text(title)
                     .theoFont(info.level == 0 ? .title3 : .headline, weight: info.level == 0 ? .bold : .semibold)
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 if let project, let due = project.dueDate {
                     Text(DateText.due(due, hasTime: false, today: today))
                         .theoFont(.caption, weight: .semibold)

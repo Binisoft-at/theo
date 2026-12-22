@@ -14,6 +14,8 @@ struct WatchTaskRow: View {
     var isUpNext = false
     /// On a page that is itself one day's plan (Tomorrow), the planned day would only repeat it.
     var hidesPlannedDay = false
+    /// Day sections (Upcoming): the heading names the day, so the line shows only a due time.
+    var hidesDueDay = false
 
     @Environment(WatchModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -36,7 +38,8 @@ struct WatchTaskRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     titleText
                         .lineLimit(3)
-                    WatchTaskMeta(task: task, today: model.dayStart, showGroup: showGroup, hidesPlannedDay: hidesPlannedDay)
+                    WatchTaskMeta(task: task, today: model.dayStart, showGroup: showGroup, hidesPlannedDay: hidesPlannedDay,
+                                  hidesDueDay: hidesDueDay)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -195,6 +198,9 @@ struct WatchTaskMeta: View {
     var wraps: Bool = false
     /// On a page that is itself one day's plan (Tomorrow), the planned day would only repeat it.
     var hidesPlannedDay = false
+    /// Day sections (Upcoming): the heading names the day of a deadline in the coming week, so
+    /// only its time shows (nothing without one).
+    var hidesDueDay = false
 
     var body: some View {
         if wraps {
@@ -227,7 +233,15 @@ struct WatchTaskMeta: View {
             parts.append(Text("\(Image(systemName: "arrow.uturn.forward")) \(day)").foregroundStyle(Tint.today))
         }
         if let due = task.dueLocal {
-            parts.append(dueText(due))
+            let delta = DateText.dayDelta(due, today: today)
+            if hidesDueDay && !task.isDone && (0...6).contains(delta) {
+                if task.dueHasTime {
+                    let time = due.formatted(date: .omitted, time: .shortened)
+                    parts.append(Text("\(Image(systemName: "clock")) \(time)").foregroundStyle(delta == 0 ? Tint.today : Tint.deadline))
+                }
+            } else {
+                parts.append(dueText(due))
+            }
         }
         if !hidesPlannedDay, !task.isDone, let planned = task.plannedDay, planned > today {
             parts.append(Text("\(Image(systemName: "calendar.badge.checkmark")) \(DateText.shortDay(planned))").foregroundStyle(Tint.planned))

@@ -23,8 +23,10 @@ struct WatchListsView: View {
                 // Tomorrow's plan, ranked like Today: the evening check.
                 link(.tomorrow, title: "Tomorrow", symbol: "moon.zzz", color: Tint.tomorrow,
                      count: active.filter { $0.isPlanned(for: tomorrow) }.count)
-                // The same colours as these pages have in the iPhone's and Mac's sidebar.
-                link(.upcoming, title: "Upcoming", symbol: "calendar", color: .red, count: upcomingCount(active))
+                // The same colours as these pages have in the iPhone's and Mac's sidebar. Upcoming
+                // counts what's due by today, in orange, as on iPhone (switched-off groups don't count).
+                link(.upcoming, title: "Upcoming", symbol: "calendar", color: .red,
+                     count: Sections.dueByTodayCount(active, today: model.dayStart), countIsAlert: true)
                 link(.priority, title: "Priority", symbol: "exclamationmark.3", color: .pink,
                      count: active.filter { $0.priority != .normal }.count)
             }
@@ -43,17 +45,11 @@ struct WatchListsView: View {
         .navigationTitle("Lists")
     }
 
-    /// Exactly the tasks the Upcoming page lists, by the same rule as on iPhone
-    /// (`Sections.upcoming`): switched-off groups don't count. `active`: the open tasks outside
-    /// switched-off groups.
-    private func upcomingCount(_ active: [TaskItem]) -> Int {
-        Sections.upcoming(active, groups: groups, today: model.dayStart)
-            .reduce(0) { $0 + $1.tasks.count }
-    }
-
-    private func link(_ route: WatchRoute, title: String, symbol: String, color: Color, count: Int, level: Int = 0) -> some View {
+    /// `countIsAlert`: the count is something to act on (due by today), in orange.
+    private func link(_ route: WatchRoute, title: String, symbol: String, color: Color, count: Int, countIsAlert: Bool = false,
+                      level: Int = 0) -> some View {
         NavigationLink(value: route) {
-            WatchListLabel(title: title, symbol: symbol, color: color, count: count, level: level)
+            WatchListLabel(title: title, symbol: symbol, color: color, count: count, level: level, countIsAlert: countIsAlert)
         }
     }
 }
@@ -67,6 +63,8 @@ struct WatchListLabel: View {
     let count: Int
     /// Subgroup depth (0 = top level).
     var level: Int = 0
+    /// The count is something to act on (due by today): orange, as on iPhone.
+    var countIsAlert = false
 
     /// The coloured circle grows with the watch's text size, and its icon with it.
     @ScaledMetric(relativeTo: .body) private var badge: CGFloat = 28
@@ -87,7 +85,7 @@ struct WatchListLabel: View {
                 Text("\(count)")
                     .fontDesign(.rounded)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(countIsAlert ? AnyShapeStyle(Tint.overdue) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
             }
         }
         .padding(.leading, CGFloat(min(level, 3)) * 12)
@@ -108,7 +106,8 @@ struct WatchUpcomingView: View {
             emptyTitle: "Nothing Scheduled",
             emptySymbol: "calendar",
             emptyColor: .red,
-            emptyText: "Tasks with a deadline show up here."
+            emptyText: "Tasks with a deadline show up here.",
+            hidesDueDay: true
         )
         .navigationTitle("Upcoming")
     }
@@ -141,13 +140,15 @@ struct WatchSectionList: View {
     /// The page's colour, for the empty state's symbol (the same as its icon in Lists).
     var emptyColor: Color = .secondary
     let emptyText: LocalizedStringKey
+    /// Day sections (Upcoming): the heading names the day, so a line shows only a due time.
+    var hidesDueDay = false
 
     var body: some View {
         List {
             ForEach(sections, id: \.key) { section in
                 Section {
                     ForEach(section.tasks, id: \.uuid) { task in
-                        WatchTaskRow(task: task, showGroup: true)
+                        WatchTaskRow(task: task, showGroup: true, hidesDueDay: hidesDueDay)
                     }
                 } header: {
                     WatchSectionHeader(title: section.title, symbol: section.symbol, color: section.color)

@@ -91,6 +91,15 @@ enum Sections {
         return result
     }
 
+    /// Open tasks due today or earlier: the count beside Upcoming on every device. `tasks`: open
+    /// tasks outside switched-off groups.
+    static func dueByTodayCount(_ tasks: [TaskItem], today: Date) -> Int {
+        tasks.filter { task in
+            guard !task.isDone, let due = task.dueLocal else { return false }
+            return DateText.dayDelta(due, today: today) <= 0
+        }.count
+    }
+
     /// Upcoming: one section per day for the next week, keyed by deadline or planned day.
     static func upcoming(_ tasks: [TaskItem], groups: [TaskGroup], today: Date) -> [LabeledSection] {
         let cal = Calendar.current

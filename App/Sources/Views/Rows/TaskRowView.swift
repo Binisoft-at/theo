@@ -412,7 +412,8 @@ private struct SceneLeaveWatcher: View {
 
 /// Secondary information under a task title: deadline, repeat, Power Hours, plan, group, tags,
 /// days carried over. The numbers (deadline, Power Hours) never shorten; when the line is tight
-/// the parent, group, tags and carried-over days give way first.
+/// the parent, group, tags and carried-over days give way first. At accessibility text sizes
+/// the parts go on in a second line instead.
 struct TaskMetaLine: View {
     let task: TaskItem
     let style: RowStyle
@@ -422,6 +423,8 @@ struct TaskMetaLine: View {
     @Environment(AppModel.self) private var app
     /// `.increased` on a selected Mac line (the accent highlight).
     @Environment(\.backgroundProminence) private var prominence
+    /// At accessibility sizes the line goes on below instead of squeezing its parts.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Tags shown by name; the others are counted ("+2").
     private static let tagLimit = 2
@@ -462,10 +465,17 @@ struct TaskMetaLine: View {
     /// Anything to show besides the days carried over.
     private func hasContent(_ facts: LineFacts) -> Bool {
         // Split up so the type checker doesn't have to solve one long chain of `!= nil`s.
-        if facts.due != nil || facts.recurrence != nil || facts.estimate != nil { return true }
+        if let due = facts.due, !(dueDayIsHeading(due) && !task.dueHasTime) { return true }
+        if facts.recurrence != nil || facts.estimate != nil { return true }
         if !facts.tags.isEmpty || task.isOngoing || facts.planned != nil { return true }
         if style.showGroup && task.group != nil { return true }
         return style.parentTitle != nil || task.traitProposalGroupID != nil
+    }
+
+    /// On a page of day sections (Upcoming) the deadline's day is the heading above the line:
+    /// the line then shows only the time, or nothing for a deadline without one.
+    private func dueDayIsHeading(_ due: Date) -> Bool {
+        style.hidesDueDay && !task.isDone && (0...6).contains(DateText.dayDelta(due, today: today))
     }
 
     /// Its tags, without the one the page is about (on #bills, "#bills" on every line says nothing).
@@ -533,8 +543,12 @@ struct TaskMetaLine: View {
     var body: some View {
         let facts = readFacts()
         if facts.carried >= 1 || hasContent(facts) {
-            MetaLineLayout(spacing: 10) {
-                if let due = facts.due {
+            // At accessibility sizes the parts go on in a second line instead of being squeezed.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(FlowLayout(spacing: 10, lineSpacing: 2))
+                : AnyLayout(MetaLineLayout(spacing: 10))
+            layout {
+                if let due = facts.due, !(dueDayIsHeading(due) && !task.dueHasTime) {
                     dueLabel(due)
                         .layoutPriority(2)
                 }
@@ -547,6 +561,7 @@ struct TaskMetaLine: View {
                 }
                 if facts.due != nil && task.dueHasTime && !task.isDone && !task.reminderOffsets.isEmpty {
                     Image(systemName: "bell.fill")
+                        .metaDroppable()
                         .accessibilityLabel("Reminder on")
                 }
                 if task.isOngoing && !task.isDone {
@@ -708,6 +723,19 @@ struct TaskMetaLine: View {
             .help("Move the deadline")
             #endif
             .accessibilityHint("Move the deadline")
+        } else if dueDayIsHeading(due) {
+            // Under its day's heading (Upcoming): only the time, in the same colours.
+            let lateToday = delta == 0 && task.dueHasTime && due < Date()
+            let label = Label(due.formatted(date: .omitted, time: .shortened), systemImage: lateToday ? "clock.badge.exclamationmark" : "clock")
+            if delta == 0 {
+                label
+                    .modifier(MetaPill(color: Tint.today))
+                    .fixedSize()
+            } else {
+                label
+                    .foregroundStyle(hue(Tint.deadline.opacity(0.9)))
+                    .fixedSize()
+            }
         } else {
             let lateToday = !task.isDone && delta == 0 && task.dueHasTime && due < Date()
             let label = Label(DateText.due(due, hasTime: task.dueHasTime, today: today), systemImage: lateToday ? "clock.badge.exclamationmark" : "calendar")
@@ -877,7 +905,8 @@ extension View {
 /// A task's small line, in one row: each part at its own width, in order. When the row runs out
 /// of room, the parts marked droppable (group, tags, days carried over) that don't fit are left
 /// out whole, so the line never ends in "Ho…" or "#…". What still doesn't fit (a long parent
-/// title) is shortened, the lowest layout priority first, as in an HStack.
+/// title) is shortened, the lowest layout priority first, as in an HStack, but never below the
+/// width it can draw at, so an icon never lands on its neighbours.
 struct MetaLineLayout: Layout {
     var spacing: CGFloat = 10
 
@@ -898,10 +927,13 @@ struct MetaLineLayout: Layout {
         var result: [CGFloat?] = indices.map { included[$0] ? ideal[$0] : nil }
         var excess = total(included) - available
         if excess > 0.5 {
+            // The least each part draws at: a text shortens to "…", but an image or a fixed
+            // label keeps its width, and squeezed below it would draw over its neighbours.
+            let least = subviews.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width }
             let order = indices.filter { included[$0] }.sorted { subviews[$0].priority < subviews[$1].priority }
             for index in order where excess > 0.5 {
                 guard let width = result[index] else { continue }
-                let cut = min(excess, width)
+                let cut = min(excess, max(0, width - least[index]))
                 result[index] = width - cut
                 excess -= cut
             }

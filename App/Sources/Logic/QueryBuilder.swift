@@ -293,6 +293,8 @@ struct TaskStatsBar: View {
 }
 
 /// Parts side by side, in order, going on in the next line when a line is full (like words).
+/// A part wider than a whole line gets the line's width (a long name shortens or wraps) instead
+/// of running off the edge.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
     var lineSpacing: CGFloat = 6
@@ -306,15 +308,20 @@ struct FlowLayout: Layout {
         var lineHeight: CGFloat = 0
         var widest: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0 && x + size.width > limit {
+            let ideal = subview.sizeThatFits(.unspecified)
+            let width = min(ideal.width, limit)
+            // Held to the line's width, a part may get taller (a name that wraps).
+            let height = width < ideal.width
+                ? subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+                : ideal.height
+            if x > 0 && x + width > limit {
                 y += lineHeight + lineSpacing
                 x = 0
                 lineHeight = 0
             }
             points.append(CGPoint(x: x, y: y))
-            x += size.width + spacing
-            lineHeight = max(lineHeight, size.height)
+            x += width + spacing
+            lineHeight = max(lineHeight, height)
             widest = max(widest, x - spacing)
         }
         return (points, CGSize(width: widest, height: y + lineHeight))
@@ -327,8 +334,9 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let points = arrange(width: bounds.width, subviews: subviews).points
         for (index, subview) in subviews.enumerated() {
+            let width = min(subview.sizeThatFits(.unspecified).width, bounds.width)
             subview.place(at: CGPoint(x: bounds.minX + points[index].x, y: bounds.minY + points[index].y),
-                          proposal: .unspecified)
+                          proposal: ProposedViewSize(width: width, height: nil))
         }
     }
 }

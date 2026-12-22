@@ -53,6 +53,8 @@ struct RowStyle {
     var parentTitle: String?
     /// On a tag's page: that tag, which its lines don't repeat.
     var hiddenTag: String?
+    /// On a page of day sections (Upcoming) the day is the heading: the line shows only a due time.
+    var hidesDueDay = false
 }
 
 /// The flat row model behind every task list. Headers are rows too, exactly like headings

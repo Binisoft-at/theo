@@ -10,6 +10,8 @@ struct AllTasksView: View {
     var viewID: UUID?
 
     @Environment(AppModel.self) private var app
+    /// At accessibility sizes the control chips go on in a second line instead of shrinking.
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
     private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
@@ -143,11 +145,16 @@ struct AllTasksView: View {
     }
 
     /// Filters, grouping and order as quiet chips. The filter chip turns the accent while
-    /// filters are on; the two menus show their choice and a small up-and-down chevron.
+    /// filters are on; the two menus show their choice and a small up-and-down chevron. At
+    /// accessibility sizes they go on in a second line with their whole words instead of "Filt…".
     private func controls(_ query: TaskQuery) -> some View {
         let motion: Animation = Motion.resolved(Motion.list)
         let filtered: Bool = query.filterCount > 0
-        return HStack(spacing: 8) {
+        let wraps: Bool = typeSize.isAccessibilitySize
+        let layout: AnyLayout = wraps
+            ? AnyLayout(FlowLayout(spacing: 8, lineSpacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Button {
                 showFilters = true
             } label: {
@@ -174,7 +181,9 @@ struct AllTasksView: View {
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
-            Spacer(minLength: 0)
+            if !wraps {
+                Spacer(minLength: 0)
+            }
         }
     }
 

@@ -36,10 +36,7 @@ struct SidebarView: View {
         let focusTasks = openTasks.focusFiltered(groups, ids: app.focusFilterShown)
         let todayCount = focusTasks.filter { PageBuilder.isOnToday($0, dayStart: today) }.count
         let tomorrowCount = focusTasks.filter { $0.isPlanned(for: DayBoundary.current.dayStart(byAdding: 1, to: today)) }.count
-        let dueCount = openTasks.filter { task in
-            guard let due = task.dueLocal else { return false }
-            return DateText.dayDelta(due, today: today) <= 0
-        }.count
+        let dueCount = Sections.dueByTodayCount(openTasks, today: today)
         let priorityCount = openTasks.filter { $0.priority != .normal }.count
         let quickCount = openTasks.filter { $0.groupID == nil }.count
         let tags = Sections.tags(in: openTasks)

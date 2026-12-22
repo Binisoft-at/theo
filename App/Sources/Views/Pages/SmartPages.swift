@@ -312,7 +312,7 @@ struct UpcomingView: View {
 
     var body: some View {
         let sections = Sections.upcoming(tasks.activeOnly(groups), groups: groups, today: app.dayStart)
-        let rows = PageBuilder.labeled(sections, options: PageBuilder.Options(style: RowStyle(showGroup: true, showDeferred: true), rankDay: app.dayStart))
+        let rows = PageBuilder.labeled(sections, options: PageBuilder.Options(style: RowStyle(showGroup: true, showDeferred: true, hidesDueDay: true), rankDay: app.dayStart))
         Group {
             if rows.isEmpty {
                 PageEmptyState(title: "Nothing Scheduled", symbol: "calendar", color: Tint.deadline,
