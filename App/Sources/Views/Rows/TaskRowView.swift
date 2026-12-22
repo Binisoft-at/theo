@@ -413,7 +413,7 @@ struct TaskMetaLine: View {
 
     /// What the line shows that takes some work to read from the task (the deadline's day, the
     /// repeat, the tags): read once each time the line is drawn.
-    private struct Facts {
+    private struct LineFacts {
         let due: Date?
         let recurrence: Recurrence?
         let tags: [String]
@@ -422,9 +422,9 @@ struct TaskMetaLine: View {
         let carried: Int
     }
 
-    private func readFacts() -> Facts {
+    private func readFacts() -> LineFacts {
         let due = task.dueLocal
-        return Facts(due: due, recurrence: task.recurrence, tags: shownTags, estimate: estimateText,
+        return LineFacts(due: due, recurrence: task.recurrence, tags: shownTags, estimate: estimateText,
                      planned: plannedToShow(due: due), carried: carriedDays)
     }
 
@@ -445,7 +445,7 @@ struct TaskMetaLine: View {
     }
 
     /// Anything to show besides the days carried over.
-    private func hasContent(_ facts: Facts) -> Bool {
+    private func hasContent(_ facts: LineFacts) -> Bool {
         // Split up so the type checker doesn't have to solve one long chain of `!= nil`s.
         if facts.due != nil || facts.recurrence != nil || facts.estimate != nil { return true }
         if !facts.tags.isEmpty || task.isOngoing || facts.planned != nil { return true }
