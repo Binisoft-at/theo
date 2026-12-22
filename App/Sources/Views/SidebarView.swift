@@ -269,16 +269,8 @@ struct SidebarView: View {
             }
 
             #if os(iOS)
-            // The sync state at the foot of the list (the Mac has it under the sidebar). The
-            // iPhone shows it only when there's something to say, and then leaves no empty row.
-            if showsDayPages || !app.sync.state.isQuiet(at: .now) {
-                Section {
-                    SyncFooter(hidesWhenQuiet: !showsDayPages)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 0, leading: Space.m, bottom: 0, trailing: Space.m))
-                }
-            }
+            // The sync state at the foot of the list (the Mac has it under the sidebar).
+            SyncFooterSection(showsDayPages: showsDayPages)
             #endif
         }
         .navigationTitle("Theo")
@@ -716,6 +708,29 @@ struct IconTile: View {
         }
     }
 }
+
+#if os(iOS)
+/// The sidebar's last section on iPhone and iPad: the sync line. The iPhone's Lists page shows it
+/// only when there's something to say, and then leaves no empty row. A view of its own, so a
+/// change in the sync state (every save and every iCloud event) redraws only this section, not
+/// the whole sidebar with its counts.
+private struct SyncFooterSection: View {
+    let showsDayPages: Bool
+
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if showsDayPages || !app.sync.state.isQuiet(at: .now) {
+            Section {
+                SyncFooter(hidesWhenQuiet: !showsDayPages)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 0, leading: Space.m, bottom: 0, trailing: Space.m))
+            }
+        }
+    }
+}
+#endif
 
 /// The sync state in one quiet line: under the Mac's sidebar (lined up with the line above it),
 /// at the foot of the iPad's sidebar and the iPhone's Lists page, the way Mail says "Updated

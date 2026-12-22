@@ -362,10 +362,23 @@ struct TagView: View {
     let tag: String
 
     @Environment(AppModel.self) private var app
-    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
-    private var tasks: [TaskItem]
+    /// The open tasks and those finished since the day before: what the page shows, without
+    /// reading (and following) the whole history.
+    @Query private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
+
+    init(tag: String) {
+        self.tag = tag
+        // A day before the start of Theo's day, so the window stays the same all day (a redraw
+        // doesn't hand the query a new date) and always reaches back past today's start.
+        let boundary = DayBoundary.current
+        let since = boundary.dayStart(byAdding: -1, to: boundary.start(of: Date()))
+        let past = Date.distantPast
+        _tasks = Query(filter: #Predicate<TaskItem> { task in
+            task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
+        }, sort: \TaskItem.sortOrder)
+    }
 
     var body: some View {
         let dayStart = app.dayStart
