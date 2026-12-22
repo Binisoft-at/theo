@@ -592,8 +592,9 @@ struct AddTaskIntent: AppIntent {
     }
 
     /// The card: the group's symbol and colour, the title and what was read from the words.
+    /// (Also drawn by `SnippetGallery` for the screenshots.)
     @MainActor
-    private static func snippet(for task: TaskItem, groups: [TaskGroup], today: Date) -> AddedTaskSnippet {
+    static func snippet(for task: TaskItem, groups: [TaskGroup], today: Date) -> AddedTaskSnippet {
         let group = task.group.flatMap { $0.deletedAt == nil ? $0 : nil }
         var chips: [SnippetChip] = []
         if let due = task.dueLocal {

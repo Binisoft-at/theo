@@ -1,4 +1,6 @@
+import SwiftData
 import SwiftUI
+import TheoCore
 
 #if os(iOS) || os(macOS)
 // The cards Siri, Spotlight and the Shortcuts app show under an answer (while Siri speaks the
@@ -112,6 +114,63 @@ struct AddedTaskSnippet: View {
     private var chipViews: some View {
         ForEach(chips) { chip in
             SnippetChipView(chip: chip)
+        }
+    }
+}
+
+/// The cards drawn from the current tasks, the way Siri and Shortcuts show them under an
+/// answer: Today's, and Add Task's for a task with a deadline. Shown instead of the app when
+/// Theo starts with `-TheoSnippetGallery` (screenshots, with the demo data `-TheoDemo`).
+/// Nothing is added or changed from here.
+struct SnippetGallery: View {
+    @Environment(AppModel.self) private var app
+
+    static var isRequested: Bool {
+        ProcessInfo.processInfo.arguments.contains("-TheoSnippetGallery")
+    }
+
+    var body: some View {
+        let store = app.store
+        let tasks = store.liveTasks()
+        let groups = store.liveGroups()
+        let snapshot = WidgetSnapshot.build(tasks: tasks, groups: groups)
+        // A task like one Siri just added: open, in a group, with a deadline if there's one.
+        let open = tasks.filter { !$0.isDone && $0.loggedFor == nil && !$0.trimmedTitle.isEmpty }
+        let sample = open.first { $0.group != nil && $0.dueLocal != nil } ?? open.first
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                SnippetGalleryCard(caption: "What's Left Today") {
+                    TodaySnippetView(page: snapshot.today)
+                }
+                if let sample {
+                    SnippetGalleryCard(caption: "Add Task") {
+                        AddTaskIntent.snippet(for: sample, groups: groups, today: app.dayStart)
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color.gray.opacity(0.12).ignoresSafeArea())
+    }
+}
+
+/// One card on its own platter, about as Siri and the Shortcuts app present it.
+private struct SnippetGalleryCard<Content: View>: View {
+    let caption: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(caption)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 4)
+            content
+                .background(.background)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
         }
     }
 }
