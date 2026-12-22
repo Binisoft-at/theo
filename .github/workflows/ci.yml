@@ -207,7 +207,9 @@ jobs:
             local name=$1; shift
             xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
             xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
-            sleep 10
+            # The iPad simulator takes about 10 s before Theo is up; details and Settings
+            # open 1.5 to 2 s after that.
+            sleep 18
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
           }
           xcrun simctl ui "$UDID" appearance light

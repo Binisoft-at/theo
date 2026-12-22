@@ -38,7 +38,7 @@ struct WatchTomorrowView: View {
                 Section {
                     ForEach(result.rows) { row in
                         // Lines from all groups mix here: a task says which group it's from.
-                        WatchTaskRow(task: row.task, depth: row.depth, showGroup: row.depth == 0)
+                        WatchTaskRow(task: row.task, depth: row.depth, showGroup: row.depth == 0, hidesPlannedDay: true)
                     }
                 }
             }

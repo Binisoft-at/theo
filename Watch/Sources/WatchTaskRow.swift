@@ -12,6 +12,8 @@ struct WatchTaskRow: View {
     var showGroup: Bool = false
     /// The top line of Today: a Double Tap (finger and thumb, twice) checks it off.
     var isUpNext = false
+    /// On a page that is itself one day's plan (Tomorrow), the planned day would only repeat it.
+    var hidesPlannedDay = false
 
     @Environment(WatchModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -225,7 +227,7 @@ struct WatchTaskMeta: View {
         if let due = task.dueLocal {
             parts.append(dueText(due))
         }
-        if !task.isDone, let planned = task.plannedDay, planned > today {
+        if !hidesPlannedDay, !task.isDone, let planned = task.plannedDay, planned > today {
             parts.append(Text("\(Image(systemName: "calendar.badge.checkmark")) \(DateText.shortDay(planned))").foregroundStyle(Tint.planned))
         }
         // An ongoing task stays open when it's checked off; this confirms it was logged.
