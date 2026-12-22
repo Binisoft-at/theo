@@ -485,16 +485,17 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         guard summaryOn || badgeAlone else { return [] }
         let boundary = DayBoundary.current
         let calendar = Calendar.current
-        let live = store.liveTasks()
-        let sections = Dictionary(grouping: live, by: \.groupID)
-        let open = live.filter { !$0.isDone }.activeOnly(groups)
+        let open = store.openTasks().activeOnly(groups)
         let order = Sections.pageOrder(groups)
         let minutes = ReminderPrefs.summaryMinutes
         let today = boundary.start(of: now)
+        let days = (0..<Self.morningDays).map { boundary.dayStart(byAdding: $0, to: today) }
+        let plans = days.map { day in open.filter { $0.isPlanned(for: day) } }
+        // The whole groups of what's planned (their nesting decides how the Power Hours count),
+        // read once for all the days: not the whole history.
+        let sections: [UUID?: [TaskItem]] = summaryOn ? PageBuilder.sections(containing: plans.flatMap { $0 }) : [:]
         var result: [UNNotificationRequest] = []
-        for offset in 0..<Self.morningDays {
-            let day = boundary.dayStart(byAdding: offset, to: today)
-            let planned = open.filter { $0.isPlanned(for: day) }
+        for (day, planned) in zip(days, plans) {
             var fire = day
             if summaryOn {
                 let midnight = calendar.startOfDay(for: day)
@@ -734,13 +735,12 @@ private final class MainThreadCompletion: @unchecked Sendable {
 }
 
 /// Where a task is, for its reminder's subtitle: its ID, its group's path and, for a subtask,
-/// its parent ("SL-3 · Work › Admin · in: Plan the trip"). Sections are read only when a
-/// subtask needs its parent, and once per rebuild.
+/// its parent ("SL-3 · Work › Admin · in: Plan the trip"). A section is read only when a
+/// subtask in it needs its parent, and once per rebuild.
 @MainActor
 private final class ReminderLabels {
     private let store: TaskStore
     private let groups: [TaskGroup]
-    private var sections: [UUID?: [TaskItem]]?
     private var layouts: [UUID?: SectionLayout] = [:]
     private var known: [UUID: String] = [:]
 
@@ -772,10 +772,8 @@ private final class ReminderLabels {
         if let cached = layouts[key] {
             layout = cached
         } else {
-            if sections == nil {
-                sections = Dictionary(grouping: store.liveTasks(), by: \.groupID)
-            }
-            layout = SectionLayout(sections?[key] ?? [])
+            // Only the subtask's own section, once per rebuild.
+            layout = store.layout(for: key)
             layouts[key] = layout
         }
         guard let index = layout.index(of: task) else { return nil }

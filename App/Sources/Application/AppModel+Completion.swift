@@ -97,14 +97,13 @@ extension AppModel {
         return result
     }
 
-    /// The finished logs of these ongoing tasks that are still there.
+    /// The finished logs of these ongoing tasks that are still there (fetched per task, not
+    /// picked out of the whole history on every check-off and Undo).
     private func logs(of tasks: [TaskItem]) -> [TaskItem] {
-        let ids = Set(tasks.map(\.uuid))
-        guard !ids.isEmpty else { return [] }
-        return store.liveTasks().filter { log in
-            guard log.isDone, let id = log.loggedFor else { return false }
-            return ids.contains(id)
-        }
+        var seen = Set<UUID>()
+        return tasks
+            .filter { seen.insert($0.uuid).inserted }
+            .flatMap { store.logs(of: $0.uuid) }
     }
 
     /// When each line's run of plans began, for the tasks and their subtasks: checking off

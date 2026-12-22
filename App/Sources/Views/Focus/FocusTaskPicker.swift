@@ -15,8 +15,9 @@ enum FocusSuggestions {
         guard !today.isEmpty else { return [] }
         var options = PageBuilder.Options()
         options.rankDay = app.dayStart
-        // Nest by the real parents, so a subtask planned without its parent stands on its own.
-        options.fullSections = Dictionary(grouping: app.store.liveTasks(), by: \.groupID)
+        // Nested by the real parents, so a subtask planned without its parent stands on its own:
+        // with no `fullSections`, the ranking reads the whole groups of today's tasks once (not
+        // every task ever made on each redraw).
         var result: [TaskItem] = []
         for row in PageBuilder.rankedRows(today, options: options) {
             guard case .task(let task, let depth, _) = row, depth == 0, !task.isDone else { continue }

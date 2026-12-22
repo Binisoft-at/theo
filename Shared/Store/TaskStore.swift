@@ -57,6 +57,80 @@ struct TaskStore {
         return (try? context.fetch(descriptor)) ?? []
     }
 
+    // The narrower fetches below read only what a caller needs instead of the whole history
+    // (years of finished lines). Their results are the same as filtering `liveTasks()`, which
+    // is also what each falls back to when its fetch fails.
+
+    /// Open lines plus those finished in the last `days` days (Theo's days): the window Today
+    /// works with, which doesn't grow with the history. In stored order.
+    func recentTasks(days: Int = 14) -> [TaskItem] {
+        let boundary = DayBoundary.current
+        let since = boundary.dayStart(byAdding: -days, to: boundary.start(of: Date()))
+        let past = Date.distantPast
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { task in
+                task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
+            },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+        )
+        guard let found = try? context.fetch(descriptor) else {
+            return liveTasks().filter { !$0.isDone || ($0.completedAt ?? past) >= since }
+        }
+        return found
+    }
+
+    /// Every open line (logs of ongoing tasks are finished, so they're not among them). In
+    /// stored order.
+    func openTasks() -> [TaskItem] {
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+        )
+        guard let found = try? context.fetch(descriptor) else {
+            return liveTasks().filter { !$0.isDone }
+        }
+        return found
+    }
+
+    /// Whether there is any live task at all, without fetching them.
+    func hasLiveTasks() -> Bool {
+        var descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil })
+        descriptor.fetchLimit = 1
+        guard let count = try? context.fetchCount(descriptor) else { return !liveTasks().isEmpty }
+        return count > 0
+    }
+
+    /// The live tasks with these IDs, in one fetch rather than one per ID. In stored order.
+    func liveTasks(withIDs ids: [UUID]) -> [TaskItem] {
+        guard !ids.isEmpty else { return [] }
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { task in
+                task.deletedAt == nil && ids.contains(task.uuid)
+            },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+        )
+        guard let found = try? context.fetch(descriptor) else {
+            let wanted = Set(ids)
+            return liveTasks().filter { wanted.contains($0.uuid) }
+        }
+        return found
+    }
+
+    /// The finished copies checking off the ongoing task `id` logged that are still there, in
+    /// stored order. Only lines whose extras mention the task are read (a copy keeps the task
+    /// in `loggedFor`), then checked properly.
+    func logs(of id: UUID) -> [TaskItem] {
+        let key = id.uuidString
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { task in
+                task.deletedAt == nil && task.isDone == true && task.extrasRaw.localizedStandardContains(key)
+            },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+        )
+        let candidates = (try? context.fetch(descriptor)) ?? liveTasks().filter { $0.isDone }
+        return candidates.filter { $0.loggedFor == id }
+    }
+
     func liveGroups() -> [TaskGroup] {
         let descriptor = FetchDescriptor<TaskGroup>(
             predicate: #Predicate<TaskGroup> { $0.deletedAt == nil },
@@ -509,7 +583,7 @@ struct TaskStore {
     private func unlog(_ log: TaskItem, original id: UUID) {
         if let original = task(id: id), original.deletedAt == nil {
             original.focusSeconds += log.focusSeconds
-            let others = liveTasks().filter { $0.loggedFor == id && $0 !== log && $0.isDone }
+            let others = logs(of: id).filter { $0 !== log }
             let isLatest = !others.contains { ($0.completedAt ?? .distantPast) > (log.completedAt ?? .distantPast) }
             if let prevDue = log.prevDue, isLatest {
                 original.dueDate = prevDue
@@ -754,7 +828,16 @@ struct TaskStore {
     @discardableResult
     func discardStaleEmptyLines(now: Date = Date(), sparing: Set<UUID> = []) -> Set<UUID> {
         let cutoff = now.addingTimeInterval(-10 * 60)
-        let candidates = liveTasks().filter { $0.trimmedTitle.isEmpty && $0.createdAt < cutoff && !sparing.contains($0.uuid) }
+        // Only open lines without a deadline can be empty ones (see `isDisposable`): the
+        // finished history isn't read for this, at launch or at a new day.
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { task in
+                task.deletedAt == nil && task.isDone == false && task.dueDate == nil && task.createdAt < cutoff
+            },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+        )
+        let lines = (try? context.fetch(descriptor)) ?? liveTasks()
+        let candidates = lines.filter { $0.trimmedTitle.isEmpty && $0.createdAt < cutoff && !sparing.contains($0.uuid) }
         var discarded = Set<UUID>()
         for task in candidates where isDisposable(task) {
             task.deletedAt = now

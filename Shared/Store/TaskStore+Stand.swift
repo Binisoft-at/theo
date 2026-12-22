@@ -69,8 +69,8 @@ extension TaskStore {
     /// Open tasks with a stand, in a group and its subgroups (nil: every group), most recent
     /// stand first.
     func tasksWithStand(in groupIDs: Set<UUID?>? = nil) -> [TaskItem] {
-        liveTasks()
-            .filter { $0.hasStand && !$0.isDone && (groupIDs?.contains($0.groupID) ?? true) }
+        openTasks()
+            .filter { $0.hasStand && (groupIDs?.contains($0.groupID) ?? true) }
             .sorted { ($0.standEntries.last?.at ?? .distantPast) > ($1.standEntries.last?.at ?? .distantPast) }
     }
 }

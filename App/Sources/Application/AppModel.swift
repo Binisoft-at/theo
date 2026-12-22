@@ -616,8 +616,7 @@ final class AppModel {
         if ids.count <= 3 {
             found = ids.compactMap { store.task(id: $0) }
         } else {
-            let wanted = Set(ids)
-            found = store.liveTasks().filter { wanted.contains($0.uuid) }
+            found = store.liveTasks(withIDs: ids)
         }
         return found
             .filter { $0.deletedAt == nil }
