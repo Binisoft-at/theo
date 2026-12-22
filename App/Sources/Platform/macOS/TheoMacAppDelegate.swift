@@ -211,6 +211,7 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
         // whenever the Mac happens to check.
         NSApplication.shared.registerForRemoteNotifications()
         MainActor.assumeIsolated {
+            HotKeyChoice.retireRefused()
             GlobalHotKey.shared.apply(HotKeyChoice.stored)
         }
         Task { @MainActor in

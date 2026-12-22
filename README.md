@@ -524,7 +524,7 @@
 
 ### On the Mac
 
-- **Quick Add from any app**: ⌃⌥⌘N opens a small floating panel in front of whatever you're working in; Theo stays in the background (it works with Theo's window closed too). Type the task as in the bottom bar (“Report bis Freitag !! #work”); the line underneath shows what Theo understood. Return adds it and closes the panel, ⇧Return adds it and keeps the panel open for the next one, Esc closes it, and a click elsewhere puts it away with your text kept. Paste several lines for one task per line. Settings → Quick Add changes the key (⌃⌥⌘T or ⌥⇧Space), turns it off, or makes it open Theo's window with the cursor in the bottom bar instead. No extra permission needed. Right-click Theo's Dock icon for New Task (in Theo's window) and Today.
+- **Quick Add from any app**: ⌃⌥⌘N opens a small floating panel in front of whatever you're working in; Theo stays in the background (it works with Theo's window closed too). Type the task as in the bottom bar (“Report bis Freitag !! #work”); the line underneath shows what Theo understood. Return adds it and closes the panel, ⇧Return adds it and keeps the panel open for the next one, Esc closes it, and a click elsewhere puts it away with your text kept. Paste several lines for one task per line. Settings → Quick Add changes the key (⌃⌥⌘T or ⇧⌘Space), turns it off, or makes it open Theo's window with the cursor in the bottom bar instead. No extra permission needed. Right-click Theo's Dock icon for New Task (in Theo's window) and Today.
 - **Text size everywhere**: Settings → Appearance → Text Size and ⌘+ / ⌘− / ⌘0 now size all of Theo's text, not just the lists: page headers, Plan and its day strip, Overview, Day Review, History, All Tasks and its filters, the details column and sheets, the group editor, the quick actions, toasts, the Matrix, the focus timer, Settings, the menu bar panel and the Quick Add panel. On iPhone and iPad, sheets and toasts now follow Settings → Text Size too (System keeps following Dynamic Type).
 
 ## New in v7
@@ -551,7 +551,7 @@
   - Action button: Settings → Action Button → Shortcut → Theo → Quick Entry (or Add Task).
   - Mac Spotlight: ⌘Space, type "Add Task", type the task, Return. Theo doesn't need to be in front.
   - Share sheet: make a one-step shortcut with Theo's Add Task and switch on "Show in Share Sheet". With several lines of text, the first becomes the task and the rest its description.
-- **Quick Add from any app (Mac)**: ⌃⌥⌘N from any app; since v8 it opens a small floating panel and Theo stays in the background (see New in v8). Settings → Quick Add changes the key (⌃⌥⌘T or ⌥⇧Space), turns it off, or makes it bring Theo's window forward with the cursor in the bottom bar instead; no extra permission needed. Right-click Theo's Dock icon for New Task (in Theo's window) and Today.
+- **Quick Add from any app (Mac)**: ⌃⌥⌘N from any app; since v8 it opens a small floating panel and Theo stays in the background (see New in v8). Settings → Quick Add changes the key (⌃⌥⌘T or ⇧⌘Space), turns it off, or makes it bring Theo's window forward with the cursor in the bottom bar instead; no extra permission needed. Right-click Theo's Dock icon for New Task (in Theo's window) and Today.
 - **The add confirmation tells you what Theo understood**: "Added to Work · due Friday · !! · 0,5 PH · ↻ Every Week", with **Show** to jump to the task. On Today, a task due on a later day adds "· on today" and offers **Off Plan**.
 
 ### Finding and changing
