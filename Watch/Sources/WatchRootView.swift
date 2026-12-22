@@ -34,7 +34,10 @@ struct WatchRootView: View {
             model.path = []
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.refreshDay() }
+            guard phase == .active else { return }
+            model.refreshDay()
+            // A focus timer that ran out while Theo was away: booked now.
+            model.finishFocusIfOver()
         }
     }
 
@@ -49,6 +52,7 @@ struct WatchRootView: View {
         case .upcoming: WatchUpcomingView()
         case .priority: WatchPriorityView()
         case .tomorrow: WatchTomorrowView()
+        case .focus: WatchFocusView()
         case .group(let id): WatchGroupView(groupID: id)
         case .task(let task): WatchTaskDetailView(task: task)
         }

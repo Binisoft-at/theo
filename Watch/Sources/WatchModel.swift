@@ -10,6 +10,8 @@ enum WatchRoute: Hashable {
     case priority
     /// Tomorrow's plan, ranked like Today (the evening check).
     case tomorrow
+    /// The focus timer (`WatchModel.focus`).
+    case focus
     /// A group page; `nil` is Quick Entry.
     case group(UUID?)
     case task(TaskItem)
@@ -30,6 +32,10 @@ final class WatchModel {
     var lastAddedText = ""
     /// Checked off a moment ago: Today offers to take it back for a few seconds.
     var lastChecked: TaskItem?
+    /// The focus timer running on this watch (kept across launches; see `WatchFocus.swift`).
+    var focus: WatchFocusSession? = WatchFocusSession.load()
+    /// `-TheoScreen focus`: Today starts a timer on its first task once it has loaded (screenshots).
+    var opensFocus = false
 
     init() {
         dayStart = DayBoundary.current.start(of: Date())
@@ -68,7 +74,8 @@ final class WatchModel {
         }
     }
 
-    /// `-TheoScreen lists|upcoming|priority|tomorrow|detail` opens a page directly (screenshots).
+    /// `-TheoScreen lists|upcoming|priority|tomorrow|detail|focus` opens a page directly
+    /// (screenshots).
     private func applyLaunchArguments() {
         switch UserDefaults.standard.string(forKey: "TheoScreen") {
         case "lists": path = [.lists]
@@ -76,6 +83,7 @@ final class WatchModel {
         case "priority": path = [.lists, .priority]
         case "tomorrow": path = [.lists, .tomorrow]
         case "detail": opensFirstTask = true
+        case "focus": opensFocus = true
         default: break
         }
     }

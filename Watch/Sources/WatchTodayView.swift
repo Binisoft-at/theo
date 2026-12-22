@@ -60,6 +60,9 @@ struct WatchTodayView: View {
                         powerHoursDone: hours.done
                     )
                 }
+                if let focus = model.focus {
+                    WatchFocusRow(session: focus)
+                }
                 if let added {
                     WatchAddedRow(task: added)
                 }
@@ -115,12 +118,19 @@ struct WatchTodayView: View {
         )
         .sensoryFeedback(.selection, trigger: plannedCount)
         .onAppear {
+            // Screenshots: a timer that has run for a while on the first task.
+            if model.opensFocus, let first = rows.first?.task {
+                model.opensFocus = false
+                model.startFocus(on: first, startedAt: Date().addingTimeInterval(-12 * 60))
+                model.show(.focus)
+                return
+            }
             guard model.opensFirstTask, let first = rows.first?.task else { return }
             model.opensFirstTask = false
             model.show(.task(first))
         }
         .overlay {
-            if page.isEmpty && waiting.isEmpty && added == nil {
+            if page.isEmpty && waiting.isEmpty && added == nil && model.focus == nil {
                 ContentUnavailableView {
                     Label {
                         Text("Nothing Planned")

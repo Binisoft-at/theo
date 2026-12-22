@@ -2,8 +2,9 @@ import SwiftUI
 import SwiftData
 import TheoCore
 
-/// Everything you'd want to change from the wrist: done, Today or Tomorrow, priority, position,
-/// deadline, group, delete.
+/// Everything you'd want to change from the wrist: done and Today or Tomorrow in the bottom bar
+/// (always in reach; Double Tap checks it off), a focus timer, the plan day, Power Hours,
+/// priority, position, deadline, group, delete.
 struct WatchTaskDetailView: View {
     let task: TaskItem
 
@@ -14,8 +15,11 @@ struct WatchTaskDetailView: View {
     private var groups: [TaskGroup]
     /// Bumped when the task is checked off here, for the haptic.
     @State private var doneCount = 0
-    /// Bumped by every deadline pick, for the haptic.
+    /// Bumped by every plan or deadline pick, for the haptic.
     @State private var pickCount = 0
+    /// On screen: checking it off here goes back to the list a moment later, not after the
+    /// page has already been left.
+    @State private var isShown = false
     /// Asks first when the task has subtasks (they go with it).
     @State private var confirmsDelete = false
     /// Just deleted (with its subtasks): the page offers Undo instead of closing.
@@ -76,26 +80,52 @@ struct WatchTaskDetailView: View {
                     .listRowBackground(Color.clear)
             }
 
-            Section {
-                doneButton
-                if !task.isDone {
-                    planButton
-                    if task.plannedDay != nil {
-                        Button {
-                            Motion.animate(Motion.tap) { store.plan([task], for: nil) }
-                        } label: {
-                            Label {
-                                Text("Off Plan")
-                            } icon: {
-                                Image(systemName: "calendar.badge.minus")
-                                    .foregroundStyle(.secondary)
-                            }
+            if !task.isDone {
+                Section {
+                    // A focus timer for this task; its time is booked on the task.
+                    Button {
+                        model.startFocus(on: task)
+                        model.show(.focus)
+                    } label: {
+                        Label {
+                            Text("Focus")
+                        } icon: {
+                            Image(systemName: "timer")
+                                .foregroundStyle(Tint.powerHours)
                         }
                     }
                     Button {
                         Motion.animate { store.moveToEdge(task, top: true) }
                     } label: {
                         Label("Move to Top", systemImage: "arrow.up.to.line")
+                    }
+                }
+
+                Section("Plan") {
+                    ForEach([QuickDate.today, .tomorrow, .nextWeek]) { quick in
+                        planButton(quick)
+                    }
+                    if task.plannedDay != nil {
+                        Button {
+                            pickCount += 1
+                            Motion.animate(Motion.tap) { store.plan([task], for: nil) }
+                        } label: {
+                            Label {
+                                Text("Off Plan")
+                            } icon: {
+                                Image(systemName: "calendar.badge.minus")
+                                    .foregroundStyle(Tint.offPlan)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Section("Power Hours") {
+                Picker("Estimate", selection: estimate) {
+                    ForEach(estimateChoices, id: \.self) { value in
+                        Text(value > 0 ? PowerHours.format(value, witl: task.isWITL) : String(localized: "None"))
+                            .tag(value)
                     }
                 }
             }
@@ -169,8 +199,20 @@ struct WatchTaskDetailView: View {
             }
         }
         .navigationTitle("Task")
+        .toolbar {
+            // The two things done most from the wrist, always in reach without scrolling.
+            ToolbarItemGroup(placement: .bottomBar) {
+                doneButton
+                Spacer()
+                if !task.isDone {
+                    planToggle
+                }
+            }
+        }
         .sensoryFeedback(.success, trigger: doneCount)
         .sensoryFeedback(.selection, trigger: pickCount)
+        .onAppear { isShown = true }
+        .onDisappear { isShown = false }
     }
 
     /// The title with its priority marks (struck through once done), the notes, then the
@@ -202,37 +244,86 @@ struct WatchTaskDetailView: View {
             .foregroundStyle(task.isDone ? Color.secondary : Color.primary)
     }
 
-    /// Checks it off (green check, a success tap on the wrist) or brings it back.
+    /// Checks it off (a success tap on the wrist) or brings it back; Double Tap does the same.
+    /// Checked off, the page goes back to the list a moment later, where Today offers Undo.
+    /// The bar fills the button with its tint; the glyph stays dark on the green.
     private var doneButton: some View {
         Button {
-            let finishing = !task.isDone
-            if finishing { doneCount += 1 }
-            Motion.animate { store.setDone([task], finishing) }
+            toggleDone()
         } label: {
-            Label {
-                Text(task.isDone ? "Mark as Not Done" : "Mark as Done")
-            } icon: {
-                Image(systemName: task.isDone ? "arrow.uturn.backward.circle" : "checkmark.circle.fill")
-                    .foregroundStyle(task.isDone ? Color.secondary : Tint.done)
-                    .contentTransition(.symbolEffect(.replace))
-            }
+            Image(systemName: task.isDone ? "arrow.uturn.backward" : "checkmark")
+                .fontWeight(.semibold)
+                .foregroundStyle(task.isDone ? Color.white : Color.black)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .tint(task.isDone ? Color.gray : Tint.done)
+        .handGestureShortcut(.primaryAction)
+        .accessibilityLabel(task.isDone ? Text("Mark as Not Done") : Text("Mark as Done"))
+    }
+
+    private func toggleDone() {
+        let finishing = !task.isDone
+        if finishing { doneCount += 1 }
+        Motion.animate { store.setDone([task], finishing) }
+        guard finishing else { return }
+        model.noteChecked(task)
+        // An ongoing task logs a finished copy and stays open: then the page stays too.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard isShown, task.modelContext != nil, task.isDone else { return }
+            dismiss()
         }
     }
 
     /// Today's sun (orange) or Tomorrow's moon (indigo); the symbol morphs as it changes.
-    private var planButton: some View {
+    private var planToggle: some View {
         Button {
+            pickCount += 1
             Motion.animate(Motion.tap) {
                 store.plan([task], for: isPlannedToday ? tomorrow : model.dayStart)
             }
         } label: {
-            Label {
-                Text(isPlannedToday ? "Tomorrow" : "Today")
-            } icon: {
-                Image(systemName: isPlannedToday ? "moon.zzz.fill" : "sun.max.fill")
-                    .foregroundStyle(isPlannedToday ? Tint.tomorrow : Tint.today)
-                    .contentTransition(.symbolEffect(.replace))
+            Image(systemName: isPlannedToday ? "moon.zzz.fill" : "sun.max.fill")
+                .fontWeight(.semibold)
+                // Dark on the orange, light on the indigo.
+                .foregroundStyle(isPlannedToday ? Color.white : Color.black)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .tint(isPlannedToday ? Tint.tomorrow : Tint.today)
+        .accessibilityLabel(isPlannedToday ? Text("Plan for Tomorrow") : Text("Plan for Today"))
+    }
+
+    /// One plan day (today, tomorrow, next Monday); the one it's planned for gets a check.
+    private func planButton(_ quick: QuickDate) -> some View {
+        let date = quick.date(from: model.dayStart)
+        return Button {
+            pickCount += 1
+            Motion.animate(Motion.tap) { store.plan([task], for: date) }
+        } label: {
+            HStack {
+                Label {
+                    Text(quick.title)
+                } icon: {
+                    Image(systemName: planSymbol(quick))
+                        .foregroundStyle(quick == .today ? Tint.today : Tint.planned)
+                }
+                Spacer()
+                if isPlanned(on: date) {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
+                        .transition(.scale.combined(with: .opacity))
+                }
             }
+        }
+    }
+
+    /// The plan's own symbols, as on the swipe actions: Today's sun, Tomorrow's moon.
+    private func planSymbol(_ quick: QuickDate) -> String {
+        switch quick {
+        case .today: return "sun.max.fill"
+        case .tomorrow: return "moon.zzz.fill"
+        default: return "calendar.badge.clock"
         }
     }
 
@@ -261,12 +352,33 @@ struct WatchTaskDetailView: View {
         }
     }
 
+    /// The quick picks, and the task's own estimate when it isn't one of them.
+    private var estimateChoices: [Double] {
+        let current = task.estimate
+        if PowerHours.presets.contains(where: { abs($0 - current) < 0.0001 }) { return PowerHours.presets }
+        return (PowerHours.presets + [current]).sorted()
+    }
+
+    private var estimate: Binding<Double> {
+        Binding(get: {
+            let current = task.estimate
+            return PowerHours.presets.first { abs($0 - current) < 0.0001 } ?? current
+        }, set: { value in
+            store.setEstimate([task], value)
+        })
+    }
+
     private var priority: Binding<Priority> {
         Binding(get: { task.priority }, set: { store.setPriority([task], $0) })
     }
 
     private var groupID: Binding<UUID?> {
         Binding(get: { task.groupID }, set: { store.move([task], toGroup: $0) })
+    }
+
+    private func isPlanned(on date: Date) -> Bool {
+        guard let planned = task.plannedDayLocal else { return false }
+        return Calendar.current.isDate(planned, inSameDayAs: date)
     }
 
     private func isDue(on date: Date) -> Bool {
