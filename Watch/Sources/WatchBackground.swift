@@ -263,6 +263,8 @@ final class WatchSyncState {
     private func accountSwitched() {
         lastSync = nil
         UserDefaults.standard.removeObject(forKey: WatchBackground.lastSyncKey)
+        // What the iPhone sent belonged to the old account: the widgets don't keep it.
+        WatchPhoneLink.forgetPhoneSnapshot()
         uploads = SyncTrouble()
         downloads = SyncTrouble()
         setup = SyncTrouble()
@@ -406,6 +408,10 @@ final class TheoWatchDelegate: NSObject, WKApplicationDelegate {
                     await WatchBackground.refresh()
                     refresh.setTaskCompletedWithSnapshot(false)
                 }
+            } else if let connectivity = task as? WKWatchConnectivityRefreshBackgroundTask {
+                // The iPhone sent today's page for the complications: kept open until it's
+                // written (`WatchPhoneLink`).
+                Task { @MainActor in WatchPhoneLink.handle(connectivity) }
             } else {
                 task.setTaskCompletedWithSnapshot(false)
             }
