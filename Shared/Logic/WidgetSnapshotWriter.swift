@@ -417,6 +417,11 @@ final class WidgetSnapshotWriter {
         observers.append(center.addObserver(forName: WidgetSnapshotWriter.refreshRequest, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.writeNow() }
         })
+        // Signed out of iCloud or into another account: the old account's tasks don't stay on
+        // the widgets.
+        observers.append(center.addObserver(forName: StoreReset.notification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.clearIfEmpty() }
+        })
         #if os(iOS) || os(macOS)
         listenForWidgetCheckOffs()
         #endif
@@ -520,6 +525,32 @@ final class WidgetSnapshotWriter {
         } catch {
             print("Theo: widget snapshot not written: \(error)")
         }
+    }
+
+    /// After the iCloud account changed (`StoreReset`): an empty store means the old account's
+    /// tasks have left this device, so the widgets go back to "Open Theo" instead of listing
+    /// them; otherwise they're rebuilt from what's there now. (A new or reinstalled device is
+    /// empty before its first delivery too, but no switch is announced then: its widgets keep
+    /// what they show, see `writeNow()`.)
+    func clearIfEmpty() {
+        let store = TaskStore(context: container.mainContext)
+        guard store.liveGroups().isEmpty, !hasAnyTask() else {
+            writeNow()
+            return
+        }
+        pending?.cancel()
+        pending = nil
+        var files = [WidgetSnapshot.fileURL]
+        #if os(iOS) || os(macOS)
+        files.append(WidgetLists.fileURL)
+        writtenLists = nil
+        #endif
+        let manager = FileManager.default
+        for url in files.compactMap({ $0 }) where manager.fileExists(atPath: url.path) {
+            try? manager.removeItem(at: url)
+        }
+        written = nil
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     #if os(iOS) || os(macOS)

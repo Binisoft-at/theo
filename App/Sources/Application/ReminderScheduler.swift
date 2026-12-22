@@ -228,6 +228,10 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             }
         })
         observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
+        // Signed out of iCloud or into another account: the old account's reminders stop ringing.
+        observers.append(NotificationCenter.default.addObserver(forName: StoreReset.notification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleSoon() }
+        })
         // Another time zone (travelling) or a clock change: the reminders are set again.
         for name in [Notification.Name.NSSystemTimeZoneDidChange, Notification.Name.NSSystemClockDidChange] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

@@ -35,6 +35,10 @@ final class SyncMonitor {
     /// iCloud has delivered this account's data to this device at least once. Until then the
     /// store may look empty while the tasks are still on their way.
     private(set) var firstImportDone: Bool
+    /// When the current wait for a first delivery began: the launch, or the last account switch.
+    /// An empty Today says the tasks are on their way only for a while after it
+    /// (`isAwaitingFirstSync`).
+    private(set) var firstSyncWaitStart = Date()
     /// Problems of each side; only lasting ones are shown (see `SyncTrouble`).
     private(set) var uploads = SyncTrouble()
     private(set) var downloads = SyncTrouble()
@@ -60,6 +64,8 @@ final class SyncMonitor {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// iPhone and iPad: the background time taken while an upload is still on its way.
     @ObservationIgnored private var uploadHold: Task<Void, Never>?
+    /// An account switch was announced; the next iCloud setup announces it once more.
+    @ObservationIgnored private var resetFollowUpPending = false
     /// Screenshots only (`-TheoSyncDemo offline` with the demo data): the state shown instead of
     /// "Synced just now", so the sync line can be seen where it's quiet otherwise.
     @ObservationIgnored private var demoState: SyncState?
@@ -121,9 +127,11 @@ final class SyncMonitor {
     var state: SyncState { demoState ?? SyncState.resolve(signals) }
 
     /// `-TheoSyncDemo offline` (an hour since the last sync, a change waiting) or `waiting`
-    /// (a new device), for screenshots of the sync line.
+    /// (a new device), for screenshots of the sync line. `-TheoFirstSync`: a new device before
+    /// iCloud's first delivery, with an empty store (`DemoData`), for Today's wait.
     private static func requestedDemoState(at now: Date) -> SyncState? {
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("-TheoFirstSync") { return .waitingForFirstSync }
         guard let index = args.firstIndex(of: "-TheoSyncDemo"), index + 1 < args.count else { return nil }
         switch args[index + 1] {
         case "offline": return .offline(lastSynced: now.addingTimeInterval(-3600), pending: true)
@@ -134,6 +142,19 @@ final class SyncMonitor {
 
     /// The cloud beside the status.
     var symbolName: String { state.symbolName }
+
+    /// An empty page on a new device (or after an account switch) says the tasks are on their
+    /// way instead of "Nothing planned": while iCloud's first delivery hasn't come (signed in,
+    /// online, nothing failing; never for the demo data or a store on this device only), for a
+    /// minute and a half at most after the wait began. `hasTasks`: what the page reads isn't
+    /// empty, so there's something to show anyway.
+    func waitsForFirstSync(hasTasks: Bool, at now: Date = Date()) -> Bool {
+        FirstSyncWait.showsPlaceholder(state: state, hasTasks: hasTasks, since: firstSyncWaitStart, now: now,
+                                       limit: FirstSyncWait.pageLimit)
+    }
+
+    /// When an empty page stops waiting for the first delivery (views redraw then).
+    var firstSyncDeadline: Date { firstSyncWaitStart.addingTimeInterval(FirstSyncWait.pageLimit) }
 
     private var storeSignal: SyncSignals.Store {
         guard isLive else { return .demo }
@@ -372,7 +393,8 @@ final class SyncMonitor {
     }
 
     /// Asks CloudKit about the account (at most once a minute unless `force`). "Couldn't tell"
-    /// keeps what was known, so it never raises an alarm.
+    /// keeps what was known, so it never raises an alarm. Also notices another account, or a
+    /// sign-out, since Theo last looked (`StoreReset`).
     func refreshAccount(force: Bool = false) {
         guard let cloudContainer else { return }
         let now = Date()
@@ -381,7 +403,40 @@ final class SyncMonitor {
         Task { @MainActor [weak self] in
             guard let status = try? await cloudContainer.accountStatus() else { return }
             self?.apply(status)
+            if await StoreReset.isSwitch(status, container: cloudContainer) {
+                self?.accountSwitched()
+            }
         }
+    }
+
+    /// This device signed out of iCloud or into another account. iCloud's copy of the old
+    /// account's tasks leaves the device (they stay in iCloud), so what was known about sync
+    /// starts over: Import from Notes, task numbers and Thalia wait for the new account's first
+    /// delivery, and widgets, reminders and Spotlight rebuild from what the store holds now
+    /// (`StoreReset`), a few seconds on and again once iCloud has set up the new account.
+    /// Nothing is deleted here.
+    private func accountSwitched() {
+        guard isLive, Persistence.storeKind == .cloud else { return }
+        let defaults = UserDefaults.standard
+        // The same mark the Thalia exchange clears on another iCloud identity.
+        defaults.set(false, forKey: ThaliaSettings.importSeenKey)
+        firstImportDone = false
+        firstSyncWaitStart = Date()
+        lastImport = nil
+        lastExport = nil
+        defaults.removeObject(forKey: Self.lastImportKey)
+        defaults.removeObject(forKey: Self.lastExportKey)
+        // Changes saved under the old account never go to the new one.
+        ledger = UploadLedger()
+        uploads = SyncTrouble()
+        downloads = SyncTrouble()
+        setup = SyncTrouble()
+        // For the sync report: when it happened (never which account).
+        let line = "\(SyncEventLog.timestamp(Date())) account changed: widgets, reminders and Spotlight rebuilt"
+        recentEvents = SyncEventLog.appending(line, to: recentEvents)
+        defaults.set(recentEvents, forKey: Self.eventsKey)
+        resetFollowUpPending = true
+        StoreReset.announce(after: 5)
     }
 
     private func apply(_ status: CKAccountStatus) {
@@ -462,6 +517,12 @@ final class SyncMonitor {
                 uploads.failed(diagnosis.message, passing: diagnosis.passing, definitive: diagnosis.definitive)
             }
         case .setup:
+            if resetFollowUpPending {
+                // iCloud has set up after an account switch: the old account's tasks are gone
+                // from the store by now, so widgets, reminders and Spotlight look once more.
+                resetFollowUpPending = false
+                StoreReset.announce(after: 2)
+            }
             if event.succeeded {
                 setup.succeeded()
             } else if let diagnosis {

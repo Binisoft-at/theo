@@ -56,6 +56,10 @@ final class TaskSpotlight {
             MainActor.assumeIsolated { self?.scheduleSoon() }
         })
         observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
+        // Signed out of iCloud or into another account: the old account's tasks leave the index.
+        observers.append(NotificationCenter.default.addObserver(forName: StoreReset.notification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleSoon(after: 0.5) }
+        })
         // After the launch's own work.
         scheduleSoon(after: 8)
     }
