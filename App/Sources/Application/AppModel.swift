@@ -56,10 +56,13 @@ struct Toast: Identifiable, Equatable {
     static func == (lhs: Toast, rhs: Toast) -> Bool { lhs.id == rhs.id }
 }
 
-/// A request to show the interactive tour (all of it, or only what's new).
+/// A request to show the interactive tour (all of it, the essentials, or only what's new).
 struct TourRequest: Identifiable {
     let id = UUID()
     let steps: [TutorialStep]
+    /// Closing it counts as having seen the tour. A single tip from More Tips doesn't: a
+    /// first tour or a What's New still waiting would be skipped otherwise.
+    var marksSeen = true
 }
 
 /// Which tasks the stand overview covers.
@@ -549,12 +552,22 @@ final class AppModel {
         tour = TourRequest(steps: steps)
     }
 
+    /// The whole tour, every step (Take the Tour, the Help menu).
     func startTour() {
         tour = TourRequest(steps: TutorialCatalog.steps)
     }
 
+    /// A tour of just these steps: a tip from More Tips (Settings → Backups & Help), which
+    /// doesn't count as having seen the tour.
+    func startTour(_ steps: [TutorialStep]) {
+        guard !steps.isEmpty else { return }
+        tour = TourRequest(steps: steps, marksSeen: false)
+    }
+
     func finishTour() {
-        UserDefaults.standard.set(TutorialCatalog.version, forKey: Prefs.tourSeenVersion)
+        if tour?.marksSeen ?? true {
+            UserDefaults.standard.set(TutorialCatalog.version, forKey: Prefs.tourSeenVersion)
+        }
         tour = nil
     }
 
@@ -631,6 +644,8 @@ final class AppModel {
     private func applyLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-TheoTour") { startTour() }
+        // The first-run tour (the essentials), as a new user sees it.
+        if args.contains("-TheoTourFirstRun") { tour = TourRequest(steps: TutorialCatalog.steps(newerThan: 0)) }
         if let index = args.firstIndex(of: "-TheoComposerDemo"), index + 1 < args.count {
             composerDemoText = args[index + 1]
             wantsQuickEntryFocus = true
@@ -670,8 +685,13 @@ final class AppModel {
                 // The Settings window (its tabs), once the main window is up. RootView opens it:
                 // only SwiftUI's openSettings action can, the old menu selector does nothing now.
                 opensSettingsAtLaunch = true
+                #else
+                // Settings' four groups.
+                showSettings = true
                 #endif
-            case "settings-thalia", "settings-calendar":
+            case "settings-thalia", "settings-calendar", "settings-tips":
+                // The group with that section, scrolled to it (`SettingsView.launchSection`);
+                // More Tips opened.
                 #if os(iOS)
                 showSettings = true
                 #endif
