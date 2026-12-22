@@ -250,7 +250,8 @@ final class AppModel {
     init(container: ModelContainer, isSandbox: Bool = false) {
         self.container = container
         self.isSandbox = isSandbox
-        self.sync = SyncMonitor()
+        // The practice page's saves never go to iCloud: its monitor reads as synced.
+        self.sync = SyncMonitor(container: isSandbox ? nil : container)
         self.dayStart = DayBoundary.current.start(of: Date())
         // No reminders on the practice page or the screenshot demo data, nor on the temporary
         // in-memory store Theo falls back to when it couldn't open its data (a rebuild from that

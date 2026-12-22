@@ -460,10 +460,11 @@ private func theoModel() throws -> AppModel {
 }
 
 #if os(iOS)
-/// Twenty more seconds of running after an intent saved something (like after a reminder's
-/// banner action): enough for the iCloud upload and the reminder rebuild, well inside the
-/// time iOS allows. Another add within that time starts the twenty seconds again. Also used by
-/// the widgets' check-off button (`CheckOffTaskFromWidgetIntent`).
+/// More running time after an intent saved something (like after a reminder's banner action):
+/// a few seconds for the reminder rebuild to start (it runs a second after the save and takes
+/// its own time), then until iCloud has taken the change, twenty seconds at most, well inside
+/// the time iOS allows. Another add within that time starts it again. Also used by the widgets'
+/// check-off button (`CheckOffTaskFromWidgetIntent`).
 @MainActor
 enum IntentBackgroundHold {
     private static var work: UIBackgroundTaskIdentifier = .invalid
@@ -477,7 +478,9 @@ enum IntentBackgroundHold {
         }
         timer?.cancel()
         timer = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(20))
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            _ = await AppModel.shared?.sync.waitForUpload(timeout: 17)
             guard !Task.isCancelled else { return }
             IntentBackgroundHold.end()
         }

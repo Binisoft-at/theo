@@ -29,9 +29,28 @@ enum WidgetBridge {
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { WidgetBridge.writer?.scheduleSoon(after: 0.5) }
         })
-        // iOS may suspend Theo right after this: the last change shouldn't wait for the next launch.
+        // iOS may suspend Theo right after this: the last change shouldn't wait for the next
+        // launch. The next background refresh is asked for here too (just after the next day
+        // starts), so the widgets move into the new day without Theo being opened.
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { WidgetBridge.writer?.writeNow() }
+            MainActor.assumeIsolated {
+                WidgetBridge.writer?.writeNow()
+                BackgroundRefresh.schedule()
+            }
+        })
+        // A change from another device that iCloud brought while Theo is in the background
+        // (woken by its push): the writer's usual pause would outlast the time iOS gives, so the
+        // widgets are written right after the store has taken the change in, with the time that
+        // takes.
+        observers.append(CloudImports.observe {
+            guard UIApplication.shared.applicationState == .background else { return }
+            let work = BackgroundWork.begin("Theo widgets")
+            Task { @MainActor in
+                // Merged into the main context a moment after the import ends.
+                try? await Task.sleep(for: .milliseconds(800))
+                WidgetBridge.writeNow()
+                work.end()
+            }
         })
         #elseif os(macOS)
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
@@ -41,6 +60,34 @@ enum WidgetBridge {
             MainActor.assumeIsolated { WidgetBridge.writer?.writeNow() }
         })
         #endif
+    }
+
+    /// The widgets' snapshot written now (nothing for the demo data or a store that couldn't
+    /// be opened: there's no writer then).
+    static func writeNow() {
+        writer?.writeNow()
+    }
+
+    /// Gives iCloud a moment to bring in what changed on other devices, then rewrites the
+    /// widgets: for a push or a background refresh, whose time is short.
+    static func catchUp() async {
+        await waitForImport()
+        writeNow()
+    }
+
+    /// Waits until iCloud's next import has landed in the store: as soon as one has finished
+    /// (and been merged), at most about ten seconds. Returns at once where nothing syncs.
+    static func waitForImport() async {
+        guard Persistence.storeKind == .cloud, !Persistence.isDemo, let sync = AppModel.shared?.sync else { return }
+        let before = sync.lastImport
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .milliseconds(500))
+            if sync.lastImport != before {
+                // Merged into the main context a moment after the import ends.
+                try? await Task.sleep(for: .milliseconds(500))
+                return
+            }
+        }
     }
 }
 
