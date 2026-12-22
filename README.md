@@ -118,6 +118,7 @@
   that group; "Open Plan in Theo" or "Show History in Theo" opens a page.
 - Siri answers in German on a German iPhone or Mac (the app itself stays as it is), and What's
   Left Today and Add Task show a small card with the ring and the next tasks, or the new task.
+  The next tasks on What's Left Today's card have check circles: tap one to check it off.
 - **Handoff**: the task or page open on the Mac shows up in the iPhone's and iPad's App
   Switcher, and the other way round in the Mac's Dock.
 - Spotlight finds groups too, and a task's deadline and #tags.

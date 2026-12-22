@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftData
 import SwiftUI
 import TheoCore
@@ -6,12 +7,17 @@ import TheoCore
 // The cards Siri, Spotlight and the Shortcuts app show under an answer (while Siri speaks the
 // short dialog). They're drawn outside the app's windows: no AppModel, accent or Theo's fonts,
 // so they use the widgets' fixed colours (`WidgetTint`, `WidgetStyle`) and the rounded design,
-// and they stay still (no timers, no animations, nothing to tap).
+// and they stay still (no timers, no animations). The only thing to tap is the check circle on
+// What's Left Today's card: like a widget's, it runs an intent inside Theo, and the system then
+// asks for the card again (`TodaySnippetIntent`).
 
 /// "What's Left Today": the widget's ring with the open count, the next three tasks on the
 /// plan and the Power Hours left, built from the widgets' own pieces (Widgets/Sources/Views).
 struct TodaySnippetView: View {
     let page: WidgetSnapshot.Page
+    /// A check circle in front of each task that checks it off (`TodayCheckButton`), as on the
+    /// widget. Siri's and Shortcuts' card has it (`TodaySnippetIntent`).
+    var interactive: Bool = false
 
     /// The open planned tasks in Today's order, at most three.
     private var planned: [WidgetSnapshot.Line] {
@@ -28,9 +34,15 @@ struct TodaySnippetView: View {
                         .lineLimit(2)
                 } else {
                     ForEach(planned) { line in
-                        // A subtask set in under its task, as the widget's lines are.
-                        TodayTitleText(line: line, font: .subheadline.weight(.semibold), maxLines: 1)
-                            .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
+                        // A subtask set in under its task, as the widget's lines are. No spacing:
+                        // the check button's own target reaches up to the title.
+                        HStack(spacing: 0) {
+                            if interactive {
+                                TodayCheckButton(line: line)
+                            }
+                            TodayTitleText(line: line, font: .subheadline.weight(.semibold), maxLines: 1)
+                        }
+                        .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
                     }
                 }
                 TodayFootnote(page: page)
@@ -41,6 +53,25 @@ struct TodaySnippetView: View {
         .fontDesign(.rounded)
         .padding(16)
         .background(WidgetBackdrop())
+    }
+}
+
+/// What's Left Today's card as Siri, Spotlight and Shortcuts show it (`TodaySummaryIntent`):
+/// built afresh each time the system asks, so after a task is checked off on it the card shows
+/// the ones left. Runs inside Theo on its one model, like every intent.
+struct TodaySnippetIntent: SnippetIntent {
+    static let title: LocalizedStringResource = "Today's Tasks"
+    /// Only for the card; Shortcuts and Siri have What's Left Today.
+    static let isDiscoverable: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ShowsSnippetView {
+        let app = try theoModel()
+        app.refreshDay()
+        let store = app.store
+        // What Today shows: during a system Focus only its groups (until Show All).
+        let page = WidgetSnapshot.build(tasks: store.liveTasks(), groups: store.liveGroups(), focus: app.focusFilterShown).today
+        return .result(view: TodaySnippetView(page: page, interactive: true))
     }
 }
 
@@ -144,7 +175,8 @@ struct SnippetGallery: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 SnippetGalleryCard(caption: "What's Left Today") {
-                    TodaySnippetView(page: snapshot.today)
+                    // With its check circles, as Siri shows it (nothing is tapped here).
+                    TodaySnippetView(page: snapshot.today, interactive: true)
                 }
                 if let sample {
                     SnippetGalleryCard(caption: "Add Task") {

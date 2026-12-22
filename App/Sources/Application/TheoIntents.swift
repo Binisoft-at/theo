@@ -696,14 +696,14 @@ struct OpenQuickEntryIntent: AppIntent {
 // MARK: - Today
 
 /// "7 open today · 3,5 PH left · next: Pay the invoice", read out by Siri, with Today's card
-/// (the widget's ring and the next tasks) on a screen.
+/// (the widget's ring and the next tasks, each with a check circle) on a screen.
 struct TodaySummaryIntent: AppIntent {
     static let title: LocalizedStringResource = "What's Left Today"
     static let description = IntentDescription("Tells you how many tasks on today's plan are still open, the Power Hours left and what's next.")
     static let openAppWhenRun: Bool = false
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
         let app = try theoModel()
         app.refreshDay()
         let today = app.dayStart
@@ -743,8 +743,9 @@ struct TodaySummaryIntent: AppIntent {
             parts.append(String(localized: "\(count) still open from earlier days", table: "Intents"))
         }
         let full = IntentText.joined(parts)
-        let page = WidgetSnapshot.build(tasks: tasks, groups: groups, focus: focus).today
-        return .result(dialog: IntentDialog(full: "\(full)", supporting: "\(short)"), view: TodaySnippetView(page: page))
+        // The card comes from its own intent, so it can be drawn again after a task on it is
+        // checked off.
+        return .result(dialog: IntentDialog(full: "\(full)", supporting: "\(short)"), snippetIntent: TodaySnippetIntent())
     }
 
     /// The open task ranked first: highest matrix score; equal scores keep page order, as in Today.
