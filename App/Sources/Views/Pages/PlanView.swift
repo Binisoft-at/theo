@@ -137,10 +137,11 @@ struct PlanView: View {
 
     var body: some View {
         let lists = pageLists(for: day)
+        let home = focusHome
         page(lists)
             .navigationTitle("Plan")
             .safeAreaInset(edge: .bottom) {
-                QuickEntryBar(defaultGroupID: nil, placeholder: "Add a task for \(shortDay(lists.day))", plansFor: lists.day)
+                QuickEntryBar(defaultGroupID: home, placeholder: "Add a task for \(shortDay(lists.day))", plansFor: lists.day)
             }
             .sensoryFeedback(.selection, trigger: planTicks)
             .sensoryFeedback(.impact(weight: .light), trigger: dropTicks)
@@ -155,6 +156,14 @@ struct PlanView: View {
                 if wants { takeListFocusIfAsked() }
             }
             #endif
+    }
+
+    /// Where a line typed into the bar goes during a system Focus that shows only some groups:
+    /// its first group (as on Today), since Quick Entry's lines are out of sight then and the new
+    /// line would leave the page at once. nil (Quick Entry) otherwise.
+    private var focusHome: UUID? {
+        guard FocusFilterState.shown(app.focusFilterShown, in: groups) != nil else { return nil }
+        return FocusFilterState.chosenGroups(app.focusFilterIDs, in: groups.activeOnly).first?.uuid
     }
 
     /// Two panes are offered on the Mac and on an iPad at regular width, never on an iPhone.
