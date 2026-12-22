@@ -835,6 +835,8 @@ final class AppModel {
         // and the menu bar panel without the other groups.
         if args.contains("-TheoFocusFilter"), let work = store.liveGroups().first(where: { $0.name == "Work" }) {
             focusFilterIDs = [work.uuid]
+            // With -TheoFocusShowAll: after "Show All", the note offers "Back to Work".
+            focusFilterLifted = args.contains("-TheoFocusShowAll")
             ShotLog.note("Focus filter on Work")
         }
         if args.contains("-TheoRadialDemo") {

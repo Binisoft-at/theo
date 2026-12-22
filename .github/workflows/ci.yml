@@ -113,6 +113,7 @@ jobs:
           shoot today-firstsync-light -TheoScreen today -TheoFirstSync
           shoot today-focus-filter-light -TheoScreen today -TheoFocusFilter
           shoot plan-focus-filter-light -TheoScreen plan -TheoFocusFilter
+          shoot today-focus-showall-light -TheoScreen today -TheoFocusFilter -TheoFocusShowAll
           shoot today-yesterday-light -TheoScreen today -TheoTodayOffset -1
           shoot today-tomorrow-light -TheoScreen today -TheoTodayOffset 1
           # A subtask planned without its task, with its place opened from "↳ Task".
