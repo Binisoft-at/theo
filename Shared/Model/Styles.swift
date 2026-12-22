@@ -96,7 +96,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
 extension Tint {
     /// Today's orange (also a passed deadline's) for words on a light page, as on a pale orange
     /// capsule: the same deeper shade as the orange accent's ink. Orange itself in dark mode.
-    static var todayInk: Color { AccentChoice.orange.ink }
+    static let todayInk: Color = AccentChoice.orange.ink
 }
 
 enum AppearanceChoice: String, CaseIterable, Identifiable {
