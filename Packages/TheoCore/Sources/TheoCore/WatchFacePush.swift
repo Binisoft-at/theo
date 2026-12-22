@@ -7,6 +7,11 @@ import Foundation
 /// the first one in a while goes at once, a burst of changes sends one (the last), and once the
 /// day's allowance runs low, one every half hour at most.
 public enum WatchFacePush {
+    /// The transfer's keys: the snapshot as Theo writes it to its file (JSON), and when iCloud
+    /// had last delivered to the iPhone as it made it (left out when never).
+    public static let snapshotKey = "snapshot"
+    public static let phoneImportKey = "phoneImport"
+
     /// From this many transfers left: at most one a minute.
     public static let plentyLeft = 20
     /// The pause between two transfers while plenty is left: a burst of check-offs sends one.

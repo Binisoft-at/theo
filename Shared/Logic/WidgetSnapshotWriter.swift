@@ -378,6 +378,15 @@ final class WidgetSnapshotWriter {
     /// ran inside the app: the widget reloads as soon as the intent returns).
     static let refreshRequest = Notification.Name("TheoWidgetSnapshotRefresh")
 
+    /// Told after a snapshot built here was written: the iPhone hands it on to the watch's face
+    /// (`PhoneWatchLink`); the watch notes that its face shows its own again (`WatchPhoneLink`).
+    static var didWrite: (@MainActor (WidgetSnapshot) -> Void)?
+
+    /// Asked before a snapshot built here is written; true leaves the file as it is. The watch
+    /// keeps what the iPhone sent while it knows more than the watch's own copy of the tasks
+    /// (`WatchPhoneLink`), so a stale rebuild never replaces it.
+    static var shouldYield: (@MainActor (WidgetSnapshot) -> Bool)?
+
     /// How long a burst of saves gets to settle before a rebuild. Longer on the watch: its
     /// complications aren't visible while Theo is open there, and it writes anyway as it goes
     /// to the background (`flushIfPending()`).
@@ -535,12 +544,31 @@ final class WidgetSnapshotWriter {
         writeLists(tasks: tasks, groups: groups)
         #endif
         if let written, written.hasSameContent(as: snapshot) { return }
+        if let shouldYield = Self.shouldYield, shouldYield(snapshot) { return }
         do {
             try snapshot.write()
             written = snapshot
             WidgetCenter.shared.reloadAllTimelines()
+            Self.didWrite?(snapshot)
         } catch {
             print("Theo: widget snapshot not written: \(error)")
+        }
+    }
+
+    /// Writes a snapshot made elsewhere (on the watch: the one the iPhone just sent) and reloads
+    /// the widgets; from then on it's what new builds are compared with. Returns false when
+    /// nothing was written: the file already says the same, or it couldn't be written.
+    @discardableResult
+    func writeReceived(_ snapshot: WidgetSnapshot) -> Bool {
+        if let written, written.hasSameContent(as: snapshot) { return false }
+        do {
+            try snapshot.write()
+            written = snapshot
+            WidgetCenter.shared.reloadAllTimelines()
+            return true
+        } catch {
+            print("Theo: received widget snapshot not written: \(error)")
+            return false
         }
     }
 

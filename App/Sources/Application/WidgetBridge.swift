@@ -25,6 +25,14 @@ enum WidgetBridge {
         // The screenshot demo data and a store that couldn't be opened (nothing would be kept)
         // never replace what the widgets show.
         guard writer == nil, !app.isSandbox, !Persistence.isDemo, Persistence.storeKind != .memory else { return }
+        #if os(iOS)
+        // The watch's face gets each new snapshot straight from here (`PhoneWatchLink`), only
+        // where the tasks sync through iCloud: the watch's own copy has to catch up from there.
+        if Persistence.storeKind == .cloud {
+            PhoneWatchLink.start()
+            WidgetSnapshotWriter.didWrite = { snapshot in PhoneWatchLink.send(snapshot) }
+        }
+        #endif
         writer = WidgetSnapshotWriter(container: app.container)
         let center = NotificationCenter.default
         #if os(iOS)
