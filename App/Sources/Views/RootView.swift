@@ -250,11 +250,14 @@ struct RootView: View {
             #endif
             searchFocused = true
         }
-        // Links from the widgets and Control Center (theo://today, theo://task/<id>,
-        // theo://quick-entry). This window takes them instead of opening another one.
+        // Links from the widgets, Control Center and Shortcuts (theo://today, theo://plan,
+        // theo://task/<id>, theo://quick-entry, see `TheoLink`). This window takes them instead
+        // of opening another one.
         .onOpenURL { url in
             app.openLink(url)
         }
+        // Handoff: the task or page in front, offered to the other devices and taken from them.
+        .modifier(HandoffActivities())
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
     }
 }
