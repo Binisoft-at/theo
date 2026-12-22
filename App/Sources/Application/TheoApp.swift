@@ -172,14 +172,15 @@ struct TheoCommands: Commands {
         // Activates Theo, and opens the main window when none is showing.
         MainWindow.reopen()
         Task { @MainActor in
-            // A reopened window builds its pages first; give it up to three seconds to come
-            // forward, then a moment so the page and its fields can take the change.
+            // Up to three seconds for the window to come forward, then a moment for the page
+            // and its fields to take the change (a reopened window builds its pages first, as
+            // the Dock menu's New Task waits for).
             var waited = 0
             while !MainWindow.ownsKeyWindow && waited < 30 {
                 try? await Task.sleep(for: .milliseconds(100))
                 waited += 1
             }
-            try? await Task.sleep(for: .milliseconds(wasVisible ? 50 : 300))
+            try? await Task.sleep(for: .milliseconds(wasVisible ? 50 : 500))
             action()
         }
         #else
