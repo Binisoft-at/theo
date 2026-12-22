@@ -28,7 +28,7 @@ enum WatchBackground {
             let end = event.endDate
             let succeeded = event.succeeded
             MainActor.assumeIsolated {
-                WatchSyncState.shared.importing = end == nil
+                WatchSyncState.shared.importChanged(running: end == nil)
                 guard let end, succeeded else { return }
                 UserDefaults.standard.set(end, forKey: lastSyncKey)
                 WatchSyncState.shared.lastSync = end
@@ -80,8 +80,24 @@ final class WatchSyncState {
     var importing = false
     /// When iCloud last brought this watch up to date.
     var lastSync: Date? = UserDefaults.standard.object(forKey: WatchBackground.lastSyncKey) as? Date
+    /// When the running import began.
+    @ObservationIgnored private var importStarted: Date?
 
     private init() {}
+
+    /// An iCloud import began or ended. One whose end never arrives (Theo was suspended
+    /// meanwhile) stops showing "Updating…" after a minute.
+    func importChanged(running: Bool) {
+        importing = running
+        guard running else { return }
+        let started = Date()
+        importStarted = started
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(60))
+            guard let self, self.importing, self.importStarted == started else { return }
+            self.importing = false
+        }
+    }
 }
 
 /// Gets what was just changed on the watch to iCloud before watchOS suspends Theo. The usual
@@ -129,9 +145,12 @@ enum WatchUploadHold {
     }
 
     /// Theo is leaving the screen: if something saved hasn't reached iCloud yet, keep running
-    /// until it has (or watchOS needs the time back). Never blocks the main thread.
+    /// until it has (or watchOS needs the time back). Never blocks the main thread. Only for a
+    /// save in the last few minutes: without a network the uploads keep failing, and holding
+    /// on every wrist-down would only cost battery (iCloud sends it at the next chance anyway).
     static func holdIfNeeded() {
-        guard lastSave != nil, semaphore == nil, Persistence.storeKind == .cloud, !Persistence.isDemo else { return }
+        guard let saved = lastSave, Date().timeIntervalSince(saved) < 10 * 60,
+              semaphore == nil, Persistence.storeKind == .cloud, !Persistence.isDemo else { return }
         let hold = DispatchSemaphore(value: 0)
         semaphore = hold
         ProcessInfo.processInfo.performExpiringActivity(withReason: "Theo: send changes to iCloud") { expired in
@@ -150,7 +169,7 @@ enum WatchUploadHold {
     /// Siri just saved a task while Theo runs in the background: hold right away, without
     /// waiting for the save's notice to arrive.
     static func holdAfterSave() {
-        if lastSave == nil { lastSave = Date() }
+        lastSave = Date()
         holdIfNeeded()
     }
 

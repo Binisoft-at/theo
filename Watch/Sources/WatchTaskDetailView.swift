@@ -31,6 +31,8 @@ struct WatchTaskDetailView: View {
     private var store: TaskStore { TaskStore(context: context) }
     private var isPlannedToday: Bool { task.isPlanned(for: model.dayStart) }
     private var tomorrow: Date { DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart) }
+    /// The focus timer runs for this task.
+    private var isFocusing: Bool { model.focus?.taskID == task.uuid }
 
     var body: some View {
         if task.modelContext == nil || task.isDeleted {
@@ -82,13 +84,14 @@ struct WatchTaskDetailView: View {
 
             if !task.isDone {
                 Section {
-                    // A focus timer for this task; its time is booked on the task.
+                    // A focus timer for this task; its time is booked on the task. Already
+                    // running for it: back to the timer, without starting over.
                     Button {
-                        model.startFocus(on: task)
+                        if !isFocusing { model.startFocus(on: task) }
                         model.show(.focus)
                     } label: {
                         Label {
-                            Text("Focus")
+                            Text(isFocusing ? "Focus Timer" : "Focus")
                         } icon: {
                             Image(systemName: "timer")
                                 .foregroundStyle(Tint.powerHours)
