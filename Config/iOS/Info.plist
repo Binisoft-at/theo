@@ -20,6 +20,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Theo puts your tasks with a time into the calendar you pick, and asks what your finished appointments were to add the work as finished tasks.</string>
 	<key>CFBundleURLTypes</key>

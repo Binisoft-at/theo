@@ -198,6 +198,26 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 options: []
             ),
             UNNotificationCategory(identifier: Self.summaryCategory, actions: [], intentIdentifiers: [], options: []),
+            // The focus timer's banners (`FocusAlerts`). Their buttons work from the Apple Watch
+            // too, where the iPhone's banners show.
+            UNNotificationCategory(
+                identifier: FocusAlerts.doneCategory,
+                actions: [
+                    Self.action(FocusAlerts.nextAction, "Skip Break", symbol: "forward.fill"),
+                    Self.action(FocusAlerts.stopAction, "End Focus", symbol: "stop.fill"),
+                ],
+                intentIdentifiers: [],
+                options: []
+            ),
+            UNNotificationCategory(
+                identifier: FocusAlerts.breakCategory,
+                actions: [
+                    Self.action(FocusAlerts.nextAction, "Start Focus", symbol: "play.fill"),
+                    Self.action(FocusAlerts.stopAction, "End Focus", symbol: "stop.fill"),
+                ],
+                intentIdentifiers: [],
+                options: []
+            ),
         ])
         let context = container.mainContext
         observers.append(NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
@@ -684,10 +704,25 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let content = response.notification.request.content
         let taskID = content.userInfo["task"] as? String
         let isSummary = content.userInfo["summary"] != nil
+        let isFocus = content.userInfo[FocusAlerts.userInfoKey] != nil
         let title = content.title
         let delivered = response.notification.date
         let done = MainThreadCompletion(completionHandler)
         Task { @MainActor in
+            if isFocus {
+                // The focus timer's banners: no task, no reminders to rebuild. A button books
+                // the time focused so far, which then goes out to iCloud.
+                #if os(iOS)
+                if action != UNNotificationDefaultActionIdentifier { self.holdForSync() }
+                #endif
+                AppModel.shared?.handleFocusNotification(action: action)
+                #if os(iOS)
+                // The Lock Screen's timer follows before Theo may be suspended again.
+                await FocusActivityBridge.settle()
+                #endif
+                done.call()
+                return
+            }
             if isSummary {
                 // The morning summary opens Today.
                 if action == UNNotificationDefaultActionIdentifier {
@@ -885,6 +920,42 @@ extension AppModel {
         }
         #else
         reveal(task)
+        #endif
+    }
+
+    /// The focus timer from outside the window (a focus banner). iPhone and iPad: open sheets
+    /// close first, as one can't open over another. Mac: the main window first (reopened when it
+    /// was closed; Theo keeps running in the menu bar), the timer once it's up.
+    func presentFocusFromOutside() {
+        #if os(iOS)
+        if showFocus { return }
+        guard hasOpenSheet else {
+            showFocus = true
+            return
+        }
+        closeSheets()
+        Task { @MainActor [weak self] in
+            // Long enough for the sheet's closing animation.
+            try? await Task.sleep(for: .milliseconds(700))
+            self?.showFocus = true
+        }
+        #elseif os(macOS)
+        let hadWindow = MainWindow.isVisible
+        MainWindow.reopen()
+        guard !hadWindow else {
+            showFocus = true
+            return
+        }
+        // A reopened window builds its pages first; the sheet needs the window.
+        Task { @MainActor [weak self] in
+            var waited = 0
+            while !MainWindow.isVisible && waited < 30 {
+                try? await Task.sleep(for: .milliseconds(100))
+                waited += 1
+            }
+            try? await Task.sleep(for: .milliseconds(150))
+            self?.showFocus = true
+        }
         #endif
     }
 

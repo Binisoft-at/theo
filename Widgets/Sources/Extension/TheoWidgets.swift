@@ -10,6 +10,8 @@ struct TheoWidgetsBundle: WidgetBundle {
         TodayWidget()
         #if os(iOS)
         AddToTheoControl()
+        StartFocusControl()
+        FocusLiveActivity()
         #endif
     }
 }
