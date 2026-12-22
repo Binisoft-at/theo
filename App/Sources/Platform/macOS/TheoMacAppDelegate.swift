@@ -83,10 +83,17 @@ enum MainWindow {
         return false
     }
 
-    /// A new main window, once the menu bar icon has handed over how to open one.
+    /// When the last new main window was asked for.
+    @MainActor private static var lastOpened: Date?
+
+    /// A new main window, once the menu bar icon has handed over how to open one. A second ask
+    /// within two seconds (⌘1 then ⌘2, a held key) counts the window already on its way, so only
+    /// one opens.
     @MainActor
     static func openNew() -> Bool {
         guard let opener else { return false }
+        if let last = lastOpened, Date().timeIntervalSince(last) < 2 { return true }
+        lastOpened = Date()
         print("Theo: opening a main window")
         opener(id: "main")
         return true

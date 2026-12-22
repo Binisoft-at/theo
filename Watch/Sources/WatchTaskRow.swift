@@ -318,7 +318,10 @@ enum WatchCapture {
         let task: TaskItem = Motion.animate { () -> TaskItem in
             let task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
             // "plan Monday" in the words put it on Monday's plan already.
-            if let plansFor, entry.plannedDay == nil, CaptureSummary.plansToday(due: task.dueLocal, today: plansFor) {
+            // On Tomorrow's +, a task due before tomorrow isn't planned after its own deadline.
+            let dueBeforePlan = task.dueLocal.map { DateText.dayDelta($0, today: plansFor ?? today) < 0 } ?? false
+            if let plansFor, entry.plannedDay == nil, CaptureSummary.plansToday(due: task.dueLocal, today: plansFor),
+               DateText.dayDelta(plansFor, today: today) == 0 || !dueBeforePlan {
                 store.plan([task], for: plansFor)
             }
             return task

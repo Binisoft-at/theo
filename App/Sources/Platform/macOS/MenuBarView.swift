@@ -125,8 +125,10 @@ struct MenuBarView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             // The panel closes when it stops being the key window, and this view may stay alive
-            // in between, so this clears them too.
+            // in between, so this clears them too (and the line picked with the arrow keys, so
+            // Return in the empty field never ticks off one chosen last time).
             ticked = []
+            highlightID = nil
         }
     }
 

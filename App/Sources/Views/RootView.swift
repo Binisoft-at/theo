@@ -136,8 +136,19 @@ struct RootView: View {
         // Return in the field: the keyboard goes to the results, so ↓ and Space work on them
         // (the search runs at once then, without waiting for the pause).
         .onSubmit(of: .search) {
+            // Return goes to the results. When they weren't showing yet (Return right after a
+            // paste), the list is first built, then asked for the keys a moment later.
+            let wasShowing = !searchQuery.isEmpty
             searchQuery = app.searchText
-            app.wantsListFocus = true
+            if wasShowing {
+                app.wantsListFocus = true
+            } else {
+                let model = app
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(50))
+                    model.wantsListFocus = true
+                }
+            }
         }
         .task(id: app.searchText) { await followSearch() }
         #else

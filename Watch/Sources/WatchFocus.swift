@@ -142,7 +142,10 @@ extension WatchModel {
     func finishFocusIfOver(now: Date = Date()) -> Bool {
         guard let session = focus, !session.isPaused, session.remaining(at: now) <= 0 else { return false }
         book(session.duration, on: session.taskID)
-        WKInterfaceDevice.current().play(.notification)
+        // With the wrist down the "Focus done" notification taps it instead (one tap, not two).
+        if WKApplication.shared().applicationState == .active {
+            WKInterfaceDevice.current().play(.notification)
+        }
         focus = nil
         focusChanged(timeIsUp: true)
         return true
@@ -156,6 +159,15 @@ extension WatchModel {
         let store = TaskStore(context: container.mainContext)
         guard let task = store.task(id: taskID), task.deletedAt == nil else { return }
         store.addFocusTime(task, seconds: seconds)
+    }
+
+    /// The focused task's title was fixed on the wrist: the timer, Today's focus line, the face's
+    /// countdown and the "Focus done" notification take the new one.
+    func renameFocus(taskID: UUID, to title: String) {
+        guard var session = focus, session.taskID == taskID, session.title != title else { return }
+        session.title = title
+        focus = session
+        focusChanged()
     }
 
     /// Keeps the session, the watch face's countdown and the end-of-focus notification in step

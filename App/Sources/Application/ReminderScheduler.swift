@@ -425,9 +425,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             guard run == generation else { return }
             let signature = Self.signature(of: request)
             if stillPending.contains(request.identifier), addedSignatures[request.identifier] == signature { continue }
+            // Forgotten while the add is under way: a newer rebuild that overtakes this one must
+            // not take an older add for its own.
+            addedSignatures[request.identifier] = nil
             do {
                 try await center.add(request)
-                addedSignatures[request.identifier] = signature
+                if run == generation { addedSignatures[request.identifier] = signature }
             } catch {
                 addedSignatures[request.identifier] = nil
             }

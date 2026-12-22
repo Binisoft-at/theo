@@ -178,7 +178,7 @@ enum ThaliaBridge {
 
 /// Keeps Theo's day files and `source.json` in step with its synced store: rebuilt (from all of the
 /// last 62 days) a couple of seconds after every save that changed something, after each iCloud
-/// import that brought something, when Theo comes to the front (at most every ten minutes, on a new
+/// import, when Theo comes to the front (at most every ten minutes, on a new
 /// day at once), when a new calendar day starts and when the switch or a group's category changes.
 /// Building reads the store on the main actor; writing happens off it and never shows an error
 /// (problems go to the log).
@@ -215,8 +215,8 @@ final class ThaliaExchange {
                 self.changeArrived()
             }
         })
-        // Tasks finished on another device arrive through iCloud: right after each import that
-        // brought something (`CloudImports`). Most bring nothing, and a build reads a lot.
+        // Tasks finished on another device arrive through iCloud: right after each import
+        // (`CloudImports`).
         observers.append(CloudImports.observe(in: container) { [weak self] in self?.changeArrived() })
         // Every import that worked: the first one opens the gate (see `importSeen`), and a
         // write that waited for it goes now. A failed one changes nothing.

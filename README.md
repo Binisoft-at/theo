@@ -15,6 +15,27 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.15: more on the wrist, quicker from anywhere, a keyboard-first Mac
+
+- **Apple Watch**: the focus timer ends, books its time and taps your wrist whatever page is
+  open, has +5 min and Done, and counts down on the watch face. Undo at the top of a page brings
+  back a task you just checked off or deleted. Swipe a task to the left for Focus. Fix a
+  dictated title or add a subtask in its details; Tomorrow's + plans for tomorrow. The evening
+  complication shows tomorrow's first task, and the watch is quicker while iCloud syncs.
+- **Widgets and Siri**: a + on the medium and large Today widget adds a task; Siri's "What's
+  left in Theo" card checks tasks off; the Focus Timer control shows a running timer and stops
+  it; widgets follow "Show All" during a Focus. Siri asks its follow-up questions in German on
+  a German device, and the List widget follows Theo's day start.
+- **Mac**: menu commands work with the main window closed (it opens again), ⌃⌘1–9 open your
+  Favorites, Esc in the bottom bar hands the keys to the list, the menu bar panel works from
+  the keyboard and takes your accent, Help → Keyboard Shortcuts scrolls and lists everything,
+  Esc closes the Focus, Stand and Matrix sheets, and right-clicking the bottom bar no longer
+  opens a task's actions. The Quick Add key ⌥⇧Space (which macOS no longer allows) became
+  ⇧⌘Space.
+- **Lighter work**: search waits for a pause in typing, reminders that haven't changed are
+  left alone, widgets reload only the kinds that changed, and tag pages and the sidebar do less
+  on every sync.
+
 ## New in 1.14: calmer screens on every device
 
 - **Today's card**: when the Power Hours words don't fit beside the bar, they go on one line

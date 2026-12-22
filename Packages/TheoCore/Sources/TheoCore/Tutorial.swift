@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 22
+    public static let version = 23
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -326,7 +326,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "focus-everywhere", since: 21, symbol: "lock.iphone",
             title: "Focus from anywhere",
-            body: "While the focus timer runs, the Lock Screen and the Dynamic Island show the time left, with Pause, +5 min and Done. Add Start Focus to Control Center or the Action button, or say \u{201C}Start focus in Theo\u{201D}. The banner at the end of a stretch has buttons too.",
+            body: "While the focus timer runs, the Lock Screen and the Dynamic Island show the time left, with Pause, +5 min and Done. Add Focus Timer to Control Center or the Action button (it shows a running timer, and a second press stops it), or say \u{201C}Start focus in Theo\u{201D}. The banner at the end of a stretch has buttons too.",
             macBody: "Say \u{201C}Start focus in Theo\u{201D} or use Shortcuts to start and stop the timer. The menu bar panel pauses, resumes, skips a break or stops it, and the banner at the end of a stretch has buttons too.",
             goal: .none
         ),
@@ -605,6 +605,13 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "anywhere-quicker", since: 23, symbol: "plus.circle",
+            title: "Quicker from anywhere",
+            body: "The + on the medium and large Today widget opens the new-task field. Ask Siri \u{201C}What's left in Theo\u{201D} and check off the next tasks right on the card. The Focus Timer control (Control Center, Lock Screen, Action button) shows a running timer; press it again to stop it.",
+            macBody: "The + on the medium and large Today widget opens the Quick Add panel, and Siri's \u{201C}What's left in Theo\u{201D} card checks tasks off. ⌃⌘1 to ⌃⌘9 open your Favorites. In the menu bar panel, ↓ ↑ pick one of today's tasks, Return ticks it off and ⇧Return shows it in Theo. Esc in the bottom bar hands the keys back to the list.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "sync-glance", since: 21, symbol: "icloud",
             title: "Sync you can see",
             body: "The foot of the Lists page says when Theo last synced with iCloud, or what's in the way, and stays quiet while all is well. Settings → iCloud Sync shows when changes came in and went out, and Copy Sync Report gives a summary without any of your tasks.",
@@ -635,6 +642,12 @@ public enum TutorialCatalog {
             id: "watch-handoff", since: 22, symbol: "applewatch.and.arrow.forward",
             title: "From the wrist to the phone",
             body: "Open a task's details on your watch and your iPhone offers Theo in its App Switcher: tap it to go on with that task there. And what you change on the iPhone shows on Theo's watch face within moments.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "watch-more", since: 23, symbol: "applewatch",
+            title: "More on the wrist",
+            body: "On the watch, swipe a task to the left for Focus, and Undo at the top of a page brings back what you just checked off or deleted. The timer has +5 min and Done, and counts down on the watch face. In a task's details, tap the title to fix what dictation got wrong or add a subtask; on Tomorrow, the + plans a task for tomorrow.",
             goal: .none
         ),
         TutorialStep(
@@ -720,6 +733,8 @@ public enum TutorialCatalog {
         "siri-pages": .connections, "widgets-smarter": .connections, "sync-glance": .connections,
         "mac-calm": .devices, "watch-new": .devices, "more-tips": .basics,
         "focus-filter": .powerHours, "watch-handoff": .devices,
+        // Version 23.
+        "anywhere-quicker": .connections, "watch-more": .devices,
     ]
 }
 

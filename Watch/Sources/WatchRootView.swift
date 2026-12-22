@@ -5,8 +5,6 @@ import TheoCore
 struct WatchRootView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
-    /// Always On as the system has it; the screenshots can force it (`WatchModel.forcesAlwaysOn`).
-    @Environment(\.isLuminanceReduced) private var systemDimmed
     /// The accent picked on iPhone or Mac, followed as it arrives (not only at launch).
     @AppStorage(Prefs.accent) private var accentRaw = ""
 
@@ -30,7 +28,11 @@ struct WatchRootView: View {
                     destination(for: route)
                 }
         }
-        .environment(\.isLuminanceReduced, WatchModel.forcesAlwaysOn ? true : systemDimmed)
+        // The screenshots can force Always On (`WatchModel.forcesAlwaysOn`); otherwise the
+        // system's value passes through untouched, without this view reading it on every raise.
+        .transformEnvironment(\.isLuminanceReduced) { [forced = WatchModel.forcesAlwaysOn] dimmed in
+            if forced { dimmed = true }
+        }
         .tint((AccentChoice(rawValue: accentRaw) ?? .notes).color)
         // A tap on a complication: Today, not whatever page was open last. The face's focus
         // countdown goes straight to the timer while it still runs.

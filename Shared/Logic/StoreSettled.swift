@@ -88,7 +88,6 @@ final class StoreSettled {
                 self.arrived(saved: true)
             }
         })
-        // Only imports that brought something: most bring nothing (`CloudImports`).
         observers.append(CloudImports.observe(in: container) { [weak self] in self?.arrived(imported: true) })
     }
 

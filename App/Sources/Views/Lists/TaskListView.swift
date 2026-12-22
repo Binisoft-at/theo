@@ -1547,13 +1547,16 @@ struct TaskListView<Header: View>: View {
             guard isVisible, let content = event.window?.contentView else { return false }
             // Only a click on the list itself. Rows scroll on beneath the bar at the bottom, the
             // toolbar and the toasts, and those keep their own menus (Paste, Writing Tools,
-            // spelling): the view under the pointer has to sit inside the list's scroll view, and
-            // a field being typed in (a text view) keeps its text menu.
+            // spelling): the view under the pointer has to sit inside the list's table (or, should
+            // a list ever not be one, a scroll view that scrolls up and down; the bottom bar's chip
+            // rows scroll sideways), and a field being typed in (a text view) keeps its text menu.
             let root = content.superview ?? content
             let location = root.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
-            guard let under = root.hitTest(location), !(under is NSTextView),
-                  sequence(first: under, next: { $0.superview }).contains(where: { $0 is NSScrollView })
-            else { return false }
+            guard let under = root.hitTest(location), !(under is NSTextView) else { return false }
+            let ancestors = Array(sequence(first: under, next: { $0.superview }))
+            let inTable = ancestors.contains(where: { $0 is NSTableView || $0 is NSCollectionView })
+            let nearestScroll = ancestors.first(where: { $0 is NSScrollView }) as? NSScrollView
+            guard inTable || nearestScroll?.hasVerticalScroller == true else { return false }
             var point = content.convert(event.locationInWindow, from: nil)
             if !content.isFlipped { point.y = content.bounds.height - point.y }
             guard let hit = frames.byID.first(where: { $0.key.hasPrefix("t-") && $0.value.contains(point) }),

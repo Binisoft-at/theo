@@ -66,8 +66,7 @@ final class TaskNumbering {
                 if Self.needsNumbers(after: note, in: saved) { self.owed = true }
             }
         })
-        // Only an import that brought something can need a repair (`CloudImports`): most bring
-        // nothing, and the repairs read every task.
+        // An import can bring numbers that clash (`CloudImports`).
         observers.append(CloudImports.observe(in: container) { [weak self] in self?.importedSinceLastRun = true })
         // The pass itself runs once saves and imports have settled (`StoreSettled`), first of
         // all, so the widgets, Spotlight and reminders that follow see what it hands out.

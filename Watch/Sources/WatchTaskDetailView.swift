@@ -393,6 +393,7 @@ struct WatchTaskDetailView: View {
             task.title = trimmed
             task.touch()
             store.save()
+            model.renameFocus(taskID: task.uuid, to: trimmed)
             pickCount += 1
         })
     }

@@ -40,8 +40,7 @@ Theo liest von Thalia nur den Katalog (Ziele und Kategorien). Kein Netz, kein Se
 4. **App-Schicht** (`App/Sources/Application/ThaliaBridge.swift`, iPhone/iPad/Mac, nie Watch):
    Ordner `<Group>/Theo/exchange`, am Mac erst nach der Entitlement-Prüfung (abseits des
    Main-Threads, nicht beim Start). Anstoß entprellt (2 s) nach jedem Speichern, das etwas
-   geändert hat, nach jedem CloudKit-Import, der etwas gebracht hat (der erste nach dem Warten auf
-   iCloud immer), beim Wechsel in den Vordergrund (höchstens alle 10 Minuten, an einem neuen Tag
+   geändert hat, nach jedem CloudKit-Import, beim Wechsel in den Vordergrund (höchstens alle 10 Minuten, an einem neuen Tag
    sofort), beim Tageswechsel und wenn der Schalter oder eine Zuordnung sich ändert. Danach die
    Darwin-Benachrichtigung `at.binisoft.exchange.changed`.
    Nur aus dem über iCloud synchronisierten Speicher, also nie im Demo-, Screenshot-, Übungs-,

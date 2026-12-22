@@ -278,6 +278,7 @@ jobs:
               wshoot watch-small-detail -TheoScreen detail
               wshoot watch-small-focus -TheoScreen focus
               xcrun simctl shutdown "$UDID" || true
+              xcrun simctl delete "$UDID" || true
             fi
           fi
 

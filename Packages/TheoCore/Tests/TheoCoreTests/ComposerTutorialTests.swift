@@ -293,11 +293,19 @@ struct TutorialTests {
 
     /// Theo follows a system Focus, and the watch hands a task to the iPhone.
     @Test func whatsNewInVersion22() {
-        let steps = TutorialCatalog.steps(newerThan: 21)
-        #expect(TutorialCatalog.version == 22)
+        let steps = TutorialCatalog.steps(newerThan: 21).filter { $0.since == 22 }
+        #expect(steps.map(\.id) == ["focus-filter", "watch-handoff"])
+    }
+
+    /// The widget's +, Siri's card and the Focus Timer control; more on the watch.
+    @Test func whatsNewInVersion23() {
+        let steps = TutorialCatalog.steps(newerThan: 22)
+        #expect(TutorialCatalog.version == 23)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["focus-filter", "watch-handoff"])
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["anywhere-quicker", "watch-more"])
+        let control = TutorialCatalog.steps.first { $0.id == "focus-everywhere" }
+        #expect(control?.body.contains("Add Focus Timer") == true)
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.
