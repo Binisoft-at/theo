@@ -82,7 +82,8 @@ struct TheoApp: App {
         Window("Keyboard Shortcuts", id: "shortcuts") {
             ShortcutLegend()
                 .padding(20)
-                .frame(width: 380)
+                // Two columns, so the whole list fits a 13-inch MacBook's screen at every text size.
+                .frame(width: 720)
                 .theoStoredTextSize()
                 .modifier(LiveTheoLook())
         }
@@ -199,6 +200,17 @@ struct TheoCommands: Commands {
         #if os(macOS)
         target.wantsListFocus = true
         #endif
+    }
+
+    /// A favorite group or view (⌃⌘1–9): always the person's own page in the main window, never
+    /// the tour's practice page, which doesn't have it.
+    private func showFavorite(_ item: SidebarItem) {
+        inMainWindow {
+            app.go(item)
+            #if os(macOS)
+            app.wantsListFocus = true
+            #endif
+        }
     }
 
     /// ⌘← / ⌘→: Today shows the day before or after the one it shows (switching to Today first).
@@ -336,6 +348,17 @@ struct TheoCommands: Commands {
                 .keyboardShortcut("o", modifiers: [.command, .shift])
             Button("All Tasks") { goTo(.allTasks) }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
+            // The sidebar's Favorites, in its order, as Mail's Go to Favorite Mailbox. The tour's
+            // practice page has none of them.
+            let favorites = Array(app.favoritePages.prefix(9))
+            if !favorites.isEmpty {
+                Divider()
+                ForEach(Array(favorites.enumerated()), id: \.offset) { index, page in
+                    Button(page.title) { showFavorite(page.item) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .control])
+                }
+                .disabled(app.tourModel != nil)
+            }
             Divider()
             Button("Focus Timer") { inMainWindow { app.commandTarget.showFocus = true } }
                 .keyboardShortcut("f", modifiers: [.command, .shift])

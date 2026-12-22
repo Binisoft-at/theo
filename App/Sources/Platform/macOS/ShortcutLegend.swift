@@ -23,17 +23,14 @@ struct ShortcutLegend: View {
         var id: String { title }
     }
 
-    private var sections: [LegendSection] {
-        var anywhere: [LegendItem] = []
-        // The Quick Add shortcut, as chosen in Settings, and only when it really works (another
-        // app may hold it).
-        let hotKey = HotKeyChoice(rawValue: hotKeyRaw) ?? .standard
-        if hotKey != .off, GlobalHotKey.shared.isWorking(hotKey) {
-            anywhere.append(LegendItem(action: "Add a task from any app", keys: hotKey.title))
-        }
-        var list = [
+    /// The sections in two columns side by side: getting around and working in a list on the
+    /// left, planning, editing and the key that works from any app on the right. One long column
+    /// ran past a 13-inch MacBook's screen at the larger text sizes.
+    private var columns: (left: [LegendSection], right: [LegendSection]) {
+        let left = [
             LegendSection(title: "Go", items: [
                 LegendItem(action: "Pages and Day Review", keys: "⌘1 – ⌘9"),
+                LegendItem(action: "Favorites", keys: "⌃⌘1 – ⌃⌘9"),
                 LegendItem(action: "Overview · All Tasks", keys: "⇧⌘O  ⇧⌘A"),
                 LegendItem(action: "Previous / next day", keys: "⌘←  ⌘→"),
                 LegendItem(action: "Back to today", keys: "⌘T"),
@@ -43,60 +40,92 @@ struct ShortcutLegend: View {
             LegendSection(title: "In a List", items: [
                 LegendItem(action: "New task", keys: "⌘N"),
                 LegendItem(action: "Subtask", keys: "⌥⌘N"),
+                LegendItem(action: "New group", keys: "⇧⌘N"),
                 LegendItem(action: "Edit line", keys: "Return"),
                 LegendItem(action: "Done editing", keys: "Esc"),
                 LegendItem(action: "Done", keys: "Space"),
+                LegendItem(action: "Mark done", keys: "⌘Return"),
+                LegendItem(action: "Details", keys: "⌘I"),
                 LegendItem(action: "Delete", keys: "⌫"),
+                LegendItem(action: "Move up / down", keys: "⌥⌘↑  ⌥⌘↓"),
                 LegendItem(action: "In / out", keys: "⌘]  ⌘["),
                 LegendItem(action: "Fold / unfold", keys: "←  →"),
                 LegendItem(action: "Duplicate", keys: "⌘D"),
             ]),
+        ]
+        var right = [
             LegendSection(title: "Planning", items: [
                 LegendItem(action: "Priority", keys: "⌥⌘1–3"),
+                LegendItem(action: "Raise priority", keys: "⌥⌘P"),
                 LegendItem(action: "Place in Matrix", keys: "⌥⌘M"),
                 LegendItem(action: "Today / tomorrow", keys: "⌥⌘J  ⌥⌘L"),
                 LegendItem(action: "Plan for…", keys: "⌥⌘K"),
                 LegendItem(action: "Move to…", keys: "⇧⌘M"),
                 LegendItem(action: "Focus on it", keys: "⌥⌘F"),
+                LegendItem(action: "Record stand", keys: "⌥⌘S"),
                 LegendItem(action: "Details column", keys: "⌥⌘I"),
             ]),
+            LegendSection(title: "Editing", items: [
+                LegendItem(action: "Copy / cut / paste lines", keys: "⌘C  ⌘X  ⌘V"),
+                LegendItem(action: "Undo", keys: "⌘Z"),
+            ]),
         ]
-        if !anywhere.isEmpty {
-            list.append(LegendSection(title: "Anywhere", items: anywhere))
+        // The Quick Add shortcut, as chosen in Settings, and only when it really works (another
+        // app may hold it).
+        let hotKey = HotKeyChoice(rawValue: hotKeyRaw) ?? .standard
+        if hotKey != .off, GlobalHotKey.shared.isWorking(hotKey) {
+            right.append(LegendSection(title: "Anywhere", items: [
+                LegendItem(action: "Add a task from any app", keys: hotKey.title),
+            ]))
         }
-        return list
+        return (left, right)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(sections) { section in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(section.title)
-                        .theoFont(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
-                        ForEach(section.items) { item in
-                            GridRow {
-                                Text(item.action)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(item.keys)
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                                    .gridColumnAlignment(.trailing)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                    .theoFont(.callout)
-                    if let note = section.note {
-                        Text(note)
-                            .theoFont(.caption)
-                            .foregroundStyle(.tertiary)
-                    }
+        let both = columns
+        HStack(alignment: .top, spacing: 28) {
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(both.left) { section in
+                    sectionView(section)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(both.right) { section in
+                    sectionView(section)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A heading, its actions with their keys lined up on the right, and its quiet note.
+    private func sectionView(_ section: LegendSection) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(section.title)
+                .theoFont(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+                ForEach(section.items) { item in
+                    GridRow {
+                        Text(item.action)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(item.keys)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .gridColumnAlignment(.trailing)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .theoFont(.callout)
+            if let note = section.note {
+                Text(note)
+                    .theoFont(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+        }
     }
 }
 #endif

@@ -160,6 +160,8 @@
 
 - Search is always at the top of the sidebar (⌘F, Return goes to the results). The sidebar is
   calmer: hold ⌘ to see each page's shortcut; Help → Keyboard Shortcuts (⌘/) lists them all.
+- Your Favorites have keys too: ⌃⌘1 to ⌃⌘9 open them in the sidebar's order (groups, then
+  views), from the Go menu as well.
 - ⌘← / ⌘→ step through days, ⌘T comes back to today. ⌘X cuts lines (with Undo), Esc in a line
   or in the bottom bar hands the keys back to the list, and text dragged in from another app
   becomes tasks where you drop it.
