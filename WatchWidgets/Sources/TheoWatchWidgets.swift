@@ -3,7 +3,9 @@ import WidgetKit
 
 /// Theo's complications on the watch face and in the Smart Stack. They read the snapshot the
 /// watch app writes into the App Group on the watch (`WidgetSnapshotWriter`, from the watch's
-/// own copy of the tasks), so they work without the iPhone nearby.
+/// own copy of the tasks), so they work without the iPhone nearby. When the iPhone changes
+/// something first, it also hands the watch its own snapshot (`PhoneWatchLink`), which the face
+/// shows until iCloud has caught the watch up (`PhoneSnapshot`).
 @main
 struct TheoWatchWidgetsBundle: WidgetBundle {
     var body: some Widget {

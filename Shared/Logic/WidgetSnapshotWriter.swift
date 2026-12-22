@@ -162,6 +162,9 @@ extension WidgetSnapshot {
         let done: Bool
         let groupOrder: Double
         let order: Double
+        /// Last resort for equal everything (two groups with the same place): the same order
+        /// as Today's (`PageBuilder.rankedRows`), whatever order the dictionary hands them out in.
+        let tieBreak: String
         var lines: [RankedLine]
     }
 
@@ -191,6 +194,7 @@ extension WidgetSnapshot {
                         done: task.isDone,
                         groupOrder: groupOrder(of: task),
                         order: task.sortOrder,
+                        tieBreak: (task.groupID?.uuidString ?? "") + task.uuid.uuidString,
                         lines: []
                     )
                 }
@@ -210,7 +214,8 @@ extension WidgetSnapshot {
             if a.done != b.done { return !a.done }
             if abs(a.score - b.score) > 1e-9 { return a.score > b.score }
             if a.groupOrder != b.groupOrder { return a.groupOrder < b.groupOrder }
-            return a.order < b.order
+            if a.order != b.order { return a.order < b.order }
+            return a.tieBreak < b.tieBreak
         }
         // Finished lines are left out; an open line that sat under one moves up a level instead
         // of looking like a step of the line above it (as on the watch).

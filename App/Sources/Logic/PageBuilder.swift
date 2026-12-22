@@ -240,10 +240,13 @@ enum PageBuilder {
         let day = options.rankDay ?? Date()
         // Equal scores keep a fixed order (group order, then manual order), so the list never
         // reshuffles when something is added.
-        var blocks: [(score: Double, done: Bool, groupOrder: Double, order: Double, rows: [ListRow])] = []
+        // Last of all the group's and task's ids: two groups with the same place still come out
+        // the same way every time (and as in the widgets, `WidgetSnapshotWriter.rankedOpen`).
+        var blocks: [(score: Double, done: Bool, groupOrder: Double, order: Double, tieBreak: String, rows: [ListRow])] = []
         func append(_ head: TaskItem, _ rows: [ListRow]) {
             let groupOrder = head.group.map { $0.deletedAt == nil ? $0.sortOrder : -.infinity } ?? -.infinity
-            blocks.append((head.matrixScore(today: day), head.isDone, groupOrder, head.sortOrder, rows))
+            let tieBreak = (head.groupID?.uuidString ?? "") + head.uuid.uuidString
+            blocks.append((head.matrixScore(today: day), head.isDone, groupOrder, head.sortOrder, tieBreak, rows))
         }
         for section in Dictionary(grouping: tasks, by: \.groupID).values {
             var current: [ListRow] = []
@@ -263,7 +266,8 @@ enum PageBuilder {
             if a.done != b.done { return !a.done }
             if abs(a.score - b.score) > 1e-9 { return a.score > b.score }
             if a.groupOrder != b.groupOrder { return a.groupOrder < b.groupOrder }
-            return a.order < b.order
+            if a.order != b.order { return a.order < b.order }
+            return a.tieBreak < b.tieBreak
         }
         return blocks.flatMap(\.rows)
     }
