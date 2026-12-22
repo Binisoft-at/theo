@@ -165,6 +165,9 @@ private struct WidgetGalleryLockScreen: View {
             HStack(spacing: 8) {
                 TodayCircularView(page: page)
                     .frame(width: 50, height: 50)
+                // "Power Hours" beside "Today", as on a Lock Screen.
+                PowerHoursCircularView(page: page)
+                    .frame(width: 50, height: 50)
                 TodayCircularView(page: nil)
                     .frame(width: 50, height: 50)
             }

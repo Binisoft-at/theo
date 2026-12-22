@@ -7,15 +7,25 @@ import WidgetKit
 
 /// The links the widgets open; RootView hands them to `AppModel.openLink(_:)`.
 enum WidgetLinks {
-    /// The widgets' kind: one "Today" widget in every size and family.
+    /// The widgets' kinds: "Today" in every size and family, and the ones beside it.
     static let todayKind = "TheoToday"
+    static let powerHoursKind = "TheoPowerHours"
+    static let listKind = "TheoList"
+    static let weekKind = "TheoWeek"
     static let today = URL(string: "theo://today")!
-    /// The Plan page: where a widget with nothing planned leads.
+    /// The Plan page: where a widget with nothing planned leads, and the week widget.
     static let plan = URL(string: "theo://plan")!
     static let quickEntry = URL(string: "theo://quick-entry")!
+    /// The Mac's floating Quick Add panel (elsewhere the same as `quickEntry`).
+    static let quickAdd = URL(string: "theo://quick-add")!
 
     static func task(_ id: UUID) -> URL {
         URL(string: "theo://task/" + id.uuidString) ?? today
+    }
+
+    /// A group's page (Today when it's gone).
+    static func group(_ id: UUID) -> URL {
+        URL(string: "theo://group/" + id.uuidString) ?? today
     }
 
     /// Set by the app at launch (`WidgetBridge`): where an action that runs inside the app (the
@@ -134,6 +144,17 @@ enum WidgetStyle {
     /// "3,5 PH left · 0,75 done", as under Today's figures.
     static func hoursLeftAndDone(_ page: WidgetSnapshot.Page) -> String {
         powerHours(page.powerHoursLeft) + " left · " + hours(page.powerHoursDone) + " done"
+    }
+
+    /// "2,75 PH left · 1,25 done", "3 PH done" once nothing is left, "No Power Hours planned",
+    /// or "Open Theo" before Theo has written anything.
+    static func powerHoursSummary(_ page: WidgetSnapshot.Page?) -> String {
+        guard let page else { return "Open Theo" }
+        let left = page.powerHoursLeft
+        let done = page.powerHoursDone
+        if left <= 0 && done <= 0 { return "No Power Hours planned" }
+        if left <= 0 { return powerHours(done) + " done" }
+        return hoursLeftAndDone(page)
     }
 
     /// "16:00" or "4:00 PM".

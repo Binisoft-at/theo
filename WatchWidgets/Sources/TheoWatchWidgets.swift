@@ -8,6 +8,7 @@ import WidgetKit
 struct TheoWatchWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayComplication()
+        PowerHoursComplication()
     }
 }
 
@@ -38,6 +39,37 @@ struct TodayComplicationView: View {
         case .accessoryInline: TodayInlineView(page: entry.page)
         case .accessoryCorner: TodayCornerView(page: entry.page, now: entry.date)
         default: TodayCircularView(page: entry.page)
+        }
+    }
+}
+
+/// "Power Hours": how much of today's Power Hours is done, as a ring, a bar, one line or a
+/// curved gauge in a corner. Same snapshot and timeline as "Today", to sit beside it on a face.
+struct PowerHoursComplication: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetLinks.powerHoursKind, provider: TodayWidgetProvider()) { entry in
+            PowerHoursComplicationView(entry: entry)
+                .widgetURL(WidgetLinks.today)
+                .containerBackground(for: .widget) {
+                    TodaySmartStackBackground(accent: WidgetStyle.accent(entry.accent))
+                }
+        }
+        .configurationDisplayName("Power Hours")
+        .description("How much of today's Power Hours is done.")
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner])
+    }
+}
+
+struct PowerHoursComplicationView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: TodayWidgetEntry
+
+    var body: some View {
+        switch family {
+        case .accessoryRectangular: PowerHoursRectangularView(page: entry.page)
+        case .accessoryInline: PowerHoursInlineView(page: entry.page)
+        case .accessoryCorner: PowerHoursCornerView(page: entry.page)
+        default: PowerHoursCircularView(page: entry.page)
         }
     }
 }
