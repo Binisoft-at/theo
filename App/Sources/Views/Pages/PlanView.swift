@@ -88,8 +88,9 @@ struct PlanView: View {
         let importantBlocks: [PlanBlock]
         /// Every other open task, for Browse All Tasks.
         let others: [TaskItem]
-        /// Every live line by group, made once per render: the totals, the day strip and Browse
-        /// read the nesting from it instead of each fetching the groups again.
+        /// The page's lines by group (open ones and those finished in the last two weeks), made
+        /// once per render: the totals, the day strip and Browse read the nesting from it instead
+        /// of each fetching the groups again.
         let full: [UUID?: [TaskItem]]
         /// Power Hours planned for the day (open), and with what's already done on it.
         let plannedHours: Double
@@ -1195,8 +1196,8 @@ struct PlanBlock: Identifiable {
 /// without its parent names it. Planning or unplanning the line takes its subtasks along
 /// (`TaskStore.plan` plans whole blocks).
 enum PlanBlocks {
-    /// Stored order and nesting of each group that `tasks` belong to, from every live line
-    /// (finished ones included), the way the group page nests them.
+    /// Stored order and nesting of each group that `tasks` belong to, from the lines `live`
+    /// holds (the page's: open ones and those finished in the last two weeks).
     static func layouts(for tasks: [TaskItem], live: [TaskItem]) -> [UUID?: SectionLayout] {
         let needed = Set(tasks.map(\.groupID))
         var result: [UUID?: SectionLayout] = [:]

@@ -212,8 +212,6 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
                 QuickAddPanel.shared.show()
             }
         }
-        // Screenshots: the focus timer opened without a task (today's top tasks to pick from),
-        // or running on today's first task while Plan shows (the toolbar pill, the menu bar time).
         let arguments = ProcessInfo.processInfo.arguments
         // Screenshots: Help → Keyboard Shortcuts, its small window beside the main one.
         if arguments.contains("-TheoShortcutsWindow") {
@@ -227,6 +225,8 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
                 ShotLog.note("keyboard shortcuts window opened")
             }
         }
+        // Screenshots: the focus timer opened without a task (today's top tasks to pick from),
+        // or running on today's first task while Plan shows (the toolbar pill, the menu bar time).
         if arguments.contains("-TheoFocusPicker") || arguments.contains("-TheoFocusRunning") {
             let running = arguments.contains("-TheoFocusRunning")
             Task { @MainActor in

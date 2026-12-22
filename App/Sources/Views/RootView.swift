@@ -220,6 +220,9 @@ struct RootView: View {
             searchFocused = true
             return
         }
+        // A field that had the cursor when the sidebar was hidden may still count as focused:
+        // cleared first, so setting it below is a change SwiftUI acts on.
+        searchFocused = false
         Motion.animate(Motion.layout) { sidebarHidden = false }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(450))
