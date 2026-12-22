@@ -8,8 +8,9 @@ import WidgetKit
 struct TheoWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
-        #if os(iOS)
+        // Control Center (and on the Mac the menu bar too).
         AddToTheoControl()
+        #if os(iOS)
         PowerHoursWidget()
         #endif
     }
@@ -103,18 +104,29 @@ struct TodayWidgetEntryView: View {
     #endif
 }
 
-#if os(iOS)
-/// Control Center, the Lock Screen's controls and the Action button: "Add to Theo" opens Theo
-/// with the cursor in the new-task field.
+/// "Add to Theo". iPhone and iPad: Control Center, the Lock Screen's controls and the Action
+/// button open Theo with the cursor in the new-task field. Mac (macOS 26): Control Center and
+/// the menu bar open the floating Quick Add panel, also when Theo isn't running.
 struct AddToTheoControl: ControlWidget {
+    // One body per platform, each a single expression (no #if inside the body).
+    #if os(macOS)
     var body: some ControlWidgetConfiguration {
+        configuration
+            .description("Opens Quick Add to type a new task, wherever you are.")
+    }
+    #else
+    var body: some ControlWidgetConfiguration {
+        configuration
+            .description("Opens Theo with the cursor in the new-task field.")
+    }
+    #endif
+
+    private var configuration: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "TheoAddTask") {
             ControlWidgetButton(action: AddToTheoIntent()) {
                 Label("Add to Theo", systemImage: "plus.circle.fill")
             }
         }
         .displayName("Add to Theo")
-        .description("Opens Theo with the cursor in the new-task field.")
     }
 }
-#endif
