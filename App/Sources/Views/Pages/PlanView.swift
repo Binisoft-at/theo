@@ -16,10 +16,11 @@ struct PlanView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
-    /// Every live line, finished ones too, so subtasks nest under their parents exactly as the
-    /// group page shows them.
-    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
-    private var allLive: [TaskItem]
+    /// The open lines and those finished in the last two weeks, as Today reads them: subtasks
+    /// nest under their parents, a usual day is read from the last week and today's finished
+    /// Power Hours are counted, without the page watching the whole history (Plan shows today
+    /// and the days ahead only).
+    @Query private var allLive: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
     @State private var selected: Date?
@@ -61,6 +62,17 @@ struct PlanView: View {
         var layouts: [UUID?: SectionLayout] = [:]
     }
     @State private var trees = TreeIndex()
+
+    /// `today`: the start of the current logical day (`AppModel.dayStart`); the finished lines
+    /// are read from two weeks before it, the same window Today uses. The tour's practice page
+    /// leaves it to the clock.
+    init(today: Date = DayBoundary.current.start(of: Date())) {
+        let since = DayBoundary.current.dayStart(byAdding: -14, to: today)
+        let past = Date.distantPast
+        _allLive = Query(filter: #Predicate<TaskItem> { task in
+            task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
+        }, sort: \TaskItem.sortOrder)
+    }
 
     /// Everything the page lists for the selected day.
     private struct PageLists {

@@ -59,7 +59,7 @@ struct RootView: View {
             }
             Tab("Plan", systemImage: "calendar.badge.plus", value: PhoneTab.plan) {
                 NavigationStack {
-                    PlanView()
+                    PlanView(today: app.dayStart)
                 }
             }
             Tab("Overview", systemImage: "chart.pie", value: PhoneTab.overview) {
@@ -644,7 +644,7 @@ struct DetailRouter: View {
         case .today, .none:
             TodayView(dayStart: app.todayPageStart)
         case .plan:
-            PlanView()
+            PlanView(today: dayStart)
         case .overview:
             OverviewView()
         case .allTasks:
