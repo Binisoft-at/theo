@@ -2,8 +2,8 @@
 # Picks the Xcode for this job and exports it as DEVELOPER_DIR. It needs no sudo, so it also
 # works on a self-hosted Mac. In order, it uses:
 #   1. $XCODE_APP if that exists (GitHub's runners pin a version),
-#   2. the Xcode that xcode-select points to,
-#   3. any /Applications/Xcode*.app.
+#   2. the Xcode that xcode-select points to, if it is 26 or newer,
+#   3. the newest /Applications/Xcode*.app (an image without the pinned version, e.g. macos-15).
 # It requires Xcode 26 or newer.
 # It also exports XCBEAUTIFY: xcbeautify with GitHub annotations when installed, cat otherwise.
 # Written for macOS's bash 3.2 (no `set -u` with possibly empty arrays).
@@ -15,6 +15,18 @@ selected=$(xcode-select -p 2>/dev/null || true)
 case "$selected" in
   *.app/Contents/Developer) candidates+=("${selected%/Contents/Developer}") ;;
 esac
+# The installed Xcodes, newest version first.
+newest=$(for app in /Applications/Xcode*.app; do
+  [ -d "$app" ] || continue
+  v=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || echo 0)
+  echo "$v|$app"
+done | sort -t '|' -k1,1 -V -r | cut -d '|' -f2-) || newest=""
+while IFS= read -r app; do
+  [ -n "$app" ] && candidates+=("$app")
+done <<EOF
+$newest
+EOF
+# Should sorting fail, the plain list still finds one.
 for app in /Applications/Xcode*.app; do
   [ -d "$app" ] && candidates+=("$app")
 done
