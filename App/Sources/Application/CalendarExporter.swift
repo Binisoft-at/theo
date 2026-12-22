@@ -284,7 +284,6 @@ final class CalendarExporter {
         return false
     }
 
-    /// Brings the calendar in line shortly, once a burst of changes has settled.
     /// Saves and imports have settled: one sync when they brought other devices' changes or
     /// touched an appointment's task here.
     private func storeSettled(_ burst: StoreSettled.Burst) {
@@ -296,6 +295,7 @@ final class CalendarExporter {
         sync()
     }
 
+    /// Brings the calendar in line shortly, once a burst of changes has settled.
     func syncSoon() {
         guard !inert, !isDemo, isEnabled else { return }
         pending?.cancel()

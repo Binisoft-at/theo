@@ -37,7 +37,7 @@ final class SyncMonitor {
     private(set) var firstImportDone: Bool
     /// When the current wait for a first delivery began: the launch, or the last account switch.
     /// An empty Today says the tasks are on their way only for a while after it
-    /// (`isAwaitingFirstSync`).
+    /// (`waitsForFirstSync`).
     private(set) var firstSyncWaitStart = Date()
     /// Problems of each side; only lasting ones are shown (see `SyncTrouble`).
     private(set) var uploads = SyncTrouble()

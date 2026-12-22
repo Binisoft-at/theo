@@ -474,12 +474,12 @@ final class WidgetSnapshotWriter {
         scheduleSoon(after: 0.5)
     }
 
-    /// Writes now only if a rebuild is waiting (a save or an import that hasn't settled yet) or
-    /// what's on disk is out of date (a new day). The watch calls it as it goes to the
-    /// background and after a background wake that brought nothing, instead of rebuilding
-    /// every time.
+    /// Writes now only if a rebuild is waiting (a save or an import that hasn't settled yet,
+    /// here or in `StoreSettled`) or what's on disk is out of date (a new day). The watch calls
+    /// it as it goes to the background and after a background wake that brought nothing,
+    /// instead of rebuilding every time.
     func flushIfPending() {
-        guard pending != nil || !isWrittenCurrent else { return }
+        guard pending != nil || StoreSettled.isSettling(container) || !isWrittenCurrent else { return }
         writeNow()
     }
 

@@ -48,6 +48,13 @@ final class StoreSettled {
         return NSObject()
     }
 
+    /// A save or an import of `container` is still waiting for its quiet moment: its
+    /// followers haven't run yet (the watch writes its complications at once when it leaves the
+    /// screen meanwhile).
+    static func isSettling(_ container: ModelContainer) -> Bool {
+        hubs[ObjectIdentifier(container)]?.burstStart != nil
+    }
+
     private struct Follower {
         let stage: Stage
         let action: @MainActor (Burst) -> Void
@@ -112,12 +119,12 @@ final class StoreSettled {
         }
     }
 
-    /// A save that inserted, changed or deleted something (not an empty one).
+    /// A save that inserted, changed or deleted something (not an empty one). One that doesn't
+    /// say counts as a change.
     private static func changedSomething(_ note: Notification) -> Bool {
         let keys: [ModelContext.NotificationKey] = [.insertedIdentifiers, .updatedIdentifiers, .deletedIdentifiers]
-        return keys.contains { key in
-            guard let ids = note.userInfo?[key.rawValue] as? [PersistentIdentifier] else { return false }
-            return !ids.isEmpty
-        }
+        let lists = keys.compactMap { note.userInfo?[$0.rawValue] as? [PersistentIdentifier] }
+        guard !lists.isEmpty else { return true }
+        return lists.contains { !$0.isEmpty }
     }
 }
