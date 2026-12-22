@@ -104,15 +104,19 @@
 ### Widgets
 
 - They wear your accent colour, say "to do" like Today, and medium and large show as many
-  tasks as really fit. The large one has the day's Power Hours as one bar.
+  tasks as really fit, with "+2 more on today's plan" when some don't, and "1 overdue" in
+  words. The large one has the day's Power Hours as one bar. Once the day's plan is done the
+  ring shows a check instead of 0.
 - The check circle is easier to hit, and a tap just beside it no longer opens the task. On the
   Lock Screen, check off the next task right from the rectangular widget.
-- In the evening, once today's plan is done, they list tomorrow. An hour before a task with a
+- In the evening, once today's plan is done, they list tomorrow, with deadlines still counted
+  from today (one due tomorrow says "Tomorrow"). An hour before a task with a
   time, the small widget, the Lock Screen and the watch show it as next, with its time; Smart
   Stacks bring Theo up in the morning and before such tasks.
 - **New**: Power Hours on the Lock Screen and watch faces; Today in extra large on iPad and Mac
   (today and tomorrow side by side); **List**, any group's open tasks ranked as on its page,
-  subgroups included, with check-off (choose the group under Edit Widget); **This Week**, Power Hours planned per day against a usual day.
+  subgroups included (the small one lists only the tasks, not their subtasks), with check-off
+  (choose the group under Edit Widget); **This Week**, Power Hours planned per day against a usual day.
   On the Mac, Add to Theo in Control Center and the menu bar.
 
 ### Apple Watch

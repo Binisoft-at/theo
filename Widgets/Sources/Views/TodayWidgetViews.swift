@@ -20,8 +20,7 @@ enum TodayWidgetSize {
         }
     }
 
-    /// The big header with the ring and the day's date (`TodayLargeHeader`), and the
-    /// "+3 more" line at the end.
+    /// The big header with the ring and the day's date (`TodayLargeHeader`).
     var hasLargeHeader: Bool {
         self == .large || self == .extraLarge
     }
@@ -224,12 +223,12 @@ struct TodayListView: View {
                 Label("Tomorrow", systemImage: "moon.zzz.fill")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(WidgetTint.tomorrow)
-                // Tomorrow's own day, so "Today" and the times read right.
-                TodayLineList(lines: laterLines, day: later.dayStart)
+                // Under tomorrow's heading but worded from today: one due today says "Today",
+                // one due tomorrow "Tomorrow" (or just its time).
+                TodayLineList(lines: laterLines, day: later.dayStart, today: page.dayStart)
             }
-            if size.hasLargeHeader {
-                TodayMoreText(page: page, shown: planned.count)
-            }
+            // On medium too, so four rows of twelve don't look like the whole plan.
+            TodayMoreText(page: page, shown: planned.count)
         }
     }
 }
@@ -277,8 +276,9 @@ struct TodayTomorrowColumn: View {
         return VStack(alignment: .leading, spacing: 7) {
             TodayTomorrowHeader(page: page, day: page?.dayStart ?? after.dayEnd)
             if let page, !shown.isEmpty {
-                // Tomorrow's own day, so "Today" and the times read right.
-                TodayLineList(lines: shown, day: page.dayStart)
+                // Worded from today, as the left column is: one due tomorrow says "Tomorrow" (or
+                // just its time), one due today "Today".
+                TodayLineList(lines: shown, day: page.dayStart, today: after.dayStart)
                 // Subtasks folded on Today aren't lines that didn't fit.
                 let more = page.open - shown.count - max(0, page.folded ?? 0)
                 if more > 0 {
@@ -367,6 +367,9 @@ struct TodayLineList: View {
     let day: Date
     /// The deadline or Power Hours at the end of each row; off where the widget is narrow.
     var showsDetail: Bool = true
+    /// Today, when `day` is another day (the lines under "Tomorrow"): deadlines are worded from
+    /// today then (`WidgetStyle.dueText(_:hasTime:day:today:)`).
+    var today: Date? = nil
 
     var body: some View {
         ForEach(lines) { line in
@@ -374,7 +377,7 @@ struct TodayLineList: View {
             HStack(spacing: 0) {
                 TodayCheckButton(line: line)
                 Link(destination: WidgetLinks.task(line.id)) {
-                    TodayLineRow(line: line, day: day, showsDetail: showsDetail)
+                    TodayLineRow(line: line, day: day, showsDetail: showsDetail, today: today)
                 }
             }
             .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
@@ -415,6 +418,8 @@ struct TodayLineRow: View {
     let line: WidgetSnapshot.Line
     let day: Date
     var showsDetail: Bool = true
+    /// Today, when the row sits under another day's heading (see `TodayLineList.today`).
+    var today: Date? = nil
 
     var body: some View {
         HStack(spacing: 6) {
@@ -429,10 +434,10 @@ struct TodayLineRow: View {
     @ViewBuilder
     private var trailing: some View {
         if let due = line.due {
-            Text(WidgetStyle.dueText(due, hasTime: line.dueHasTime, day: day))
+            Text(WidgetStyle.dueText(due, hasTime: line.dueHasTime, day: day, today: today))
                 .font(.caption.weight(.medium))
                 .monospacedDigit()
-                .foregroundStyle(WidgetStyle.dueColor(due, day: day))
+                .foregroundStyle(WidgetStyle.dueColor(due, day: day, today: today))
                 .lineLimit(1)
                 .fixedSize()
         } else if line.powerHours > 0 {
@@ -490,7 +495,8 @@ struct TodayCompactHeader: View {
     }
 }
 
-/// "3 to do  2,5 PH  ⚠ 1" (still to do, Power Hours left, overdue).
+/// "3 to do  2,5 PH  1 overdue" (still to do, Power Hours left, overdue); "⚠ 1" for the
+/// overdue ones only when the words don't fit.
 struct TodayCounts: View {
     let page: WidgetSnapshot.Page
 
@@ -503,10 +509,13 @@ struct TodayCounts: View {
                     .foregroundStyle(WidgetTint.powerHours)
             }
             if page.overdue > 0 {
-                Label("\(page.overdue)", systemImage: "exclamationmark.circle.fill")
-                    .labelStyle(.titleAndIcon)
-                    .foregroundStyle(WidgetTint.overdue)
-                    .accessibilityLabel("\(page.overdue) overdue")
+                ViewThatFits(in: .horizontal) {
+                    Text("\(page.overdue) overdue")
+                    Label("\(page.overdue)", systemImage: "exclamationmark.circle.fill")
+                        .labelStyle(.titleAndIcon)
+                }
+                .foregroundStyle(WidgetTint.overdue)
+                .accessibilityLabel("\(page.overdue) overdue")
             }
         }
         .font(.caption.weight(.semibold))
@@ -583,9 +592,9 @@ struct TodayLargeNumbers: View {
     }
 }
 
-/// Large: how many planned tasks didn't fit. Subtasks under parents folded on Today aren't
-/// lines that didn't fit: they're named on their own ("+3 more on today's plan · 2 subtasks
-/// folded").
+/// Medium and large: how many planned tasks didn't fit. Subtasks under parents folded on
+/// Today aren't lines that didn't fit: they're named on their own ("+3 more on today's plan ·
+/// 2 subtasks folded").
 struct TodayMoreText: View {
     let page: WidgetSnapshot.Page
     let shown: Int
@@ -655,7 +664,7 @@ struct TodayNoSnapshotView: View {
 }
 
 /// The count still to do inside a ring in the accent that fills as the day's plan gets done,
-/// like the ring on Today.
+/// like the ring on Today; a check once everything planned is done.
 struct TodayCountRing: View {
     @Environment(\.theoWidgetAccent) private var accent
     let page: WidgetSnapshot.Page
@@ -674,12 +683,19 @@ struct TodayCountRing: View {
                 )
                 .rotationEffect(.degrees(-90))
                 .widgetAccentable()
-            Text("\(page.open)")
-                .font(.system(size: diameter * 0.42, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .contentTransition(.numericText(value: Double(page.open)))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
+            if page.open == 0 && (page.plannedDone ?? page.done) > 0 {
+                Image(systemName: "checkmark")
+                    .font(.system(size: diameter * 0.4, weight: .bold, design: .rounded))
+                    .foregroundStyle(accent)
+                    .widgetAccentable()
+            } else {
+                Text("\(page.open)")
+                    .font(.system(size: diameter * 0.42, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(page.open)))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
         }
         .padding(2.5)
         .frame(width: diameter, height: diameter)

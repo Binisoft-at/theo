@@ -28,7 +28,9 @@ struct TodaySnippetView: View {
                         .lineLimit(2)
                 } else {
                     ForEach(planned) { line in
+                        // A subtask set in under its task, as the widget's lines are.
                         TodayTitleText(line: line, font: .subheadline.weight(.semibold), maxLines: 1)
+                            .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
                     }
                 }
                 TodayFootnote(page: page)
@@ -91,14 +93,15 @@ struct AddedTaskSnippet: View {
                         .lineLimit(3)
                 }
                 if !chips.isEmpty {
-                    // One row when it fits (iPad, Mac), else one chip under the other.
+                    // One row when it fits (iPad, Mac), else two in the first row and the rest
+                    // in a second, and only when even that's too wide one chip under the other.
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 6) {
-                            chipViews
-                        }
+                        HStack(spacing: 6) { chipViews(chips) }
                         VStack(alignment: .leading, spacing: 4) {
-                            chipViews
+                            HStack(spacing: 6) { chipViews(Array(chips.prefix(2))) }
+                            if chips.count > 2 { HStack(spacing: 6) { chipViews(Array(chips.dropFirst(2))) } }
                         }
+                        VStack(alignment: .leading, spacing: 4) { chipViews(chips) }
                     }
                     .padding(.top, 2)
                 }
@@ -111,8 +114,8 @@ struct AddedTaskSnippet: View {
         .background(WidgetBackdrop())
     }
 
-    private var chipViews: some View {
-        ForEach(chips) { chip in
+    private func chipViews(_ items: [SnippetChip]) -> some View {
+        ForEach(items) { chip in
             SnippetChipView(chip: chip)
         }
     }
