@@ -37,7 +37,55 @@ extension WidgetSnapshot {
         var snapshot = WidgetSnapshot(generatedAt: now, today: todayPage, tomorrow: tomorrowPage)
         // The ring and the glow in the user's colour, as on Today.
         snapshot.accent = UserDefaults.standard.string(forKey: Prefs.accent)
+        #if !os(watchOS)
+        // "This Week" (iPhone, iPad, Mac; the watch has no such widget).
+        let usual = usualDayPowerHours(live, today: today, sections: sections, boundary: boundary)
+        snapshot.usualPowerHours = usual
+        snapshot.week = weekDays(from: today, pages: [todayPage, tomorrowPage], active: active, sections: sections, usual: usual, boundary: boundary)
+        #endif
         return snapshot
+    }
+
+    /// Days in `week`: a week, and one more for when the next day has begun.
+    static let weekLength = 8
+
+    /// Today and the days after it: what's planned for each and whether it's clearly more than
+    /// a usual day, as Plan shows them. Today's and tomorrow's figures come from their pages.
+    @MainActor
+    private static func weekDays(from today: Date, pages: [Page], active: [TaskItem], sections: [UUID?: [TaskItem]], usual: Double, boundary: DayBoundary) -> [WeekDay] {
+        var days: [WeekDay] = []
+        for offset in 0..<weekLength {
+            let day = boundary.dayStart(byAdding: offset, to: today)
+            let open: Int
+            let hours: Double
+            if let page = pages.first(where: { $0.dayStart == day }) {
+                open = page.open
+                hours = page.powerHoursLeft + page.powerHoursDone
+            } else {
+                let visible = active.filter { $0.isOnPage(of: day) }
+                let totals = powerHours(visible, sections: sections)
+                open = visible.filter { !$0.isDone }.count
+                hours = totals.open + totals.done
+            }
+            days.append(WeekDay(dayStart: day, open: open, powerHours: hours, isOver: DayReview.isOverplanned(planned: hours, average: usual)))
+        }
+        return days
+    }
+
+    /// The Power Hours a usual day gets done, as Plan's "A usual day" counts them
+    /// (`PlanView.usualDay`): the seven days before today, the days with something done.
+    @MainActor
+    private static func usualDayPowerHours(_ live: [TaskItem], today: Date, sections: [UUID?: [TaskItem]], boundary: DayBoundary) -> Double {
+        let weekStart = boundary.dayStart(byAdding: -7, to: today)
+        var byDay: [Date: [TaskItem]] = [:]
+        for task in live where task.isDone {
+            guard let finishedAt = task.completedAt, finishedAt >= weekStart, finishedAt < today else { continue }
+            byDay[boundary.start(of: finishedAt), default: []].append(task)
+        }
+        let days = byDay.map { entry in
+            DayReview.Day(start: entry.key, powerHours: powerHours(entry.value, sections: sections).done, done: entry.value.count)
+        }
+        return DayReview.activeAverage(days)
     }
 
     @MainActor

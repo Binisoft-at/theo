@@ -14,6 +14,7 @@ struct TheoWidgetsBundle: WidgetBundle {
         PowerHoursWidget()
         #endif
         ListWidget()
+        WeekWidget()
     }
 }
 

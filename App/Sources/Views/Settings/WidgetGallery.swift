@@ -10,7 +10,8 @@ import WidgetKit
 /// widgets list tomorrow's tasks; the open ones stand in for them) and `-TheoWidgetTimed` (half
 /// an hour before the first task due at a set time today, which then comes up as "next").
 /// `-TheoWidgetKinds` shows the other widgets instead of Today's sizes: Power Hours on the Lock
-/// Screen and "List" (iPhone), Today's extra-large size and "List" small (Mac).
+/// Screen, "This Week" and "List" (iPhone), Today's extra-large size and "List" small (Mac).
+/// On the Mac, "List" and "This Week" are on the first page too.
 struct WidgetGallery: View {
     @Environment(AppModel.self) private var app
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
@@ -42,7 +43,7 @@ struct WidgetGallery: View {
                 if WidgetGallery.showsKinds {
                     kindTiles(snapshot, list: list, now: now)
                 } else {
-                    tiles(snapshot.today, tomorrow: snapshot.tomorrow, list: list, now: now)
+                    tiles(snapshot, list: list, now: now)
                 }
             }
             .padding(16)
@@ -58,9 +59,11 @@ struct WidgetGallery: View {
     }
 
     /// iPhone: one screen, small and the Lock Screen side by side. Mac: everything in a row,
-    /// with the "List" widget under Today's medium one.
+    /// with "List" and "This Week" under Today's medium one.
     @ViewBuilder
-    private func tiles(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page, list: ListWidgetState, now: Date) -> some View {
+    private func tiles(_ snapshot: WidgetSnapshot, list: ListWidgetState, now: Date) -> some View {
+        let page = snapshot.today
+        let tomorrow = snapshot.tomorrow
         #if os(iOS)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
@@ -80,6 +83,7 @@ struct WidgetGallery: View {
             VStack(spacing: 14) {
                 medium(page, tomorrow: tomorrow, now: now)
                 listTile(list, size: .medium, now: now)
+                weekTile(snapshot)
             }
             large(page, tomorrow: tomorrow, now: now)
         }
@@ -87,7 +91,8 @@ struct WidgetGallery: View {
     }
 
     /// `-TheoWidgetKinds`: the widgets besides Today's usual sizes. iPhone: Power Hours on the
-    /// Lock Screen and "List" small and large. Mac: Today extra large and "List" small.
+    /// Lock Screen, "This Week", and "List" small and large. Mac: Today extra large and "List"
+    /// small (with and without a group chosen).
     @ViewBuilder
     private func kindTiles(_ snapshot: WidgetSnapshot, list: ListWidgetState, now: Date) -> some View {
         #if os(iOS)
@@ -96,6 +101,7 @@ struct WidgetGallery: View {
                 WidgetGalleryPowerHours(page: snapshot.today)
                 listTile(list, size: .small, now: now)
             }
+            weekTile(snapshot)
             listTile(list, size: .large, now: now)
         }
         #else
@@ -118,6 +124,13 @@ struct WidgetGallery: View {
         let width: CGFloat = size == .small ? 170 : 354
         return WidgetGalleryTile(width: width, height: height) {
             ListWidgetView(state: state, size: size, now: now)
+        }
+    }
+
+    /// "This Week" from today on.
+    private func weekTile(_ snapshot: WidgetSnapshot) -> some View {
+        WidgetGalleryTile(width: 354, height: 170) {
+            WeekWidgetView(days: snapshot.week.map { Array($0.prefix(WeekWidgetView.dayCount)) }, usual: snapshot.usualPowerHours ?? 0)
         }
     }
 

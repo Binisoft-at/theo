@@ -60,6 +60,19 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         var lines: [Line]
     }
 
+    /// One day of the days ahead, for the "This Week" widget.
+    struct WeekDay: Codable, Equatable, Sendable {
+        /// Start of the logical day.
+        var dayStart: Date
+        /// Open tasks planned for the day.
+        var open: Int
+        /// Power Hours planned for the day (on today, with what's already done).
+        var powerHours: Double
+        /// Clearly more than a usual day gets done (Plan's "More than a usual day"; worked out
+        /// by Theo, as the extensions don't have its rules).
+        var isOver: Bool
+    }
+
     var version: Int = WidgetSnapshot.currentVersion
     var generatedAt: Date
     var today: Page
@@ -68,6 +81,12 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// Notes Yellow, and what older snapshots have. The extensions can't read Theo's settings,
     /// so the widgets learn it from here.
     var accent: String? = nil
+    /// Today and the days after it (one more than a week, so the widget still shows seven once
+    /// the next day has begun). nil in older snapshots and on the watch, which has no such widget.
+    var week: [WeekDay]? = nil
+    /// The Power Hours a usual day gets done (Plan's "A usual day"); 0 until there's enough
+    /// history, nil where `week` is.
+    var usualPowerHours: Double? = nil
 
     /// The page to show at `date`: today's, tomorrow's once the next day has begun, or nil
     /// once that has passed too (Theo hasn't written anything since).
@@ -80,6 +99,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// Everything but the time it was made: an unchanged snapshot isn't written again.
     func hasSameContent(as other: WidgetSnapshot) -> Bool {
         version == other.version && today == other.today && tomorrow == other.tomorrow && accent == other.accent
+            && week == other.week && usualPowerHours == other.usualPowerHours
     }
 }
 
@@ -149,6 +169,18 @@ extension WidgetSnapshot {
         var copy = self
         if let todayPage { copy.today = todayPage }
         if let tomorrowPage { copy.tomorrow = tomorrowPage }
+        // "This Week" counts the day's open tasks too (its Power Hours, done and left
+        // together, stay as they are).
+        if var week = copy.week {
+            for index in week.indices {
+                if week[index].dayStart == copy.today.dayStart {
+                    week[index].open = copy.today.open
+                } else if week[index].dayStart == copy.tomorrow.dayStart {
+                    week[index].open = copy.tomorrow.open
+                }
+            }
+            copy.week = week
+        }
         return copy
     }
 
