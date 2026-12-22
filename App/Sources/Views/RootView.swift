@@ -301,6 +301,14 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(2))
                 openSettings()
             }
+            // Screenshots (-TheoFindHiddenSidebar): Find… while the sidebar is hidden brings it
+            // back with the cursor in its search field.
+            if ProcessInfo.processInfo.arguments.contains("-TheoFindHiddenSidebar") {
+                sidebarHidden = true
+                try? await Task.sleep(for: .seconds(3))
+                ShotLog.note("Find… with the sidebar hidden")
+                app.wantsSearchFocus = true
+            }
             #endif
         }
         .onReceive(clock) { _ in
