@@ -153,9 +153,44 @@ struct TheoCommands: Commands {
         !target.hasSelectedTasks
     }
 
-    /// A page from the Go menu. On the Mac the keyboard goes to the page's list, so ↓, Space
-    /// and Return work at once instead of staying in the sidebar or a field.
+    /// Runs a command that shows something in the main window. On the Mac that window may be
+    /// closed (Theo keeps running in the menu bar) or behind Settings or Keyboard Shortcuts:
+    /// it comes forward (or opens) first, and the command runs once it's there. Otherwise the
+    /// page change would happen out of sight, and a sheet asked for (Focus, Day Review, New
+    /// Group) would pop up whenever the window next opened.
+    private func inMainWindow(_ action: @escaping @MainActor () -> Void) {
+        #if os(macOS)
+        if MainWindow.ownsKeyWindow {
+            action()
+            return
+        }
+        let wasVisible = MainWindow.isVisible
+        // Activates Theo, and opens the main window when none is showing.
+        MainWindow.reopen()
+        Task { @MainActor in
+            // A reopened window builds its pages first; give it up to three seconds to come
+            // forward, then a moment so the page and its fields can take the change.
+            var waited = 0
+            while !MainWindow.ownsKeyWindow && waited < 30 {
+                try? await Task.sleep(for: .milliseconds(100))
+                waited += 1
+            }
+            try? await Task.sleep(for: .milliseconds(wasVisible ? 50 : 300))
+            action()
+        }
+        #else
+        action()
+        #endif
+    }
+
+    /// A page from the Go menu, in the main window (brought forward first on the Mac).
     private func goTo(_ item: SidebarItem) {
+        inMainWindow { showPage(item) }
+    }
+
+    /// Shows the page. On the Mac the keyboard goes to the page's list, so ↓, Space and Return
+    /// work at once instead of staying in the sidebar or a field.
+    private func showPage(_ item: SidebarItem) {
         let target = app.commandTarget
         target.go(item)
         #if os(macOS)
@@ -177,10 +212,12 @@ struct TheoCommands: Commands {
             return
         }
         #endif
-        let target = app.commandTarget
-        if target.selection != .today { goTo(.today) }
-        // As the ‹ › in the Today card: the page glides to the other day.
-        Motion.animate(Motion.list) { target.stepToday(by: delta) }
+        inMainWindow {
+            let target = app.commandTarget
+            if target.selection != .today { showPage(.today) }
+            // As the ‹ › in the Today card: the page glides to the other day.
+            Motion.animate(Motion.list) { target.stepToday(by: delta) }
+        }
     }
 
     /// ⌘] / ⌘[: the line being typed in, else the first selected line, one level in or out.
@@ -199,10 +236,13 @@ struct TheoCommands: Commands {
 
     /// Runs a Task command on the selected tasks. On the Mac a ⌘ shortcut reaches the menu before
     /// the field being typed in, so while text is edited the commands do nothing: typing never
-    /// finishes, moves or changes a task that may not even be in sight.
+    /// finishes, moves or changes a task that may not even be in sight. Nor while Settings,
+    /// Keyboard Shortcuts or the menu bar panel is in front: the selection is the main window's,
+    /// out of sight behind them.
     private func run(_ action: (AppModel) -> Void) {
         #if os(macOS)
         guard !isEditingText else { return }
+        guard MainWindow.ownsKeyWindow else { return }
         #endif
         // A priority, deadline or plan from the menu re-ranks the line: it glides there.
         Motion.animate(Motion.list) { action(target) }
@@ -210,12 +250,12 @@ struct TheoCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Task") { app.commandTarget.requestQuickEntry() }
+            Button("New Task") { inMainWindow { app.commandTarget.requestQuickEntry() } }
                 .keyboardShortcut("n")
-            Button("New Group…") { app.commandTarget.groupEditor = .new }
+            Button("New Group…") { inMainWindow { app.commandTarget.groupEditor = .new } }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
             Divider()
-            Button("Import from Notes…") { app.showImport = true }
+            Button("Import from Notes…") { inMainWindow { app.showImport = true } }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
         }
 
@@ -246,13 +286,15 @@ struct TheoCommands: Commands {
         CommandMenu("Go") {
             // Searches every task from any page (the field at the top of the Mac's sidebar, the
             // iPad's toolbar field, the Search tab on iPhone).
-            Button("Find…") { app.wantsSearchFocus = true }
+            Button("Find…") { inMainWindow { app.wantsSearchFocus = true } }
                 .keyboardShortcut("f")
             Divider()
             Button("Today") {
-                // Today itself, not a day stepped away to earlier.
-                app.commandTarget.stepToday(by: 0)
-                goTo(.today)
+                inMainWindow {
+                    // Today itself, not a day stepped away to earlier.
+                    app.commandTarget.stepToday(by: 0)
+                    showPage(.today)
+                }
             }
                 .keyboardShortcut("1")
             Button("Previous Day") { stepDay(-1) }
@@ -260,9 +302,11 @@ struct TheoCommands: Commands {
             Button("Next Day") { stepDay(1) }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
             Button("Back to Today") {
-                let target = app.commandTarget
-                Motion.animate(Motion.list) { target.stepToday(by: 0) }
-                goTo(.today)
+                inMainWindow {
+                    let target = app.commandTarget
+                    Motion.animate(Motion.list) { target.stepToday(by: 0) }
+                    showPage(.today)
+                }
             }
                 .keyboardShortcut("t")
             Divider()
@@ -280,7 +324,9 @@ struct TheoCommands: Commands {
                 .keyboardShortcut("7")
             Button("Priority") { goTo(.priority) }
                 .keyboardShortcut("8")
-            Button("Day Review") { app.commandTarget.reviewDay = DayRef(start: app.commandTarget.dayStart) }
+            Button("Day Review") {
+                inMainWindow { app.commandTarget.reviewDay = DayRef(start: app.commandTarget.dayStart) }
+            }
                 .keyboardShortcut("9")
             Divider()
             Button("Overview") { goTo(.overview) }
@@ -288,12 +334,13 @@ struct TheoCommands: Commands {
             Button("All Tasks") { goTo(.allTasks) }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
             Divider()
-            Button("Focus Timer") { app.commandTarget.showFocus = true }
+            Button("Focus Timer") { inMainWindow { app.commandTarget.showFocus = true } }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
         }
 
         CommandGroup(replacing: .help) {
-            Button("Theo Tour") { app.startTour() }
+            // On the main window: the tour is a sheet there.
+            Button("Theo Tour") { inMainWindow { app.startTour() } }
             #if os(macOS)
             Button("Keyboard Shortcuts") {
                 if let open = MainWindow.opener { open(id: "shortcuts") }
@@ -503,6 +550,9 @@ struct TheoCommands: Commands {
                     _ = NSApp.sendAction(#selector(NSStandardKeyBindingResponding.deleteToBeginningOfLine(_:)), to: nil, from: nil)
                     return
                 }
+                // Not the main window's lines while Settings or another window is in front: the
+                // Undo it offers would show where nobody sees it.
+                guard MainWindow.ownsKeyWindow else { return }
                 #endif
                 target.delete(target.selectedTasks)
             }
