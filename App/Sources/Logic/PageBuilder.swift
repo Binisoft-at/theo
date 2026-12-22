@@ -161,6 +161,19 @@ enum PageBuilder {
     /// One section's task rows: nested, completed lines at the bottom of their level, parents
     /// carrying their subtask counts, and the subtasks of folded parents left out.
     static func taskRows(_ tasks: [TaskItem], options: Options) -> [ListRow] {
+        taskRows(tasks, options: options, nesting: nil)
+    }
+
+    /// The whole sections a page nests its lines by: `fullSections` when the page has them,
+    /// else read from the store. A page reads them once and hands them to each section, rather
+    /// than every header and every section reading them again.
+    private static func nestingSections(_ tasks: [TaskItem], options: Options) -> [UUID?: [TaskItem]] {
+        options.fullSections ?? sections(containing: tasks)
+    }
+
+    /// `nesting`: the page's `nestingSections`, when it read them already (they only decide
+    /// the nesting here; the subtask counts still follow `options.fullSections`).
+    private static func taskRows(_ tasks: [TaskItem], options: Options, nesting: [UUID?: [TaskItem]]?) -> [ListRow] {
         // With the whole group at hand, a parent's badge counts all its subtasks, also the ones
         // finished on earlier days that this page doesn't show (as Details does).
         var wholeCounts: [UUID?: [UUID: (total: Int, done: Int)]] = [:]
@@ -173,7 +186,7 @@ enum PageBuilder {
         // Without the whole groups at hand, they're read from the store: a subtask whose task
         // isn't on the page then stands on its own and says which task it belongs to, on every
         // page (Upcoming, Priority, tags, search, History, Today's groupings).
-        let full = options.fullSections ?? sections(containing: tasks)
+        let full = nesting ?? nestingSections(tasks, options: options)
         let all = Checklist.displayOrder(displayLines(tasks, fullSections: full), showCompleted: true, rank: rank)
         let depths = all.map(\.depth)
         var rows: [ListRow] = []
@@ -220,6 +233,10 @@ enum PageBuilder {
     /// subtasks stay with their parents, then the top-level blocks are merged by score, open
     /// ones first.
     static func rankedRows(_ tasks: [TaskItem], options: Options) -> [ListRow] {
+        rankedRows(tasks, options: options, nesting: nestingSections(tasks, options: options))
+    }
+
+    private static func rankedRows(_ tasks: [TaskItem], options: Options, nesting: [UUID?: [TaskItem]]) -> [ListRow] {
         let day = options.rankDay ?? Date()
         // Equal scores keep a fixed order (group order, then manual order), so the list never
         // reshuffles when something is added.
@@ -231,7 +248,7 @@ enum PageBuilder {
         for section in Dictionary(grouping: tasks, by: \.groupID).values {
             var current: [ListRow] = []
             var head: TaskItem?
-            for row in taskRows(section, options: options) {
+            for row in taskRows(section, options: options, nesting: nesting) {
                 guard case .task(let task, let depth, _) = row else { continue }
                 if depth == 0 {
                     if let head { append(head, current) }
@@ -271,6 +288,8 @@ enum PageBuilder {
         }
 
         var rows: [ListRow] = []
+        let shown = includeQuickEntry ? tasks : byGroup.values.flatMap { $0 }
+        let page = PageContext(nesting: nestingSections(shown, options: options), allGroups: allGroups(forProgressOf: groups))
         if includeQuickEntry {
             appendSection(
                 into: &rows,
@@ -279,6 +298,7 @@ enum PageBuilder {
                 tasks: quick,
                 collapsed: quickEntryCollapsed,
                 options: options,
+                page: page,
                 placeholder: "Dump anything here. Sort it later."
             )
         }
@@ -294,6 +314,7 @@ enum PageBuilder {
                 tasks: byGroup[group.uuid] ?? [],
                 collapsed: group.isCollapsed,
                 options: options,
+                page: page,
                 placeholder: nil,
                 level: level
             )
@@ -304,6 +325,7 @@ enum PageBuilder {
     /// Sections that are computed (priority, deadline, tag ...). Not collapsible, not reorderable.
     static func labeled(_ sections: [(key: String, title: String, symbol: String, color: Color, tasks: [TaskItem])], options: Options) -> [ListRow] {
         var rows: [ListRow] = []
+        let nesting = nestingSections(sections.flatMap { $0.tasks }, options: options)
         for section in sections where !section.tasks.isEmpty {
             let open = section.tasks.filter { !$0.isDone }.count
             rows.append(.header(SectionHeaderInfo(
@@ -313,7 +335,7 @@ enum PageBuilder {
                 doneCount: section.tasks.count - open,
                 isCollapsed: false,
                 collapsible: false,
-                openEstimate: estimateTotals(section.tasks, fullSections: options.fullSections).open
+                openEstimate: estimateTotals(section.tasks, fullSections: nesting).open
             )))
             var open1 = section.tasks.filter { !$0.isDone }
             if let day = options.rankDay {
@@ -336,6 +358,7 @@ enum PageBuilder {
     /// Sections whose tasks keep their subtasks, each ranked on its own (Today by top group).
     static func rankedSections(_ sections: [(key: String, title: String, symbol: String, color: Color, tasks: [TaskItem])], options: Options) -> [ListRow] {
         var rows: [ListRow] = []
+        let nesting = nestingSections(sections.flatMap { $0.tasks }, options: options)
         for section in sections where !section.tasks.isEmpty {
             let open = section.tasks.filter { !$0.isDone }.count
             rows.append(.header(SectionHeaderInfo(
@@ -345,11 +368,26 @@ enum PageBuilder {
                 doneCount: section.tasks.count - open,
                 isCollapsed: false,
                 collapsible: false,
-                openEstimate: estimateTotals(section.tasks, fullSections: options.fullSections).open
+                openEstimate: estimateTotals(section.tasks, fullSections: nesting).open
             )))
-            rows += rankedRows(section.tasks, options: options)
+            rows += rankedRows(section.tasks, options: options, nesting: nesting)
         }
         return rows
+    }
+
+    /// What every section of one page shares, read once per page.
+    private struct PageContext {
+        /// See `nestingSections`.
+        let nesting: [UUID?: [TaskItem]]
+        /// Every live group, when a project among the page's groups shows its progress.
+        let allGroups: [TaskGroup]?
+    }
+
+    /// Every live group (a project's progress counts its subgroups, also those switched off),
+    /// read once for a page whose groups include a project; nil when none is one.
+    private static func allGroups(forProgressOf groups: [TaskGroup]) -> [TaskGroup]? {
+        guard let context = groups.first(where: { $0.isProject && $0.modelContext != nil })?.modelContext else { return nil }
+        return (try? context.fetch(FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt == nil }))) ?? []
     }
 
     private static func appendSection(
@@ -359,13 +397,13 @@ enum PageBuilder {
         tasks: [TaskItem],
         collapsed: Bool,
         options: Options,
+        page: PageContext,
         placeholder: String?,
         level: Int = 0
     ) {
         let open = tasks.filter { !$0.isDone }.count
         var progress: (done: Int, total: Int)?
-        if case .group(let group) = kind, group.isProject, let context = group.modelContext {
-            let groups = (try? context.fetch(FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt == nil }))) ?? []
+        if case .group(let group) = kind, group.isProject, group.modelContext != nil, let groups = page.allGroups {
             progress = GroupTree.progress(of: group, in: groups)
         }
         rows.append(.header(SectionHeaderInfo(
@@ -375,12 +413,12 @@ enum PageBuilder {
             doneCount: tasks.count - open,
             isCollapsed: collapsed,
             collapsible: true,
-            openEstimate: estimateTotals(tasks, fullSections: options.fullSections).open,
+            openEstimate: estimateTotals(tasks, fullSections: page.nesting).open,
             level: level,
             progress: progress
         )))
         guard !collapsed else { return }
-        let lines = taskRows(tasks, options: options)
+        let lines = taskRows(tasks, options: options, nesting: page.nesting)
         if lines.isEmpty, options.showEmptyPlaceholders, let placeholder {
             rows.append(.placeholder(id: id, text: placeholder))
         }
@@ -389,9 +427,13 @@ enum PageBuilder {
 
     /// A group's own page: its tasks, then each subgroup under its own heading.
     static func groupPage(groupID: UUID?, tasks: [TaskItem], groups: [TaskGroup], options: Options) -> [ListRow] {
-        var rows = taskRows(tasks.filter { $0.groupID == groupID }, options: options)
-        guard let groupID else { return rows }
+        let own = tasks.filter { $0.groupID == groupID }
+        guard let groupID else { return taskRows(own, options: options) }
         let inside = Set(GroupTree.descendants(of: groupID, in: groups).map(\.uuid))
+        let shown = tasks.filter { task in task.groupID.map { $0 == groupID || inside.contains($0) } ?? false }
+        let page = PageContext(nesting: nestingSections(shown, options: options),
+                               allGroups: allGroups(forProgressOf: groups.filter { inside.contains($0.uuid) }))
+        var rows = taskRows(own, options: options, nesting: page.nesting)
         let ordered = GroupTree.ordered(groups).filter { inside.contains($0.group.uuid) }
         let base = ordered.map(\.level).min() ?? 0
         var foldedBelow: Int?
@@ -405,6 +447,7 @@ enum PageBuilder {
                 tasks: tasks.filter { $0.groupID == group.uuid },
                 collapsed: group.isCollapsed,
                 options: options,
+                page: page,
                 placeholder: nil,
                 level: level - base
             )
@@ -460,10 +503,23 @@ enum PageBuilder {
             }
         }
         if needsQuickEntry, let context = tasks.first(where: { $0.groupID == nil })?.modelContext {
-            let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil })
-            result[nil] = ((try? context.fetch(descriptor)) ?? []).filter { $0.groupID == nil }
+            result[nil] = quickEntrySection(in: context)
         }
         return result
+    }
+
+    /// Quick Entry's live lines: those without a group and those a deleted group left behind
+    /// (as `TaskStore.sectionTasks(nil)`, which this nonisolated code can't call), without
+    /// reading every other line.
+    private static func quickEntrySection(in context: ModelContext) -> [TaskItem] {
+        let ungrouped = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group == nil })
+        let goneGroups = FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt != nil })
+        guard var found = try? context.fetch(ungrouped), let gone = try? context.fetch(goneGroups) else {
+            let live = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil })
+            return ((try? context.fetch(live)) ?? []).filter { $0.groupID == nil }
+        }
+        for group in gone { found += (group.tasks ?? []).filter { $0.deletedAt == nil } }
+        return found.filter { $0.groupID == nil }
     }
 
     // MARK: - Filters

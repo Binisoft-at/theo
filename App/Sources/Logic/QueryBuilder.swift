@@ -147,6 +147,8 @@ enum QueryBuilder {
         }
 
         var rows: [ListRow] = []
+        // The groups the headers' Power Hours are nested by, read once for all the headers.
+        let nesting: [UUID?: [TaskItem]] = query.grouping == .none ? [:] : PageBuilder.sections(containing: matched.filter { !$0.isDone })
         for section in sections(roots, groups: groups, query: query, today: today) where !section.tasks.isEmpty {
             let inSection = section.tasks.flatMap { [$0] + descendants($0, children: children) }.filter { matchedIDs.contains(ObjectIdentifier($0)) }
             let open = inSection.filter { !$0.isDone }
@@ -158,7 +160,7 @@ enum QueryBuilder {
                     doneCount: inSection.count - open.count,
                     isCollapsed: false,
                     collapsible: false,
-                    openEstimate: PageBuilder.estimateTotals(open).open
+                    openEstimate: PageBuilder.estimateTotals(open, fullSections: nesting).open
                 )))
             }
             for root in section.tasks.sorted(by: precedes) {
@@ -226,19 +228,21 @@ struct TaskStats {
         let openTasks = tasks.filter { !$0.isDone }
         open = openTasks.count
         total = tasks.count
-        openHours = PageBuilder.estimateTotals(openTasks, fullSections: fullSections).open
+        let doneNow = tasks.filter { task in
+            guard task.isDone, let completed = task.completedAt else { return false }
+            return completed >= today && completed < end
+        }
+        // Read once for both totals when the page doesn't have them.
+        let sections = fullSections ?? PageBuilder.sections(containing: openTasks + doneNow)
+        openHours = PageBuilder.estimateTotals(openTasks, fullSections: sections).open
         for task in openTasks {
             guard let due = task.dueLocal else { continue }
             let days = DateText.dayDelta(due, today: today)
             // "Due in 7 days": today and the six days after it (overdue ones count apart).
             if days < 0 { overdue += 1 } else if days < 7 { dueSoon += 1 }
         }
-        let doneNow = tasks.filter { task in
-            guard task.isDone, let completed = task.completedAt else { return false }
-            return completed >= today && completed < end
-        }
         doneToday = doneNow.count
-        doneTodayHours = PageBuilder.estimateTotals(doneNow, fullSections: fullSections).done
+        doneTodayHours = PageBuilder.estimateTotals(doneNow, fullSections: sections).done
     }
 }
 

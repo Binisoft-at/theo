@@ -493,7 +493,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let plans = days.map { day in open.filter { $0.isPlanned(for: day) } }
         // The whole groups of what's planned (their nesting decides how the Power Hours count),
         // read once for all the days: not the whole history.
-        let sections = summaryOn ? PageBuilder.sections(containing: plans.flatMap { $0 }) : [:]
+        let sections: [UUID?: [TaskItem]] = summaryOn ? PageBuilder.sections(containing: plans.flatMap { $0 }) : [:]
         var result: [UNNotificationRequest] = []
         for (day, planned) in zip(days, plans) {
             var fire = day
