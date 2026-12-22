@@ -365,6 +365,8 @@ struct TodayTomorrowHeader: View {
 struct TodayLineList: View {
     let lines: [WidgetSnapshot.Line]
     let day: Date
+    /// The deadline or Power Hours at the end of each row; off where the widget is narrow.
+    var showsDetail: Bool = true
 
     var body: some View {
         ForEach(lines) { line in
@@ -372,7 +374,7 @@ struct TodayLineList: View {
             HStack(spacing: 0) {
                 TodayCheckButton(line: line)
                 Link(destination: WidgetLinks.task(line.id)) {
-                    TodayLineRow(line: line, day: day)
+                    TodayLineRow(line: line, day: day, showsDetail: showsDetail)
                 }
             }
             .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
@@ -412,12 +414,15 @@ struct TodayCheckButton: View {
 struct TodayLineRow: View {
     let line: WidgetSnapshot.Line
     let day: Date
+    var showsDetail: Bool = true
 
     var body: some View {
         HStack(spacing: 6) {
             TodayTitleText(line: line, font: .subheadline, maxLines: 1)
             Spacer(minLength: 4)
-            trailing
+            if showsDetail {
+                trailing
+            }
         }
     }
 

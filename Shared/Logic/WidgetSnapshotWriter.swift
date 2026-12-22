@@ -77,8 +77,9 @@ extension WidgetSnapshot {
         )
     }
 
+    /// One task as a widget lists it (also for `WidgetLists`).
     @MainActor
-    private static func line(for task: TaskItem, depth: Int, planned: Bool) -> Line {
+    fileprivate static func line(for task: TaskItem, depth: Int, planned: Bool) -> Line {
         let group: TaskGroup? = task.groupID == nil ? nil : task.group
         let title = String(task.trimmedTitle.prefix(titleLimit))
         return Line(
@@ -215,6 +216,52 @@ extension WidgetSnapshot {
     }
 }
 
+#if os(iOS) || os(macOS)
+// MARK: - The groups' lists (the "List" widget)
+
+extension WidgetLists {
+    /// Every live group in the sidebar's order (subgroups after their parent), each with its
+    /// open tasks in the group's own order, nested as on its page. Groups switched off are
+    /// listed too: the widget shows the group it was set to. Pure: reads, changes nothing.
+    @MainActor
+    static func build(tasks: [TaskItem], groups: [TaskGroup], now: Date = Date()) -> WidgetLists {
+        let liveGroups = groups.filter { $0.deletedAt == nil }
+        let byGroup = Dictionary(grouping: tasks.filter { $0.deletedAt == nil && $0.groupID != nil }, by: \.groupID)
+        var items: [Item] = []
+        for entry in GroupTree.ordered(liveGroups).prefix(groupLimit) {
+            let group = entry.group
+            // The whole section (finished lines too), so each open line nests under its real
+            // parent; a subtask whose parent is finished moves up a level instead.
+            let section = (byGroup[group.uuid] ?? []).inManualOrder()
+            let depths = Checklist.visibleDepths(ordered: section) { index in
+                !section[index].isDone && section[index].loggedFor == nil
+            }
+            var open = 0
+            var lines: [WidgetSnapshot.Line] = []
+            for index in section.indices {
+                guard let depth = depths[index] else { continue }
+                open += 1
+                if lines.count < lineLimit {
+                    lines.append(WidgetSnapshot.line(for: section[index], depth: min(depth, 2), planned: true))
+                }
+            }
+            items.append(Item(
+                id: group.uuid,
+                name: group.displayName,
+                path: GroupTree.path(of: group, in: liveGroups),
+                color: group.colorName,
+                symbol: group.symbol,
+                open: open,
+                lines: lines
+            ))
+        }
+        var result = WidgetLists(generatedAt: now, lists: items)
+        result.accent = UserDefaults.standard.string(forKey: Prefs.accent)
+        return result
+    }
+}
+#endif
+
 /// A task with the indent it has on the page.
 private struct SnapshotLine: ChecklistItem, Estimated {
     let task: TaskItem
@@ -282,6 +329,10 @@ final class WidgetSnapshotWriter {
     private var observers: [NSObjectProtocol] = []
     /// What the widgets have (read back from the file at launch), so nothing is written twice.
     private var written: WidgetSnapshot?
+    #if os(iOS) || os(macOS)
+    /// The groups' lists the "List" widget has, likewise.
+    private var writtenLists: WidgetLists?
+    #endif
     /// The settings the last build used; a change rebuilds.
     private var appliedSettings: WidgetSettingsInputs
     #if os(macOS)
@@ -292,6 +343,9 @@ final class WidgetSnapshotWriter {
     init(container: ModelContainer) {
         self.container = container
         written = WidgetSnapshot.load()
+        #if os(iOS) || os(macOS)
+        writtenLists = WidgetLists.load()
+        #endif
         appliedSettings = WidgetSettingsInputs.current
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: WidgetSnapshotWriter.refreshRequest, object: nil, queue: .main) { [weak self] _ in
@@ -389,6 +443,9 @@ final class WidgetSnapshotWriter {
         if tasks.isEmpty && groups.isEmpty && !hasAnyTask() { return }
         let snapshot = WidgetSnapshot.build(tasks: tasks, groups: groups)
         refreshAtNextDay(snapshot.today.dayEnd)
+        #if os(iOS) || os(macOS)
+        writeLists(tasks: tasks, groups: groups)
+        #endif
         if let written, written.hasSameContent(as: snapshot) { return }
         do {
             try snapshot.write()
@@ -398,6 +455,22 @@ final class WidgetSnapshotWriter {
             print("Theo: widget snapshot not written: \(error)")
         }
     }
+
+    #if os(iOS) || os(macOS)
+    /// The "List" widget's file, written (and that widget reloaded) only when a group's open
+    /// tasks, a name, colour or symbol, or the accent changed.
+    private func writeLists(tasks: [TaskItem], groups: [TaskGroup]) {
+        let lists = WidgetLists.build(tasks: tasks, groups: groups)
+        if let writtenLists, writtenLists.hasSameContent(as: lists) { return }
+        do {
+            try lists.write()
+            writtenLists = lists
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetLists.widgetKind)
+        } catch {
+            print("Theo: widget lists not written: \(error)")
+        }
+    }
+    #endif
 
     /// What Today reads (TodayView): the open tasks and those finished in the last two weeks.
     /// Enough for today's and tomorrow's page, the carry-over and the nesting, and it doesn't
@@ -450,8 +523,9 @@ final class WidgetSnapshotWriter {
             }
         }
         WidgetCheckOffs.remove(Set(entries.map(\.id)))
-        // The widget already changed the file itself: write the real snapshot in any case.
+        // The widget already changed the files itself: write the real ones in any case.
         written = nil
+        writtenLists = nil
     }
 
     /// A widget's check-off reaches a running Theo at once (a Darwin notification, which works

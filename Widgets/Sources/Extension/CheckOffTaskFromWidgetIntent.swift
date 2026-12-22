@@ -33,6 +33,10 @@ struct CheckOffTaskFromWidgetIntent: AppIntent {
         if let snapshot = WidgetSnapshot.load(), let updated = snapshot.checkingOff(id) {
             try? updated.write()
         }
+        // The "List" widget's file likewise.
+        if let lists = WidgetLists.load(), let updated = lists.checkingOff(id) {
+            try? updated.write()
+        }
         WidgetCheckOffs.notifyApp()
         return .result()
     }

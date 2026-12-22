@@ -184,6 +184,104 @@ extension WidgetSnapshot {
 }
 
 #if os(iOS) || os(macOS)
+/// Every group's open tasks, for the "List" widget (iPhone, iPad, Mac), which shows the group
+/// chosen in Edit Widget. A file of its own in the App Group (`<group>/Theo/widget-lists.json`),
+/// so Today's snapshot, which every other widget reads, stays small. Written by
+/// `WidgetSnapshotWriter`, read by the widget extension, which can't open the task store.
+struct WidgetLists: Codable, Equatable, Sendable {
+    /// Bumped when the format changes; the widget ignores a file with another version.
+    static let currentVersion = 1
+    static let fileName = "widget-lists.json"
+    /// The widget's kind, reloaded whenever this file changes.
+    static let widgetKind = "TheoList"
+    /// Groups kept, in the sidebar's order.
+    static let groupLimit = 40
+    /// Lines kept per group: the large widget lists as many as fit (up to 11), with one to spare.
+    static let lineLimit = 12
+
+    /// One group.
+    struct Item: Codable, Equatable, Identifiable, Sendable {
+        var id: UUID
+        var name: String
+        /// "Work › Clients" for a subgroup; the name for a top-level group.
+        var path: String
+        /// The group's colour (`TheoColor` raw value).
+        var color: String?
+        /// The group's SF Symbol.
+        var symbol: String?
+        /// Open tasks in the group (an ongoing task once; its finished copies aren't counted).
+        var open: Int
+        /// The open tasks in the group's own order, nested, at most `lineLimit`.
+        var lines: [WidgetSnapshot.Line]
+    }
+
+    var version: Int = WidgetLists.currentVersion
+    var generatedAt: Date
+    var lists: [Item]
+    /// The accent chosen in Settings, as in `WidgetSnapshot.accent`.
+    var accent: String? = nil
+
+    func list(id: UUID) -> Item? {
+        lists.first { $0.id == id }
+    }
+
+    /// Everything but the time it was made: an unchanged file isn't written again.
+    func hasSameContent(as other: WidgetLists) -> Bool {
+        version == other.version && lists == other.lists && accent == other.accent
+    }
+
+    /// The lists right after a task was checked off in a widget, until Theo has written the
+    /// real ones: its line and the subtasks listed under it leave its group. nil when no list
+    /// shows the task.
+    func checkingOff(_ id: UUID) -> WidgetLists? {
+        var changed = false
+        var copy = self
+        for index in copy.lists.indices {
+            let lines = copy.lists[index].lines
+            guard let start = lines.firstIndex(where: { $0.id == id }) else { continue }
+            var end = start + 1
+            while end < lines.count, lines[end].depth > lines[start].depth { end += 1 }
+            copy.lists[index].lines.removeSubrange(start..<end)
+            copy.lists[index].open = max(0, copy.lists[index].open - (end - start))
+            changed = true
+        }
+        return changed ? copy : nil
+    }
+
+    // MARK: The file in the App Group
+
+    static var fileURL: URL? {
+        WidgetSnapshot.fileURL?
+            .deletingLastPathComponent()
+            .appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    /// The lists last written, if there are some in the current format.
+    static func load() -> WidgetLists? {
+        guard let url = fileURL, let data = try? Data(contentsOf: url) else { return nil }
+        return decode(data)
+    }
+
+    static func decode(_ data: Data) -> WidgetLists? {
+        guard let lists = try? JSONDecoder().decode(WidgetLists.self, from: data),
+              lists.version == currentVersion else { return nil }
+        return lists
+    }
+
+    func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(self)
+    }
+
+    /// Writes the file in one go (the widget never reads half of it).
+    func write() throws {
+        guard let url = Self.fileURL else { throw WidgetSnapshot.WriteError.noAppGroup }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encoded().write(to: url, options: .atomic)
+    }
+}
+
 /// Tasks checked off in a Home Screen or desktop widget that Theo hasn't applied yet. A widget
 /// never opens the task store (two processes on one iCloud-synced store can damage it), so its
 /// button notes the task here, in the App Group (`<group>/Theo/widget-checkoffs.json`), and

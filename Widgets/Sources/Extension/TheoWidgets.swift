@@ -13,6 +13,7 @@ struct TheoWidgetsBundle: WidgetBundle {
         #if os(iOS)
         PowerHoursWidget()
         #endif
+        ListWidget()
     }
 }
 

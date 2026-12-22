@@ -10,8 +10,8 @@ enum WidgetLinks {
     /// The widgets' kinds: "Today" in every size and family, and the ones beside it.
     static let todayKind = "TheoToday"
     static let powerHoursKind = "TheoPowerHours"
-    static let listKind = "TheoList"
     static let weekKind = "TheoWeek"
+    // The "List" widget's kind is `WidgetLists.widgetKind` (the app reloads it by that name).
     static let today = URL(string: "theo://today")!
     /// The Plan page: where a widget with nothing planned leads, and the week widget.
     static let plan = URL(string: "theo://plan")!

@@ -10,7 +10,7 @@ import WidgetKit
 /// widgets list tomorrow's tasks; the open ones stand in for them) and `-TheoWidgetTimed` (half
 /// an hour before the first task due at a set time today, which then comes up as "next").
 /// `-TheoWidgetKinds` shows the other widgets instead of Today's sizes: Power Hours on the Lock
-/// Screen (iPhone) and Today's extra-large size (Mac).
+/// Screen and "List" (iPhone), Today's extra-large size and "List" small (Mac).
 struct WidgetGallery: View {
     @Environment(AppModel.self) private var app
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
@@ -36,12 +36,13 @@ struct WidgetGallery: View {
         let built = WidgetSnapshot.build(tasks: store.liveTasks(), groups: store.liveGroups())
         let snapshot = WidgetGallery.showsEvening ? WidgetGallery.evening(built) : built
         let now = WidgetGallery.showsTimed ? WidgetGallery.beforeFirstTimedTask(snapshot.today) : Date()
+        let list = WidgetGallery.sampleList(WidgetLists.build(tasks: store.liveTasks(), groups: store.liveGroups()))
         ScrollView {
             Group {
                 if WidgetGallery.showsKinds {
-                    kindTiles(snapshot, now: now)
+                    kindTiles(snapshot, list: list, now: now)
                 } else {
-                    tiles(snapshot.today, tomorrow: snapshot.tomorrow, now: now)
+                    tiles(snapshot.today, tomorrow: snapshot.tomorrow, list: list, now: now)
                 }
             }
             .padding(16)
@@ -56,9 +57,10 @@ struct WidgetGallery: View {
         }
     }
 
-    /// iPhone: one screen, small and the Lock Screen side by side. Mac: everything in a row.
+    /// iPhone: one screen, small and the Lock Screen side by side. Mac: everything in a row,
+    /// with the "List" widget under Today's medium one.
     @ViewBuilder
-    private func tiles(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page, now: Date) -> some View {
+    private func tiles(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page, list: ListWidgetState, now: Date) -> some View {
         #if os(iOS)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
@@ -75,27 +77,55 @@ struct WidgetGallery: View {
                 // Before Theo has written anything.
                 small(nil, tomorrow: nil, now: now)
             }
-            medium(page, tomorrow: tomorrow, now: now)
+            VStack(spacing: 14) {
+                medium(page, tomorrow: tomorrow, now: now)
+                listTile(list, size: .medium, now: now)
+            }
             large(page, tomorrow: tomorrow, now: now)
         }
         #endif
     }
 
     /// `-TheoWidgetKinds`: the widgets besides Today's usual sizes. iPhone: Power Hours on the
-    /// Lock Screen. Mac: Today extra large.
+    /// Lock Screen and "List" small and large. Mac: Today extra large and "List" small.
     @ViewBuilder
-    private func kindTiles(_ snapshot: WidgetSnapshot, now: Date) -> some View {
+    private func kindTiles(_ snapshot: WidgetSnapshot, list: ListWidgetState, now: Date) -> some View {
         #if os(iOS)
         VStack(alignment: .leading, spacing: 14) {
-            WidgetGalleryPowerHours(page: snapshot.today)
+            HStack(alignment: .top, spacing: 14) {
+                WidgetGalleryPowerHours(page: snapshot.today)
+                listTile(list, size: .small, now: now)
+            }
+            listTile(list, size: .large, now: now)
         }
         #else
-        VStack(alignment: .leading, spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             WidgetGalleryTile(width: 715, height: 376) {
                 TodayWidgetView(page: snapshot.today, size: .extraLarge, now: now, tomorrow: snapshot.tomorrow)
             }
+            VStack(spacing: 14) {
+                listTile(list, size: .small, now: now)
+                // No group chosen yet.
+                listTile(.unchosen, size: .small, now: now)
+            }
         }
         #endif
+    }
+
+    /// The "List" widget at a Home Screen size.
+    private func listTile(_ state: ListWidgetState, size: TodayWidgetSize, now: Date) -> some View {
+        let height: CGFloat = size == .large ? 376 : 170
+        let width: CGFloat = size == .small ? 170 : 354
+        return WidgetGalleryTile(width: width, height: height) {
+            ListWidgetView(state: state, size: size, now: now)
+        }
+    }
+
+    /// The group the gallery's "List" widget shows: the first with a few open tasks (Work in
+    /// the demo data), else the first there is.
+    private static func sampleList(_ lists: WidgetLists) -> ListWidgetState {
+        guard let item = lists.lists.first(where: { $0.lines.count >= 3 }) ?? lists.lists.first else { return .noData }
+        return .list(item)
     }
 
     private func small(_ page: WidgetSnapshot.Page?, tomorrow: WidgetSnapshot.Page?, now: Date) -> some View {
