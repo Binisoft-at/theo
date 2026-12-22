@@ -18,9 +18,24 @@ struct TheoWidgetsBundle: WidgetBundle {
 /// iPad also circular, rectangular and inline on the Lock Screen.
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
+        #if os(iOS)
+        // A Mac with Theo has its own "Today" widget: the iPhone's isn't offered there as well
+        // (two alike, and the copy's button would run on the phone).
+        configuration
+            .disfavoredLocations([.iPhoneWidgetsOnMac], for: [.systemSmall, .systemMedium, .systemLarge])
+        #else
+        configuration
+        #endif
+    }
+
+    private var configuration: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetLinks.todayKind, provider: TodayWidgetProvider()) { entry in
             TodayWidgetEntryView(entry: entry)
-                .containerBackground(for: .widget) { WidgetBackdrop() }
+                .containerBackground(for: .widget) {
+                    WidgetBackdrop(accent: WidgetStyle.accent(entry.accent))
+                }
+                // The ring and the Power Hours bar in the accent chosen in Theo.
+                .environment(\.theoWidgetAccent, WidgetStyle.accent(entry.accent))
         }
         .configurationDisplayName("Today")
         .description("What's open on today's plan, the Power Hours left and what's next.")
@@ -54,7 +69,7 @@ struct TodayWidgetEntryView: View {
     }
 
     private var system: some View {
-        TodayWidgetView(page: entry.page, size: TodayWidgetEntryView.size(for: family))
+        TodayWidgetView(page: entry.page, size: TodayWidgetEntryView.size(for: family), now: entry.date, tomorrow: entry.tomorrow)
     }
 
     private static func size(for family: WidgetFamily) -> TodayWidgetSize {
@@ -74,7 +89,7 @@ struct TodayWidgetEntryView: View {
     private var accessory: some View {
         switch family {
         case .accessoryCircular: TodayCircularView(page: entry.page)
-        case .accessoryRectangular: TodayRectangularView(page: entry.page)
+        case .accessoryRectangular: TodayRectangularView(page: entry.page, now: entry.date)
         default: TodayInlineView(page: entry.page)
         }
     }

@@ -16,7 +16,11 @@ struct TodayComplication: Widget {
         StaticConfiguration(kind: WidgetLinks.todayKind, provider: TodayWidgetProvider()) { entry in
             TodayComplicationView(entry: entry)
                 .widgetURL(WidgetLinks.today)
-                .containerBackground(.fill.tertiary, for: .widget)
+                // Only the Smart Stack draws it (faces take it away): a soft wash of the accent,
+                // so Theo's card stands out like Today's.
+                .containerBackground(for: .widget) {
+                    TodaySmartStackBackground(accent: WidgetStyle.accent(entry.accent))
+                }
         }
         .configurationDisplayName("Today")
         .description("What's open on today's plan and what's next.")
@@ -30,17 +34,34 @@ struct TodayComplicationView: View {
 
     var body: some View {
         switch family {
-        case .accessoryRectangular: TodayRectangularView(page: entry.page)
+        case .accessoryRectangular: TodayRectangularView(page: entry.page, now: entry.date)
         case .accessoryInline: TodayInlineView(page: entry.page)
-        case .accessoryCorner: TodayCornerView(page: entry.page)
+        case .accessoryCorner: TodayCornerView(page: entry.page, now: entry.date)
         default: TodayCircularView(page: entry.page)
         }
     }
 }
 
-/// A watch face corner: the open count, with the Power Hours left curving along the edge.
+/// The Smart Stack card's ground: the accent, fading from the top corner.
+struct TodaySmartStackBackground: View {
+    let accent: Color
+
+    var body: some View {
+        LinearGradient(
+            colors: [accent.opacity(0.45), accent.opacity(0.15)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+}
+
+/// A watch face corner: the count still to do, with the Power Hours left curving along the
+/// edge, or in the hour before a task due at a set time, that time ("At 16:00"; no title, the
+/// corner is short and always visible).
 struct TodayCornerView: View {
     let page: WidgetSnapshot.Page?
+    /// The moment shown (the timeline entry's date).
+    var now: Date = Date()
 
     private var count: String {
         guard let page else { return "–" }
@@ -49,9 +70,10 @@ struct TodayCornerView: View {
 
     private var label: String {
         guard let page else { return "Open Theo" }
+        if let due = WidgetStyle.timedNext(page, at: now)?.due { return "At " + WidgetStyle.time(due) }
         if page.open == 0 { return WidgetStyle.emptyTitle(page) }
         if page.powerHoursLeft > 0 { return WidgetStyle.powerHours(page.powerHoursLeft) + " left" }
-        return "open today"
+        return "to do today"
     }
 
     var body: some View {
