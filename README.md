@@ -59,10 +59,12 @@
 - **Things waiting fold into one line**: tasks left from earlier, tasks due and appointments
   to name become "8 things waiting". Tap it to open them; it stays open for the rest of the
   day. Their buttons and the "All" filter are quieter, so colour shows where it means
-  something. Yellow text (date, arrows, links) is a deeper amber in light mode, easy to read
-  outdoors.
+  something. Yellow text (date, arrows, links, the iPad sidebar's selected page, Done) is a
+  deeper amber in light mode, easy to read outdoors.
 - **Details at a glance**: deadline, Power Hours, priority and group are pills right under the
-  title, each one tap to change. Ongoing, Ranking and the dates are folded under More.
+  title, each one tap to change. Ongoing, Ranking and the dates are folded under More. Beside
+  the list (iPad, Mac) the priority is just its pill, and the Plan and Deadline chips go on in
+  a second line instead of being cut off at the edge.
 - **iPad**: in a wide window Details opens in a column beside the list, and lists and the
   bottom bar keep a comfortable reading width. Drag text from another app onto a group,
   Today or Plan in the sidebar and each line becomes a task there.
@@ -102,15 +104,19 @@
 ### Widgets
 
 - They wear your accent colour, say "to do" like Today, and medium and large show as many
-  tasks as really fit. The large one has the day's Power Hours as one bar.
+  tasks as really fit, with "+2 more on today's plan" when some don't, and "1 overdue" in
+  words. The large one has the day's Power Hours as one bar. Once the day's plan is done the
+  ring shows a check instead of 0.
 - The check circle is easier to hit, and a tap just beside it no longer opens the task. On the
   Lock Screen, check off the next task right from the rectangular widget.
-- In the evening, once today's plan is done, they list tomorrow. An hour before a task with a
+- In the evening, once today's plan is done, they list tomorrow, with deadlines still counted
+  from today (one due tomorrow says "Tomorrow"). An hour before a task with a
   time, the small widget, the Lock Screen and the watch show it as next, with its time; Smart
   Stacks bring Theo up in the morning and before such tasks.
 - **New**: Power Hours on the Lock Screen and watch faces; Today in extra large on iPad and Mac
   (today and tomorrow side by side); **List**, any group's open tasks ranked as on its page,
-  subgroups included, with check-off (choose the group under Edit Widget); **This Week**, Power Hours planned per day against a usual day.
+  subgroups included (the small one lists only the tasks, not their subtasks), with check-off
+  (choose the group under Edit Widget); **This Week**, Power Hours planned per day against a usual day.
   On the Mac, Add to Theo in Control Center and the menu bar.
 
 ### Apple Watch
@@ -140,12 +146,15 @@
   turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text.)
 - Menus: View → Show Sidebar, Group Today By, Completed Tasks; Task → Duplicate (⌘D),
   Deadline…, Tags…, Ongoing, Pause/Resume and Stop Focus.
-- The details column has one slim row of action buttons; with nothing selected on Today it
-  shows tomorrow's plan.
+- The details column has one slim row of action buttons, small clear glass circles; with
+  nothing selected on Today it shows tomorrow's plan under "At a Glance" (Today's card already
+  says the date). Its Stand section shows only once a stand is recorded: Record Stand… is in
+  the row of buttons.
 - The menu bar panel pauses, resumes, skips a break or stops the focus timer; Settings → Quick
   Add → Menu Bar shows today's count beside the icon or hides it.
-- Quick Add is Liquid Glass. Focus, the tour and the Day Review fit a 13-inch MacBook, and a
-  selected line stays readable (white circle and details on the highlight).
+- Quick Add is Liquid Glass. Focus, the tour and the Day Review fit a 13-inch MacBook (Focus
+  keeps Start Without a Task in view at its foot), and a selected line stays readable (white
+  circle and details on the highlight, a deeper amber in light mode).
 
 ### Sync
 
@@ -179,8 +188,9 @@
   its colour). On All Tasks, groups and Quick Entry the figures are one line of type that goes
   on below instead of capsules scrolling off the screen; "0 done today" isn't shown.
 - **Details zoom out of the line** you tapped and shrink back into it (iPhone and iPad).
-- **Bottom bar**: its chips are one glass; while typing, the list behind them fades into a
-  frosted edge, so they read on their own. What was understood from the words comes first.
+- **Bottom bar**: its chips are one glass; while typing (on iPad and the Mac always), the list
+  behind them fades into a frosted edge, so they read on their own and no task shows through
+  or below the bar. What was understood from the words comes first.
 - **Half-height sheets are frosted** (Details, Plan for, the batch sheets): the page's
   coloured buttons no longer shine through behind the sheet's own.
 - **Mac details read like notes**: title, description and subtasks start at the left, without

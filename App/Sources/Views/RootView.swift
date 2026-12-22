@@ -152,6 +152,10 @@ struct RootView: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
             #else
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+            // Words and glyphs in the accent (the selected page, New Group, the header's
+            // buttons) in its deeper shade in light mode: Notes Yellow on the grey selection
+            // is hard to read. The coloured tiles keep their own colours.
+            .tint(accent.ink)
             #endif
     }
 

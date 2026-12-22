@@ -147,7 +147,9 @@ struct TaskDetailView: View {
             proposalSection
             subtaskSection
             standSection
-            prioritySection
+            // Beside the task (the Mac's inspector, the iPad's column) the priority pill under
+            // the title is enough; the sheets keep the full row.
+            if !embedded { prioritySection }
             deadlineSection
             // Repeat & reminders, estimate and focus.
             TaskPlanningSections(task: task, embedded: embedded)
@@ -169,7 +171,7 @@ struct TaskDetailView: View {
 
     /// Where the task was left: the latest stand, and a new one (with all earlier ones) a tap away.
     @ViewBuilder private var standSection: some View {
-        if !task.isDone || task.hasStand {
+        if showsStandSection {
             Section {
                 if let latest = task.standEntries.last {
                     StandEntryView(entry: latest, prominent: true)
@@ -180,6 +182,8 @@ struct TaskDetailView: View {
                     } label: {
                         Label(task.hasStand ? "New Stand, Earlier Ones…" : "Record Stand…", systemImage: "flag.checkered")
                     }
+                    // The deeper amber in light mode: plain Notes Yellow on white is hard to read.
+                    .tint((AccentChoice(rawValue: accentRaw) ?? .notes).ink)
                 }
             } header: {
                 SectionHeading("Stand", symbol: "flag.checkered", color: Tint.ongoing)
@@ -191,7 +195,17 @@ struct TaskDetailView: View {
         }
     }
 
-    /// The checkbox and the title, with the description lined up under the title.
+    /// The Mac's inspector has Record Stand… in its row of actions (⌥⌘S), so there the section
+    /// only shows once a stand is on record.
+    private var showsStandSection: Bool {
+        #if os(macOS)
+        if embedded { return task.hasStand }
+        #endif
+        return !task.isDone || task.hasStand
+    }
+
+    /// The checkbox and the title, with the description lined up under the title (on iPhone;
+    /// beside the task, as on the Mac, they start at the left).
     private var titleSection: some View {
         Section {
             HStack(alignment: .top, spacing: 10) {
@@ -215,7 +229,7 @@ struct TaskDetailView: View {
                 .noteField()
                 .focused($notesFocused)
                 #if os(iOS)
-                .padding(.leading, Self.titleInset)
+                .padding(.leading, embedded ? 0 : Self.titleInset)
                 #endif
             // Its IDs: the group's (SL-12) and Theo's own (T-57), selectable to copy.
             if !task.idLabels.isEmpty {
@@ -225,7 +239,7 @@ struct TaskDetailView: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     #if os(iOS)
-                    .padding(.leading, Self.titleInset)
+                    .padding(.leading, embedded ? 0 : Self.titleInset)
                     #endif
                     .accessibilityLabel("ID " + task.idLabels.joined(separator: ", "))
             }
@@ -335,33 +349,32 @@ struct TaskDetailView: View {
         let nextWeekOn = choice == .nextWeek
             || (choice == .tomorrow && Calendar.current.isDate(nextWeekKey, inSameDayAs: tomorrowKey))
         return Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ChipButton(title: "Today", symbol: "sun.max.fill", color: Tint.today, isOn: choice == .today) {
-                        guard choice != .today else { return }
-                        planChip { app.plan([task], for: app.dayStart) }
-                    }
-                    ChipButton(title: "Tomorrow", symbol: "moon.zzz.fill", color: Tint.tomorrow, isOn: choice == .tomorrow) {
-                        guard choice != .tomorrow else { return }
-                        planChip { app.deferToTomorrow([task]) }
-                    }
-                    ChipButton(title: QuickDate.nextWeek.title, symbol: QuickDate.nextWeek.symbol, color: Tint.planned, isOn: nextWeekOn) {
-                        guard !nextWeekOn else { return }
-                        planChip { app.plan([task], for: nextWeekKey) }
-                    }
-                    ChipButton(title: "Pick…", symbol: "calendar.badge.plus", color: Tint.planned, isOn: choice == .other) {
-                        guard choice != .other else { return }
-                        pickTick += 1
-                        Motion.animate(Motion.list) { picksDay.toggle() }
-                    }
-                    ChipButton(title: "Off Plan", symbol: "calendar.badge.minus", color: Tint.offPlan, isOn: choice == .off) {
-                        guard choice != .off else { return }
-                        planChip { app.plan([task], for: nil) }
-                    }
+            // The chips go on in a second line when the column is narrow, rather than being
+            // cut off at its edge.
+            FlowLayout(spacing: 8, lineSpacing: 8) {
+                ChipButton(title: "Today", symbol: "sun.max.fill", color: Tint.today, isOn: choice == .today) {
+                    guard choice != .today else { return }
+                    planChip { app.plan([task], for: app.dayStart) }
                 }
-                .padding(.vertical, 2)
+                ChipButton(title: "Tomorrow", symbol: "moon.zzz.fill", color: Tint.tomorrow, isOn: choice == .tomorrow) {
+                    guard choice != .tomorrow else { return }
+                    planChip { app.deferToTomorrow([task]) }
+                }
+                ChipButton(title: QuickDate.nextWeek.title, symbol: QuickDate.nextWeek.symbol, color: Tint.planned, isOn: nextWeekOn) {
+                    guard !nextWeekOn else { return }
+                    planChip { app.plan([task], for: nextWeekKey) }
+                }
+                ChipButton(title: "Pick…", symbol: "calendar.badge.plus", color: Tint.planned, isOn: choice == .other) {
+                    guard choice != .other else { return }
+                    pickTick += 1
+                    Motion.animate(Motion.list) { picksDay.toggle() }
+                }
+                ChipButton(title: "Off Plan", symbol: "calendar.badge.minus", color: Tint.offPlan, isOn: choice == .off) {
+                    guard choice != .off else { return }
+                    planChip { app.plan([task], for: nil) }
+                }
             }
-            .scrollClipDisabled()
+            .padding(.vertical, 2)
             if picksDay || choice == .other {
                 // The next two weeks with what each holds already, then any day.
                 PlanDayPicker(selected: task.plannedDayLocal) { day in
@@ -496,19 +509,17 @@ struct TaskDetailView: View {
     /// has passed, like the line's "was due".
     private var deadlineSection: some View {
         Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(QuickDate.allCases) { quick in
-                        let date = quick.date(from: app.dayStart)
-                        ChipButton(title: quick.title, symbol: quick.symbol, color: Tint.deadline, isOn: isDue(on: date)) {
-                            pickTick += 1
-                            Motion.animate(Motion.list) { app.store.setDue([task], isDue(on: date) ? nil : date) }
-                        }
+            // Like the plan chips: a second line rather than cut off at the column's edge.
+            FlowLayout(spacing: 8, lineSpacing: 8) {
+                ForEach(QuickDate.allCases) { quick in
+                    let date = quick.date(from: app.dayStart)
+                    ChipButton(title: quick.title, symbol: quick.symbol, color: Tint.deadline, isOn: isDue(on: date)) {
+                        pickTick += 1
+                        Motion.animate(Motion.list) { app.store.setDue([task], isDue(on: date) ? nil : date) }
                     }
                 }
-                .padding(.vertical, 2)
             }
-            .scrollClipDisabled()
+            .padding(.vertical, 2)
             Toggle(isOn: hasDueBinding) {
                 SheetRowLabel("Deadline", symbol: "calendar", color: isOverdue ? Tint.overdue : Tint.deadline)
             }
@@ -740,7 +751,7 @@ struct TaskDetailView: View {
         }
         .padding(.vertical, 2)
         #if os(iOS)
-        .padding(.leading, Self.titleInset)
+        .padding(.leading, embedded ? 0 : Self.titleInset)
         #endif
     }
 

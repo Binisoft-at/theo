@@ -338,8 +338,10 @@ struct QuickEntryBar: View {
         .frame(maxWidth: .infinity)
         // While typing, the lines behind the chips and the field soften into a frosted fade, so
         // what floats above the keyboard reads on its own instead of on top of the list's words.
+        // On iPad at regular width the frost stays all the time, down over the home indicator,
+        // so no task reads through the bar or in the gap below it.
         .background(alignment: .bottom) {
-            if focused || confirmation != nil {
+            if focused || confirmation != nil || sizeClass == .regular {
                 // Fully frosted from just above the chips down, so no line of the list
                 // reads between them; only the short stretch above fades out.
                 Rectangle()
@@ -349,6 +351,8 @@ struct QuickEntryBar: View {
                                        startPoint: .top, endPoint: .bottom)
                     }
                     .padding(.top, -20)
+                    // iPad: down over the home indicator. Not on iPhone, where the tab bar is there.
+                    .ignoresSafeArea(.container, edges: sizeClass == .regular ? Edge.Set.bottom : [])
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
@@ -358,6 +362,19 @@ struct QuickEntryBar: View {
         // As wide as the list above it, not the whole window.
         .frame(maxWidth: 920)
         .frame(maxWidth: .infinity)
+        // Always on a frosted fade: the list's lines soften just above the bar, and none reads
+        // through it or in the gap below it at the window's edge.
+        .background(alignment: .bottom) {
+            Rectangle()
+                .fill(.regularMaterial)
+                .mask {
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                .padding(.top, -20)
+                .ignoresSafeArea(.container, edges: .bottom)
+                .allowsHitTesting(false)
+        }
         #endif
         // The send button pops in with the first letter; the chips rise with the keyboard; the
         // confirmation slides up from behind them.

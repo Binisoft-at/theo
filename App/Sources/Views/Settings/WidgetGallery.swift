@@ -177,17 +177,13 @@ struct WidgetGallery: View {
     }
 
     /// `-TheoWidgetEvening`: everything planned for today done, and today's open planned tasks
-    /// planned for tomorrow instead (their deadlines a day later, so they read as before).
+    /// planned for tomorrow instead. Their deadlines stay as they are, so the lines under
+    /// "Tomorrow" show how they read tonight (one due today says "Today", in orange).
     private static func evening(_ snapshot: WidgetSnapshot) -> WidgetSnapshot {
         var result = snapshot
         var today = snapshot.today
         var tomorrow = snapshot.tomorrow
-        let calendar = Calendar.current
-        tomorrow.lines = today.lines.filter { $0.isPlanned }.map { line in
-            var moved = line
-            moved.due = line.due.map { calendar.date(byAdding: .day, value: 1, to: $0) ?? $0 }
-            return moved
-        }
+        tomorrow.lines = today.lines.filter { $0.isPlanned }
         tomorrow.open = today.open
         tomorrow.powerHoursLeft = today.powerHoursLeft
         today.done += today.open

@@ -308,8 +308,18 @@ struct FocusView: View {
             }
     }
 
+    /// The idle page's timer disc and its symbol: smaller on the Mac, where the sheet is short.
+    #if os(macOS)
+    private static let idleDiscSide: CGFloat = 72
+    private static let idleSymbolSize: CGFloat = 30
+    #else
+    private static let idleDiscSide: CGFloat = 96
+    private static let idleSymbolSize: CGFloat = 40
+    #endif
+
     /// Not running: what a round is, today's top tasks to focus on (the time is booked on the one
-    /// picked), and a start on nothing in particular.
+    /// picked), and a start on nothing in particular. On the Mac that start stays in view at the
+    /// foot of the sheet, on a bar of its own, instead of scrolling under its edge.
     private var idle: some View {
         ScrollView {
             VStack(spacing: Space.l) {
@@ -320,10 +330,10 @@ struct FocusView: View {
                         .strokeBorder(phaseColor.opacity(0.25), lineWidth: 1)
                         .padding(-10)
                     Image(systemName: "timer")
-                        .font(.system(size: 40, weight: .medium))
+                        .font(.system(size: Self.idleSymbolSize, weight: .medium))
                         .foregroundStyle(phaseColor)
                 }
-                .frame(width: 96, height: 96)
+                .frame(width: Self.idleDiscSide, height: Self.idleDiscSide)
                 .padding(.top, Space.l)
                 Text("Focus for one Power Hour")
                     .theoFont(.title2, weight: .bold, design: .rounded)
@@ -332,19 +342,35 @@ struct FocusView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 FocusTaskPicker()
-                Button {
-                    Motion.animate(Motion.layout) { app.startFocus(on: nil) }
-                } label: {
-                    Label("Start Without a Task", systemImage: "play.fill")
-                        .frame(minWidth: 160)
-                }
-                .buttonStyle(.glass)
-                .controlSize(.large)
+                #if !os(macOS)
+                startButton
+                #endif
                 FocusTotals(session: nil, task: nil)
             }
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        #if os(macOS)
+        // On its own background, so the task rows never read through it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            startButton
+                .padding(.vertical, Space.s)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+        }
+        #endif
+    }
+
+    /// A round on nothing in particular.
+    private var startButton: some View {
+        Button {
+            Motion.animate(Motion.layout) { app.startFocus(on: nil) }
+        } label: {
+            Label("Start Without a Task", systemImage: "play.fill")
+                .frame(minWidth: 160)
+        }
+        .buttonStyle(.glass)
+        .controlSize(.large)
     }
 
     /// How far the phase has run by `date`, from 0 (just started) to 1 (over), measured against

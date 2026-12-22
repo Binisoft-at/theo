@@ -5,7 +5,8 @@ import WidgetKit
 // Lock Screen (iPhone, iPad) and watch face. These families draw in one colour on the Lock
 // Screen and tinted faces, so they rely on shape and text, not on colour.
 
-/// The count still to do in a ring that fills as the day gets done.
+/// The count still to do in a ring that fills as the day gets done; a check once everything
+/// planned is done.
 struct TodayCircularView: View {
     let page: WidgetSnapshot.Page?
 
@@ -14,9 +15,14 @@ struct TodayCircularView: View {
             Gauge(value: WidgetStyle.progress(page)) {
                 Image(systemName: "sun.max.fill")
             } currentValueLabel: {
-                Text("\(page.open)")
-                    .fontDesign(.rounded)
-                    .contentTransition(.numericText(value: Double(page.open)))
+                if page.open == 0 && (page.plannedDone ?? page.done) > 0 {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.bold)
+                } else {
+                    Text("\(page.open)")
+                        .fontDesign(.rounded)
+                        .contentTransition(.numericText(value: Double(page.open)))
+                }
             }
             .gaugeStyle(.accessoryCircularCapacity)
             .widgetAccentable()

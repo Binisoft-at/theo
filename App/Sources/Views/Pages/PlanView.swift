@@ -25,6 +25,9 @@ struct PlanView: View {
     @State private var selected: Date?
     /// How "Browse All Tasks" is sorted into sections, which are open, and what's searched.
     @AppStorage("plan.browse") private var browseRaw = PlanBrowse.group.rawValue
+    /// The Mac's selected lines are drawn in the accent's deeper shade in light mode (see
+    /// `planList`). The app's own defaults, also inside the tour.
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
     @State private var expanded: Set<String> = []
     @State private var browseSearch = ""
     /// What's typed in the search; it's applied once typing pauses, so every keystroke doesn't
@@ -61,6 +64,8 @@ struct PlanView: View {
         var layouts: [UUID?: SectionLayout] = [:]
     }
     @State private var trees = TreeIndex()
+
+    private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .notes }
 
     /// `today` is kept for the callers; every live line is read (see `allLive`).
     init(today: Date = DayBoundary.current.start(of: Date())) {
@@ -364,15 +369,17 @@ struct PlanView: View {
     /// off), Return shows them in the details column, ⌫ deletes them (with Undo), a double-click
     /// plans them, and Control-click opens the same menu as everywhere else.
     /// `main`: the list that takes the keyboard when it's asked for (the plan's own pane doesn't).
+    /// The selection's highlight takes the accent's deeper shade in light mode, so the selected
+    /// line's white words read; the lines themselves keep the accent.
     @ViewBuilder
     private func planList<Content: View>(day: Date, main: Bool = true, @ViewBuilder content: () -> Content) -> some View {
         let rows = content()
         #if os(macOS)
         if main {
-            macListKeys(List(selection: selectionBinding) { rows }, day: day)
+            macListKeys(List(selection: selectionBinding) { rows.tint(accentChoice.color) }.tint(accentChoice.ink), day: day)
                 .focused($listFocused)
         } else {
-            macListKeys(List(selection: selectionBinding) { rows }, day: day)
+            macListKeys(List(selection: selectionBinding) { rows.tint(accentChoice.color) }.tint(accentChoice.ink), day: day)
         }
         #else
         List {
@@ -1586,6 +1593,8 @@ struct PlanRow: View {
     var onTree: () -> Void = {}
 
     @Environment(AppModel.self) private var app
+    /// The open tree button's words in the accent's deeper shade in light mode (on its pale fill).
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
     @State private var hovering = false
 
     private var rowStyle: RowStyle {
@@ -1687,7 +1696,7 @@ struct PlanRow: View {
                         .rotationEffect(.degrees(isTreeOpen ? 90 : 0))
                 }
                 .theoFont(.caption, weight: .semibold)
-                .foregroundStyle(isTreeOpen ? Color.accentColor : Color.secondary)
+                .foregroundStyle(isTreeOpen ? (AccentChoice(rawValue: accentRaw) ?? .notes).ink : Color.secondary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .background(Capsule().fill(Color.secondary.opacity(isTreeOpen ? 0.16 : 0.1)))

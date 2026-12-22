@@ -201,6 +201,19 @@ enum WidgetStyle {
         return delta == 0 ? WidgetTint.today : WidgetTint.deadline
     }
 
+    /// A line listed under another day's heading (`day`, e.g. Tomorrow) while it's still `today`:
+    /// worded from today; one due at a set time on the heading's own day shows just its time.
+    static func dueText(_ due: Date, hasTime: Bool, day: Date, today: Date?) -> String {
+        guard let today, dayDelta(day, from: today) != 0 else { return dueText(due, hasTime: hasTime, day: day) }
+        if hasTime && dayDelta(due, from: day) == 0 { return due.formatted(date: .omitted, time: .shortened) }
+        return dueText(due, hasTime: hasTime, day: today)
+    }
+
+    /// The colour for such a line: from today too (orange for one due today, blue for later).
+    static func dueColor(_ due: Date, day: Date, today: Date?) -> Color {
+        dueColor(due, day: today ?? day)
+    }
+
     /// "3 to do · 2,5 PH left", "All planned done", "Nothing planned".
     static func summary(_ page: WidgetSnapshot.Page?) -> String {
         guard let page else { return "Open Theo" }

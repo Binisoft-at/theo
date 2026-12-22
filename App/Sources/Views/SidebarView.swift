@@ -316,6 +316,9 @@ struct SidebarView: View {
                 }
             }
             #endif
+            #if os(macOS)
+            // On iPad and iPhone the "New Group" line under the groups is the one way in, so the
+            // header stays calm.
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     app.groupEditor = .new
@@ -324,6 +327,7 @@ struct SidebarView: View {
                 }
                 .help("New Group (⇧⌘N)")
             }
+            #endif
         }
         .confirmationDialog(
             "Delete Group",
