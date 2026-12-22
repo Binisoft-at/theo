@@ -60,12 +60,14 @@ struct StandSheet: View {
                     }
                 }
                 Section {
-                    TextField("What did you work on or finish?", text: $worked, axis: .vertical)
-                        .lineLimit(1...6)
-                        .focused($field, equals: .worked)
+                    // The one-tap "Did: …" first, above the field being typed in, where the
+                    // keyboard's bar never covers it.
                     if !lastOpen.isEmpty {
                         tookOverChip
                     }
+                    TextField("What did you work on or finish?", text: $worked, axis: .vertical)
+                        .lineLimit(1...6)
+                        .focused($field, equals: .worked)
                     TextField("What's still open?", text: $open, axis: .vertical)
                         .lineLimit(1...6)
                         .focused($field, equals: .open)
@@ -203,7 +205,8 @@ struct StandSheet: View {
         .accessibilityHint("Takes what was open last time as done")
     }
 
-    /// A label and its Power Hours as one-tap chips; "…" offers the rest.
+    /// A label and its Power Hours as one-tap chips, every chosen one in the same Power Hours
+    /// colour; "…" offers the rest. On iPhone the chips scroll out to the card's edge.
     private func hoursRow(_ title: String, value: Double, choices: [Double], focus: Double,
                           pick: @escaping (Double) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -217,9 +220,9 @@ struct StandSheet: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ChipButton(title: "None", color: .gray, isOn: value == 0) { tap { pick(0) } }
+                    ChipButton(title: "None", color: Tint.powerHours, isOn: value == 0) { tap { pick(0) } }
                     if focus > 0 {
-                        ChipButton(title: "Focus " + PowerHours.format(focus), symbol: "scope", color: .pink,
+                        ChipButton(title: "Focus " + PowerHours.format(focus), symbol: "scope", color: Tint.powerHours,
                                    isOn: abs(value - focus) < 0.001) { tap { pick(focus) } }
                     }
                     ForEach(choices, id: \.self) { choice in
@@ -242,6 +245,12 @@ struct StandSheet: View {
                 }
                 .padding(.vertical, 1)
             }
+            #if os(iOS)
+            // Runs on to the card's edge instead of cutting a chip mid-word at its inset; the
+            // last chip still ends at the inset.
+            .contentMargins(.trailing, 16, for: .scrollContent)
+            .padding(.trailing, -16)
+            #endif
         }
         .padding(.vertical, 2)
     }

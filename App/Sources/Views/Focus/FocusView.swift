@@ -146,15 +146,14 @@ struct FocusView: View {
         }
     }
 
-    /// What's running, as a small capsule in the phase's colour ("Focus · Round 2", "Break"),
-    /// over what's being focused on in large type.
+    /// Which round is running, as a small capsule in the phase's colour ("Round 2", "Break"; the
+    /// title already says Focus), over what's being focused on in large type.
     private func header(_ session: FocusSession, isRest: Bool) -> some View {
-        let phase: String = isRest ? "Break" : (session.isPaused && session.rounds > 0 ? "Ready for the next round" : "Focus")
-        let round: String = isRest || session.rounds == 0 ? "" : " · Round \(session.rounds + 1)"
+        let phase: String = isRest ? "Break" : (session.isPaused && session.rounds > 0 ? "Ready for the next round" : "Round \(session.rounds + 1)")
         return VStack(spacing: Space.s) {
             HStack(spacing: Space.xs) {
                 Image(systemName: isRest ? "cup.and.saucer.fill" : "scope")
-                Text(phase + round)
+                Text(phase)
                     .contentTransition(.opacity)
             }
             .theoFont(.caption, weight: .bold)
@@ -185,16 +184,19 @@ struct FocusView: View {
         .animation(Motion.resolved(Motion.layout), value: session.isPaused)
     }
 
-    /// A dot for every focus round done; a new one pops in with a little bounce.
+    /// A dot for every focus round done; a new one pops in with a little bounce. Nothing before
+    /// the first round is done (a lone grey dot looked like a handle); the row keeps its height.
     private func roundDots(_ rounds: Int) -> some View {
         HStack(spacing: 6) {
-            ForEach(0..<max(rounds, 1), id: \.self) { index in
-                roundDot(done: index < rounds)
+            ForEach(0..<rounds, id: \.self) { _ in
+                roundDot(done: true)
                     .transition(.scale.combined(with: .opacity))
             }
         }
+        .frame(height: 6)
         .animation(Motion.resolved(Motion.celebrate), value: rounds)
         .accessibilityLabel("\(rounds) rounds done")
+        .accessibilityHidden(rounds == 0)
     }
 
     @ViewBuilder

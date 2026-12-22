@@ -196,9 +196,12 @@ struct WatchFocusView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     if !dimmed {
-                        Text(session.isPaused ? "Paused" : "Focus")
+                        // The title says Focus already: when it ends, as on iPhone.
+                        (session.isPaused ? Text("Paused") : Text("Ends \(session.end.formatted(date: .omitted, time: .shortened))"))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                 }
                 .padding(.horizontal, 14)
