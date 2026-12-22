@@ -273,8 +273,10 @@ struct SettingsView: View {
         switch pane {
         case .general:
             let accentTitle = (AccentChoice(rawValue: accentRaw) ?? .notes).title
-            let size = (TextSizeChoice(rawValue: textSizeRaw) ?? .platformDefault).title
-            return "\(accentTitle) · \(size) Text"
+            let size = TextSizeChoice(rawValue: textSizeRaw) ?? .platformDefault
+            // "Large Text", but "System Text Size" (it follows the system's).
+            let sizeTitle = size == .system ? "System Text Size" : "\(size.title) Text"
+            return "\(accentTitle) · \(sizeTitle)"
         case .remindersFocus:
             return "Focus \(focusMinutes) min · Break \(breakMinutes) min"
         case .connections:

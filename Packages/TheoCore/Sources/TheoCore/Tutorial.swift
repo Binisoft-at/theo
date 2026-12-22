@@ -618,7 +618,7 @@ public enum TutorialCatalog {
     /// the tour's order. Chapters without a step are left out.
     public static var tipChapters: [TutorialTipChapter] {
         let tips = steps.filter { $0.id != welcome.id && $0.id != finish.id }
-        return TutorialChapter.allCases.compactMap { part in
+        return TutorialChapter.allCases.compactMap { part -> TutorialTipChapter? in
             let members = tips.filter { chapter(for: $0.id) == part }
             return members.isEmpty ? nil : TutorialTipChapter(chapter: part, steps: members)
         }

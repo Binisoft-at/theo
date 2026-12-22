@@ -950,7 +950,9 @@ private struct GroupTasksReader<Content: View>: View {
     private var sectionTasks: [TaskItem] {
         guard groupID == nil else { return tasks }
         let leftBehind = goneGroups.flatMap { ($0.tasks ?? []).filter { $0.deletedAt == nil } }
-        return leftBehind.isEmpty ? tasks : tasks + leftBehind
+        guard !leftBehind.isEmpty else { return tasks }
+        // In stored order, as the page lists them: the blocks (a task and its subtasks) depend on it.
+        return (tasks + leftBehind).sorted { $0.sortOrder < $1.sortOrder }
     }
 }
 
