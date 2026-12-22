@@ -41,9 +41,13 @@ struct TodayCircularView: View {
 /// "☀ 3 to do · 2,5 PH left" and the next task underneath (in the hour before a task due at a
 /// set time, that one), with its time when it has one today. On the iPhone's Lock Screen the
 /// round button in front checks it off; the watch lists the next two, one line each, and hides
-/// their titles when the watch hides complication data (locked, or wrist down).
+/// their titles when the watch hides complication data (locked, or wrist down). In the evening,
+/// once today's plan is done, the watch names tomorrow's plan and its first task, as the iPhone's
+/// widgets list tomorrow then.
 struct TodayRectangularView: View {
     let page: WidgetSnapshot.Page?
+    /// Tomorrow's page while `page` is today's (`TodayWidgetEntry.tomorrow`; the watch only).
+    var tomorrow: WidgetSnapshot.Page? = nil
     /// The moment shown (the timeline entry's date).
     var now: Date = Date()
 
@@ -79,10 +83,30 @@ struct TodayRectangularView: View {
             .font(.body)
             #endif
         } else {
-            Text(page.map { WidgetStyle.emptyDetail($0) } ?? WidgetStyle.noSnapshotText)
+            #if os(watchOS)
+            // Three lines in all: the headline ("All planned done"), tomorrow's count, its first task.
+            if let page, let later = WidgetStyle.tomorrowToShow(page, tomorrow: tomorrow), let first = WidgetStyle.next(later) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(Image(systemName: "moon.zzz.fill")) Tomorrow · \(later.open) planned")
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    TodayWatchTaskLine(line: first, day: later.dayStart)
+                }
                 .font(.body)
-                .lineLimit(2)
+            } else {
+                emptyText
+            }
+            #else
+            emptyText
+            #endif
         }
+    }
+
+    /// Nothing planned is open: what's done or waiting, or how to start.
+    private var emptyText: some View {
+        Text(page.map { WidgetStyle.emptyDetail($0) } ?? WidgetStyle.noSnapshotText)
+            .font(.body)
+            .lineLimit(2)
     }
 
     /// "!! Call the plumber · 16:00".

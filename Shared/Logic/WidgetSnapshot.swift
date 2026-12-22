@@ -215,6 +215,52 @@ extension WidgetSnapshot {
     }
 }
 
+// MARK: - The watch's focus timer on its face
+
+/// A focus timer running on the watch, for the watch's Today complication: the face and the
+/// Smart Stack count it down while Theo isn't on screen (the timer itself lives in the watch
+/// app, `WatchFocusSession`). A file of its own in the App Group (`<group>/Theo/watch-focus.json`),
+/// so the snapshot stays as it is: the watch app writes it whenever the timer starts, pauses,
+/// goes on or gets more time, and removes it when the timer ends; the watch's widget extension
+/// reads it. Only the watch has one.
+struct FocusOnFace: Codable, Equatable, Sendable {
+    var title: String
+    /// When the running stretch ends.
+    var end: Date
+    /// The whole session's length in seconds: the ring's full circle.
+    var total: TimeInterval
+    /// Time left while paused; nil while it runs.
+    var pausedRemaining: TimeInterval?
+
+    static let fileName = "watch-focus.json"
+    /// The watch's Today complication, reloaded whenever this file changes (`WidgetLinks.todayKind`,
+    /// which the watch app doesn't see).
+    static let widgetKind = "TheoToday"
+
+    static var fileURL: URL? {
+        WidgetSnapshot.fileURL?
+            .deletingLastPathComponent()
+            .appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    /// The timer last written, if one runs or is paused.
+    static func load() -> FocusOnFace? {
+        guard let url = fileURL, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(FocusOnFace.self, from: data)
+    }
+
+    /// Writes the file in one go (the complication never reads half of it); nil removes it.
+    static func write(_ focus: FocusOnFace?) {
+        guard let url = fileURL else { return }
+        if let focus, let data = try? JSONEncoder().encode(focus) {
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: url, options: .atomic)
+        } else {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+}
+
 #if os(iOS) || os(macOS)
 /// Every group's open tasks, for the "List" widget (iPhone, iPad, Mac), which shows the group
 /// chosen in Edit Widget. A file of its own in the App Group (`<group>/Theo/widget-lists.json`),
