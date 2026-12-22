@@ -181,10 +181,8 @@ struct AllTasksView: View {
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
-            if !wraps {
-                Spacer(minLength: 0)
-            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func groupingBinding(_ query: TaskQuery) -> Binding<TaskQuery.Grouping> {

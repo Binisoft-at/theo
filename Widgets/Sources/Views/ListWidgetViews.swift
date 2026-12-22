@@ -96,7 +96,8 @@ struct ListWidgetContent: View {
         // Small: only the tasks themselves, so its few rows aren't spent on one task's subtasks.
         let source = size == .small ? list.lines.filter { $0.depth == 0 } : list.lines
         let lines = Array(source.prefix(limit))
-        let more = list.open - lines.count
+        // Subtasks the small widget leaves out aren't tasks that didn't fit.
+        let more = max(0, list.open - lines.count - (list.lines.count - source.count))
         return VStack(alignment: .leading, spacing: size == .small ? 4 : (size == .medium ? 5 : 7)) {
             ListWidgetHeader(list: list, compact: size == .small)
             if lines.isEmpty {

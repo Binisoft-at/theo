@@ -15,6 +15,28 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.14: calmer screens on every device
+
+- **Today's card**: when the Power Hours words don't fit beside the bar, they go on one line
+  under it ("5 PH left · 1.25 done", "above usual ~1 PH"). A usual day is the same figure
+  everywhere (Today, Plan, Plan for: "~1 PH"). The folded line says how many of each are
+  waiting, and an empty ring shows no dot.
+- **Focus filter**: after "Show All" the note reads "All groups · Back to Work", so the
+  Focus's filter is one tap away again.
+- **Upcoming** doesn't repeat its day headings on every line (only a time shows), on iPhone,
+  Mac and the watch. Its count is what's due by today on the watch too, as on iPhone.
+- **Largest text sizes**: a task's small line goes on in a second line instead of drawing
+  icons over each other; All Tasks' chips and section titles wrap instead of ending in "…".
+- **Focus timer** says "Round 2" or "Break" instead of "Focus" a second time; the watch shows
+  when the phase ends. **Stand**: the "Did: …" chip sits above the first field, out of the
+  keyboard bar's way, and every chosen Power Hours chip looks the same.
+- **iPad and Mac**: the bottom bar sits on a frosted fade, so no task reads through it; the
+  details column wraps its chips, shows priority once and has clear glass action circles;
+  yellow text is the deeper amber in light mode; Mac Focus keeps Start Without a Task in view.
+- **Widgets**: tomorrow's lines in the evening are worded from today, medium says "+2 more"
+  and "1 overdue", a finished day shows a check instead of 0, and the small List widget lists
+  tasks rather than their subtasks.
+
 ## New in 1.13: Theo follows your Focus, the watch face keeps up, sync tells the truth
 
 - **Focus filter**: Settings → Focus → a Focus (Work, say) → Add Filter → Theo → pick groups
@@ -63,8 +85,8 @@
   deeper amber in light mode, easy to read outdoors.
 - **Details at a glance**: deadline, Power Hours, priority and group are pills right under the
   title, each one tap to change. Ongoing, Ranking and the dates are folded under More. Beside
-  the list (iPad, Mac) the priority is just its pill, and the Plan and Deadline chips go on in
-  a second line instead of being cut off at the edge.
+  the list (iPad, Mac) the priority is just its pill. The Plan and Deadline chips go on in a
+  second line instead of being cut off at the edge (on iPhone too).
 - **iPad**: in a wide window Details opens in a column beside the list, and lists and the
   bottom bar keep a comfortable reading width. Drag text from another app onto a group,
   Today or Plan in the sidebar and each line becomes a task there.

@@ -953,6 +953,9 @@ struct MetaLineLayout: Layout {
             shown += 1
         }
         size.width += spacing * CGFloat(max(shown - 1, 0))
+        // Never wider than offered: parts that can't shrink run past the end instead of
+        // widening the row.
+        if let limit = proposal.width { size.width = min(size.width, limit) }
         return size
     }
 
