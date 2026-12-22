@@ -66,7 +66,8 @@ struct HistoryView: View {
             }
             if buckets.isEmpty {
                 EmptyHint(symbol: "clock.arrow.circlepath", title: "No History Yet",
-                          message: "Completed tasks are kept here day by day, like your old daily notes.")
+                          message: "Completed tasks are kept here day by day, like your old daily notes.",
+                          buddy: .neutral)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }

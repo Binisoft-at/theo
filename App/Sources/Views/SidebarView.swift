@@ -181,6 +181,9 @@ struct SidebarView: View {
             #endif
         }
         .navigationTitle("Theo")
+        // The iPhone's Lists page lies on Theo's canvas, like the pages it opens (the iPad's
+        // sidebar and the Mac's keep the system's).
+        .theoPageBackground(!usesSelection)
         // The Go menu's Favorites (⌃⌘1–9) follow the sidebar's: added, removed, renamed, moved.
         .onChange(of: favoritesSignature, initial: true) { _, _ in
             app.favoritePages = Self.favoritePages(groups: favoriteGroups, views: favoriteViews)

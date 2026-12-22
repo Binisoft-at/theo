@@ -25,8 +25,10 @@ struct DayReviewView: View {
     @AppStorage(Prefs.reviewCompareDays) private var compareDays = 7
     @State private var savingRange: ReviewExport.Range?
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
 
     private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
+    private var showsBuddy: Bool { (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure }
 
     private var boundary: DayBoundary { DayBoundary.current }
     private var isToday: Bool { Calendar.current.isDate(day, inSameDayAs: app.dayStart) }
@@ -228,15 +230,19 @@ struct DayReviewView: View {
         let ratio = DayReview.ratio(powerHours, average: average)
         let rank = DayReview.rank(of: powerHours, among: history)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                if showPowerHours {
-                    powerHoursFigure(powerHours)
+            if showsBuddy {
+                // Theo beside the figures while there's room for him (never over them); pleased
+                // when something got done that day. The figures say what he means.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: Space.m) {
+                        TheoBuddy(mood: done > 0 ? .happy : .neutral, detail: .avatar)
+                            .frame(width: 56, height: 56)
+                        figuresRow(powerHours: powerHours, done: done, open: open)
+                    }
+                    figuresRow(powerHours: powerHours, done: done, open: open)
                 }
-                tasksFigure(done)
-                Spacer(minLength: 0)
-                if showShare, done + open > 0 {
-                    shareRing(DayReview.share(done: done, open: open))
-                }
+            } else {
+                figuresRow(powerHours: powerHours, done: done, open: open)
             }
             if showPowerHours, split.witl > 0.0001 {
                 splitLine(split)
@@ -249,6 +255,20 @@ struct DayReviewView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// The day's Power Hours and tasks done, and how much of the plan got done.
+    private func figuresRow(powerHours: Double, done: Int, open: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            if showPowerHours {
+                powerHoursFigure(powerHours)
+            }
+            tasksFigure(done)
+            Spacer(minLength: 0)
+            if showShare, done + open > 0 {
+                shareRing(DayReview.share(done: done, open: open))
+            }
+        }
     }
 
     /// The day's Power Hours, big and rounded, with the unit smaller beside it.

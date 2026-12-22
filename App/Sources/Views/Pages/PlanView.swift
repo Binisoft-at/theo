@@ -277,8 +277,8 @@ struct PlanView: View {
         return VStack(spacing: 0) {
             DayStrip(selected: lists.day, tasks: lists.openTasks, onSelect: { selected = $0 }, fullSections: lists.full)
                 #if os(iOS)
-                // The grouped list's grey, up behind the title too: strip and list read as one page.
-                .background(Color(uiColor: .systemGroupedBackground))
+                // The list's canvas, up behind the title too: strip and list read as one page.
+                .background(Palette.canvas)
                 #endif
             planList(day: lists.day) {
                 Section {
@@ -382,9 +382,11 @@ struct PlanView: View {
             macListKeys(List(selection: selectionBinding) { rows.tint(accentChoice.color) }.tint(accentChoice.ink), day: day)
         }
         #else
+        // On Theo's canvas (warm paper, deep navy in dark mode), around the grouped cards.
         List {
             rows
         }
+        .theoPageBackground()
         #endif
     }
 
@@ -572,7 +574,7 @@ struct PlanView: View {
                 dropOnPlan(items, day: day)
             }, fullSections: lists.full)
             #if os(iOS)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(Palette.canvas)
             #endif
             plannedList(lists)
         }
