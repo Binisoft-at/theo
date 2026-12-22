@@ -184,6 +184,9 @@ struct FocusActivityView: View {
         .fontDesign(.rounded)
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
+        // The Lock Screen gives a Live Activity at most 160 points: larger text would cut off the
+        // buttons.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
@@ -213,6 +216,7 @@ struct FocusActivitySmallView: View {
         }
         .fontDesign(.rounded)
         .padding(6)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 

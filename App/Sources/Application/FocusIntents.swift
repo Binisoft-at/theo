@@ -89,7 +89,13 @@ enum FocusIntentSupport {
     /// Stops the timer (booking the time) and says today's total.
     static func stop(in app: AppModel) -> String {
         app.tickFocus()
-        guard let session = app.focus else { return "The focus timer isn't running." }
+        guard let session = app.focus else {
+            #if os(iOS)
+            // The Live Activity's Stop: one left behind without a timer goes away too.
+            FocusActivityBridge.setNeedsUpdate(for: app)
+            #endif
+            return "The focus timer isn't running."
+        }
         let name: String? = session.taskID == nil ? nil : session.title
         app.stopFocus()
         let hours = FocusLog.seconds(on: Date()) / (PowerHours.minutesPerPH * 60)

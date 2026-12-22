@@ -108,12 +108,14 @@ struct FocusView: View {
     /// one wait per phase instead of a check every second. Starts again with every change of
     /// the session (Pause, Resume, +5 min, the next phase).
     private func endPhaseOnTime() async {
-        guard let session = app.focus, !session.isPaused else { return }
-        let left = session.remaining(at: Date())
-        if left > 0 {
+        // Waits again if it woke a little early (the session counts by the wall clock).
+        while let session = app.focus, !session.isPaused {
+            let left = session.remaining(at: Date())
+            guard left > 0 else { break }
             try? await Task.sleep(for: .seconds(left + 0.05))
             guard !Task.isCancelled else { return }
         }
+        guard app.focus?.isPaused == false else { return }
         Motion.animate(Motion.layout) { app.tickFocus() }
     }
 

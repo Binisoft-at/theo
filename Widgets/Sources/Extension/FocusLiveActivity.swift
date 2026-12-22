@@ -48,6 +48,7 @@ struct FocusLiveActivity: Widget {
                 }
                 .lineLimit(1)
                 .fontDesign(.rounded)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             DynamicIslandExpandedRegion(.bottom) {
@@ -57,6 +58,7 @@ struct FocusLiveActivity: Widget {
                 }
                 .fontDesign(.rounded)
                 .padding(.top, 4)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
         } compactLeading: {
             Image(systemName: display.symbol)
@@ -64,8 +66,9 @@ struct FocusLiveActivity: Widget {
                 .accessibilityLabel(display.caption)
         } compactTrailing: {
             // A fixed width: a running countdown would otherwise take the island's whole width.
+            // A fixed size too, so "49:59" always fits that width.
             FocusActivityCountdown(display: display)
-                .fontDesign(.rounded)
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(display.color)
                 .frame(width: display.isLong ? 62 : 46, alignment: .trailing)
         } minimal: {
