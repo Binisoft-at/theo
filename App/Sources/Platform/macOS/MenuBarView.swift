@@ -341,10 +341,9 @@ struct MenuBarView: View {
         }
     }
 
+    /// The task's newest finished copy (only its own copies are read, not the whole history).
     private func latestLog(of task: TaskItem) -> TaskItem? {
-        let id = task.uuid
-        return app.store.liveTasks()
-            .filter { $0.isDone && $0.loggedFor == id }
+        app.store.logs(of: task.uuid)
             .max { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) }
     }
 

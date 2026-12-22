@@ -560,7 +560,7 @@ final class WidgetSnapshotWriter {
         do {
             try snapshot.write()
             written = snapshot
-            WidgetCenter.shared.reloadAllTimelines()
+            Self.reloadSnapshotWidgets()
             // The watch follows no Focus (its own snapshot shows every group): it gets the
             // whole day, so its face doesn't switch between the two.
             if let didWrite = Self.didWrite {
@@ -580,12 +580,26 @@ final class WidgetSnapshotWriter {
         do {
             try snapshot.write()
             written = snapshot
-            WidgetCenter.shared.reloadAllTimelines()
+            Self.reloadSnapshotWidgets()
             return true
         } catch {
             print("Theo: received widget snapshot not written: \(error)")
             return false
         }
+    }
+
+    /// Reloads the widgets that read the snapshot. On iPhone, iPad and Mac only those, by kind:
+    /// the "List" widget reads its own file and is reloaded when that changes (`writeLists`),
+    /// so every configured List widget isn't redrawn for nothing (each reload also counts
+    /// against the widgets' daily allowance). The watch has only snapshot widgets.
+    private static func reloadSnapshotWidgets() {
+        #if os(watchOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #else
+        for kind in [WidgetLinks.todayKind, WidgetLinks.powerHoursKind, WidgetLinks.weekKind] {
+            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        }
+        #endif
     }
 
     /// After the iCloud account changed (`StoreReset`): an empty store means the old account's
