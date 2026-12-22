@@ -6,7 +6,8 @@ import WidgetKit
 /// The Home Screen / Mac desktop sizes (the widget's family without the Lock Screen ones, so
 /// the app's widget gallery can draw them too).
 enum TodayWidgetSize {
-    case small, medium, large
+    /// `extraLarge`: iPad and the Mac desktop, today and tomorrow side by side.
+    case small, medium, large, extraLarge
 
     /// The row counts the list tries, longest first: it shows the first that fits the widget's
     /// height at the user's text size (`TodayListView`). The small one names only the next task.
@@ -15,7 +16,14 @@ enum TodayWidgetSize {
         case .small: [1]
         case .medium: [5, 4, 3, 2, 1]
         case .large: [11, 10, 9, 8, 6]
+        case .extraLarge: [11, 9, 7, 5, 3]
         }
+    }
+
+    /// The big header with the ring and the day's date (`TodayLargeHeader`), and the
+    /// "+3 more" line at the end.
+    var hasLargeHeader: Bool {
+        self == .large || self == .extraLarge
     }
 }
 
@@ -43,6 +51,8 @@ struct TodayWidgetView: View {
         if let page {
             if size == .small {
                 TodaySmallView(page: page, now: now, tomorrow: tomorrow)
+            } else if size == .extraLarge {
+                TodayExtraLargeView(page: page, tomorrow: tomorrow)
             } else {
                 TodayListView(page: page, size: size, tomorrow: tomorrow)
             }
@@ -194,8 +204,8 @@ struct TodayListView: View {
         let unplanned = Array(page.lines.filter { !$0.isPlanned }.prefix(room))
         let later = planned.isEmpty ? WidgetStyle.tomorrowToShow(page, tomorrow: tomorrow) : nil
         let laterLines = Array((later?.lines ?? []).filter { $0.isPlanned }.prefix(room))
-        return VStack(alignment: .leading, spacing: size == .large ? 7 : 5) {
-            if size == .large {
+        return VStack(alignment: .leading, spacing: size.hasLargeHeader ? 7 : 5) {
+            if size.hasLargeHeader {
                 TodayLargeHeader(page: page)
             } else {
                 TodayCompactHeader(page: page)
@@ -217,8 +227,134 @@ struct TodayListView: View {
                 // Tomorrow's own day, so "Today" and the times read right.
                 TodayLineList(lines: laterLines, day: later.dayStart)
             }
-            if size == .large {
+            if size.hasLargeHeader {
                 TodayMoreText(page: page, shown: planned.count)
+            }
+        }
+    }
+}
+
+/// Extra large (iPad, the Mac desktop): today as on the large widget on the left (the plan,
+/// then what's waiting from earlier days), tomorrow's plan on the right.
+struct TodayExtraLargeView: View {
+    let page: WidgetSnapshot.Page
+    /// Tomorrow's page while `page` is today's (`TodayWidgetEntry.tomorrow`).
+    var tomorrow: WidgetSnapshot.Page? = nil
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            // Tomorrow has its own column here, so the left one never lists it.
+            TodayListView(page: page, size: .extraLarge, tomorrow: nil)
+            Divider()
+            TodayTomorrowColumn(page: tomorrow, after: page)
+        }
+    }
+}
+
+/// The extra-large widget's right column: tomorrow's header and its planned tasks, as many as
+/// fit, or how to plan it.
+struct TodayTomorrowColumn: View {
+    /// Tomorrow's page; nil once the widget shows the day after Theo last wrote (`after` is
+    /// then already that day).
+    let page: WidgetSnapshot.Page?
+    /// The page the left column shows.
+    let after: WidgetSnapshot.Page
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            column(limit: 11)
+            column(limit: 9)
+            column(limit: 7)
+            column(limit: 5)
+            column(limit: 3)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func column(limit: Int) -> some View {
+        let planned = (page?.lines ?? []).filter { $0.isPlanned }
+        let shown = Array(planned.prefix(limit))
+        return VStack(alignment: .leading, spacing: 7) {
+            TodayTomorrowHeader(page: page, day: page?.dayStart ?? after.dayEnd)
+            if let page, !shown.isEmpty {
+                // Tomorrow's own day, so "Today" and the times read right.
+                TodayLineList(lines: shown, day: page.dayStart)
+                // Subtasks folded on Today aren't lines that didn't fit.
+                let more = page.open - shown.count - max(0, page.folded ?? 0)
+                if more > 0 {
+                    Text("+\(more) more planned")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .invalidatableContent()
+                }
+            } else {
+                Link(destination: WidgetLinks.plan) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "calendar.badge.plus")
+                            .font(.title3)
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(WidgetTint.planned)
+                            .widgetAccentable()
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(page == nil ? "Open Theo to see it" : "Nothing planned yet")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.primary)
+                            Text("Plan it in Theo.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Tomorrow's moon in a soft disc the size of today's ring, "Tomorrow" with its date, and
+/// what's planned for it on the right.
+struct TodayTomorrowHeader: View {
+    let page: WidgetSnapshot.Page?
+    /// Tomorrow's start, for the date.
+    let day: Date
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(WidgetTint.tomorrow.opacity(0.15))
+                Image(systemName: "moon.zzz.fill")
+                    .font(.title3)
+                    .foregroundStyle(WidgetTint.tomorrow)
+                    .widgetAccentable()
+            }
+            .frame(width: 50, height: 50)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Tomorrow")
+                    .font(.headline)
+                Text(day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            Spacer(minLength: 4)
+            if let page, page.open > 0 {
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text("\(page.open) planned")
+                        .foregroundStyle(.secondary)
+                    if page.powerHoursLeft > 0 {
+                        Text(WidgetStyle.powerHours(page.powerHoursLeft))
+                            .foregroundStyle(WidgetTint.powerHours)
+                    }
+                }
+                .font(.caption2.weight(.semibold))
+                .fontDesign(.rounded)
+                .monospacedDigit()
+                .lineLimit(1)
+                .layoutPriority(1)
+                .invalidatableContent()
             }
         }
     }

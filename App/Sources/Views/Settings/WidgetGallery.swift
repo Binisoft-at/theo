@@ -9,6 +9,8 @@ import WidgetKit
 /// Two more moments for screenshots: `-TheoWidgetEvening` (today's plan all done, so the
 /// widgets list tomorrow's tasks; the open ones stand in for them) and `-TheoWidgetTimed` (half
 /// an hour before the first task due at a set time today, which then comes up as "next").
+/// `-TheoWidgetKinds` shows the other widgets instead of Today's sizes: Power Hours on the Lock
+/// Screen (iPhone) and Today's extra-large size (Mac).
 struct WidgetGallery: View {
     @Environment(AppModel.self) private var app
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
@@ -25,15 +27,25 @@ struct WidgetGallery: View {
         ProcessInfo.processInfo.arguments.contains("-TheoWidgetTimed")
     }
 
+    private static var showsKinds: Bool {
+        ProcessInfo.processInfo.arguments.contains("-TheoWidgetKinds")
+    }
+
     var body: some View {
         let store = app.store
         let built = WidgetSnapshot.build(tasks: store.liveTasks(), groups: store.liveGroups())
         let snapshot = WidgetGallery.showsEvening ? WidgetGallery.evening(built) : built
         let now = WidgetGallery.showsTimed ? WidgetGallery.beforeFirstTimedTask(snapshot.today) : Date()
         ScrollView {
-            tiles(snapshot.today, tomorrow: snapshot.tomorrow, now: now)
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if WidgetGallery.showsKinds {
+                    kindTiles(snapshot, now: now)
+                } else {
+                    tiles(snapshot.today, tomorrow: snapshot.tomorrow, now: now)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         // The ring, the Power Hours bar and the glow in the accent chosen in Settings, as the
         // widgets draw them from the snapshot.
@@ -65,6 +77,23 @@ struct WidgetGallery: View {
             }
             medium(page, tomorrow: tomorrow, now: now)
             large(page, tomorrow: tomorrow, now: now)
+        }
+        #endif
+    }
+
+    /// `-TheoWidgetKinds`: the widgets besides Today's usual sizes. iPhone: Power Hours on the
+    /// Lock Screen. Mac: Today extra large.
+    @ViewBuilder
+    private func kindTiles(_ snapshot: WidgetSnapshot, now: Date) -> some View {
+        #if os(iOS)
+        VStack(alignment: .leading, spacing: 14) {
+            WidgetGalleryPowerHours(page: snapshot.today)
+        }
+        #else
+        VStack(alignment: .leading, spacing: 14) {
+            WidgetGalleryTile(width: 715, height: 376) {
+                TodayWidgetView(page: snapshot.today, size: .extraLarge, now: now, tomorrow: snapshot.tomorrow)
+            }
         }
         #endif
     }
@@ -172,6 +201,33 @@ private struct WidgetGalleryLockScreen: View {
                     .frame(width: 50, height: 50)
             }
             TodayRectangularView(page: page, now: now)
+                .frame(height: 72)
+        }
+        .padding(10)
+        .frame(width: 186, height: 170, alignment: .topLeading)
+        .foregroundStyle(.white)
+        .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// "Power Hours" on the Lock Screen: the line above the clock, the ring (and without Power
+/// Hours) and the bar, white on a dark wallpaper.
+private struct WidgetGalleryPowerHours: View {
+    let page: WidgetSnapshot.Page
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            PowerHoursInlineView(page: page)
+                .font(.caption)
+                .lineLimit(1)
+            HStack(spacing: 8) {
+                PowerHoursCircularView(page: page)
+                    .frame(width: 50, height: 50)
+                PowerHoursCircularView(page: nil)
+                    .frame(width: 50, height: 50)
+            }
+            PowerHoursRectangularView(page: page)
                 .frame(height: 72)
         }
         .padding(10)

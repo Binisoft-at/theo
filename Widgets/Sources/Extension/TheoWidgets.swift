@@ -15,8 +15,8 @@ struct TheoWidgetsBundle: WidgetBundle {
     }
 }
 
-/// "Today": small, medium and large on the Home Screen and the Mac desktop, and on iPhone and
-/// iPad also circular, rectangular and inline on the Lock Screen.
+/// "Today": small, medium, large and (iPad, Mac) extra large on the Home Screen and the Mac
+/// desktop, and on iPhone and iPad also circular, rectangular and inline on the Lock Screen.
 struct TodayWidget: Widget {
     // One body per platform, each a single expression (no #if inside the body).
     #if os(iOS)
@@ -46,11 +46,13 @@ struct TodayWidget: Widget {
         .supportedFamilies(TodayWidget.families)
     }
 
+    /// Extra large shows today and tomorrow side by side: on iPad (iPhone doesn't offer it)
+    /// and the Mac desktop.
     private static var families: [WidgetFamily] {
         #if os(iOS)
-        return [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+        return [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
         #else
-        return [.systemSmall, .systemMedium, .systemLarge]
+        return [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge]
         #endif
     }
 }
@@ -80,6 +82,7 @@ struct TodayWidgetEntryView: View {
         switch family {
         case .systemMedium: return .medium
         case .systemLarge: return .large
+        case .systemExtraLarge: return .extraLarge
         default: return .small
         }
     }
