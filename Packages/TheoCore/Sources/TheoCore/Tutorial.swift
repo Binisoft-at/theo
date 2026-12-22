@@ -167,7 +167,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "meet-theo", since: 24, symbol: "face.smiling",
             title: "Meet Theo",
-            body: "Theo, your task buddy, shows up where a page is empty and when a day's plan is done. Theo Blue is the new standard colour (a colour you picked stays), and the app has a new icon. Settings → General → Appearance → Theo shows Theo Full, Compact or Quiet: Quiet keeps every page and message, just without the figure.",
+            body: "Theo, your task buddy, shows up where a page is empty and when a day's plan is done. Bigger, smaller or not at all: Settings → General → Appearance → Theo. Theo Blue is the new standard colour, and there's a new app icon.",
             goal: .none
         ),
         TutorialStep(
