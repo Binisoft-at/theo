@@ -70,6 +70,8 @@ struct ListWidgetEntry: TimelineEntry {
     let state: ListWidgetState
     /// The accent chosen in Theo (nil is Theo Blue, the standard).
     var accent: String? = nil
+    /// The buddy setting in Theo (`WidgetLists.buddy`): "quiet" leaves the figure out.
+    var buddy: String? = nil
     /// The start of Theo's day the deadlines are read against ("New day starts at", 4:00 by
     /// default), as on Today and the Today widget; nil: the entry's date.
     var day: Date? = nil
@@ -92,7 +94,7 @@ struct ListWidgetProvider: AppIntentTimelineProvider {
             return entry
         }
         if context.isPreview {
-            return ListWidgetEntry(date: entry.date, state: .list(ListWidgetSamples.list()), accent: entry.accent)
+            return ListWidgetEntry(date: entry.date, state: .list(ListWidgetSamples.list()), accent: entry.accent, buddy: entry.buddy)
         }
         return entry
     }
@@ -107,7 +109,7 @@ struct ListWidgetProvider: AppIntentTimelineProvider {
         // The next entry when Theo's next day begins (a page's end is the next one's start);
         // at midnight before Theo has written a snapshot.
         let next = current.map { $0.dayEnd > now ? $0.dayEnd : midnight } ?? midnight
-        var later = ListWidgetEntry(date: next, state: entry.state, accent: entry.accent)
+        var later = ListWidgetEntry(date: next, state: entry.state, accent: entry.accent, buddy: entry.buddy)
         later.day = current == nil ? nil : next
         return Timeline(entries: [entry, later], policy: .atEnd)
     }
@@ -115,12 +117,12 @@ struct ListWidgetProvider: AppIntentTimelineProvider {
     static func entry(for configuration: ListWidgetIntent, at date: Date) -> ListWidgetEntry {
         guard let lists = WidgetLists.load() else { return ListWidgetEntry(date: date, state: .noData) }
         guard let chosen = configuration.list else {
-            return ListWidgetEntry(date: date, state: .unchosen, accent: lists.accent)
+            return ListWidgetEntry(date: date, state: .unchosen, accent: lists.accent, buddy: lists.buddy)
         }
         guard let item = lists.list(id: chosen.id) else {
-            return ListWidgetEntry(date: date, state: .missing, accent: lists.accent)
+            return ListWidgetEntry(date: date, state: .missing, accent: lists.accent, buddy: lists.buddy)
         }
-        return ListWidgetEntry(date: date, state: .list(item), accent: lists.accent)
+        return ListWidgetEntry(date: date, state: .list(item), accent: lists.accent, buddy: lists.buddy)
     }
 }
 
@@ -146,6 +148,8 @@ struct ListWidget: Widget {
                     WidgetBackdrop(accent: WidgetStyle.accent(entry.accent))
                 }
                 .environment(\.theoWidgetAccent, WidgetStyle.accent(entry.accent))
+                // Theo beside an empty list, unless it's set to Quiet in Theo.
+                .environment(\.theoWidgetShowsBuddy, WidgetStyle.showsBuddy(entry.buddy))
         }
         .configurationDisplayName("List")
         .description("The open tasks of one of your groups. Check them off right here.")

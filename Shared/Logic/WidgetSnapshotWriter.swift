@@ -40,6 +40,8 @@ extension WidgetSnapshot {
         var snapshot = WidgetSnapshot(generatedAt: now, today: todayPage, tomorrow: tomorrowPage)
         // The ring and the glow in the user's colour, as on Today.
         snapshot.accent = UserDefaults.standard.string(forKey: Prefs.accent)
+        // Theo's figure on the widgets' empty and all-done states, or none when it's Quiet.
+        snapshot.buddy = currentBuddy
         #if !os(watchOS)
         // "This Week" (iPhone, iPad, Mac; the watch has no such widget).
         let usual = usualDayPowerHours(live, today: today, sections: sections, boundary: boundary)
@@ -47,6 +49,17 @@ extension WidgetSnapshot {
         snapshot.week = weekDays(from: today, pages: [todayPage, tomorrowPage], active: active, sections: sections, usual: usual, boundary: boundary)
         #endif
         return snapshot
+    }
+
+    /// The buddy setting the widgets follow (`Prefs.buddyPresence`, per device): nil while it
+    /// was never changed. Always nil on the watch, whose complications never show the figure
+    /// (and which has no such setting), so its own snapshot and the iPhone's read the same.
+    static var currentBuddy: String? {
+        #if os(watchOS)
+        return nil
+        #else
+        return UserDefaults.standard.string(forKey: Prefs.buddyPresence)
+        #endif
     }
 
     /// Days in `week`: a week, and one more for when the next day has begun.
@@ -331,6 +344,7 @@ extension WidgetLists {
         }
         var result = WidgetLists(generatedAt: now, lists: items)
         result.accent = UserDefaults.standard.string(forKey: Prefs.accent)
+        result.buddy = WidgetSnapshot.currentBuddy
         return result
     }
 }
@@ -351,12 +365,14 @@ private struct SnapshotLine: ChecklistItem, Estimated {
 // MARK: - Writing it
 
 /// What the widgets show besides the tasks: "New day starts at", the subtasks folded on this
-/// device, the accent and the groups a system Focus shows. Compared as stored (no sorting), so
-/// the check that runs on every change of any setting stays cheap.
+/// device, the accent, the buddy setting and the groups a system Focus shows. Compared as
+/// stored (no sorting), so the check that runs on every change of any setting stays cheap.
 private struct WidgetSettingsInputs: Equatable {
     var startHour: Int
     var folded: [String]
     var accent: String?
+    /// Theo's figure on the widgets, or none (`WidgetSnapshot.buddy`).
+    var buddy: String?
     /// The groups a system Focus shows (`FocusFilterState`): the widgets follow a Focus.
     var focusGroups: [String]
 
@@ -366,6 +382,7 @@ private struct WidgetSettingsInputs: Equatable {
             startHour: DayBoundary.storedStartHour,
             folded: defaults.stringArray(forKey: Prefs.collapsedTasks) ?? [],
             accent: defaults.string(forKey: Prefs.accent),
+            buddy: WidgetSnapshot.currentBuddy,
             focusGroups: defaults.stringArray(forKey: FocusFilterState.key) ?? []
         )
     }
@@ -495,6 +512,7 @@ final class WidgetSnapshotWriter {
         return written.today.dayEnd > now
             && written.today.dayStart == DayBoundary.current.start(of: now)
             && written.accent == UserDefaults.standard.string(forKey: Prefs.accent)
+            && written.buddy == WidgetSnapshot.currentBuddy
     }
 
     /// Coming back to the front (the watch on every wrist raise): saves and imports already

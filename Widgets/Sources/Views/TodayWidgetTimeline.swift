@@ -10,6 +10,8 @@ struct TodayWidgetEntry: TimelineEntry {
     var tomorrow: WidgetSnapshot.Page? = nil
     /// The accent chosen in Theo (`WidgetSnapshot.accent`; nil is Theo Blue).
     var accent: String? = nil
+    /// The buddy setting in Theo (`WidgetSnapshot.buddy`): "quiet" leaves the figure out.
+    var buddy: String? = nil
     /// How much Theo matters at this moment, for the Smart Stacks on iPhone, iPad and the watch.
     var relevance: TimelineEntryRelevance? = nil
     /// A focus timer running on the watch (`FocusOnFace`): the watch's Today complication counts
@@ -71,7 +73,8 @@ struct TodayWidgetProvider: TimelineProvider {
                 date: date,
                 page: snapshot.page(at: date),
                 tomorrow: date < snapshot.today.dayEnd ? snapshot.tomorrow : nil,
-                accent: snapshot.accent
+                accent: snapshot.accent,
+                buddy: snapshot.buddy
             )
         }
         // Each score holds until the next entry.

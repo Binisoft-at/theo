@@ -102,7 +102,7 @@ struct ListWidgetContent: View {
         return VStack(alignment: .leading, spacing: size == .small ? 4 : (size == .medium ? 5 : 7)) {
             ListWidgetHeader(list: list, compact: size == .small)
             if lines.isEmpty {
-                ListWidgetAllDone(name: list.name)
+                ListWidgetAllDone(name: list.name, buddySide: size == .large || size == .extraLarge ? 44 : 36)
             } else {
                 // Narrow: titles only, without the deadline at the end.
                 TodayLineList(lines: lines, day: day, showsDetail: size != .small)
@@ -147,18 +147,23 @@ struct ListWidgetHeader: View {
     }
 }
 
-/// Nothing open in the group.
+/// Nothing open in the group, with Theo (neutral: nothing says something was just done)
+/// in the check's place unless Theo is set to Quiet (`WidgetBuddy`).
 struct ListWidgetAllDone: View {
     let name: String
+    /// Theo's size, in points: 36 on small and medium, a little more on large.
+    var buddySide: CGFloat = 36
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.title3)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(WidgetTint.done)
-                .widgetAccentable()
-                .accessibilityHidden(true)
+            WidgetBuddy(mood: .neutral, side: buddySide) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title3)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(WidgetTint.done)
+                    .widgetAccentable()
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text("All done")
                     .font(.subheadline.weight(.semibold))

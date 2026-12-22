@@ -15,6 +15,7 @@ import WidgetKit
 struct WidgetGallery: View {
     @Environment(AppModel.self) private var app
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
 
     static var isRequested: Bool {
         ProcessInfo.processInfo.arguments.contains("-TheoWidgetGallery")
@@ -59,6 +60,9 @@ struct WidgetGallery: View {
         // The ring, the Power Hours bar and the glow in the accent chosen in Settings, as the
         // widgets draw them from the snapshot.
         .environment(\.theoWidgetAccent, (AccentChoice(rawValue: accentRaw) ?? .standard).color)
+        // Theo on the empty and all-done states, unless it's set to Quiet (as the widgets learn
+        // it from the snapshot).
+        .environment(\.theoWidgetShowsBuddy, (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure)
         .background {
             LinearGradient(colors: [Color.indigo.opacity(0.35), Color.orange.opacity(0.25)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()

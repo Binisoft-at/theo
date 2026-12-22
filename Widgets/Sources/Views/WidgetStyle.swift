@@ -80,6 +80,46 @@ extension EnvironmentValues {
         get { self[TheoWidgetAccentKey.self] }
         set { self[TheoWidgetAccentKey.self] = newValue }
     }
+
+    /// Whether the widgets draw Theo's figure (`WidgetBuddy`): false when Theo is set to Quiet.
+    /// The widgets set it from the snapshot (`WidgetStyle.showsBuddy`), the app's widget
+    /// gallery from Settings.
+    var theoWidgetShowsBuddy: Bool {
+        get { self[TheoWidgetBuddyKey.self] }
+        set { self[TheoWidgetBuddyKey.self] = newValue }
+    }
+}
+
+private struct TheoWidgetBuddyKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+/// Theo (`TheoBuddy`), small and still, where a widget's day is done or there's nothing to do:
+/// it never moves here, and the text beside it says the same. `fallback` (the symbol the widget
+/// had before) shows instead when Theo is set to Quiet (`theoWidgetShowsBuddy`) and where the
+/// system tints the widget's content (a tinted figure would be a flat shape without its face).
+struct WidgetBuddy<Fallback: View>: View {
+    @Environment(\.theoWidgetShowsBuddy) private var showsBuddy
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    let mood: TheoBuddy.Mood
+    /// Width and height, in points.
+    let side: CGFloat
+    let fallback: Fallback
+
+    init(mood: TheoBuddy.Mood, side: CGFloat, @ViewBuilder fallback: () -> Fallback) {
+        self.mood = mood
+        self.side = side
+        self.fallback = fallback()
+    }
+
+    var body: some View {
+        if showsBuddy && renderingMode != .accented {
+            TheoBuddy(mood: mood, detail: .avatar)
+                .frame(width: side, height: side)
+        } else {
+            fallback
+        }
+    }
 }
 
 enum WidgetStyle {
@@ -306,6 +346,21 @@ enum WidgetStyle {
 
     /// No snapshot yet (Theo not opened since installing), or only one for a day that's over.
     static let noSnapshotText = "Open Theo to see your day here."
+
+    /// Whether the widgets draw Theo's figure, by the buddy setting's raw value
+    /// (`WidgetSnapshot.buddy`; `BuddyPresence` in Shared/Model, which the extensions don't
+    /// see): everything but "quiet" does.
+    static func showsBuddy(_ raw: String?) -> Bool {
+        raw != "quiet"
+    }
+
+    /// Theo's face where nothing on the day's plan is open and nothing waits: happy once the
+    /// plan is all done, neutral with nothing planned. nil while something is open or waiting
+    /// (the widget lists it, and the figure stays away).
+    static func buddyMood(_ page: WidgetSnapshot.Page) -> TheoBuddy.Mood? {
+        guard page.open == 0, (page.waiting ?? 0) == 0 else { return nil }
+        return (page.plannedDone ?? page.done) > 0 ? .happy : .neutral
+    }
 }
 
 /// Today's sun, in Today's orange.

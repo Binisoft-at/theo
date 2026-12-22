@@ -46,6 +46,8 @@ struct TodayWidget: Widget {
                 }
                 // The ring and the Power Hours bar in the accent chosen in Theo.
                 .environment(\.theoWidgetAccent, WidgetStyle.accent(entry.accent))
+                // Theo on an empty or all-done day, unless it's set to Quiet in Theo.
+                .environment(\.theoWidgetShowsBuddy, WidgetStyle.showsBuddy(entry.buddy))
         }
         .configurationDisplayName("Today")
         .description("What's open on today's plan, the Power Hours left and what's next.")

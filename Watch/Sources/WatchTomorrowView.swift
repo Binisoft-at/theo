@@ -80,9 +80,7 @@ struct WatchTomorrowView: View {
                     Label {
                         Text("Nothing Planned for Tomorrow")
                     } icon: {
-                        Image(systemName: "moon.zzz")
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(Tint.tomorrow)
+                        WatchEmptyBuddy()
                     }
                 } description: {
                     Text("Tap + to add one, or swipe a task right and tap Tomorrow.")

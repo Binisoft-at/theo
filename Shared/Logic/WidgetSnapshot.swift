@@ -81,6 +81,10 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// Theo Blue (the standard), and what older snapshots have. The extensions can't read Theo's settings,
     /// so the widgets learn it from here.
     var accent: String? = nil
+    /// How present Theo's buddy is on the device that wrote it (`BuddyPresence` raw value:
+    /// "full", "compact" or "quiet"); nil is the standard, and what older snapshots and the
+    /// watch have. The widgets leave the figure out when it's "quiet".
+    var buddy: String? = nil
     /// Today and the days after it (one more than a week, so the widget still shows seven once
     /// the next day has begun). nil in older snapshots and on the watch, which has no such widget.
     var week: [WeekDay]? = nil
@@ -99,7 +103,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// Everything but the time it was made: an unchanged snapshot isn't written again.
     func hasSameContent(as other: WidgetSnapshot) -> Bool {
         version == other.version && today == other.today && tomorrow == other.tomorrow && accent == other.accent
-            && week == other.week && usualPowerHours == other.usualPowerHours
+            && buddy == other.buddy && week == other.week && usualPowerHours == other.usualPowerHours
     }
 }
 
@@ -300,6 +304,8 @@ struct WidgetLists: Codable, Equatable, Sendable {
     var lists: [Item]
     /// The accent chosen in Settings, as in `WidgetSnapshot.accent`.
     var accent: String? = nil
+    /// How present Theo's buddy is, as in `WidgetSnapshot.buddy`.
+    var buddy: String? = nil
 
     func list(id: UUID) -> Item? {
         lists.first { $0.id == id }
@@ -307,7 +313,7 @@ struct WidgetLists: Codable, Equatable, Sendable {
 
     /// Everything but the time it was made: an unchanged file isn't written again.
     func hasSameContent(as other: WidgetLists) -> Bool {
-        version == other.version && lists == other.lists && accent == other.accent
+        version == other.version && lists == other.lists && accent == other.accent && buddy == other.buddy
     }
 
     /// The lists right after a task was checked off in a widget, until Theo has written the
