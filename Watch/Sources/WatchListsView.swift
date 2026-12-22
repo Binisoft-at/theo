@@ -114,6 +114,8 @@ struct WatchUpcomingView: View {
             sections: Sections.upcoming(openTasks.activeOnly(groups), groups: groups, today: model.dayStart).filter { !$0.tasks.isEmpty },
             emptyTitle: "Nothing Scheduled",
             emptyText: "Tasks with a deadline show up here.",
+            emptySymbol: "calendar",
+            emptyColor: .red,
             hidesDueDay: true
         )
         .navigationTitle("Upcoming")
@@ -131,7 +133,9 @@ struct WatchPriorityView: View {
         WatchSectionList(
             sections: Sections.byPriority(openTasks.activeOnly(groups), groups: groups, includeNone: false).filter { !$0.tasks.isEmpty },
             emptyTitle: "No Priorities",
-            emptyText: "Say \"!!\" when adding a task, or set a priority in its details."
+            emptyText: "Say \"!!\" when adding a task, or set a priority in its details.",
+            emptySymbol: "exclamationmark.3",
+            emptyColor: .pink
         )
         .navigationTitle("Priority")
     }
@@ -144,6 +148,9 @@ struct WatchSectionList: View {
     /// Shown with Theo (still, neutral) while the list is empty.
     let emptyTitle: LocalizedStringKey
     let emptyText: LocalizedStringKey
+    /// The page's symbol and colour (as in Lists), shown instead of Theo when he's set to Quiet.
+    var emptySymbol = "tray"
+    var emptyColor: Color = .secondary
     /// Day sections (Upcoming): the heading names the day, so a line shows only a due time.
     var hidesDueDay = false
 
@@ -173,7 +180,7 @@ struct WatchSectionList: View {
                     Label {
                         Text(emptyTitle)
                     } icon: {
-                        WatchEmptyBuddy()
+                        WatchEmptyBuddy(symbol: emptySymbol, color: emptyColor)
                     }
                 } description: {
                     Text(emptyText)
@@ -258,7 +265,8 @@ struct WatchGroupView: View {
                     Label {
                         Text("No Open Tasks")
                     } icon: {
-                        WatchEmptyBuddy()
+                        WatchEmptyBuddy(symbol: group?.symbol ?? "tray.and.arrow.down.fill",
+                                        color: group?.color.color ?? .teal)
                     }
                 } description: {
                     Text("Tap + to add one.")

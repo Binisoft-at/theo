@@ -110,8 +110,8 @@ extension Tint {
     static let todayInk: Color = AccentChoice.orange.ink
 }
 
-/// How present Theo's buddy (the notebook with the mint check) is, per device (Settings →
-/// Appearance). Full: bigger figures on empty pages and in the tour. Compact (standard): small
+/// How present Theo's buddy (the notebook with the mint check) is, on every device of the
+/// account like the accent colour (Settings → Appearance; `SyncedSettings`). Full: bigger figures on empty pages and in the tour. Compact (standard): small
 /// figures where a page is empty or a day is done. Quiet: no figure anywhere and no little
 /// gestures; everything it would say still stands in text.
 enum BuddyPresence: String, CaseIterable, Identifiable {
@@ -226,7 +226,7 @@ enum TodayGrouping: String, CaseIterable, Identifiable {
 enum Prefs {
     static let appearance = "appearance"
     static let accent = "accent"
-    /// `BuddyPresence`, per device.
+    /// `BuddyPresence`, synced through iCloud like the accent (the watch follows it too).
     static let buddyPresence = "buddyPresence"
     static let dayStartHour = "dayStartHour"
     static let showAge = "showAge"

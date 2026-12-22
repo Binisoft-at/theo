@@ -36,13 +36,15 @@ struct OverviewView: View {
     private let tiles = [GridItem(.adaptive(minimum: 150), spacing: 12)]
 
     #if os(iOS)
-    /// The page and its cards in the system's grouped colours, like Settings: light grey and
-    /// white by day, black and dark grey by night.
-    private static let pageFill = Color(uiColor: .systemGroupedBackground)
-    private static let cardFill = Color(uiColor: .secondarySystemGroupedBackground)
+    /// The cards lie on Theo's canvas like Today's: white on warm paper by day, a lifted navy on
+    /// the deep navy by night (the page itself: `theoPageBackground`).
+    private static let cardFill = Palette.card
+    /// A faint edge, as Today's cards have, so white still parts from the warm paper.
+    private static let cardEdge = Palette.hairline
     #else
     /// Cards on the Mac: a soft fill on the window, so they stand out by day and by night.
     private static let cardFill = Color.secondary.opacity(0.1)
+    private static let cardEdge = Color.clear
     #endif
     /// Lines inside a card (a group, Quick Entry).
     private static let rowFill = Color.secondary.opacity(0.08)
@@ -105,9 +107,7 @@ struct OverviewView: View {
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
         }
-        #if os(iOS)
-        .background(Self.pageFill)
-        #endif
+        .theoPageBackground()
         .navigationTitle("Overview")
     }
 
@@ -176,6 +176,7 @@ struct OverviewView: View {
             .background {
                 Self.cardShape.fill(Self.cardFill)
             }
+            .overlay { Self.cardShape.strokeBorder(Self.cardEdge, lineWidth: 1) }
             .contentShape(Self.cardShape)
         }
     }
@@ -197,6 +198,7 @@ struct OverviewView: View {
         .background {
             Self.cardShape.fill(Self.cardFill)
         }
+        .overlay { Self.cardShape.strokeBorder(Self.cardEdge, lineWidth: 1) }
     }
 
     /// Open tasks due on each of the next 14 days (overdue ones on today): today's bar in

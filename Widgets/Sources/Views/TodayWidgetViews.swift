@@ -600,10 +600,13 @@ struct TodayLargeHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     TodaySunIcon()
+                    // Whole, never broken into "To-" and "day" by the numbers beside it.
                     Text("Today")
                         .font(.headline)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
-                Text(page.dayStart.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
+                Text(page.dayStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

@@ -64,10 +64,12 @@ struct TheoBuddy: View {
             }
         }
         .frame(width: m.side, height: m.side, alignment: .topLeading)
-        .phaseAnimator(NodPhase.allCases, trigger: reduceMotion ? 0 : nod) { content, phase in
+        // The plain counter is the trigger, and Reduce Motion only keeps him still: switching it
+        // on or off never plays a gesture by itself.
+        .phaseAnimator(NodPhase.allCases, trigger: nod) { content, phase in
             content
-                .rotationEffect(.degrees(phase.angle), anchor: .bottom)
-                .offset(y: phase.drop * m.side)
+                .rotationEffect(.degrees(reduceMotion ? 0 : phase.angle), anchor: .bottom)
+                .offset(y: reduceMotion ? 0 : phase.drop * m.side)
         } animation: { phase in
             phase.animation
         }
@@ -208,10 +210,10 @@ struct TheoBuddy: View {
                     .fill(hand.shadow(.inner(color: .black.opacity(0.22), radius: m.l(10), x: m.l(-4), y: m.l(-6))))
             }
         }
-        .phaseAnimator(LiftPhase.allCases, trigger: reduceMotion ? 0 : cheer) { content, phase in
+        .phaseAnimator(LiftPhase.allCases, trigger: cheer) { content, phase in
             content
-                .scaleEffect(phase.raised ? 1.06 : 1, anchor: m.unit(513, 525))
-                .offset(y: phase.raised ? -m.l(46) : 0)
+                .scaleEffect(phase.raised && !reduceMotion ? 1.06 : 1, anchor: m.unit(513, 525))
+                .offset(y: phase.raised && !reduceMotion ? -m.l(46) : 0)
         } animation: { phase in
             phase.animation
         }

@@ -51,9 +51,9 @@ extension WidgetSnapshot {
         return snapshot
     }
 
-    /// The buddy setting the widgets follow (`Prefs.buddyPresence`, per device): nil while it
-    /// was never changed. Always nil on the watch, whose complications never show the figure
-    /// (and which has no such setting), so its own snapshot and the iPhone's read the same.
+    /// The buddy setting the widgets follow (`Prefs.buddyPresence`, synced like the accent):
+    /// nil while it was never changed. Always nil on the watch, whose complications never show
+    /// the figure, so its own snapshot and the iPhone's read the same.
     static var currentBuddy: String? {
         #if os(watchOS)
         return nil

@@ -9,7 +9,7 @@ import Foundation
 @MainActor
 enum SyncedSettings {
     static let keys = [Prefs.dayStartHour, Prefs.defaultEstimate, Prefs.newTaskPlacement,
-                       Prefs.focusMinutes, Prefs.breakMinutes, Prefs.accent]
+                       Prefs.focusMinutes, Prefs.breakMinutes, Prefs.accent, Prefs.buddyPresence]
     /// Numbers where the highest one wins.
     static let highestKeys = [Prefs.tourSeenVersion]
     private static let prefix = "settings."

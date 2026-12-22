@@ -24,7 +24,8 @@
   to it. On the Apple Watch and in the widgets Theo stays small and still, on empty and
   all-done states only.
 - **Settings → General → Appearance → Theo**: Full (a bigger Theo), Compact (the standard, a
-  smaller one) or Quiet (no figure at all; every page and message stays). It's set per device.
+  smaller one) or Quiet (no figure at all; every page and message stays). Like the accent colour,
+  it follows you to your other devices, the Apple Watch included.
 - **Theo Blue** is the new standard colour. A colour you picked earlier stays; Notes Yellow and
   the others are still under Accent Color, right above Theo.
 - **A new app icon** with Theo on it, on iPhone, iPad, Mac and Apple Watch.

@@ -34,9 +34,15 @@ struct FocusActivityAttributes: ActivityAttributes {
     }
 }
 
-/// The timer's colours, as in Theo: Notes yellow while focusing, done's green for a break.
+/// The timer's colours, as in Theo: Theo Blue while focusing (the lighter one on dark
+/// surfaces: the Dynamic Island, the watch's Smart Stack, a dark Lock Screen), done's green for
+/// a break.
 enum FocusActivityStyle {
-    static let focus = Color(red: 0.89, green: 0.68, blue: 0.13)
+    static let focus = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.659, green: 0.784, blue: 1.0, alpha: 1)
+            : UIColor(red: 0.176, green: 0.424, blue: 0.827, alpha: 1)
+    })
     static let rest: Color = WidgetTint.done
 }
 

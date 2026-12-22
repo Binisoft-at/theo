@@ -22,6 +22,8 @@ struct WatchTodayView: View {
     @State private var firstSyncExpired = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
+    /// Theo on the all-done note, unless he's set to Quiet (synced from the iPhone and the Mac).
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
 
     /// Open tasks and those finished in the last two weeks (as on iPhone): today's page, what's
     /// left from earlier and the nesting all come from these, not from the whole history.
@@ -163,7 +165,7 @@ struct WatchTodayView: View {
             Label {
                 Text("Nothing Planned")
             } icon: {
-                WatchEmptyBuddy()
+                WatchEmptyBuddy(symbol: "calendar.badge.plus", color: Tint.planned)
             }
         } description: {
             Text("Plan your day on iPhone or Mac, or tap + to add a task.")
@@ -205,8 +207,15 @@ struct WatchTodayView: View {
     /// open or something is due.
     private func allDone(waiting: Int) -> some View {
         VStack(spacing: 6) {
-            TheoBuddy(mood: .happy, detail: .avatar)
-                .frame(width: 44, height: 44)
+            if (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure {
+                TheoBuddy(mood: .happy, detail: .avatar)
+                    .frame(width: 44, height: 44)
+            } else {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title2)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.tint)
+            }
             Text(waiting > 0 ? "Planned done · \(waiting) left from earlier or due." : "All done for today.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -230,13 +239,23 @@ struct WatchTodayView: View {
 }
 
 /// Theo (still, neutral) in place of the symbol on a watch page's empty state: Today or
-/// Tomorrow with nothing planned, an empty group or list. Always the small figure (the watch
-/// has no buddy setting) and never moving; the texts beside it say what it means. Not for
-/// errors.
+/// Tomorrow with nothing planned, an empty group or list. Always the small figure and never
+/// moving; the texts beside it say what it means. Not for errors. With Theo set to Quiet (the
+/// setting comes over from the iPhone and the Mac through iCloud), the page's own symbol.
 struct WatchEmptyBuddy: View {
+    var symbol: String = "tray"
+    var color: Color = .secondary
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
+
     var body: some View {
-        TheoBuddy(mood: .neutral, detail: .avatar)
-            .frame(width: 40, height: 40)
+        if (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure {
+            TheoBuddy(mood: .neutral, detail: .avatar)
+                .frame(width: 40, height: 40)
+        } else {
+            Image(systemName: symbol)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(color)
+        }
     }
 }
 
