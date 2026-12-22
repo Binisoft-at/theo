@@ -1360,33 +1360,34 @@ struct DayStrip: View {
     }
 
     #if os(macOS)
-    /// ‹ (earlier days) or › (later days), dimmed at either end and gone while every day is in
-    /// view.
+    /// ‹ (earlier days) or › (later days), dimmed at either end and invisible while every day is
+    /// in view. It keeps its room then: taking the room away widened the strip, which changed
+    /// which days it reported in view, which brought the button back, all within one frame
+    /// (SwiftUI logged it, and the arrows could flicker while the window was resized).
     @ViewBuilder
     private func pageButton(back: Bool, proxy: ScrollViewProxy) -> some View {
         let first: Int? = shownDays.first
         let last: Int? = shownDays.last
         let allShown: Bool = first == 0 && last == Self.length - 1
-        if !allShown {
-            let atEnd: Bool = back ? (first ?? 0) <= 0 : (last ?? 0) >= Self.length - 1
-            let label: String = back ? "Earlier days" : "Later days"
-            let edge: Edge.Set = back ? .leading : .trailing
-            Button {
-                page(back: back, proxy: proxy)
-            } label: {
-                Image(systemName: back ? "chevron.left" : "chevron.right")
-                    .theoFont(.body, weight: .semibold)
-                    .frame(width: 24, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .disabled(atEnd)
-            .opacity(atEnd ? 0.3 : 1)
-            .padding(edge, 6)
-            .help(label)
-            .accessibilityLabel(label)
+        let atEnd: Bool = back ? (first ?? 0) <= 0 : (last ?? 0) >= Self.length - 1
+        let label: String = back ? "Earlier days" : "Later days"
+        let edge: Edge.Set = back ? .leading : .trailing
+        Button {
+            page(back: back, proxy: proxy)
+        } label: {
+            Image(systemName: back ? "chevron.left" : "chevron.right")
+                .theoFont(.body, weight: .semibold)
+                .frame(width: 24, height: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .disabled(allShown || atEnd)
+        .opacity(allShown ? 0 : (atEnd ? 0.3 : 1))
+        .padding(edge, 6)
+        .help(allShown ? "" : label)
+        .accessibilityLabel(label)
+        .accessibilityHidden(allShown)
     }
 
     /// Scrolls by what's in view (one day stays in sight for context).
