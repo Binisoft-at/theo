@@ -401,6 +401,10 @@ final class WidgetSnapshotWriter {
     #endif
     /// The settings the last build used; a change rebuilds.
     private var appliedSettings: WidgetSettingsInputs
+    /// When an iCloud account switch was last announced (`StoreReset`), and how long after it
+    /// an empty store still means the old account's tasks have left (not a new device).
+    private var accountResetAt: Date?
+    private static let accountResetWindow: TimeInterval = 15 * 60
     #if os(macOS)
     /// The Mac looks for widget check-offs now and then, in case their signal didn't arrive.
     private var checkOffPoll: Task<Void, Never>?
@@ -516,8 +520,15 @@ final class WidgetSnapshotWriter {
         let tasks = pageTasks()
         let groups = store.liveGroups()
         // An empty store is a new or reinstalled device before iCloud has delivered anything:
-        // the widgets keep what they show instead of "Nothing planned".
-        if tasks.isEmpty && groups.isEmpty && !hasAnyTask() { return }
+        // the widgets keep what they show instead of "Nothing planned". Not for a while after an
+        // account switch: then the old account's tasks have left, also when iCloud took them
+        // away only after `clearIfEmpty()` looked.
+        if tasks.isEmpty && groups.isEmpty && !hasAnyTask() {
+            if let accountResetAt, Date().timeIntervalSince(accountResetAt) < Self.accountResetWindow {
+                removeFiles()
+            }
+            return
+        }
         let snapshot = WidgetSnapshot.build(tasks: tasks, groups: groups)
         refreshAtNextDay(snapshot.today.dayEnd)
         #if os(iOS) || os(macOS)
@@ -539,6 +550,7 @@ final class WidgetSnapshotWriter {
     /// empty before its first delivery too, but no switch is announced then: its widgets keep
     /// what they show, see `writeNow()`.)
     func clearIfEmpty() {
+        accountResetAt = Date()
         let store = TaskStore(context: container.mainContext)
         guard store.liveGroups().isEmpty, !hasAnyTask() else {
             writeNow()
@@ -546,17 +558,24 @@ final class WidgetSnapshotWriter {
         }
         pending?.cancel()
         pending = nil
+        removeFiles()
+    }
+
+    /// Deletes the widgets' files, so they show "Open Theo"; reloads them only when there was
+    /// something to delete.
+    private func removeFiles() {
         var files = [WidgetSnapshot.fileURL]
         #if os(iOS) || os(macOS)
         files.append(WidgetLists.fileURL)
         writtenLists = nil
         #endif
+        written = nil
         let manager = FileManager.default
-        for url in files.compactMap({ $0 }) where manager.fileExists(atPath: url.path) {
+        let existing = files.compactMap { $0 }.filter { manager.fileExists(atPath: $0.path) }
+        for url in existing {
             try? manager.removeItem(at: url)
         }
-        written = nil
-        WidgetCenter.shared.reloadAllTimelines()
+        if !existing.isEmpty { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     #if os(iOS) || os(macOS)
