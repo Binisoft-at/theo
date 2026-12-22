@@ -220,14 +220,14 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             ),
         ])
         let context = container.mainContext
+        // A save here (not one synced in) may ask for permission at the rebuild.
         observers.append(NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
             guard (note.object as? ModelContext) === context else { return }
-            MainActor.assumeIsolated {
-                self?.savedHere = true
-                self?.scheduleSoon()
-            }
+            MainActor.assumeIsolated { self?.savedHere = true }
         })
-        observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
+        // Saves here and iCloud imports, once they've settled (`StoreSettled`, together with
+        // the widgets and Spotlight).
+        observers.append(StoreSettled.observe(.reminders, in: container) { [weak self] _ in self?.scheduleSoon(after: 0) })
         // Signed out of iCloud or into another account: the old account's reminders stop ringing.
         observers.append(NotificationCenter.default.addObserver(forName: StoreReset.notification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleSoon() }
@@ -278,11 +278,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         ].joined(separator: "|")
     }
 
-    /// Rebuilds the reminders shortly, once a burst of saves has settled.
-    func scheduleSoon() {
+    /// Rebuilds the reminders shortly (by default after a second), once a burst of changes has
+    /// settled.
+    func scheduleSoon(after seconds: Double = 1) {
         pending?.cancel()
         pending = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             await self?.reschedule()
         }

@@ -360,12 +360,12 @@ private struct WidgetSettingsInputs: Equatable {
     }
 }
 
-/// Keeps the widgets' snapshot current: rebuilt shortly after every save (here or synced from
-/// another device), when the day-start setting, the folded subtasks or the accent change, when
-/// the next logical day starts, when the time zone changes and (on the Mac) when it wakes. It's
-/// written only when something the widgets show changed, and then the widgets reload. The
-/// iPhone/iPad/Mac app starts it through `WidgetBridge`, the watch app in `TheoWatchApp`; both
-/// also call it when they come to the front or leave.
+/// Keeps the widgets' snapshot current: rebuilt once saves (here or synced from another
+/// device) have settled (`StoreSettled`), when the day-start setting, the folded subtasks or
+/// the accent change, when the next logical day starts, when the time zone changes and (on the
+/// Mac) when it wakes. It's written only when something the widgets show changed, and then the
+/// widgets reload. The iPhone/iPad/Mac app starts it through `WidgetBridge`, the watch app in
+/// `TheoWatchApp`; both also call it when they come to the front or leave.
 ///
 /// It reads only what Today reads: open tasks and those finished in the last two weeks, not the
 /// whole history.
@@ -425,16 +425,12 @@ final class WidgetSnapshotWriter {
         #if os(iOS) || os(macOS)
         listenForWidgetCheckOffs()
         #endif
-        // Every save of Theo's store, from any part of the app: lists, the Mac's Quick Add
-        // panel, Siri and Shortcuts, notification actions (which change nothing on screen, so
-        // activation alone wouldn't catch them). Not the tour's practice store.
-        observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
-            MainActor.assumeIsolated {
-                guard let saved = note.object as? ModelContext, saved.container === container else { return }
-                self?.scheduleSoon()
-            }
-        })
-        observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
+        // Every save of Theo's store, from any part of the app (lists, the Mac's Quick Add
+        // panel, Siri and Shortcuts, notification actions, which change nothing on screen, so
+        // activation alone wouldn't catch them), and every iCloud import, once they've settled
+        // (`StoreSettled`, together with Spotlight, reminders and the rest). Not the tour's
+        // practice store.
+        observers.append(StoreSettled.observe(.widgets, in: container) { [weak self] _ in self?.storeSettled() })
         observers.append(center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.appliedSettings != WidgetSettingsInputs.current else { return }
@@ -485,6 +481,16 @@ final class WidgetSnapshotWriter {
     func flushIfPending() {
         guard pending != nil || !isWrittenCurrent else { return }
         writeNow()
+    }
+
+    /// Saves and imports have settled: rebuilt now; on the watch after its longer pause (its
+    /// complications aren't visible while Theo is open there).
+    private func storeSettled() {
+        #if os(watchOS)
+        scheduleSoon()
+        #else
+        writeNow()
+        #endif
     }
 
     /// Rebuilds once a burst of saves has settled (by default 2 seconds, on the watch 10).

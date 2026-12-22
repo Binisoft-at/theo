@@ -6,8 +6,8 @@ import SwiftData
 
 /// Keeps Spotlight's index of open tasks and groups current: every open task is indexed as a
 /// `TaskEntity` (title, ID, group path, deadline, tags), every group as a `GroupEntity`, so
-/// Spotlight finds them and a tap opens them (`OpenTaskIntent`, `OpenGroupIntent`). Shortly
-/// after every save (here or synced from another device) only what changed is sent: new and
+/// Spotlight finds them and a tap opens them (`OpenTaskIntent`, `OpenGroupIntent`). Once saves
+/// (here or synced from another device) have settled, only what changed is sent: new and
 /// changed tasks and groups are indexed, finished and deleted ones leave the index. What was
 /// indexed is remembered in Application Support, so a later launch sends only changes too.
 /// The same pass tells Siri the group names for "Add a task to <group> in Theo" when they
@@ -50,12 +50,9 @@ final class TaskSpotlight {
         // Once a week everything is sent again anyway, in case Spotlight dropped it unasked.
         hasRecord = record != nil && Self.recordAge < 7 * 86_400
         index.indexDelegate = reindexer
-        let context = container.mainContext
-        observers.append(NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
-            guard (note.object as? ModelContext) === context else { return }
-            MainActor.assumeIsolated { self?.scheduleSoon() }
-        })
-        observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
+        // Saves here and iCloud imports, once they've settled (`StoreSettled`, right after the
+        // widgets).
+        observers.append(StoreSettled.observe(.spotlight, in: container) { [weak self] _ in self?.scheduleSoon(after: 0) })
         // Signed out of iCloud or into another account: the old account's tasks leave the index.
         observers.append(NotificationCenter.default.addObserver(forName: StoreReset.notification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleSoon(after: 0.5) }
