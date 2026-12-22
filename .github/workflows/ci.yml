@@ -159,6 +159,7 @@ jobs:
           shoot widgets-evening-light -TheoWidgetGallery -TheoWidgetEvening
           shoot widgets-timed-light -TheoWidgetGallery -TheoWidgetTimed
           shoot widgets-focus-light -TheoWidgetGallery -TheoFocusActivity
+          shoot widgets-kinds-light -TheoWidgetGallery -TheoWidgetKinds
           # The insert motion, recorded: -TheoInsertDemo adds a blank line between two tasks four
           # seconds after the page shows (TaskListView), as dragging the + there would.
           xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
@@ -179,6 +180,7 @@ jobs:
           shoot tour-priority-dark -TheoTour -TheoTourStep priority
           shoot snippets-dark -TheoSnippetGallery
           shoot widgets-focus-dark -TheoWidgetGallery -TheoFocusActivity
+          shoot widgets-kinds-dark -TheoWidgetGallery -TheoWidgetKinds
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "Theo"' --style compact > shots/ios-log.txt 2>&1 || true
 
       # The iPad: the reading width, the details column beside the list, Settings' groups.
@@ -282,6 +284,11 @@ jobs:
           open "$APP" --args -TheoDemo -TheoWidgetGallery
           sleep 12
           screencapture -x shots/mac-widgets.png || true
+          pkill -x Theo || true
+          sleep 2
+          open "$APP" --args -TheoDemo -TheoWidgetGallery -TheoWidgetKinds
+          sleep 12
+          screencapture -x shots/mac-widget-kinds.png || true
           pkill -x Theo || true
           sleep 2
           open "$APP" --args -TheoDemo -TheoScreen today -TheoQuickAddPanel

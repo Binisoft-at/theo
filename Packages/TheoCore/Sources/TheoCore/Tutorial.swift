@@ -593,8 +593,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "widgets-smarter", since: 21, symbol: "square.grid.2x2.fill",
             title: "Smarter widgets",
-            body: "Theo's widgets wear your accent colour and show as many tasks as fit. Check off the next task right from the Lock Screen. In the evening, once today's plan is done, they show tomorrow, and an hour before a task with a time it comes up as next.",
-            macBody: "Theo's widgets wear your accent colour and show as many tasks as fit. In the evening, once today's plan is done, they show tomorrow, and an hour before a task with a time it comes up as next.",
+            body: "Theo's widgets wear your accent colour and show as many tasks as fit; check off the next task right from the Lock Screen. In the evening they show tomorrow. New: Power Hours for the Lock Screen and watch faces, List (any group: touch and hold, Edit Widget), This Week, and Today in extra large on iPad.",
+            macBody: "Theo's widgets wear your accent colour and show as many tasks as fit, and in the evening they show tomorrow. New: List (any group: right-click, Edit), This Week, Today in extra large with tomorrow beside it, and Add to Theo for Control Center or the menu bar.",
             goal: .none
         ),
         TutorialStep(
