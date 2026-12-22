@@ -310,6 +310,10 @@ struct TaskRankingRow: View {
 
     private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
 
+    init(task: TaskItem) {
+        _task = Bindable(task)
+    }
+
     var body: some View {
         let cell = MatrixGeometry.cell(of: task, today: app.dayStart)
         DisclosureGroup(isExpanded: $showsRanking.animation(Motion.resolved(Motion.list))) {

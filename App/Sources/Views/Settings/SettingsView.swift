@@ -55,7 +55,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 struct SettingsView: View {
     /// iPhone and iPad: nil is the first page with the four groups, a pane is the page of that
     /// group. The Mac shows every pane as a tab of one window and leaves this nil.
-    var pane: SettingsPane? = nil
+    let pane: SettingsPane?
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -86,7 +86,7 @@ struct SettingsView: View {
     @AppStorage(HotKeyChoice.preferenceKey) private var hotKeyRaw = HotKeyChoice.standard.rawValue
     @AppStorage(HotKeyTarget.preferenceKey) private var hotKeyTargetRaw = HotKeyTarget.standard.rawValue
     #endif
-    @State private var restoreCandidate: URL?
+    @State private var restoreCandidate: URL? = nil
     @State private var pickBackupFile = false
     /// The badge is on but notifications (and so badges) are off for Theo in the system settings.
     @State private var badgeBlocked = false
@@ -94,7 +94,7 @@ struct SettingsView: View {
     @State private var resentToThalia = false
     /// What the last backup action here did ("Backed up at 14:32", "Restored 84 tasks"), shown
     /// in Settings itself: the toast is in the window (or under the sheet) behind it.
-    @State private var backupNote: (text: String, failed: Bool)?
+    @State private var backupNote: (text: String, failed: Bool)? = nil
     #if os(macOS)
     /// The Mac's Settings window has tabs, like other Mac apps.
     @State private var tab: SettingsPane = SettingsView.launchPane ?? .general
@@ -105,6 +105,10 @@ struct SettingsView: View {
     @State private var opensLaunchPane = false
     @State private var opensLaunchTips = false
     #endif
+
+    init(pane: SettingsPane? = nil) {
+        self.pane = pane
+    }
 
     var body: some View {
         ScrollViewReader { proxy in

@@ -17,7 +17,10 @@ struct PadDetailsColumn: View {
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") {
-                                // What's still typed is added as the details go (their onDisappear).
+                                // As the sheet's Done. What's still typed in the subtask and
+                                // tag fields is added as the details go (their onDisappear).
+                                task.touch()
+                                app.store.save()
                                 Motion.animate(Motion.layout) { app.detailTask = nil }
                             }
                         }
@@ -25,11 +28,20 @@ struct PadDetailsColumn: View {
             }
             // Another task: new details (and a new query for its group), not the old ones reused.
             .id(task.uuid)
+            .onChange(of: task.deletedAt) { _, deleted in
+                // Deleted here or from the list beside it: the column closes with it.
+                if deleted != nil, app.detailTask === task {
+                    Motion.animate(Motion.layout) { app.detailTask = nil }
+                }
+            }
             .onDisappear {
                 // A new line opened here and closed without anything goes, as when the sheet
                 // closes. After the details' own last save of what was typed, not before it.
+                // Not when the window only narrowed: the sheet shows the same task then.
                 let model = app
-                Task { @MainActor in model.store.discardIfEmpty(task) }
+                Task { @MainActor in
+                    if model.detailTask !== task { model.store.discardIfEmpty(task) }
+                }
             }
         }
     }

@@ -9,7 +9,11 @@ struct MoreTipsView: View {
     let onTry: (TutorialStep) -> Void
 
     /// One tip open at a time, so the list stays easy to scan.
-    @State private var openTipID: String?
+    @State private var openTipID: String? = nil
+
+    init(onTry: @escaping (TutorialStep) -> Void) {
+        self.onTry = onTry
+    }
 
     var body: some View {
         Form {

@@ -359,8 +359,14 @@ struct AppChrome: ViewModifier {
                     .detailZoomTransition(task.rowID, in: detailZoom)
                     // A new line opened in Details and closed without anything goes, as it
                     // would when left in the list.
-                    // After the sheet's own last save of what was typed, not before it.
-                    .onDisappear { Task { @MainActor in app.store.discardIfEmpty(task) } }
+                    // After the sheet's own last save of what was typed, not before it. Not
+                    // when the sheet only made way for the iPad's details column (the window
+                    // widened): the same task is still open there.
+                    .onDisappear {
+                        Task { @MainActor in
+                            if app.detailTask !== task { app.store.discardIfEmpty(task) }
+                        }
+                    }
             }
             .sheet(item: $app.standTask) { task in
                 StandSheet(task: task)
