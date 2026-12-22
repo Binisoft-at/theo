@@ -38,14 +38,16 @@ enum FocusFilterState {
         return FocusGroups.shown(chosen: ids, in: groups.map { $0.focusNode })
     }
 
+    /// The chosen groups among `groups`, in sidebar order.
+    static func chosenGroups(_ ids: Set<UUID>?, in groups: [TaskGroup]) -> [TaskGroup] {
+        guard let ids, !ids.isEmpty else { return [] }
+        return GroupTree.ordered(groups).map { $0.group }.filter { ids.contains($0.uuid) }
+    }
+
     /// "Work", "Work, Errands" or "Work +2": the chosen groups that still exist, in sidebar
     /// order, for Today's note. nil when the filter shows every group.
     static func label(_ ids: Set<UUID>?, in groups: [TaskGroup]) -> String? {
-        guard let ids, shown(ids, in: groups) != nil else { return nil }
-        let names = GroupTree.ordered(groups)
-            .map { $0.group }
-            .filter { ids.contains($0.uuid) }
-            .map { $0.displayName }
+        let names = chosenGroups(ids, in: groups).map { $0.displayName }
         return names.isEmpty ? nil : FocusGroups.label(names)
     }
 }

@@ -147,6 +147,9 @@ struct TodayView: View {
         let visible = active.filter {
             kind == .past ? $0.isOnPastPage(of: dayStart) : PageBuilder.isOnToday($0, dayStart: dayStart)
         }
+        // New lines typed here during a Focus go to its first group (Quick Entry's would leave
+        // the page at once).
+        let focusHome = focus == nil ? nil : FocusFilterState.chosenGroups(app.focusFilterIDs, in: groups.activeOnly).first?.uuid
         let sections = Dictionary(grouping: tasks, by: \.groupID)
         let rows = self.rows(for: visible, sections: sections, focus: focus)
         let open = visible.filter { !$0.isDone }.count
@@ -171,7 +174,7 @@ struct TodayView: View {
         let showsPlanPrompt = open + done == 0 && (kind != .past || visible.isEmpty)
 
         // A past day shows what happened: no new lines planned into it, no reordering.
-        TaskListView(rows: rows, allowsReorder: kind != .past && grouping.allowsReorder && filter == .all,
+        TaskListView(rows: rows, allowsReorder: kind != .past && grouping.allowsReorder && filter == .all, defaultGroupID: focusHome,
                      plansFor: kind == .past ? nil : dayStart, rankOnly: grouping == .ranked, newLines: filter) {
             TodayHeader(
                 date: dayStart,
@@ -236,7 +239,7 @@ struct TodayView: View {
         .safeAreaInset(edge: .bottom) {
             // A day gone by takes no new plans.
             if !app.isSelecting && kind != .past {
-                QuickEntryBar(defaultGroupID: nil, placeholder: entryPlaceholder, plansFor: dayStart)
+                QuickEntryBar(defaultGroupID: focusHome, placeholder: entryPlaceholder, plansFor: dayStart)
             }
         }
     }
