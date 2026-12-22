@@ -9,7 +9,8 @@ import AppKit
 /// Connects the app with its widgets. Keeps their snapshot of today's page current through a
 /// `WidgetSnapshotWriter` (rebuilt after every save, here or from another device through iCloud,
 /// when the day-start setting changes and when a new day starts), plus when Theo comes to the
-/// front and right before it goes to the background or quits. Started once by `TheoApp`.
+/// front with a new day or a widget's check-off waiting, and right before it goes to the
+/// background or quits. Started once by `TheoApp`.
 @MainActor
 enum WidgetBridge {
     private static var writer: WidgetSnapshotWriter?
@@ -27,7 +28,7 @@ enum WidgetBridge {
         let center = NotificationCenter.default
         #if os(iOS)
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { WidgetBridge.writer?.scheduleSoon(after: 0.5) }
+            MainActor.assumeIsolated { WidgetBridge.becameActive() }
         })
         // iOS may suspend Theo right after this: the last change shouldn't wait for the next launch.
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
@@ -35,12 +36,26 @@ enum WidgetBridge {
         })
         #elseif os(macOS)
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { WidgetBridge.writer?.scheduleSoon(after: 0.5) }
+            MainActor.assumeIsolated { WidgetBridge.becameActive() }
         })
         observers.append(center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { WidgetBridge.writer?.writeNow() }
         })
         #endif
+    }
+
+    /// Theo came to the front (on a Mac, every click into its window). Saves and imports
+    /// already rebuild the snapshot, so only check-offs a widget left waiting, a new day or a
+    /// missing snapshot need a rebuild here.
+    private static func becameActive() {
+        guard let writer else { return }
+        #if os(iOS) || os(macOS)
+        if WidgetCheckOffs.hasPending {
+            writer.scheduleSoon(after: 0)
+            return
+        }
+        #endif
+        writer.refreshIfStale()
     }
 }
 

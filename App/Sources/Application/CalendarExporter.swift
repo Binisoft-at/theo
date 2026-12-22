@@ -48,6 +48,12 @@ final class CalendarExporter {
     /// device or an older install wrote) last ran for. After that, a sync looks in the picked
     /// calendar only, up to the last timed deadline: that runs after saves, so it stays light.
     @ObservationIgnored private var lookedEverywhereFor: String?
+    /// When the last sync went through without a refusal (nil: none yet, or the last one
+    /// failed).
+    @ObservationIgnored private var lastSyncAt: Date?
+    /// Coming back to Theo syncs only after this long: saves, iCloud imports and calendar
+    /// changes sync on their own.
+    private static let activationInterval: TimeInterval = 5 * 60
 
     init(inert: Bool) {
         self.inert = inert
@@ -99,9 +105,15 @@ final class CalendarExporter {
         })
         #if os(iOS)
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.syncSoon() }
+            MainActor.assumeIsolated { self?.syncOnActivation() }
         })
         #endif
+        syncSoon()
+    }
+
+    /// Theo came to the front: a sync when the last one is a few minutes old (or failed).
+    private func syncOnActivation() {
+        guard Date().timeIntervalSince(lastSyncAt ?? .distantPast) > Self.activationInterval else { return }
         syncSoon()
     }
 
@@ -375,6 +387,7 @@ final class CalendarExporter {
             saveLinks()
         }
         if problem != failure { problem = failure }
+        lastSyncAt = failure == nil ? Date() : nil
     }
 
     private func fill(_ event: EKEvent, with entry: CalendarExport.Entry) {

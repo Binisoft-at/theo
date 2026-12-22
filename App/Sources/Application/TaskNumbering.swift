@@ -34,6 +34,11 @@ final class TaskNumbering {
     /// Groups saved here while an import waits to be checked: their subtasks record their task
     /// after the repairs (recording first would make a misplaced subtask look right).
     private var groupsToRecord = Set<UUID?>()
+    /// When the last pass ran (nil: not yet since launch).
+    private var lastRunAt: Date?
+    /// Coming back to Theo starts a pass only after this long (or when one is owed): saves and
+    /// iCloud imports start their own, and on a Mac every click into the window counts.
+    private static let activationInterval: TimeInterval = 3600
     private static let parentsRecordedKey = "upkeep.parentsRecorded"
     /// Titles typed with "0,5 witl" before 1.7 have had their estimate read (once per device).
     private static let witlAdoptedKey = "upkeep.witlTitlesAdopted"
@@ -71,14 +76,21 @@ final class TaskNumbering {
         })
         #if os(iOS)
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleSoon() }
+            MainActor.assumeIsolated { self?.becameActive() }
         })
         #elseif os(macOS)
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleSoon() }
+            MainActor.assumeIsolated { self?.becameActive() }
         })
         #endif
         scheduleSoon(after: 3)
+    }
+
+    /// Theo came to the front: a pass when one is owed (an import or subtasks still to record,
+    /// none yet since launch) or the last one is an hour old.
+    private func becameActive() {
+        let stale = Date().timeIntervalSince(lastRunAt ?? .distantPast) > Self.activationInterval
+        if importedSinceLastRun || !groupsToRecord.isEmpty || stale { scheduleSoon() }
     }
 
     private func scheduleSoon(after seconds: Double = 1) {
@@ -151,6 +163,7 @@ final class TaskNumbering {
         let changed = Self.quietly(context) { upkeep(context) }
         // Only extras change, quietly: no `touch()`, so nothing looks edited.
         if changed { try? context.save() }
+        lastRunAt = Date()
     }
 
     private func upkeep(_ context: ModelContext) -> Bool {
