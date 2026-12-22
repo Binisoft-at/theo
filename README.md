@@ -179,8 +179,9 @@
   its colour). On All Tasks, groups and Quick Entry the figures are one line of type that goes
   on below instead of capsules scrolling off the screen; "0 done today" isn't shown.
 - **Details zoom out of the line** you tapped and shrink back into it (iPhone and iPad).
-- **Bottom bar**: its chips are one glass; while typing, the list behind them fades into a
-  frosted edge, so they read on their own. What was understood from the words comes first.
+- **Bottom bar**: its chips are one glass; while typing (on iPad and the Mac always), the list
+  behind them fades into a frosted edge, so they read on their own and no task shows through
+  or below the bar. What was understood from the words comes first.
 - **Half-height sheets are frosted** (Details, Plan for, the batch sheets): the page's
   coloured buttons no longer shine through behind the sheet's own.
 - **Mac details read like notes**: title, description and subtasks start at the left, without
