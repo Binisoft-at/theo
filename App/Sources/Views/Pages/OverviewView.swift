@@ -291,7 +291,8 @@ struct OverviewView: View {
         let stats = TaskStats(mine, today: today, fullSections: cache.full)
         // The next deadline still ahead; the overdue ones are counted on their own.
         let nextDue = mine.compactMap(\.dueLocal).filter { DateText.dayDelta($0, today: today) >= 0 }.min()
-        let subgroups = groups.filter { $0.parentUUID == group.uuid }
+        // In the sidebar's order (equal places told apart by ID, the same on every device).
+        let subgroups = groups.filter { $0.parentUUID == group.uuid }.sorted(by: GroupTree.precedes)
         let share: Double = stats.openHours / total
         return DrillDown(.group(group.uuid), hoverRadius: 12) {
             VStack(alignment: .leading, spacing: 8) {
