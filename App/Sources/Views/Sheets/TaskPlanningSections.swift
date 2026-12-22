@@ -1,8 +1,8 @@
 import SwiftUI
 import TheoCore
 
-/// Details-sheet sections for planning a task: repeat and reminders, estimate and focus, and
-/// (folded away) its importance level and place on the Eisenhower matrix.
+/// Details-sheet sections for planning a task: repeat and reminders, and estimate and focus. Its
+/// importance level and place on the Eisenhower matrix (`TaskRankingRow`) sit under More.
 struct TaskPlanningSections: View {
     @Bindable var task: TaskItem
     /// Inside the Mac inspector rather than a sheet: there's nothing to dismiss before the
@@ -17,15 +17,8 @@ struct TaskPlanningSections: View {
     @State private var customUnit: Reminders.Unit = .hours
     /// The reminders start folded (open for the screenshot of a custom reminder).
     @State private var showsReminders = ProcessInfo.processInfo.arguments.contains("-TheoRemindersOpen")
-    /// Ranking is set less often than the rest, so it starts folded.
-    @State private var showsRanking = false
     /// Counts taps on the Power Hours chips, for the iPhone's selection tick.
     @State private var estimateTick = 0
-    /// The accent chosen in Settings: the matrix dot takes a colour rather than the tint. The
-    /// app's own defaults, also inside the tour (its practice page has a store of its own).
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
-
-    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
 
     private static let nudgeOptions: [(title: String, count: Int, every: Int)] = [
         ("Off", 0, 0), ("3× every 5 min", 3, 5), ("3× every 10 min", 3, 10), ("5× every 15 min", 5, 15), ("4× every 30 min", 4, 30),
@@ -37,7 +30,6 @@ struct TaskPlanningSections: View {
             repeatSection
         }
         estimateSection
-        rankingSection
     }
 
     // MARK: - Estimate & focus
@@ -107,7 +99,11 @@ struct TaskPlanningSections: View {
                     if PowerHours.parse(customEstimate) != nil { applyCustomEstimate() }
                 }
         }
+        .id(Self.customEstimateID)
     }
+
+    /// The custom amount's row, for the details' Power Hours pill to scroll to.
+    static let customEstimateID = "task-estimate-custom"
 
     /// The task's own amount when it isn't one of the chips.
     private var customPlaceholder: String {
@@ -297,48 +293,56 @@ struct TaskPlanningSections: View {
         if offsets == [0] { return "At time" }
         return "\(offsets.count) set"
     }
+}
 
-    // MARK: - Ranking
+/// The task's importance level and its place on the matrix, folded behind one row that says
+/// where it ranks (in the details' More). The priority marks already set a matching importance.
+/// The dot glides to the cell that's tapped, and the row's words follow.
+struct TaskRankingRow: View {
+    @Bindable var task: TaskItem
 
-    /// The importance level and the matrix, folded behind one row that says where the task
-    /// ranks. The priority marks above already set a matching importance. The dot glides to the
-    /// cell that's tapped, and the row's words follow.
-    private var rankingSection: some View {
+    @Environment(AppModel.self) private var app
+    /// Ranking is set less often than the rest, so it starts folded.
+    @State private var showsRanking = false
+    /// The accent chosen in Settings: the matrix dot takes a colour rather than the tint. The
+    /// app's own defaults, also inside the tour (its practice page has a store of its own).
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+
+    var body: some View {
         let cell = MatrixGeometry.cell(of: task, today: app.dayStart)
-        return Section {
-            DisclosureGroup(isExpanded: $showsRanking.animation(Motion.resolved(Motion.list))) {
-                Stepper(value: importanceLevelBinding, in: 1...Matrix.levels) {
-                    LabeledContent {
-                        Text("\(task.importanceLevel) of \(Matrix.levels)")
-                            .rollingNumber(task.importanceLevel)
-                    } label: {
-                        Text("Importance")
-                    }
-                }
-                MatrixBoard(compact: true) { size in
-                    MatrixDot(point: MatrixGeometry.center(of: cell, in: size), color: accent, isSelected: true)
-                        .animation(Motion.resolved(Motion.tap), value: cell.key)
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .onTapGesture { location in
-                            let target = MatrixGeometry.cell(at: location, in: size)
-                            app.placeOnMatrix(task, at: target)
-                        }
-                }
-                .frame(height: 170)
-                .sensoryFeedback(.selection, trigger: cell.key)
-            } label: {
+        DisclosureGroup(isExpanded: $showsRanking.animation(Motion.resolved(Motion.list))) {
+            Stepper(value: importanceLevelBinding, in: 1...Matrix.levels) {
                 LabeledContent {
-                    Text(MatrixGeometry.describe(cell))
-                        .contentTransition(.numericText())
-                        .animation(Motion.resolved(Motion.tap), value: cell.key)
+                    Text("\(task.importanceLevel) of \(Matrix.levels)")
+                        .rollingNumber(task.importanceLevel)
                 } label: {
-                    SheetRowLabel("Ranking", symbol: "square.grid.3x3", color: Tint.priority)
+                    Text("Importance")
                 }
             }
-        } footer: {
-            if showsRanking {
-                Text("Urgency × importance. Tap a cell: left is due today, right is two weeks out or no date, up is more important. Lists are ranked by it.")
+            MatrixBoard(compact: true) { size in
+                MatrixDot(point: MatrixGeometry.center(of: cell, in: size), color: accent, isSelected: true)
+                    .animation(Motion.resolved(Motion.tap), value: cell.key)
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { location in
+                        let target = MatrixGeometry.cell(at: location, in: size)
+                        app.placeOnMatrix(task, at: target)
+                    }
+            }
+            .frame(height: 170)
+            .sensoryFeedback(.selection, trigger: cell.key)
+            Text("Urgency × importance. Tap a cell: left is due today, right is two weeks out or no date, up is more important. Lists are ranked by it.")
+                .theoFont(.footnote)
+                .foregroundStyle(.secondary)
+        } label: {
+            LabeledContent {
+                Text(MatrixGeometry.describe(cell))
+                    .contentTransition(.numericText())
+                    .animation(Motion.resolved(Motion.tap), value: cell.key)
+            } label: {
+                SheetRowLabel("Ranking", symbol: "square.grid.3x3", color: Tint.priority)
             }
         }
     }

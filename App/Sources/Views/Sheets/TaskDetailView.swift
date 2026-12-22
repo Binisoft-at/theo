@@ -7,18 +7,18 @@ import UIKit
 
 /// Full editor for one task. Each row's symbol sits in a column of its own, coloured by what it
 /// means (the deadline blue, Power Hours and ongoing teal, the group brown); the rest is grey.
+/// Under the title, the values changed most often are pills with a menu each; what's set less
+/// often (ongoing, the ranking, the dates it was made and finished) is folded under More.
 struct TaskDetailView: View {
     @Bindable var task: TaskItem
-    /// Shown inside another view (the Mac's inspector) rather than as its own sheet.
-    var embedded = false
+    /// Shown inside another view (the Mac's inspector, the iPad's details column) rather than
+    /// as its own sheet.
+    let embedded: Bool
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
-    /// All live tasks, so the subtask list refreshes when lines are added or changed.
-    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
-    private var liveTasks: [TaskItem]
     @State private var newTag = ""
     @State private var newSubtask = ""
     /// The stand sheet, opened from here (a sheet of its own on top of the details).
@@ -30,6 +30,10 @@ struct TaskDetailView: View {
     @State private var picksDay = false
     /// Counts the picks (plan, deadline, priority), for the iPhone's selection tick.
     @State private var pickTick = 0
+    /// Ongoing, the ranking and the dates, folded away (open from the start for an ongoing task).
+    @State private var showsMore: Bool
+    /// A row the pills' "Date & Time…" or "Custom…" scroll to.
+    @State private var scrollTarget: String? = nil
     /// The accent chosen in Settings: the subtask ring takes a colour rather than the tint. The
     /// app's own defaults, also inside the tour (its practice page has a store of its own).
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
@@ -43,15 +47,23 @@ struct TaskDetailView: View {
     @ScaledMetric(relativeTo: .footnote) private var ringSize: CGFloat = 12
     #endif
 
+    init(task: TaskItem, embedded: Bool = false) {
+        _task = Bindable(task)
+        self.embedded = embedded
+        _showsMore = State(initialValue: task.isOngoing)
+    }
+
     /// The title row's checkbox (22 pt with its 4 pt margins) and the gap after it, so the
     /// description lines up with the title.
     private static let titleInset: CGFloat = 40
+    /// The deadline's switch, for the deadline pill's "Date & Time…" to scroll to.
+    private static let deadlineID = "task-deadline"
 
     /// Subtasks in page order, with their depth below this task. An ongoing subtask's logs
-    /// (older ones still sit in the block) aren't steps of their own.
-    private var subtasks: [(task: TaskItem, depth: Int)] {
-        let groupID = task.groupID
-        let layout = SectionLayout(liveTasks.filter { $0.groupID == groupID })
+    /// (older ones still sit in the block) aren't steps of their own. `groupTasks`: the lines
+    /// of the task's group (see `GroupTasksReader`).
+    private func subtasks(in groupTasks: [TaskItem]) -> [(task: TaskItem, depth: Int)] {
+        let layout = SectionLayout(groupTasks)
         guard let index = layout.index(of: task) else { return [] }
         let end = layout.blockEnd(after: index)
         let base = layout.depths[index]
@@ -63,6 +75,8 @@ struct TaskDetailView: View {
     var body: some View {
         if embedded {
             form
+                // Another task selected (or the column closed) with text still in a field.
+                .onDisappear { commitTyped() }
         } else {
             NavigationStack {
                 form
@@ -118,6 +132,11 @@ struct TaskDetailView: View {
                     try? await Task.sleep(for: .milliseconds(600))
                     proxy.scrollTo(TaskPlanningSections.customReminderID, anchor: .center)
                 }
+                .onChange(of: scrollTarget) { _, target in
+                    guard let target else { return }
+                    Motion.animate(Motion.layout) { proxy.scrollTo(target, anchor: .center) }
+                    scrollTarget = nil
+                }
         }
     }
 
@@ -130,11 +149,11 @@ struct TaskDetailView: View {
             standSection
             prioritySection
             deadlineSection
-            // Repeat & reminders, estimate and focus, and the folded ranking.
+            // Repeat & reminders, estimate and focus.
             TaskPlanningSections(task: task, embedded: embedded)
-            ongoingSection
             organizeSection
-            recordSections
+            moreSection
+            deleteSection
         }
         .formStyle(.grouped)
         // The Mac's rows follow Theo's text size (the inspector and the sheet).
@@ -190,8 +209,9 @@ struct TaskDetailView: View {
                         notesFocused = true
                     }
             }
+            // One line until there's more to say: no empty lines held open under the title.
             TextField("Description", text: $task.notes, prompt: Text("Description"), axis: .vertical)
-                .lineLimit(3...12)
+                .lineLimit(1...12)
                 .noteField()
                 .focused($notesFocused)
                 #if os(iOS)
@@ -209,6 +229,7 @@ struct TaskDetailView: View {
                     #endif
                     .accessibilityLabel("ID " + task.idLabels.joined(separator: ", "))
             }
+            glanceRow
         }
     }
 
@@ -244,23 +265,37 @@ struct TaskDetailView: View {
         }
     }
 
-    /// When it was created, finished or first planned, and Delete.
-    @ViewBuilder private var recordSections: some View {
-        // Metadata: smaller and quieter than the fields above.
-        Section {
-            LabeledContent("Created", value: task.createdAt.formatted(date: .abbreviated, time: .shortened))
-                .theoFont(.subheadline)
-            if let completed = task.completedAt {
-                LabeledContent("Completed", value: completed.formatted(date: .abbreviated, time: .shortened))
-                    .theoFont(.subheadline)
-            } else if task.plannedDay != nil, let since = task.plannedSince {
-                // When its current run of plans began (carrying it over keeps the day).
-                LabeledContent("Planned since", value: since.formatted(date: .abbreviated, time: .omitted))
-                    .theoFont(.subheadline)
-            }
+    /// When it was created, finished or first planned: smaller and quieter than the fields
+    /// above, lined up with the rows' titles.
+    @ViewBuilder private var recordRows: some View {
+        LabeledContent {
+            Text(task.createdAt.formatted(date: .abbreviated, time: .shortened))
+        } label: {
+            SheetRowLabel("Created")
         }
+        .theoFont(.subheadline)
         .foregroundStyle(.secondary)
+        if let completed = task.completedAt {
+            LabeledContent {
+                Text(completed.formatted(date: .abbreviated, time: .shortened))
+            } label: {
+                SheetRowLabel("Completed")
+            }
+            .theoFont(.subheadline)
+            .foregroundStyle(.secondary)
+        } else if task.plannedDay != nil, let since = task.plannedSince {
+            // When its current run of plans began (carrying it over keeps the day).
+            LabeledContent {
+                Text(since.formatted(date: .abbreviated, time: .omitted))
+            } label: {
+                SheetRowLabel("Planned since")
+            }
+            .theoFont(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+    }
 
+    private var deleteSection: some View {
         Section {
             Button(role: .destructive) {
                 let target = task
@@ -376,8 +411,15 @@ struct TaskDetailView: View {
 
     // MARK: - Subtasks
 
+    /// The subtasks, read from the task's own group only: the lines around it, not every
+    /// task ever made, so typing in a row doesn't refetch the whole history.
     private var subtaskSection: some View {
-        let items = subtasks
+        GroupTasksReader(groupID: task.groupID) { groupTasks in
+            subtaskList(subtasks(in: groupTasks))
+        }
+    }
+
+    private func subtaskList(_ items: [(task: TaskItem, depth: Int)]) -> some View {
         let done = items.filter { $0.task.isDone }.count
         return Section {
             ForEach(items, id: \.task.uuid) { item in
@@ -470,6 +512,7 @@ struct TaskDetailView: View {
             Toggle(isOn: hasDueBinding) {
                 SheetRowLabel("Deadline", symbol: "calendar", color: isOverdue ? Tint.overdue : Tint.deadline)
             }
+            .id(Self.deadlineID)
             if task.dueLocal != nil {
                 DatePicker(selection: dueBinding, displayedComponents: task.dueHasTime ? [.date, .hourAndMinute] : [.date]) {
                     SheetRowLabel("Date")
@@ -496,21 +539,41 @@ struct TaskDetailView: View {
 
     // MARK: - Ongoing and organize
 
-    private var ongoingSection: some View {
+    /// What's set less often, folded behind one row: whether the task is ongoing, its ranking
+    /// (importance and its place on the matrix) and when it was made, finished or planned.
+    private var moreSection: some View {
         Section {
-            Toggle(isOn: ongoingBinding) {
-                SheetRowLabel("Ongoing", symbol: "infinity", color: Tint.ongoing)
-            }
-            if task.isOngoing, let last = task.lastDoneAt {
+            DisclosureGroup(isExpanded: $showsMore.animation(Motion.resolved(Motion.list))) {
+                Toggle(isOn: ongoingBinding) {
+                    SheetRowLabel("Ongoing", symbol: "infinity", color: Tint.ongoing)
+                }
+                if task.isOngoing, let last = task.lastDoneAt {
+                    LabeledContent {
+                        Text(last.formatted(date: .abbreviated, time: .shortened))
+                    } label: {
+                        SheetRowLabel("Last done")
+                    }
+                }
+                TaskRankingRow(task: task)
+                recordRows
+            } label: {
                 LabeledContent {
-                    Text(last.formatted(date: .abbreviated, time: .shortened))
+                    Text(moreSummary)
+                        .lineLimit(1)
                 } label: {
-                    SheetRowLabel("Last done")
+                    SheetRowLabel("More", symbol: "ellipsis.circle")
                 }
             }
         } footer: {
-            Text("For work that never ends, like checking the account or answering mail: checking it off logs it for the day (with its Power Hours) and the task stays. Give it a deadline and a repeat to have it come back on its own.")
+            if showsMore {
+                Text("Ongoing is for work that never ends, like checking the account or answering mail: checking it off logs it for the day (with its Power Hours) and the task stays. Give it a deadline and a repeat to have it come back on its own.")
+            }
         }
+    }
+
+    /// What More holds, while it's folded: "Ongoing" for an ongoing task, otherwise its topics.
+    private var moreSummary: String {
+        task.isOngoing ? "Ongoing" : "Ongoing, Ranking, Dates"
     }
 
     private var organizeSection: some View {
@@ -650,11 +713,244 @@ struct TaskDetailView: View {
     private var groupBinding: Binding<UUID?> {
         Binding(
             get: { task.groupID },
-            set: { newValue in
-                guard newValue != task.groupID else { return }
-                Motion.animate(Motion.list) { app.store.move([task], toGroup: newValue) }
-            }
+            set: { newValue in moveToGroup(newValue) }
         )
+    }
+
+    /// Files the task (with its subtasks) under another group, or Quick Entry (nil).
+    private func moveToGroup(_ groupID: UUID?) {
+        guard groupID != task.groupID else { return }
+        pickTick += 1
+        Motion.animate(Motion.list) { app.store.move([task], toGroup: groupID) }
+    }
+
+    // MARK: - At a glance
+
+    /// The values changed most often after planning, one tap each and all in view at the sheet's
+    /// half height: the deadline, the Power Hours, the priority and the group. Each pill shows
+    /// what's set and opens a menu; the sections below hold the rest.
+    private var glanceRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Space.s) {
+                deadlineMenu
+                estimateMenu
+                priorityMenu
+                groupMenu
+            }
+            .padding(.vertical, 2)
+        }
+        .scrollClipDisabled()
+        #if os(iOS)
+        .padding(.leading, Self.titleInset)
+        #endif
+    }
+
+    private var deadlineMenu: some View {
+        let due = task.dueLocal
+        let title = due.map { DateText.due($0, hasTime: task.dueHasTime, today: app.dayStart) } ?? "Deadline"
+        return Menu {
+            ForEach(QuickDate.allCases) { quick in
+                let date = quick.date(from: app.dayStart)
+                Button {
+                    guard !isDue(on: date) else { return }
+                    pickTick += 1
+                    Motion.animate(Motion.list) { app.store.setDue([task], date) }
+                } label: {
+                    Label(quick.title, systemImage: isDue(on: date) ? "checkmark" : quick.symbol)
+                }
+            }
+            Button {
+                scrollTarget = Self.deadlineID
+            } label: {
+                Label("Date & Time…", systemImage: "calendar")
+            }
+            if due != nil {
+                Divider()
+                Button(role: .destructive) {
+                    pickTick += 1
+                    // With Undo when it ends a repeat.
+                    app.removeDeadline([task])
+                } label: {
+                    Label("No Deadline", systemImage: "calendar.badge.minus")
+                }
+            }
+        } label: {
+            GlancePill(title: title, symbol: "calendar", color: isOverdue ? Tint.overdue : Tint.deadline, isSet: due != nil)
+        }
+        .glanceMenu()
+        .accessibilityLabel("Deadline")
+        .accessibilityValue(due == nil ? "None" : title)
+    }
+
+    private var estimateMenu: some View {
+        let value = task.estimate
+        let witl = task.isWITL && value > 0
+        let title = value > 0 ? PowerHours.format(value, witl: witl) : "No PH"
+        return Menu {
+            ForEach(PowerHours.presets, id: \.self) { preset in
+                Button {
+                    setEstimate(preset)
+                } label: {
+                    Label(PowerHours.format(preset), systemImage: preset == value ? "checkmark" : "timer")
+                }
+            }
+            Button {
+                scrollTarget = TaskPlanningSections.customEstimateID
+            } label: {
+                Label("Custom…", systemImage: "slider.horizontal.3")
+            }
+            if value > 0 {
+                Divider()
+                Button(role: .destructive) {
+                    setEstimate(0)
+                } label: {
+                    Label("No Estimate", systemImage: "xmark.circle")
+                }
+            }
+        } label: {
+            GlancePill(title: title, symbol: witl ? "graduationcap.fill" : "bolt.fill",
+                       color: witl ? Tint.witl : Tint.powerHours, isSet: value > 0)
+        }
+        .glanceMenu()
+        .accessibilityLabel("Estimate in Power Hours")
+        .accessibilityValue(value > 0 ? title : "None")
+    }
+
+    private func setEstimate(_ value: Double) {
+        guard value != task.estimate else { return }
+        pickTick += 1
+        Motion.animate(Motion.tap) { app.store.setEstimate([task], value) }
+    }
+
+    private var priorityMenu: some View {
+        let level = task.priority
+        let title = level == .normal ? "Priority" : level.marks + " " + level.title
+        return Menu {
+            ForEach(Priority.allCases) { option in
+                Button {
+                    guard option != task.priority else { return }
+                    pickTick += 1
+                    Motion.animate(Motion.tap) { app.store.setPriority([task], option) }
+                } label: {
+                    Label(option.title, systemImage: option == level ? "checkmark" : option.symbol)
+                }
+            }
+        } label: {
+            // Once set, the marks say it; the symbol is only there while nothing is.
+            GlancePill(title: title, symbol: level == .normal ? "exclamationmark" : nil, color: Tint.priority, isSet: level != .normal)
+        }
+        .glanceMenu()
+        .accessibilityLabel("Priority")
+        .accessibilityValue(level.title)
+    }
+
+    private var groupMenu: some View {
+        let currentID = task.groupID
+        let current = groups.first { $0.uuid == currentID }
+        let title = current?.displayName ?? "Quick Entry"
+        return Menu {
+            Button {
+                moveToGroup(nil)
+            } label: {
+                Label("Quick Entry", systemImage: currentID == nil ? "checkmark" : "tray.and.arrow.down")
+            }
+            ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
+                Button {
+                    moveToGroup(item.group.uuid)
+                } label: {
+                    Label(GroupTree.path(of: item.group, in: groups),
+                          systemImage: item.group.uuid == currentID ? "checkmark" : item.group.symbol)
+                }
+            }
+        } label: {
+            // The group's own colour; Quick Entry stays grey.
+            GlancePill(title: title, symbol: current?.symbol ?? "tray.and.arrow.down",
+                       color: current?.color.color ?? Tint.move, isSet: current != nil)
+        }
+        .glanceMenu()
+        .accessibilityLabel("Group")
+        .accessibilityValue(title)
+    }
+}
+
+/// One of the details' pills: a value in its colour on a soft capsule of the same colour (grey
+/// and quiet while nothing is set), with the small chevron of a menu.
+private struct GlancePill: View {
+    let title: String
+    let symbol: String?
+    let color: Color
+    let isSet: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .imageScale(.small)
+                    .foregroundStyle(color)
+            }
+            Text(title)
+                .lineLimit(1)
+                .foregroundStyle(isSet ? AnyShapeStyle(color) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+                .contentTransition(.numericText())
+            Image(systemName: "chevron.down")
+                .imageScale(.small)
+                .foregroundStyle(.tertiary)
+        }
+        .theoFont(.subheadline, weight: .semibold)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background {
+            Capsule(style: .continuous)
+                .fill(isSet ? AnyShapeStyle(color.opacity(0.14)) : AnyShapeStyle(Color.secondary.opacity(0.09)))
+        }
+        .contentShape(Capsule())
+        .animation(Motion.resolved(Motion.tap), value: title)
+    }
+}
+
+private extension View {
+    /// A pill that opens its menu on a tap, without the menu's own arrow or the row turning
+    /// into one big button.
+    func glanceMenu() -> some View {
+        menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .fixedSize()
+    }
+}
+
+/// The live tasks of one group, or of Quick Entry, for the details' subtask list: fetched for
+/// that group alone instead of every task ever made, so typing in a row (with the Mac's details
+/// column beside it) doesn't refetch and filter the whole history. When the task moves to
+/// another group, the details pass the new id and the query follows it.
+private struct GroupTasksReader<Content: View>: View {
+    private let groupID: UUID?
+    private let content: ([TaskItem]) -> Content
+    @Query private var tasks: [TaskItem]
+    /// Quick Entry also holds the lines a deleted group left behind (as `TaskStore.sectionTasks`).
+    @Query(filter: #Predicate<TaskGroup> { $0.deletedAt != nil })
+    private var goneGroups: [TaskGroup]
+
+    init(groupID: UUID?, @ViewBuilder content: @escaping ([TaskItem]) -> Content) {
+        self.groupID = groupID
+        self.content = content
+        if let groupID {
+            _tasks = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group?.uuid == groupID },
+                           sort: \TaskItem.sortOrder)
+        } else {
+            _tasks = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group == nil },
+                           sort: \TaskItem.sortOrder)
+        }
+    }
+
+    var body: some View {
+        content(sectionTasks)
+    }
+
+    private var sectionTasks: [TaskItem] {
+        guard groupID == nil else { return tasks }
+        let leftBehind = goneGroups.flatMap { ($0.tasks ?? []).filter { $0.deletedAt == nil } }
+        return leftBehind.isEmpty ? tasks : tasks + leftBehind
     }
 }
 
