@@ -17,14 +17,18 @@ enum FocusFilterState {
         return ids.isEmpty ? nil : ids
     }
 
-    /// Remembers the Focus's groups; nil or none: no filter.
-    static func set(_ ids: [UUID]?) {
+    /// Remembers the Focus's groups (nil or none: no filter). Returns whether they changed.
+    @discardableResult
+    static func set(_ ids: [UUID]?) -> Bool {
         let defaults = UserDefaults.standard
-        if let ids, !ids.isEmpty {
-            defaults.set(ids.map { $0.uuidString }.sorted(), forKey: key)
-        } else {
+        let stored = Set((ids ?? []).map { $0.uuidString }).sorted()
+        guard stored != (defaults.stringArray(forKey: key) ?? []) else { return false }
+        if stored.isEmpty {
             defaults.removeObject(forKey: key)
+        } else {
+            defaults.set(stored, forKey: key)
         }
+        return true
     }
 
     /// The groups a page shows for `ids`: those chosen that still exist, with every group inside

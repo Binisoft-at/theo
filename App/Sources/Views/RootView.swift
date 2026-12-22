@@ -240,6 +240,8 @@ struct RootView: View {
             app.container.mainContext.undoManager = manager
         }
         .task {
+            // The Focus that's on now (a scene's first phase sends no change).
+            Task { await TheoFocusFilter.reconcile(app) }
             try? await Task.sleep(for: .milliseconds(600))
             app.offerTourIfNeeded()
             // The daily backup at launch (a scene's first phase sends no change).
@@ -267,6 +269,9 @@ struct RootView: View {
                 app.refreshDay()
                 app.tickFocus()
                 app.reminders?.scheduleSoon()
+                // A system Focus that turned on or off while Theo wasn't running (or whose
+                // groups weren't on this device yet): Today and Plan follow it.
+                Task { await TheoFocusFilter.reconcile(app) }
                 if QuickActions.pendingQuickEntry {
                     QuickActions.pendingQuickEntry = false
                     app.requestQuickEntry()
