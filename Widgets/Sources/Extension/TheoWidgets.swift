@@ -8,32 +8,57 @@ import WidgetKit
 struct TheoWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
-        #if os(iOS)
+        // Control Center (and on the Mac the menu bar too).
         AddToTheoControl()
+        #if os(iOS)
+        // Focus: Control Center's Start Focus and the Lock Screen / Dynamic Island timer.
         StartFocusControl()
         FocusLiveActivity()
+        PowerHoursWidget()
         #endif
+        ListWidget()
+        WeekWidget()
     }
 }
 
-/// "Today": small, medium and large on the Home Screen and the Mac desktop, and on iPhone and
-/// iPad also circular, rectangular and inline on the Lock Screen.
+/// "Today": small, medium, large and (iPad, Mac) extra large on the Home Screen and the Mac
+/// desktop, and on iPhone and iPad also circular, rectangular and inline on the Lock Screen.
 struct TodayWidget: Widget {
+    // One body per platform, each a single expression (no #if inside the body).
+    #if os(iOS)
     var body: some WidgetConfiguration {
+        // A Mac with Theo has its own "Today" widget: the iPhone's isn't offered there as well
+        // (two alike, and the copy's button would run on the phone).
+        configuration
+            .disfavoredLocations([.iPhoneWidgetsOnMac], for: [.systemSmall, .systemMedium, .systemLarge])
+    }
+    #else
+    var body: some WidgetConfiguration {
+        configuration
+    }
+    #endif
+
+    private var configuration: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetLinks.todayKind, provider: TodayWidgetProvider()) { entry in
             TodayWidgetEntryView(entry: entry)
-                .containerBackground(for: .widget) { WidgetBackdrop() }
+                .containerBackground(for: .widget) {
+                    WidgetBackdrop(accent: WidgetStyle.accent(entry.accent))
+                }
+                // The ring and the Power Hours bar in the accent chosen in Theo.
+                .environment(\.theoWidgetAccent, WidgetStyle.accent(entry.accent))
         }
         .configurationDisplayName("Today")
         .description("What's open on today's plan, the Power Hours left and what's next.")
         .supportedFamilies(TodayWidget.families)
     }
 
+    /// Extra large shows today and tomorrow side by side: on iPad (iPhone doesn't offer it)
+    /// and the Mac desktop.
     private static var families: [WidgetFamily] {
         #if os(iOS)
-        return [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+        return [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
         #else
-        return [.systemSmall, .systemMedium, .systemLarge]
+        return [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge]
         #endif
     }
 }
@@ -56,13 +81,14 @@ struct TodayWidgetEntryView: View {
     }
 
     private var system: some View {
-        TodayWidgetView(page: entry.page, size: TodayWidgetEntryView.size(for: family))
+        TodayWidgetView(page: entry.page, size: TodayWidgetEntryView.size(for: family), now: entry.date, tomorrow: entry.tomorrow)
     }
 
     private static func size(for family: WidgetFamily) -> TodayWidgetSize {
         switch family {
         case .systemMedium: return .medium
         case .systemLarge: return .large
+        case .systemExtraLarge: return .extraLarge
         default: return .small
         }
     }
@@ -76,25 +102,36 @@ struct TodayWidgetEntryView: View {
     private var accessory: some View {
         switch family {
         case .accessoryCircular: TodayCircularView(page: entry.page)
-        case .accessoryRectangular: TodayRectangularView(page: entry.page)
+        case .accessoryRectangular: TodayRectangularView(page: entry.page, now: entry.date)
         default: TodayInlineView(page: entry.page)
         }
     }
     #endif
 }
 
-#if os(iOS)
-/// Control Center, the Lock Screen's controls and the Action button: "Add to Theo" opens Theo
-/// with the cursor in the new-task field.
+/// "Add to Theo". iPhone and iPad: Control Center, the Lock Screen's controls and the Action
+/// button open Theo with the cursor in the new-task field. Mac (macOS 26): Control Center and
+/// the menu bar open the floating Quick Add panel, also when Theo isn't running.
 struct AddToTheoControl: ControlWidget {
+    // One body per platform, each a single expression (no #if inside the body).
+    #if os(macOS)
     var body: some ControlWidgetConfiguration {
+        configuration
+            .description("Opens Quick Add to type a new task, wherever you are.")
+    }
+    #else
+    var body: some ControlWidgetConfiguration {
+        configuration
+            .description("Opens Theo with the cursor in the new-task field.")
+    }
+    #endif
+
+    private var configuration: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "TheoAddTask") {
             ControlWidgetButton(action: AddToTheoIntent()) {
                 Label("Add to Theo", systemImage: "plus.circle.fill")
             }
         }
         .displayName("Add to Theo")
-        .description("Opens Theo with the cursor in the new-task field.")
     }
 }
-#endif

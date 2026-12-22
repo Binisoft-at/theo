@@ -7,13 +7,25 @@ import WidgetKit
 
 /// The links the widgets open; RootView hands them to `AppModel.openLink(_:)`.
 enum WidgetLinks {
-    /// The widgets' kind: one "Today" widget in every size and family.
+    /// The widgets' kinds: "Today" in every size and family, and the ones beside it.
     static let todayKind = "TheoToday"
+    static let powerHoursKind = "TheoPowerHours"
+    static let weekKind = "TheoWeek"
+    // The "List" widget's kind is `WidgetLists.widgetKind` (the app reloads it by that name).
     static let today = URL(string: "theo://today")!
+    /// The Plan page: where a widget with nothing planned leads, and the week widget.
+    static let plan = URL(string: "theo://plan")!
     static let quickEntry = URL(string: "theo://quick-entry")!
+    /// The Mac's floating Quick Add panel (elsewhere the same as `quickEntry`).
+    static let quickAdd = URL(string: "theo://quick-add")!
 
     static func task(_ id: UUID) -> URL {
         URL(string: "theo://task/" + id.uuidString) ?? today
+    }
+
+    /// A group's page (Today when it's gone).
+    static func group(_ id: UUID) -> URL {
+        URL(string: "theo://group/" + id.uuidString) ?? today
     }
 
     /// Set by the app at launch (`WidgetBridge`): where an action that runs inside the app (the
@@ -22,11 +34,12 @@ enum WidgetLinks {
 }
 
 /// The colours for what things mean, the same as the app's (`Tint` in Shared/Design, which the
-/// extensions don't see): Today orange, planned indigo, deadlines blue, a passed deadline a calm
-/// orange, Power Hours teal, done green, Off Plan grey.
+/// extensions don't see): Today orange, planned and tomorrow indigo, deadlines blue, a passed
+/// deadline a calm orange, Power Hours teal, done green, Off Plan grey.
 enum WidgetTint {
     static let today: Color = .orange
     static let planned: Color = .indigo
+    static let tomorrow: Color = .indigo
     static let deadline: Color = .blue
     static let overdue: Color = .orange
     static let powerHours: Color = .teal
@@ -35,16 +48,19 @@ enum WidgetTint {
     static let ongoing: Color = .teal
 }
 
-/// The Home Screen and desktop widget's ground: the system's own fill with a faint glow of
-/// Today's orange from the corner where the sun sits, like morning light on the page. The system
-/// takes it away where it tints or clears widgets.
+/// The Home Screen and desktop widget's ground: the system's own fill with a faint glow of the
+/// accent chosen in Theo from the corner where the sun sits, like the wash on Today's card. The
+/// system takes it away where it tints or clears widgets.
 struct WidgetBackdrop: View {
+    /// The user's accent (`WidgetStyle.accent`).
+    var accent: Color = WidgetStyle.accent(nil)
+
     var body: some View {
         ZStack {
             Rectangle()
                 .fill(.fill.tertiary)
             RadialGradient(
-                colors: [WidgetTint.today.opacity(0.2), WidgetTint.today.opacity(0)],
+                colors: [accent.opacity(0.2), accent.opacity(0)],
                 center: .topTrailing,
                 startRadius: 0,
                 endRadius: 240
@@ -53,7 +69,35 @@ struct WidgetBackdrop: View {
     }
 }
 
+/// The accent the widgets draw their ring, Power Hours bar and glow in. The widgets set it from
+/// the snapshot (`TodayWidgetEntry.accent`), the app's widget gallery from Settings.
+private struct TheoWidgetAccentKey: EnvironmentKey {
+    static let defaultValue: Color = WidgetStyle.accent(nil)
+}
+
+extension EnvironmentValues {
+    var theoWidgetAccent: Color {
+        get { self[TheoWidgetAccentKey.self] }
+        set { self[TheoWidgetAccentKey.self] = newValue }
+    }
+}
+
 enum WidgetStyle {
+    /// The accent chosen in Settings by its raw value (`AccentChoice` in Shared/Model, which the
+    /// extensions don't see; keep the two in step). nil, or a value this build doesn't know, is
+    /// Notes Yellow, the default.
+    static func accent(_ raw: String?) -> Color {
+        switch raw ?? "notes" {
+        case "orange": return .orange
+        case "blue": return .blue
+        case "indigo": return .indigo
+        case "green": return .green
+        case "pink": return .pink
+        case "graphite": return .gray
+        default: return Color(red: 0.89, green: 0.68, blue: 0.13)
+        }
+    }
+
     /// A group's colour by its `TheoColor` name; Quick Entry (no group) is grey.
     static func groupColor(_ name: String?) -> Color {
         guard let name else { return .gray }
@@ -87,9 +131,47 @@ enum WidgetStyle {
         }
     }
 
+    /// "0,5" in the user's locale, without the unit.
+    static func hours(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...2)))
+    }
+
     /// "0,5 PH" in the user's locale.
     static func powerHours(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...2))) + " PH"
+        hours(value) + " PH"
+    }
+
+    /// "3,5 PH left · 0,75 done", as under Today's figures.
+    static func hoursLeftAndDone(_ page: WidgetSnapshot.Page) -> String {
+        powerHours(page.powerHoursLeft) + " left · " + hours(page.powerHoursDone) + " done"
+    }
+
+    /// "2,75 PH left · 1,25 done", "3 PH done" once nothing is left, "No Power Hours planned",
+    /// or "Open Theo" before Theo has written anything.
+    static func powerHoursSummary(_ page: WidgetSnapshot.Page?) -> String {
+        guard let page else { return "Open Theo" }
+        let left = page.powerHoursLeft
+        let done = page.powerHoursDone
+        if left <= 0 && done <= 0 { return "No Power Hours planned" }
+        if left <= 0 { return powerHours(done) + " done" }
+        return hoursLeftAndDone(page)
+    }
+
+    /// "16:00" or "4:00 PM".
+    static func time(_ date: Date) -> String {
+        date.formatted(date: .omitted, time: .shortened)
+    }
+
+    /// The line's time when it's due at a set time on the page's day ("16:00"); nil otherwise.
+    static func timeOnDay(_ line: WidgetSnapshot.Line, day: Date) -> String? {
+        guard line.dueHasTime, let due = line.due, dayDelta(due, from: day) == 0 else { return nil }
+        return time(due)
+    }
+
+    /// "!! Call the plumber": the title with its priority marks in front.
+    static func titleWithMarks(_ line: WidgetSnapshot.Line) -> String {
+        let prefix = marks(line.priority)
+        return prefix.isEmpty ? line.title : prefix + " " + line.title
     }
 
     /// Calendar days from the page's day to `date` (negative: before it).
@@ -119,12 +201,12 @@ enum WidgetStyle {
         return delta == 0 ? WidgetTint.today : WidgetTint.deadline
     }
 
-    /// "3 open · 2,5 PH left", "All planned done", "Nothing planned".
+    /// "3 to do · 2,5 PH left", "All planned done", "Nothing planned".
     static func summary(_ page: WidgetSnapshot.Page?) -> String {
         guard let page else { return "Open Theo" }
         guard page.open > 0 else { return emptyTitle(page) }
-        guard page.powerHoursLeft > 0 else { return "\(page.open) open" }
-        return "\(page.open) open · " + powerHours(page.powerHoursLeft) + " left"
+        guard page.powerHoursLeft > 0 else { return "\(page.open) to do" }
+        return "\(page.open) to do · " + powerHours(page.powerHoursLeft) + " left"
     }
 
     /// How much of the day's plan is done (0...1); tasks finished without a plan don't fill it.
@@ -137,6 +219,58 @@ enum WidgetStyle {
     /// The open planned task Today ranks first.
     static func next(_ page: WidgetSnapshot.Page) -> WidgetSnapshot.Line? {
         page.lines.first { $0.isPlanned }
+    }
+
+    /// What's next at `date`: a task due at a set time that's coming up (`timedNext`), wherever
+    /// it's ranked, otherwise the one Today ranks first.
+    static func next(_ page: WidgetSnapshot.Page, at date: Date) -> WidgetSnapshot.Line? {
+        timedNext(page, at: date) ?? next(page)
+    }
+
+    /// A task due at a set time comes up as "next" this long before its time...
+    static let timedLead: TimeInterval = 3600
+    /// ...and stays until this long after it.
+    static let timedGrace: TimeInterval = 900
+
+    /// Whether `date` lies in the hour before `due` or the quarter of an hour after it.
+    static func isNear(_ due: Date, at date: Date) -> Bool {
+        date >= due.addingTimeInterval(-timedLead) && date < due.addingTimeInterval(timedGrace)
+    }
+
+    /// The task due at a set time that's coming up at `date` (the earliest, if there are
+    /// several), planned or not: in the hour before its time and the quarter of an hour after.
+    static func timedNext(_ page: WidgetSnapshot.Page, at date: Date) -> WidgetSnapshot.Line? {
+        var best: (line: WidgetSnapshot.Line, due: Date)?
+        for line in page.lines where line.dueHasTime {
+            guard let due = line.due, isNear(due, at: date) else { continue }
+            if let earlier = best, earlier.due <= due { continue }
+            best = (line, due)
+        }
+        return best?.line
+    }
+
+    /// Up to `count` tasks to name, the next one (`next(_:at:)`) first, then the planned ones in
+    /// Today's order.
+    static func nextLines(_ page: WidgetSnapshot.Page, at date: Date, count: Int) -> [WidgetSnapshot.Line] {
+        var lines: [WidgetSnapshot.Line] = []
+        if let first = next(page, at: date) { lines.append(first) }
+        for line in page.lines where line.isPlanned && lines.count < count {
+            if !lines.contains(where: { $0.id == line.id }) { lines.append(line) }
+        }
+        return Array(lines.prefix(count))
+    }
+
+    /// Nothing on the day's plan, open or done, and nothing waiting: the widget leads to Plan.
+    static func needsPlanning(_ page: WidgetSnapshot.Page) -> Bool {
+        page.open == 0 && (page.plannedDone ?? page.done) == 0 && (page.waiting ?? 0) == 0
+    }
+
+    /// Tomorrow's page, once nothing on today's plan is left or waiting and tomorrow has
+    /// planned tasks (the evening); nil otherwise.
+    static func tomorrowToShow(_ page: WidgetSnapshot.Page, tomorrow: WidgetSnapshot.Page?) -> WidgetSnapshot.Page? {
+        guard let tomorrow, page.open == 0, (page.waiting ?? 0) == 0,
+              tomorrow.lines.contains(where: { $0.isPlanned }) else { return nil }
+        return tomorrow
     }
 
     /// When nothing planned is open. Never "all done" while earlier days left something open or

@@ -5,7 +5,7 @@ import WidgetKit
 // Lock Screen (iPhone, iPad) and watch face. These families draw in one colour on the Lock
 // Screen and tinted faces, so they rely on shape and text, not on colour.
 
-/// The open count in a ring that fills as the day gets done.
+/// The count still to do in a ring that fills as the day gets done.
 struct TodayCircularView: View {
     let page: WidgetSnapshot.Page?
 
@@ -32,16 +32,14 @@ struct TodayCircularView: View {
     }
 }
 
-/// "☀ 3 open · 2,5 PH left" and the next task underneath.
+/// "☀ 3 to do · 2,5 PH left" and the next task underneath (in the hour before a task due at a
+/// set time, that one), with its time when it has one today. On the iPhone's Lock Screen the
+/// round button in front checks it off; the watch lists the next two, one line each, and hides
+/// their titles when the watch hides complication data (locked, or wrist down).
 struct TodayRectangularView: View {
     let page: WidgetSnapshot.Page?
-
-    private var detail: String {
-        guard let page else { return WidgetStyle.noSnapshotText }
-        guard let line = WidgetStyle.next(page) else { return WidgetStyle.emptyDetail(page) }
-        let marks = WidgetStyle.marks(line.priority)
-        return marks.isEmpty ? line.title : marks + " " + line.title
-    }
+    /// The moment shown (the timeline entry's date).
+    var now: Date = Date()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -50,15 +48,74 @@ struct TodayRectangularView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .widgetAccentable()
-            Text(detail)
-                .font(.body)
-                .lineLimit(2)
+            tasks
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    @ViewBuilder
+    private var tasks: some View {
+        if let page, let line = WidgetStyle.next(page, at: now) {
+            #if os(iOS)
+            HStack(alignment: .top, spacing: 0) {
+                TodayCheckButton(line: line)
+                Text(TodayRectangularView.text(line, day: page.dayStart))
+                    .font(.body)
+                    .lineLimit(2)
+            }
+            #else
+            VStack(alignment: .leading, spacing: 0) {
+                TodayWatchTaskLine(line: line, day: page.dayStart)
+                ForEach(Array(WidgetStyle.nextLines(page, at: now, count: 2).dropFirst())) { other in
+                    TodayWatchTaskLine(line: other, day: page.dayStart)
+                }
+            }
+            .font(.body)
+            #endif
+        } else {
+            Text(page.map { WidgetStyle.emptyDetail($0) } ?? WidgetStyle.noSnapshotText)
+                .font(.body)
+                .lineLimit(2)
+        }
+    }
+
+    /// "!! Call the plumber · 16:00".
+    static func text(_ line: WidgetSnapshot.Line, day: Date) -> String {
+        let title = WidgetStyle.titleWithMarks(line)
+        guard let time = WidgetStyle.timeOnDay(line, day: day) else { return title }
+        return title + " · " + time
+    }
 }
 
-/// One line above the clock: "3 open · 2,5 PH left".
+#if os(watchOS)
+/// One task on the watch's rectangular complication: a small circle (watch complications
+/// aren't buttons), the title on one line and its time today, which stays whole when a long
+/// title is cut short. The title is hidden while the watch hides complication data.
+struct TodayWatchTaskLine: View {
+    let line: WidgetSnapshot.Line
+    let day: Date
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: line.isPlanned ? "circle" : "circle.dashed")
+                .imageScale(.small)
+                .accessibilityHidden(true)
+            Text(WidgetStyle.titleWithMarks(line))
+                .lineLimit(1)
+                .privacySensitive()
+            if let time = WidgetStyle.timeOnDay(line, day: day) {
+                Text(time)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+    }
+}
+#endif
+
+/// One line above the clock: "3 to do · 2,5 PH left".
 struct TodayInlineView: View {
     let page: WidgetSnapshot.Page?
 

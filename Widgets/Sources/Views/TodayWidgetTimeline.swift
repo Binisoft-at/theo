@@ -6,12 +6,20 @@ struct TodayWidgetEntry: TimelineEntry {
     let date: Date
     /// nil: Theo hasn't written a snapshot yet, or the newest one is for a day that's over.
     let page: WidgetSnapshot.Page?
+    /// Tomorrow's page while `page` is today's: listed once nothing on today's plan is left.
+    var tomorrow: WidgetSnapshot.Page? = nil
+    /// The accent chosen in Theo (`WidgetSnapshot.accent`; nil is Notes Yellow).
+    var accent: String? = nil
+    /// How much Theo matters at this moment, for the Smart Stacks on iPhone, iPad and the watch.
+    var relevance: TimelineEntryRelevance? = nil
 }
 
 /// Reads the snapshot Theo wrote (`WidgetSnapshot.load()`): an entry for now, one for when the
 /// next logical day starts (tomorrow's page, in case Theo doesn't run then) and one for the day
-/// after ("open Theo"). Theo reloads the widgets whenever it writes; besides that, they ask
-/// again after an hour.
+/// after ("open Theo"). In between, entries where what the widget shows or how much it matters
+/// changes: the morning, and an hour before and a quarter of an hour after a task due at a set
+/// time (it comes up as "next" then). Theo reloads the widgets whenever it writes; besides that,
+/// they ask again after an hour.
 struct TodayWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> TodayWidgetEntry {
         TodayWidgetEntry(date: Date(), page: WidgetSamples.page(at: Date()))
@@ -19,12 +27,13 @@ struct TodayWidgetProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (TodayWidgetEntry) -> Void) {
         let now = Date()
-        var page = WidgetSnapshot.load()?.page(at: now)
+        var entry = TodayWidgetProvider.entries(for: WidgetSnapshot.load(), now: now).first
+            ?? TodayWidgetEntry(date: now, page: nil)
         // The system's widget gallery shows sample tasks until Theo has written its own.
-        if page == nil && context.isPreview {
-            page = WidgetSamples.page(at: now)
+        if entry.page == nil && context.isPreview {
+            entry = TodayWidgetEntry(date: now, page: WidgetSamples.page(at: now))
         }
-        completion(TodayWidgetEntry(date: now, page: page))
+        completion(entry)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayWidgetEntry>) -> Void) {
@@ -33,16 +42,72 @@ struct TodayWidgetProvider: TimelineProvider {
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(3600))))
     }
 
+    /// At most this many tasks with a time get their own entries (two each), so the timeline
+    /// stays short: the watch pays for every reload, not for entries.
+    static let timedTasksLimit = 4
+
     static func entries(for snapshot: WidgetSnapshot?, now: Date) -> [TodayWidgetEntry] {
         guard let snapshot else { return [TodayWidgetEntry(date: now, page: nil)] }
-        var entries = [TodayWidgetEntry(date: now, page: snapshot.page(at: now))]
-        if now < snapshot.today.dayEnd {
-            entries.append(TodayWidgetEntry(date: snapshot.today.dayEnd, page: snapshot.tomorrow))
+        var moments: [Date] = [snapshot.today.dayEnd, snapshot.tomorrow.dayEnd]
+        for page in [snapshot.today, snapshot.tomorrow] {
+            let span = morning(of: page)
+            moments += [span.start, span.end]
         }
-        if now < snapshot.tomorrow.dayEnd {
-            entries.append(TodayWidgetEntry(date: snapshot.tomorrow.dayEnd, page: nil))
+        // An hour before and a quarter of an hour after each task due at a set time.
+        let times = Set((snapshot.today.lines + snapshot.tomorrow.lines).compactMap { line in
+            line.dueHasTime ? line.due : nil
+        })
+        let coming = times.filter { $0.addingTimeInterval(WidgetStyle.timedGrace) > now }.sorted()
+        for due in coming.prefix(timedTasksLimit) {
+            moments.append(due.addingTimeInterval(-WidgetStyle.timedLead))
+            moments.append(due.addingTimeInterval(WidgetStyle.timedGrace))
+        }
+        let dates = [now] + Set(moments.filter { $0 > now && $0 <= snapshot.tomorrow.dayEnd }).sorted()
+        var entries = dates.map { date in
+            TodayWidgetEntry(
+                date: date,
+                page: snapshot.page(at: date),
+                tomorrow: date < snapshot.today.dayEnd ? snapshot.tomorrow : nil,
+                accent: snapshot.accent
+            )
+        }
+        // Each score holds until the next entry.
+        for index in entries.indices {
+            let until = index + 1 < entries.count ? entries[index + 1].date : nil
+            entries[index].relevance = relevance(entries[index].page, at: entries[index].date, until: until)
         }
         return entries
+    }
+
+    /// The day's morning: three hours from 6:00, or from the start of the day when "New day
+    /// starts at" is later.
+    static func morning(of page: WidgetSnapshot.Page) -> (start: Date, end: Date) {
+        let six = Calendar.current.date(bySettingHour: 6, minute: 0, second: 0, of: page.dayStart) ?? page.dayStart
+        let start = max(page.dayStart, six)
+        return (start, start.addingTimeInterval(3 * 3600))
+    }
+
+    /// How much Theo matters at `date`, relative to its other moments: most in the hour before
+    /// a task due at a set time, then in the morning, then with overdue tasks, a little on any
+    /// other day with work left, and not at all once nothing is open or waiting.
+    static func relevance(_ page: WidgetSnapshot.Page?, at date: Date, until next: Date?) -> TimelineEntryRelevance? {
+        guard let page else { return nil }
+        let span = morning(of: page)
+        let score: Float
+        if page.open == 0 && (page.waiting ?? 0) == 0 {
+            score = 0
+        } else if WidgetStyle.timedNext(page, at: date) != nil {
+            score = 80
+        } else if date >= span.start && date < span.end {
+            score = 50
+        } else if page.overdue > 0 {
+            score = 40
+        } else {
+            score = 20
+        }
+        // 0: until the next entry, also for the last one.
+        let duration = next.map { max(0, $0.timeIntervalSince(date)) } ?? 0
+        return TimelineEntryRelevance(score: score, duration: duration)
     }
 }
 
