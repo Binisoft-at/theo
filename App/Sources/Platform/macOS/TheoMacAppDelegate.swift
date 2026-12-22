@@ -215,6 +215,18 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
         // Screenshots: the focus timer opened without a task (today's top tasks to pick from),
         // or running on today's first task while Plan shows (the toolbar pill, the menu bar time).
         let arguments = ProcessInfo.processInfo.arguments
+        // Screenshots: Help → Keyboard Shortcuts, its small window beside the main one.
+        if arguments.contains("-TheoShortcutsWindow") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(5))
+                guard let open = MainWindow.opener else {
+                    ShotLog.note("no window opener for the keyboard shortcuts")
+                    return
+                }
+                open(id: "shortcuts")
+                ShotLog.note("keyboard shortcuts window opened")
+            }
+        }
         if arguments.contains("-TheoFocusPicker") || arguments.contains("-TheoFocusRunning") {
             let running = arguments.contains("-TheoFocusRunning")
             Task { @MainActor in
