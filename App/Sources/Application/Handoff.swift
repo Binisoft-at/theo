@@ -5,7 +5,8 @@ import TheoCore
 /// allowed in the system settings): the task whose details are open, or else the page in front,
 /// shows up on the other device (the Mac's Dock, the iPhone's App Switcher) and opens there in
 /// the same place. Both are continued through `AppModel.openLink(_:)`, like a widget's link.
-/// The activity types are listed under `NSUserActivityTypes` in Info.plist.
+/// The activity types are listed under `NSUserActivityTypes` in Info.plist. The watch hands the
+/// task whose details are open on it to the iPhone the same way (`WatchTaskHandoff`).
 struct HandoffActivities: ViewModifier {
     @Environment(AppModel.self) private var app
 
@@ -51,13 +52,29 @@ struct HandoffActivities: ViewModifier {
                 guard let text = activity.userInfo?[HandoffKey.task] as? String,
                       let id = UUID(uuidString: text),
                       let url = TheoLink.task(id).url else { return }
-                app.openLink(url)
+                continueTask(id, url: url)
             }
             .onContinueUserActivity(AppIdentifiers.pageActivity) { activity in
                 guard let path = activity.userInfo?[HandoffKey.page] as? String,
                       let url = TheoLink(path: path)?.url else { return }
                 app.openLink(url)
             }
+    }
+
+    /// Opens the task handed over. One made on the other device a moment ago (on the watch,
+    /// often) may still be on its way through iCloud: then it opens once iCloud has delivered
+    /// (about ten seconds at most), or Today if it still isn't there.
+    @MainActor
+    private func continueTask(_ id: UUID, url: URL) {
+        guard app.store.task(id: id) == nil else {
+            app.openLink(url)
+            return
+        }
+        let model = app
+        Task { @MainActor in
+            await WidgetBridge.waitForImport()
+            model.openLink(url)
+        }
     }
 
     /// The name the other device shows for a page.
