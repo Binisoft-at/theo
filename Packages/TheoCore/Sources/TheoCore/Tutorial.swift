@@ -158,7 +158,7 @@ public enum TutorialCatalog {
     public static let finish = TutorialStep(
         id: "finish", since: 1, symbol: "checkmark.seal",
         title: "You're all set",
-        body: "Replay this tour any time from Settings or the ⋯ menu on Today. New features show up here as a short \u{201C}What's new\u{201D} tour, and Settings → What's New shows it again.",
+        body: "There's more when you want it: Settings → Backups & Help → More Tips shows every other gesture and feature, one at a time, and the ⋯ menu on Today replays the whole tour. New features show up here as a short \u{201C}What's new\u{201D} tour, and Settings → What's New shows it again.",
         goal: .none
     )
 
@@ -579,12 +579,112 @@ public enum TutorialCatalog {
         finish,
     ]
 
-    /// The tour for someone who last saw `seenVersion`: everything on first run, otherwise
+    /// The tour for someone who last saw `seenVersion`: the essentials on first run, otherwise
     /// only the steps added since (empty when there's nothing new).
     public static func steps(newerThan seenVersion: Int) -> [TutorialStep] {
-        guard seenVersion > 0 else { return steps }
+        guard seenVersion > 0 else { return essentials }
         let new = steps.filter { $0.since > seenVersion && $0.id != welcome.id && $0.id != finish.id }
         guard !new.isEmpty else { return [] }
         return [whatsNew] + new + [finish]
+    }
+
+    // MARK: - Essentials and More Tips
+
+    /// The first tour: the basics, in the tour's order, so a new user starts with ten cards
+    /// instead of every gesture there is. The rest waits in Settings → More Tips, and the full
+    /// tour (`steps`) is still a tap away.
+    public static let essentialIDs: [String] = [
+        "welcome", "add", "complete", "priority", "subtask", "not-today", "details", "focus", "plan", "finish",
+    ]
+
+    /// The steps of the first tour, from the welcome to the finish.
+    public static var essentials: [TutorialStep] {
+        essentialIDs.compactMap { id in steps.first { $0.id == id } }
+    }
+
+    /// Every step the first tour leaves out, in the tour's order.
+    public static var advanced: [TutorialStep] {
+        steps.filter { !essentialIDs.contains($0.id) }
+    }
+
+    /// Which More Tips chapter a step is listed in. The first tour's steps are the basics; a
+    /// step missing below goes under Lists & Gestures (give new steps their chapter here).
+    public static func chapter(for id: String) -> TutorialChapter {
+        if essentialIDs.contains(id) { return .basics }
+        return chapterOfStep[id] ?? .lists
+    }
+
+    /// More Tips: every step but the welcome and the finish cards, by chapter, each chapter in
+    /// the tour's order. Chapters without a step are left out.
+    public static var tipChapters: [TutorialTipChapter] {
+        let tips = steps.filter { $0.id != welcome.id && $0.id != finish.id }
+        return TutorialChapter.allCases.compactMap { part in
+            let members = tips.filter { chapter(for: $0.id) == part }
+            return members.isEmpty ? nil : TutorialTipChapter(chapter: part, steps: members)
+        }
+    }
+
+    private static let chapterOfStep: [String: TutorialChapter] = [
+        "shortcuts": .typing, "dates-de": .typing, "plan-words": .typing, "subtasks-at-once": .typing,
+        "notes-keys": .typing, "copy-lines": .typing, "description": .typing,
+        "fold": .lists, "reorder": .lists, "swipe-today": .lists, "swipe-subtask": .lists, "insert": .lists,
+        "undo": .lists, "quick-edit": .lists, "task-ids": .lists, "subtask-place": .lists, "group": .lists,
+        "subproject": .lists, "group-traits": .lists, "all-tasks": .lists, "overview": .lists, "matrix": .lists,
+        "today-days": .planning, "plan-actions": .planning, "plan-panes": .planning, "plan-keys": .planning,
+        "plan-tree": .planning, "carry-over": .planning, "quick-moves": .planning, "overdue": .planning,
+        "reminder": .reminders, "typed-reminders": .reminders, "custom-reminder": .reminders,
+        "quarterly": .reminders, "reminder-devices": .reminders,
+        "estimate": .powerHours, "hold-estimate": .powerHours, "witl": .powerHours, "focus-pick": .powerHours,
+        "stand": .powerHours, "stand-quick": .powerHours, "ongoing": .powerHours, "review": .powerHours,
+        "day-close": .powerHours,
+        "calendar": .connections, "calendar-export": .connections, "thalia": .connections,
+        "capture-anywhere": .connections, "widgets": .connections, "widget-check": .connections,
+        "bar-and-mac": .devices, "everywhere": .devices,
+    ]
+}
+
+/// A chapter of More Tips (Settings → Help): the tour's steps by topic.
+public enum TutorialChapter: String, CaseIterable, Identifiable, Sendable {
+    case basics, typing, lists, planning, reminders, powerHours, connections, devices
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .basics: "The Basics"
+        case .typing: "Typing Tasks"
+        case .lists: "Lists & Gestures"
+        case .planning: "Planning"
+        case .reminders: "Deadlines & Reminders"
+        case .powerHours: "Power Hours & Focus"
+        case .connections: "Connections"
+        case .devices: "Mac, iPad & Watch"
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .basics: "star"
+        case .typing: "keyboard"
+        case .lists: "hand.tap"
+        case .planning: "calendar.badge.plus"
+        case .reminders: "bell"
+        case .powerHours: "bolt"
+        case .connections: "link"
+        case .devices: "macbook.and.iphone"
+        }
+    }
+}
+
+/// One chapter of More Tips with its steps.
+public struct TutorialTipChapter: Identifiable, Sendable {
+    public let chapter: TutorialChapter
+    public let steps: [TutorialStep]
+
+    public var id: String { chapter.rawValue }
+
+    public init(chapter: TutorialChapter, steps: [TutorialStep]) {
+        self.chapter = chapter
+        self.steps = steps
     }
 }
