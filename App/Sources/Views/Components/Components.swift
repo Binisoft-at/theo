@@ -212,17 +212,22 @@ struct ChipButton: View {
     var symbol: String?
     var color: Color = .accentColor
     let isOn: Bool
+    /// false: on, the chip is still quiet (text-coloured words on a grey capsule), for a default
+    /// such as Today's "All", so colour only shows once a real choice is made.
+    var emphasized = true
     let action: () -> Void
 
     @Environment(\.self) private var environment
     // The app's own defaults, also inside the tour (its practice page has a store of its own).
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
 
-    init(title: String, symbol: String? = nil, color: Color = .accentColor, isOn: Bool, action: @escaping () -> Void) {
+    init(title: String, symbol: String? = nil, color: Color = .accentColor, isOn: Bool, emphasized: Bool = true,
+         action: @escaping () -> Void) {
         self.title = title
         self.symbol = symbol
         self.color = color
         self.isOn = isOn
+        self.emphasized = emphasized
         self.action = action
     }
 
@@ -234,24 +239,33 @@ struct ChipButton: View {
 
     /// Off, a chip steps back: grey words on a faint capsule, only its icon in its colour, so a
     /// row of them reads as quiet choices and the one that's on stands out.
+    /// On but not emphasized, a chip reads as selected through its words alone (the text colour
+    /// on a slightly deeper grey), without a fill of colour.
     var body: some View {
+        let lit = isOn && emphasized
         let onInk = fill.onFillForeground(in: environment)
+        let words: AnyShapeStyle = lit
+            ? AnyShapeStyle(onInk)
+            : (isOn ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+        let capsule: AnyShapeStyle = lit
+            ? AnyShapeStyle(fill.gradient)
+            : AnyShapeStyle(Color.secondary.opacity(isOn ? 0.16 : 0.09))
         Button(action: action) {
             HStack(spacing: 4) {
                 if let symbol {
                     Image(systemName: symbol)
                         .imageScale(.small)
-                        .foregroundStyle(isOn ? AnyShapeStyle(onInk) : AnyShapeStyle(fill))
+                        .foregroundStyle(lit ? AnyShapeStyle(onInk) : AnyShapeStyle(fill))
                 }
                 Text(title)
-                    .foregroundStyle(isOn ? AnyShapeStyle(onInk) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+                    .foregroundStyle(words)
             }
             .theoFont(.subheadline, weight: .medium)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background {
                 Capsule(style: .continuous)
-                    .fill(isOn ? AnyShapeStyle(fill.gradient) : AnyShapeStyle(Color.secondary.opacity(0.09)))
+                    .fill(capsule)
             }
             .contentShape(Capsule())
         }
