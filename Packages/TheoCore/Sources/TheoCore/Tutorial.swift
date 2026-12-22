@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 23
+    public static let version = 24
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -164,6 +164,12 @@ public enum TutorialCatalog {
 
     public static let steps: [TutorialStep] = [
         welcome,
+        TutorialStep(
+            id: "meet-theo", since: 24, symbol: "face.smiling",
+            title: "Meet Theo",
+            body: "Theo, your task buddy, shows up where a page is empty and when a day's plan is done. Theo Blue is the new standard colour (a colour you picked stays), and the app has a new icon. Settings → General → Appearance → Theo shows Theo Full, Compact or Quiet: Quiet keeps every page and message, just without the figure.",
+            goal: .none
+        ),
         TutorialStep(
             id: "add", since: 1, symbol: "plus.circle",
             title: "Add a task",
@@ -735,6 +741,8 @@ public enum TutorialCatalog {
         "focus-filter": .powerHours, "watch-handoff": .devices,
         // Version 23.
         "anywhere-quicker": .connections, "watch-more": .devices,
+        // Version 24.
+        "meet-theo": .basics,
     ]
 }
 

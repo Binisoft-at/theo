@@ -121,6 +121,16 @@ jobs:
           shoot today-focus-showall-light -TheoScreen today -TheoFocusFilter -TheoFocusShowAll
           shoot today-yesterday-light -TheoScreen today -TheoTodayOffset -1
           shoot today-tomorrow-light -TheoScreen today -TheoTodayOffset 1
+          # Theo, the task buddy: a finished day, an empty day (five days ahead has no plan), the
+          # same with Theo set to Quiet, empty pages (-TheoFirstSync: no tasks at all), the tour's
+          # Meet Theo card and Settings → General with Appearance → Theo.
+          shoot today-done-light -TheoScreen today -TheoDayDone
+          shoot today-empty-light -TheoScreen today -TheoTodayOffset 5
+          shoot today-empty-quiet-light -TheoScreen today -TheoTodayOffset 5 -TheoBuddyQuiet
+          shoot upcoming-empty-light -TheoScreen upcoming -TheoFirstSync
+          shoot alltasks-empty-light -TheoScreen alltasks -TheoFirstSync
+          shoot tour-meet-light -TheoTour -TheoTourStep meet-theo
+          shoot settings-appearance-light -TheoScreen settings-appearance
           # A subtask planned without its task, with its place opened from "↳ Task".
           shoot today-peek-light -TheoScreen today -TheoPeek
           # A day typed alone in the bottom bar: Deadline | Plan next to its date.
@@ -185,6 +195,7 @@ jobs:
           wait "$REC" || true
           xcrun simctl ui "$UDID" appearance dark
           shoot today-dark -TheoScreen today
+          shoot today-done-dark -TheoScreen today -TheoDayDone
           shoot today-focus-filter-dark -TheoScreen today -TheoFocusFilter
           shoot widgets-dark -TheoWidgetGallery
           shoot priority-dark -TheoScreen priority
@@ -257,6 +268,8 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
           }
           wshoot watch-today
+          # The day's plan all checked off (the demo data's -TheoDayDone).
+          wshoot watch-today-done -TheoDayDone
           wshoot watch-lists -TheoScreen lists
           wshoot watch-upcoming -TheoScreen upcoming
           wshoot watch-detail -TheoScreen detail

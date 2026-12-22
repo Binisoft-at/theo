@@ -118,6 +118,12 @@ final class WatchModel {
     /// `-TheoScreen lists|upcoming|priority|tomorrow|group|project|detail|focus` opens a page
     /// directly (screenshots).
     private func applyLaunchArguments() {
+        // Theo, the task buddy: -TheoBuddyQuiet sets Quiet for the run, every other demo run
+        // starts from the standard again. (-TheoDayDone is made with the demo data.)
+        if Persistence.isDemo {
+            let quiet = ProcessInfo.processInfo.arguments.contains("-TheoBuddyQuiet")
+            UserDefaults.standard.set((quiet ? BuddyPresence.quiet : .standard).rawValue, forKey: Prefs.buddyPresence)
+        }
         switch UserDefaults.standard.string(forKey: "TheoScreen") {
         case "lists": path = [.lists]
         case "upcoming": path = [.lists, .upcoming]

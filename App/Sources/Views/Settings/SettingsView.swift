@@ -64,6 +64,8 @@ struct SettingsView: View {
 
     @AppStorage(Prefs.appearance) private var appearanceRaw = AppearanceChoice.system.rawValue
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
+    /// How present Theo, the task buddy, is on this device (`BuddyPresence`).
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
     @AppStorage(Prefs.textSize) private var textSizeRaw = TextSizeChoice.platformDefault.rawValue
     @AppStorage(Prefs.dayStartHour) private var dayStartHour = 4
     @AppStorage(Prefs.showAge) private var showAge = true
@@ -372,17 +374,72 @@ struct SettingsView: View {
             }
 
             accentRow
+            buddyRow
         } header: {
             Text("Appearance")
         } footer: {
-            #if os(macOS)
-            Text("⌘+ and ⌘− change the text size from anywhere, ⌘0 goes back to Large.")
-                .theoFont(.footnote)
-            #else
-            Text("System follows the text size chosen in the Settings app.")
-                .theoFont(.footnote)
-            #endif
+            VStack(alignment: .leading, spacing: 6) {
+                #if os(macOS)
+                Text("⌘+ and ⌘− change the text size from anywhere, ⌘0 goes back to Large.")
+                #else
+                Text("System follows the text size chosen in the Settings app.")
+                #endif
+                Text("Theo appears where a page is empty and when a day's plan is done. Quiet keeps every page and message, just without the figure.")
+            }
+            .theoFont(.footnote)
         }
+    }
+
+    /// How present Theo, the task buddy, is: Full, Compact or Quiet, with Theo beside it as the
+    /// choice shows it (gone when Quiet). On the Mac beside the name, on iPhone and iPad below.
+    @ViewBuilder
+    private var buddyRow: some View {
+        #if os(macOS)
+        LabeledContent {
+            HStack(spacing: 10) {
+                buddyPreview
+                buddyPicker
+                    .fixedSize()
+            }
+        } label: {
+            SettingLabel("Theo", symbol: "face.smiling.inverse", color: AccentChoice.theo.color)
+        }
+        #else
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                SettingLabel("Theo", symbol: "face.smiling.inverse", color: AccentChoice.theo.color)
+                Spacer(minLength: 0)
+                buddyPreview
+            }
+            buddyPicker
+        }
+        .padding(.vertical, 4)
+        #endif
+    }
+
+    private var buddyPicker: some View {
+        Picker("Theo", selection: $presenceRaw) {
+            ForEach(BuddyPresence.allCases) { choice in
+                Text(choice.title).tag(choice.rawValue)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+
+    /// Theo as the choice shows it, about 36 points: a little larger for Full, nothing for
+    /// Quiet. The space stays, so the row doesn't jump.
+    private var buddyPreview: some View {
+        let presence = BuddyPresence(rawValue: presenceRaw) ?? .standard
+        return ZStack {
+            if presence.showsFigure {
+                TheoBuddy(detail: .avatar)
+                    .frame(width: presence == .full ? 40 : 32, height: presence == .full ? 40 : 32)
+                    .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.6)))
+            }
+        }
+        .frame(width: 40, height: 40)
+        .animation(Motion.resolved(Motion.tap), value: presenceRaw)
     }
 
     /// The accent colours as swatches; the chosen one carries a check and a ring. On the Mac
@@ -763,9 +820,10 @@ struct SettingsView: View {
     }
 
     /// The group that holds the section or page a launch argument asks for: the Mac's tab, the
-    /// iPhone's page pushed open.
+    /// iPhone's page pushed open (`settings-appearance`: General, which opens with Appearance).
     static var launchPane: SettingsPane? {
         switch launchScreen {
+        case "settings-appearance": return .general
         case "settings-thalia", "settings-calendar": return .connections
         case "settings-tips": return .backupsHelp
         default: return nil

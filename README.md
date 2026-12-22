@@ -15,6 +15,24 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.16: Theo, your task buddy
+
+- **Meet Theo**: a small blue notebook with three rings, a folded corner and a big mint check.
+  Theo shows up where a page is empty (a day with nothing planned, an empty list) and when a
+  day's plan is done, and stays out of the way everywhere else: never while you type, never on
+  the focus timer, never over your numbers. Everything Theo stands for is also written next to
+  it.
+- **Settings → General → Appearance → Theo**: Full (a bigger Theo), Compact (the standard, a
+  smaller one) or Quiet (no figure at all; every page and message stays). It's set per device.
+- **Theo Blue** is the new standard colour. A colour you picked earlier stays; Notes Yellow and
+  the others are still under Accent Color, right above Theo.
+- **A new app icon** with Theo on it, on iPhone, iPad, Mac and Apple Watch.
+- **A calmer end of the day**: when the last planned task is done, Theo raises its check once
+  instead of the confetti.
+- **Warmer surfaces** on iPhone and iPad: warm paper in light mode, deep navy in dark mode, and
+  rounder cards.
+- **The tour** has a Meet Theo card, and its welcome and last cards show Theo too.
+
 ## New in 1.15: more on the wrist, quicker from anywhere, a keyboard-first Mac
 
 - **Apple Watch**: the focus timer ends, books its time and taps your wrist whatever page is

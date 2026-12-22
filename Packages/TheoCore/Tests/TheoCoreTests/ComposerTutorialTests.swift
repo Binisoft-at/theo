@@ -299,13 +299,22 @@ struct TutorialTests {
 
     /// The widget's +, Siri's card and the Focus Timer control; more on the watch.
     @Test func whatsNewInVersion23() {
-        let steps = TutorialCatalog.steps(newerThan: 22)
-        #expect(TutorialCatalog.version == 23)
-        #expect(steps.first?.id == "whats-new")
-        #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["anywhere-quicker", "watch-more"])
+        let steps = TutorialCatalog.steps(newerThan: 22).filter { $0.since == 23 }
+        #expect(steps.map(\.id) == ["anywhere-quicker", "watch-more"])
         let control = TutorialCatalog.steps.first { $0.id == "focus-everywhere" }
         #expect(control?.body.contains("Add Focus Timer") == true)
+    }
+
+    /// Theo, the task buddy: where it shows up, Theo Blue, the new icon and the setting.
+    @Test func whatsNewInVersion24() {
+        let steps = TutorialCatalog.steps(newerThan: 23)
+        #expect(TutorialCatalog.version == 24)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["meet-theo"])
+        #expect(TutorialCatalog.chapter(for: "meet-theo") == .basics)
+        let meet = TutorialCatalog.steps.first { $0.id == "meet-theo" }
+        #expect(meet?.body.contains("Quiet") == true)
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.
