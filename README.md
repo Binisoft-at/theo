@@ -45,8 +45,8 @@
   show only those groups (with their subgroups). With "Only Their Reminders" (on by default)
   only their reminders come through. A small "Focus: Work · Show All" note on Today and Plan
   brings everything back (on the widgets too) until the Focus changes; it then reads "All
-  groups · Back to Work" to filter again. Tasks typed on Today or Plan during such a
-  Focus go into its first group, so they stay in view.
+  groups · Back to Work" to filter again. Tasks typed on Today, Plan or the Mac's menu bar
+  panel during such a Focus go into its first group, so they stay in view.
 - **The watch face keeps up with the iPhone**: what you change on the iPhone shows on Theo's
   complications within moments instead of waiting for iCloud (needs a Theo complication on
   the current face). Something just checked off on the watch never comes back from an older
