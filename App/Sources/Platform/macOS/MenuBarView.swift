@@ -45,7 +45,9 @@ struct MenuBarView: View {
 
     var body: some View {
         // `!isDone` too: the query can lag a moment behind a tick, and a line must not show twice.
-        let today = openTasks.activeOnly(groups).filter { !$0.isDone && PageBuilder.isOnToday($0, dayStart: app.dayStart) }
+        // During a system Focus, only the groups it shows (as on Today).
+        let today = openTasks.activeOnly(groups).focusFiltered(groups, ids: app.focusFilterShown)
+            .filter { !$0.isDone && PageBuilder.isOnToday($0, dayStart: app.dayStart) }
         let tickedHere = ticked.filter { $0.modelContext != nil && !$0.isDeleted && $0.deletedAt == nil && $0.isDone }
         let all = blocks(today + tickedHere, groupedFrom: openTasks + tickedHere)
         VStack(alignment: .leading, spacing: 12) {

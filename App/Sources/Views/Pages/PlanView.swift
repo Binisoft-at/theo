@@ -173,8 +173,9 @@ struct PlanView: View {
     private func pageLists(for day: Date) -> PageLists {
         let live = allLive
         let full = Dictionary(grouping: live, by: \.groupID)
-        // Groups that are switched off stay out of planning.
-        let openTasks = live.filter { !$0.isDone }.activeOnly(groups)
+        // Groups that are switched off stay out of planning, and so do those a system Focus
+        // doesn't show (Work, say) until Today's "Show All".
+        let openTasks = live.filter { !$0.isDone }.activeOnly(groups).focusFiltered(groups, ids: app.focusFilterShown)
         let delta = DateText.dayDelta(day, today: app.dayStart)
         let todayKey = app.todayKey
         let dayKey = Calendar.current.startOfDay(for: day)
@@ -742,6 +743,7 @@ struct PlanView: View {
     /// Power Hours already finished on `day` (only today has any).
     private func doneHours(on day: Date, full: [UUID?: [TaskItem]]) -> Double {
         let finished = allLive.filter { $0.isDone && $0.isOnPage(of: day) }.activeOnly(groups)
+            .focusFiltered(groups, ids: app.focusFilterShown)
         return PageBuilder.estimateTotals(finished, fullSections: full).done
     }
 
