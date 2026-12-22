@@ -31,7 +31,7 @@ struct TaskListView<Header: View>: View {
     /// The Mac's selected line is drawn in the accent's deeper shade in light mode, so its white
     /// words read; the lines themselves keep the accent. The app's own defaults, also inside
     /// the tour (its practice page has a store of its own).
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
     @FocusState private var focusedID: String?
     @State private var pendingEditID: String?
     /// A line left for a sheet about it (Details, Choose Date…, Tags…): it isn't thrown away
@@ -63,7 +63,7 @@ struct TaskListView<Header: View>: View {
     #endif
 
     private var placement: NewTaskPlacement { NewTaskPlacement(rawValue: placementRaw) ?? .bottom }
-    private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .notes }
+    private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .standard }
 
     /// A row to bring into view (a new line, a revealed task).
     @State private var scrollTarget: String?

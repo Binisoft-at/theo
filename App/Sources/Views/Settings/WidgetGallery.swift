@@ -14,7 +14,7 @@ import WidgetKit
 /// On the Mac, "List" and "This Week" are on the first page too.
 struct WidgetGallery: View {
     @Environment(AppModel.self) private var app
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
     static var isRequested: Bool {
         ProcessInfo.processInfo.arguments.contains("-TheoWidgetGallery")
@@ -58,7 +58,7 @@ struct WidgetGallery: View {
         }
         // The ring, the Power Hours bar and the glow in the accent chosen in Settings, as the
         // widgets draw them from the snapshot.
-        .environment(\.theoWidgetAccent, (AccentChoice(rawValue: accentRaw) ?? .notes).color)
+        .environment(\.theoWidgetAccent, (AccentChoice(rawValue: accentRaw) ?? .standard).color)
         .background {
             LinearGradient(colors: [Color.indigo.opacity(0.35), Color.orange.opacity(0.25)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()

@@ -616,12 +616,12 @@ private struct TodayViewOptions: View {
 /// device), for the windows outside RootView, which sets them for the main window: Settings,
 /// Keyboard Shortcuts and the menu bar panel.
 private struct LiveTheoLook: ViewModifier {
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
     @AppStorage(Prefs.appearance) private var appearanceRaw = AppearanceChoice.system.rawValue
 
     func body(content: Content) -> some View {
         content
-            .tint((AccentChoice(rawValue: accentRaw) ?? .notes).color)
+            .tint((AccentChoice(rawValue: accentRaw) ?? .standard).color)
             .preferredColorScheme((AppearanceChoice(rawValue: appearanceRaw) ?? .system).colorScheme)
     }
 }

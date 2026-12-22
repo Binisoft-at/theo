@@ -124,6 +124,7 @@ targets:
       - path: Widgets/Sources/Views
       - path: Widgets/Sources/Extension
       - path: Shared/Logic/WidgetSnapshot.swift
+      - path: Shared/Design/TheoBuddy.swift
     settings:
       base:
         PRODUCT_NAME: TheoWidgets
@@ -145,6 +146,7 @@ targets:
       - path: Widgets/Sources/Views
       - path: Widgets/Sources/Extension
       - path: Shared/Logic/WidgetSnapshot.swift
+      - path: Shared/Design/TheoBuddy.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(WIDGETS_BUNDLE_ID)
@@ -162,6 +164,7 @@ targets:
       - path: WatchWidgets/Sources
       - path: Widgets/Sources/Views
       - path: Shared/Logic/WidgetSnapshot.swift
+      - path: Shared/Design/TheoBuddy.swift
     settings:
       base:
         PRODUCT_NAME: TheoWatchWidgets

@@ -497,7 +497,7 @@ struct MenuBarView: View {
 private struct MenuBarFocusLine: View {
     let session: FocusSession
     @Environment(AppModel.self) private var app
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
     var body: some View {
         let isRest = session.phase == .rest
@@ -542,7 +542,7 @@ private struct MenuBarFocusLine: View {
         }
         // Green during a break, else the accent picked in Settings (named here: no tint at all
         // could fall back to the app's built-in yellow).
-        .tint(isRest ? Color.green : (AccentChoice(rawValue: accentRaw) ?? .notes).color)
+        .tint(isRest ? Color.green : (AccentChoice(rawValue: accentRaw) ?? .standard).color)
         .animation(Motion.resolved(Motion.tap), value: isRest)
     }
 

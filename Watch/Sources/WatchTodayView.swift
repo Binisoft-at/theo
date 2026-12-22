@@ -21,7 +21,7 @@ struct WatchTodayView: View {
     /// The wait for iCloud's first delivery ran out ("Nothing Planned" shows again).
     @State private var firstSyncExpired = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
 
     /// Open tasks and those finished in the last two weeks (as on iPhone): today's page, what's
     /// left from earlier and the nesting all come from these, not from the whole history.
@@ -117,7 +117,7 @@ struct WatchTodayView: View {
         // A glow of the accent from the top, like Apple's own watch apps; faint in Always On.
         .containerBackground(
             LinearGradient(
-                colors: [(AccentChoice(rawValue: accentRaw) ?? .notes).color.opacity(dimmed ? 0.12 : 0.45), .clear],
+                colors: [(AccentChoice(rawValue: accentRaw) ?? .standard).color.opacity(dimmed ? 0.12 : 0.45), .clear],
                 startPoint: .top,
                 endPoint: .center
             ),

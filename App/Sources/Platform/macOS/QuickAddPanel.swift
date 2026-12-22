@@ -621,7 +621,7 @@ private struct QuickAddPanelRoot: View {
             .environment(app)
             .modelContainer(app.container)
             .theoTextSize(TextSizeChoice.current)
-            .tint((AccentChoice(rawValue: UserDefaults.standard.string(forKey: Prefs.accent) ?? "") ?? .notes).color)
+            .tint((AccentChoice(rawValue: UserDefaults.standard.string(forKey: Prefs.accent) ?? "") ?? .standard).color)
     }
 }
 

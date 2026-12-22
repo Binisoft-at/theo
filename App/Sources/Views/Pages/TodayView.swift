@@ -470,7 +470,7 @@ struct TodayHeader: View {
     @State private var hoversRing = false
     /// The calendar to jump to any day is open.
     @State private var picksDay = false
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
     #if os(macOS)
     @Environment(\.textScale) private var textScale
     private var ringSide: CGFloat { 58 * textScale }
@@ -805,7 +805,7 @@ struct TodayHeader: View {
         }
     }
 
-    private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .notes }
+    private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .standard }
 
     /// The accent chosen in Settings, for the card's wash.
     private var accent: Color { accentChoice.color }
@@ -1516,10 +1516,10 @@ struct RollingFigures: ViewModifier {
 /// of its own, so only the button's words follow the environment, not the whole page.
 struct OnAccentForeground: ViewModifier {
     @Environment(\.self) private var environment
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
     func body(content: Content) -> some View {
-        content.foregroundStyle((AccentChoice(rawValue: accentRaw) ?? .notes).color.onFillForeground(in: environment))
+        content.foregroundStyle((AccentChoice(rawValue: accentRaw) ?? .standard).color.onFillForeground(in: environment))
     }
 }
 
@@ -1527,10 +1527,10 @@ struct OnAccentForeground: ViewModifier {
 /// (`AccentChoice.ink`), a deeper shade of Notes Yellow in light mode that reads on white, the
 /// accent itself in dark mode. Fills, rings and checks keep the bright accent.
 struct AccentInkForeground: ViewModifier {
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
     func body(content: Content) -> some View {
-        content.foregroundStyle((AccentChoice(rawValue: accentRaw) ?? .notes).ink)
+        content.foregroundStyle((AccentChoice(rawValue: accentRaw) ?? .standard).ink)
     }
 }
 

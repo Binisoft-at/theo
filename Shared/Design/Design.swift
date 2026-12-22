@@ -131,10 +131,11 @@ enum Space {
 }
 
 /// Corner radii, always drawn continuous (Apple's squircle), from the smallest chip to a panel.
+/// Cards 24 and buttons and small surfaces 16, as in the Unison design.
 enum Radius {
     static let chip: CGFloat = 8
-    static let control: CGFloat = 12
-    static let card: CGFloat = 22
+    static let control: CGFloat = 16
+    static let card: CGFloat = 24
     static let panel: CGFloat = 30
 }
 
@@ -157,12 +158,18 @@ extension Color {
     }
 }
 
-/// The few neutral colours Theo's surfaces are made of. Meaning gets its colour from `Tint`.
+/// The few neutral colours Theo's surfaces are made of (the Unison design's: warm paper in
+/// light mode, deep navy in dark mode). Meaning gets its colour from `Tint`.
 enum Palette {
-    /// A card lying on the page: white in light mode, a lifted grey in dark mode.
-    static let card = Color(light: .white, dark: Color(white: 0.135))
-    /// The page under cards: the faintest warm grey, so white cards stand out without lines.
-    static let canvas = Color(light: Color(red: 0.965, green: 0.962, blue: 0.955), dark: .black)
+    /// A card lying on the page: white in light mode, a lifted navy in dark mode (#1B2438).
+    static let card = Color(light: .white, dark: Color(red: 0x1B / 255, green: 0x24 / 255, blue: 0x38 / 255))
+    /// The page under cards: warm paper (#F8F7F4), so white cards stand out without lines; deep
+    /// navy (#111727) in dark mode.
+    static let canvas = Color(light: Color(red: 0xF8 / 255, green: 0xF7 / 255, blue: 0xF4 / 255),
+                              dark: Color(red: 0x11 / 255, green: 0x17 / 255, blue: 0x27 / 255))
+    /// A raised surface on a card (a field, a chip's well): #EFEEE9, or #25314A in dark mode.
+    static let raised = Color(light: Color(red: 0xEF / 255, green: 0xEE / 255, blue: 0xE9 / 255),
+                              dark: Color(red: 0x25 / 255, green: 0x31 / 255, blue: 0x4A / 255))
     /// The thin edge around a card.
     static let hairline = Color(light: .black.opacity(0.06), dark: .white.opacity(0.07))
     /// A card's soft shadow (none in dark mode, where the card's own lighter grey lifts it).

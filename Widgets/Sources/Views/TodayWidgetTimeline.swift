@@ -8,7 +8,7 @@ struct TodayWidgetEntry: TimelineEntry {
     let page: WidgetSnapshot.Page?
     /// Tomorrow's page while `page` is today's: listed once nothing on today's plan is left.
     var tomorrow: WidgetSnapshot.Page? = nil
-    /// The accent chosen in Theo (`WidgetSnapshot.accent`; nil is Notes Yellow).
+    /// The accent chosen in Theo (`WidgetSnapshot.accent`; nil is Theo Blue).
     var accent: String? = nil
     /// How much Theo matters at this moment, for the Smart Stacks on iPhone, iPad and the watch.
     var relevance: TimelineEntryRelevance? = nil

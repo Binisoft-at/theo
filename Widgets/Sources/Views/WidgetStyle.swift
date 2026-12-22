@@ -85,16 +85,17 @@ extension EnvironmentValues {
 enum WidgetStyle {
     /// The accent chosen in Settings by its raw value (`AccentChoice` in Shared/Model, which the
     /// extensions don't see; keep the two in step). nil, or a value this build doesn't know, is
-    /// Notes Yellow, the default.
+    /// Theo Blue, the standard.
     static func accent(_ raw: String?) -> Color {
-        switch raw ?? "notes" {
+        switch raw ?? "theo" {
+        case "notes": return Color(red: 0.89, green: 0.68, blue: 0.13)
         case "orange": return .orange
         case "blue": return .blue
         case "indigo": return .indigo
         case "green": return .green
         case "pink": return .pink
         case "graphite": return .gray
-        default: return Color(red: 0.89, green: 0.68, blue: 0.13)
+        default: return Color(red: 0x2D / 255, green: 0x6C / 255, blue: 0xD3 / 255)
         }
     }
 

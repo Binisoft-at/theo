@@ -306,9 +306,9 @@ struct TaskRankingRow: View {
     @State private var showsRanking = false
     /// The accent chosen in Settings: the matrix dot takes a colour rather than the tint. The
     /// app's own defaults, also inside the tour (its practice page has a store of its own).
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
-    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
 
     init(task: TaskItem) {
         _task = Bindable(task)

@@ -8,7 +8,7 @@ struct WeekWidgetEntry: TimelineEntry {
     /// snapshot is for a day that's over).
     let days: [WidgetSnapshot.WeekDay]?
     var usual: Double = 0
-    /// The accent chosen in Theo (nil is Notes Yellow).
+    /// The accent chosen in Theo (nil is Theo Blue, the standard).
     var accent: String? = nil
 }
 

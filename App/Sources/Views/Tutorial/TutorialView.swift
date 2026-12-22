@@ -15,9 +15,9 @@ struct TutorialView: View {
     private var sandbox: TutorialSandbox { holder.sandbox }
     /// The real app's model (this view sits outside the sandbox environment).
     @Environment(AppModel.self) private var hostApp
-    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
 
-    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
 
     var body: some View {
         TutorialStage(steps: steps, accent: accent, onClose: onFinish)

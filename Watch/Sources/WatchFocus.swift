@@ -262,9 +262,9 @@ struct WatchFocusView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.isLuminanceReduced) private var dimmed
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
 
-    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
 
     var body: some View {
         Group {

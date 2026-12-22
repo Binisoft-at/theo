@@ -8,7 +8,7 @@ import SwiftUI
 struct PadDetailsColumn: View {
     @Environment(AppModel.self) private var app
     /// Done in the accent's deeper shade in light mode (Notes Yellow on white is hard to read).
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
     var body: some View {
         if let task = app.detailTask {
@@ -25,7 +25,7 @@ struct PadDetailsColumn: View {
                                 app.store.save()
                                 Motion.animate(Motion.layout) { app.detailTask = nil }
                             }
-                            .tint((AccentChoice(rawValue: accentRaw) ?? .notes).ink)
+                            .tint((AccentChoice(rawValue: accentRaw) ?? .standard).ink)
                         }
                     }
             }

@@ -41,11 +41,11 @@ struct FocusView: View {
 
     /// Stopped to switch to something else: the task's stand, to note where it was left.
     @State private var standTask: TaskItem?
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
     /// The phase's colour: the accent while focusing, green for a break.
     private var phaseColor: Color {
-        app.focus?.phase == .rest ? Tint.done : (AccentChoice(rawValue: accentRaw) ?? .notes).color
+        app.focus?.phase == .rest ? Tint.done : (AccentChoice(rawValue: accentRaw) ?? .standard).color
     }
 
     private var runState: FocusRunState {

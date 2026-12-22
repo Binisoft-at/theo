@@ -77,8 +77,8 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var generatedAt: Date
     var today: Page
     var tomorrow: Page
-    /// The accent chosen in Settings (`AccentChoice` raw value, e.g. "notes" or "blue"); nil is
-    /// Notes Yellow, and what older snapshots have. The extensions can't read Theo's settings,
+    /// The accent chosen in Settings (`AccentChoice` raw value, e.g. "theo" or "blue"); nil is
+    /// Theo Blue (the standard), and what older snapshots have. The extensions can't read Theo's settings,
     /// so the widgets learn it from here.
     var accent: String? = nil
     /// Today and the days after it (one more than a week, so the widget still shows seven once

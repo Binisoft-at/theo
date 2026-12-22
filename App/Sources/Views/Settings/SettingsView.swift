@@ -63,7 +63,7 @@ struct SettingsView: View {
     @Environment(\.self) private var environment
 
     @AppStorage(Prefs.appearance) private var appearanceRaw = AppearanceChoice.system.rawValue
-    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
     @AppStorage(Prefs.textSize) private var textSizeRaw = TextSizeChoice.platformDefault.rawValue
     @AppStorage(Prefs.dayStartHour) private var dayStartHour = 4
     @AppStorage(Prefs.showAge) private var showAge = true
@@ -273,7 +273,7 @@ struct SettingsView: View {
     private func summary(of pane: SettingsPane) -> String {
         switch pane {
         case .general:
-            let accentTitle = (AccentChoice(rawValue: accentRaw) ?? .notes).title
+            let accentTitle = (AccentChoice(rawValue: accentRaw) ?? .standard).title
             let size = TextSizeChoice(rawValue: textSizeRaw) ?? .platformDefault
             // "Large Text", but "System Text Size" (it follows the system's).
             let sizeTitle = size == .system ? "System Text Size" : "\(size.title) Text"
@@ -969,7 +969,7 @@ struct SettingsView: View {
 
     /// The chosen accent colour.
     private var accent: Color {
-        (AccentChoice(rawValue: accentRaw) ?? .notes).color
+        (AccentChoice(rawValue: accentRaw) ?? .standard).color
     }
 
     #if os(macOS)

@@ -33,7 +33,7 @@ struct QuickEntryBar: View {
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
     @AppStorage(Prefs.newTaskPlacement) private var placementRaw = NewTaskPlacement.bottom.rawValue
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
     @State private var text = ""
     @State private var parseCache = ParseCache()
@@ -268,7 +268,7 @@ struct QuickEntryBar: View {
     // MARK: - Look and motion
 
     /// The accent as it's chosen in Settings, for the chips and picks that wear it.
-    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
 
     /// Everything the chips show. When it changes (a word typed, a pick made) they glide to
     /// their new state instead of jumping.

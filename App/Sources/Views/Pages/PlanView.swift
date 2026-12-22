@@ -27,7 +27,7 @@ struct PlanView: View {
     @AppStorage("plan.browse") private var browseRaw = PlanBrowse.group.rawValue
     /// The Mac's selected lines are drawn in the accent's deeper shade in light mode (see
     /// `planList`). The app's own defaults, also inside the tour.
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
     @State private var expanded: Set<String> = []
     @State private var browseSearch = ""
     /// What's typed in the search; it's applied once typing pauses, so every keystroke doesn't
@@ -65,7 +65,7 @@ struct PlanView: View {
     }
     @State private var trees = TreeIndex()
 
-    private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .notes }
+    private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .standard }
 
     /// `today` is kept for the callers; every live line is read (see `allLive`).
     init(today: Date = DayBoundary.current.start(of: Date())) {
@@ -1292,7 +1292,7 @@ struct DayStrip: View {
     @Environment(AppModel.self) private var app
     @Environment(\.self) private var environment
     // The app's own defaults, also inside the tour (its practice page has a store of its own).
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
     /// Theo's text size on the Mac (1 elsewhere): the day chips grow with their text.
     @Environment(\.textScale) private var textScale
     /// The chip's size, grown with the system's text size on iPhone and iPad (a large text
@@ -1322,7 +1322,7 @@ struct DayStrip: View {
         let full = fullSections ?? PageBuilder.sections(containing: tasks)
         // The chosen accent fills the selected day, with text that stays readable on it
         // (dark on Notes Yellow).
-        let accentFill = (AccentChoice(rawValue: accentRaw) ?? .notes).color
+        let accentFill = (AccentChoice(rawValue: accentRaw) ?? .standard).color
         let onFill = accentFill.onFillForeground(in: environment)
         let chosen = offsetOfSelection()
         let strip = ScrollView(.horizontal, showsIndicators: false) {
@@ -1595,7 +1595,7 @@ struct PlanRow: View {
 
     @Environment(AppModel.self) private var app
     /// The open tree button's words in the accent's deeper shade in light mode (on its pale fill).
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
     @State private var hovering = false
 
     private var rowStyle: RowStyle {
@@ -1697,7 +1697,7 @@ struct PlanRow: View {
                         .rotationEffect(.degrees(isTreeOpen ? 90 : 0))
                 }
                 .theoFont(.caption, weight: .semibold)
-                .foregroundStyle(isTreeOpen ? (AccentChoice(rawValue: accentRaw) ?? .notes).ink : Color.secondary)
+                .foregroundStyle(isTreeOpen ? (AccentChoice(rawValue: accentRaw) ?? .standard).ink : Color.secondary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .background(Capsule().fill(Color.secondary.opacity(isTreeOpen ? 0.16 : 0.1)))

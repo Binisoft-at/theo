@@ -271,9 +271,9 @@ private struct RadialOptionLabel: View {
     let isSelected: Bool
 
     @Environment(\.self) private var environment
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
-    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
 
     var body: some View {
         let ink: Color = isSelected ? accent.onFillForeground(in: environment) : Color.primary

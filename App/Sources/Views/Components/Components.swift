@@ -278,7 +278,7 @@ struct ChipButton: View {
 
     @Environment(\.self) private var environment
     // The app's own defaults, also inside the tour (its practice page has a store of its own).
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
     init(title: String, symbol: String? = nil, color: Color = .accentColor, isOn: Bool, emphasized: Bool = true,
          action: @escaping () -> Void) {
@@ -293,7 +293,7 @@ struct ChipButton: View {
     /// The chosen accent itself when the chip uses the accent, so the text colour can be
     /// picked for the colour that's really shown.
     private var fill: Color {
-        color == .accentColor ? (AccentChoice(rawValue: accentRaw) ?? .notes).color : color
+        color == .accentColor ? (AccentChoice(rawValue: accentRaw) ?? .standard).color : color
     }
 
     /// Off, a chip steps back: grey words on a faint capsule, only its icon in its colour, so a

@@ -68,7 +68,7 @@ struct ListWidgetIntent: WidgetConfigurationIntent {
 struct ListWidgetEntry: TimelineEntry {
     let date: Date
     let state: ListWidgetState
-    /// The accent chosen in Theo (nil is Notes Yellow).
+    /// The accent chosen in Theo (nil is Theo Blue, the standard).
     var accent: String? = nil
     /// The start of Theo's day the deadlines are read against ("New day starts at", 4:00 by
     /// default), as on Today and the Today widget; nil: the entry's date.

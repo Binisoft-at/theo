@@ -46,14 +46,19 @@ enum TheoColor: String, CaseIterable, Identifiable {
     }
 }
 
-/// Accent colors offered in Settings. Yellow is the Apple Notes look.
+/// Accent colors offered in Settings. Theo Blue (the Unison design's action colour) is the
+/// standard; Notes Yellow is the Apple Notes look Theo started with.
 enum AccentChoice: String, CaseIterable, Identifiable {
-    case notes, orange, blue, indigo, green, pink, graphite
+    case theo, notes, orange, blue, indigo, green, pink, graphite
+
+    /// What Theo uses until another accent is picked (an earlier pick stays).
+    static let standard: AccentChoice = .theo
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .theo: "Theo Blue"
         case .notes: "Notes Yellow"
         case .orange: "Orange"
         case .blue: "Blue"
@@ -66,6 +71,10 @@ enum AccentChoice: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
+        // Royal blue on a light page; the light blue of the design's dark mode on a dark one
+        // (text on it turns dark there: `onFillForeground`).
+        case .theo: Color(light: Color(red: 0x2D / 255, green: 0x6C / 255, blue: 0xD3 / 255),
+                          dark: Color(red: 0xA8 / 255, green: 0xC8 / 255, blue: 0xFF / 255))
         case .notes: Color(red: 0.89, green: 0.68, blue: 0.13)
         case .orange: .orange
         case .blue: .blue
@@ -82,6 +91,8 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     /// 4.5:1 or better, also on the accent's own faint wash. Dark mode keeps the accent itself.
     var ink: Color {
         switch self {
+        // 6.7:1 on white (the design's accessible action colour).
+        case .theo: Color(light: Color(red: 0x24 / 255, green: 0x59 / 255, blue: 0xAE / 255), dark: color)
         case .notes: Color(light: Color(red: 0.56, green: 0.39, blue: 0.0), dark: color)
         case .orange: Color(light: Color(red: 0.70, green: 0.31, blue: 0.0), dark: color)
         case .blue: Color(light: Color(red: 0.0, green: 0.38, blue: 0.82), dark: color)
@@ -97,6 +108,37 @@ extension Tint {
     /// Today's orange (also a passed deadline's) for words on a light page, as on a pale orange
     /// capsule: the same deeper shade as the orange accent's ink. Orange itself in dark mode.
     static let todayInk: Color = AccentChoice.orange.ink
+}
+
+/// How present Theo's buddy (the notebook with the mint check) is, per device (Settings →
+/// Appearance). Full: bigger figures on empty pages and in the tour. Compact (standard): small
+/// figures where a page is empty or a day is done. Quiet: no figure anywhere and no little
+/// gestures; everything it would say still stands in text.
+enum BuddyPresence: String, CaseIterable, Identifiable {
+    case full, compact, quiet
+
+    static let standard: BuddyPresence = .compact
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .full: "Full"
+        case .compact: "Compact"
+        case .quiet: "Quiet"
+        }
+    }
+
+    /// Whether the figure is drawn at all.
+    var showsFigure: Bool { self != .quiet }
+
+    /// The figure's height on an empty page or the plan prompt, in points.
+    var emptyPageSize: CGFloat { self == .full ? 120 : 84 }
+
+    /// The setting as stored on this device (the standard when never changed).
+    static var current: BuddyPresence {
+        UserDefaults.standard.string(forKey: Prefs.buddyPresence).flatMap(BuddyPresence.init(rawValue:)) ?? .standard
+    }
 }
 
 enum AppearanceChoice: String, CaseIterable, Identifiable {
@@ -184,6 +226,8 @@ enum TodayGrouping: String, CaseIterable, Identifiable {
 enum Prefs {
     static let appearance = "appearance"
     static let accent = "accent"
+    /// `BuddyPresence`, per device.
+    static let buddyPresence = "buddyPresence"
     static let dayStartHour = "dayStartHour"
     static let showAge = "showAge"
     static let completedMode = "completedMode"

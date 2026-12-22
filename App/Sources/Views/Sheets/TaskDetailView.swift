@@ -36,9 +36,9 @@ struct TaskDetailView: View {
     @State private var scrollTarget: String? = nil
     /// The accent chosen in Settings: the subtask ring takes a colour rather than the tint. The
     /// app's own defaults, also inside the tour (its practice page has a store of its own).
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
-    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
 
     #if os(macOS)
     @Environment(\.textScale) private var textScale
@@ -183,7 +183,7 @@ struct TaskDetailView: View {
                         Label(task.hasStand ? "New Stand, Earlier Ones…" : "Record Stand…", systemImage: "flag.checkered")
                     }
                     // The deeper amber in light mode: plain Notes Yellow on white is hard to read.
-                    .tint((AccentChoice(rawValue: accentRaw) ?? .notes).ink)
+                    .tint((AccentChoice(rawValue: accentRaw) ?? .standard).ink)
                 }
             } header: {
                 SectionHeading("Stand", symbol: "flag.checkered", color: Tint.ongoing)

@@ -24,9 +24,9 @@ struct DayReviewView: View {
     @AppStorage(Prefs.reviewTasks) private var showTasks = true
     @AppStorage(Prefs.reviewCompareDays) private var compareDays = 7
     @State private var savingRange: ReviewExport.Range?
-    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
 
-    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
 
     private var boundary: DayBoundary { DayBoundary.current }
     private var isToday: Bool { Calendar.current.isDate(day, inSameDayAs: app.dayStart) }

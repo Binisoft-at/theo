@@ -20,7 +20,7 @@ struct OverviewView: View {
     private var groups: [TaskGroup]
     @Query(filter: #Predicate<SavedView> { $0.deletedAt == nil }, sort: \SavedView.sortOrder)
     private var views: [SavedView]
-    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
 
     init() {
         // From the start of Theo's day, so the window stays the same all day (a redraw doesn't
@@ -119,7 +119,7 @@ struct OverviewView: View {
     private func statTiles(_ stats: TaskStats, planned: [TaskItem], doneWeek: [TaskItem]) -> some View {
         let plannedHours: Double = PageBuilder.estimateTotals(planned, fullSections: cache.full).open
         let doneHours: Double = PageBuilder.estimateTotals(doneWeek, fullSections: cache.full).done
-        let accent: Color = (AccentChoice(rawValue: accentRaw) ?? .notes).color
+        let accent: Color = (AccentChoice(rawValue: accentRaw) ?? .standard).color
         let overdueTint: Color = stats.overdue > 0 ? Tint.overdue : Color.gray
         let plannedDetail: String = "\(PowerHours.number(plannedHours)) PH left"
         let doneDetail: String = PowerHours.format(doneHours)

@@ -15,7 +15,7 @@ struct RootView: View {
     @Environment(\.openWindow) private var openWindow
     #endif
     @AppStorage(Prefs.appearance) private var appearanceRaw = AppearanceChoice.system.rawValue
-    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
+    @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
     @AppStorage(Prefs.textSize) private var textSizeRaw = TextSizeChoice.platformDefault.rawValue
     /// The search field (at the top of the Mac's sidebar, in the iPad's toolbar), focused by
     /// Find… (⌘F).
@@ -33,7 +33,7 @@ struct RootView: View {
     private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     private var appearance: AppearanceChoice { AppearanceChoice(rawValue: appearanceRaw) ?? .system }
-    private var accent: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .notes }
+    private var accent: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .standard }
 
     /// iPhone gets a tab bar (Today, Plan, Lists, Search); iPad and Mac get a split view.
     @ViewBuilder

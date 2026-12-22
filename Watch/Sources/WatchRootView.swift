@@ -33,7 +33,7 @@ struct WatchRootView: View {
         .transformEnvironment(\.isLuminanceReduced) { [forced = WatchModel.forcesAlwaysOn] dimmed in
             if forced { dimmed = true }
         }
-        .tint((AccentChoice(rawValue: accentRaw) ?? .notes).color)
+        .tint((AccentChoice(rawValue: accentRaw) ?? .standard).color)
         // A tap on a complication: Today, not whatever page was open last. The face's focus
         // countdown goes straight to the timer while it still runs.
         .onOpenURL { url in
