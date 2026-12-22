@@ -160,7 +160,8 @@ struct MenuBarLabel: View {
     /// Open tasks on today's page, counted as the sidebar counts Today.
     private var todayCount: Int {
         let today = app.dayStart
-        return openTasks.activeOnly(groups).filter { PageBuilder.isOnToday($0, dayStart: today) }.count
+        return openTasks.activeOnly(groups).focusFiltered(groups, ids: app.focusFilterShown)
+            .filter { PageBuilder.isOnToday($0, dayStart: today) }.count
     }
 }
 

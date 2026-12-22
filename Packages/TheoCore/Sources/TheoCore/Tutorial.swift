@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 21
+    public static let version = 22
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -328,6 +328,13 @@ public enum TutorialCatalog {
             title: "Focus from anywhere",
             body: "While the focus timer runs, the Lock Screen and the Dynamic Island show the time left, with Pause, +5 min and Done. Add Start Focus to Control Center or the Action button, or say \u{201C}Start focus in Theo\u{201D}. The banner at the end of a stretch has buttons too.",
             macBody: "Say \u{201C}Start focus in Theo\u{201D} or use Shortcuts to start and stop the timer. The menu bar panel pauses, resumes, skips a break or stops it, and the banner at the end of a stretch has buttons too.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "focus-filter", since: 22, symbol: "moon.fill",
+            title: "Theo follows your Focus",
+            body: "In Settings → Focus, pick a Focus (Work, say), tap Add Filter → Theo and choose groups. While that Focus is on, Today, Plan and the widgets show only those groups, and only their reminders come through. \u{201C}Show All\u{201D} under Today's card brings the rest back for now.",
+            macBody: "In System Settings → Focus, pick a Focus (Work, say), add Theo's filter and choose groups. While that Focus is on, Today, Plan, the menu bar panel and the widgets show only those groups. \u{201C}Show All\u{201D} under Today's card brings the rest back for now.",
             goal: .none
         ),
         TutorialStep(
@@ -625,6 +632,12 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "watch-handoff", since: 22, symbol: "applewatch.and.arrow.forward",
+            title: "From the wrist to the phone",
+            body: "Open a task's details on your watch and your iPhone offers Theo in its App Switcher: tap it to go on with that task there. And what you change on the iPhone shows on Theo's watch face within moments.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "everywhere", since: 1, symbol: "applewatch",
             title: "Everywhere you are",
             body: "Today, Plan, Overview, Lists and Search are in the tab bar; Upcoming, the Matrix, History and each group are under Lists. Search finds everything. Theo syncs with your Mac through iCloud, and on Apple Watch you can check things off and add tasks by voice.",
@@ -706,6 +719,7 @@ public enum TutorialCatalog {
         "details-glance": .lists, "focus-everywhere": .powerHours, "today-glance": .planning,
         "siri-pages": .connections, "widgets-smarter": .connections, "sync-glance": .connections,
         "mac-calm": .devices, "watch-new": .devices, "more-tips": .basics,
+        "focus-filter": .powerHours, "watch-handoff": .devices,
     ]
 }
 

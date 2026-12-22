@@ -16,10 +16,9 @@ struct PlanView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
-    /// The open lines and those finished in the last two weeks, as Today reads them: subtasks
-    /// nest under their parents, a usual day is read from the last week and today's finished
-    /// Power Hours are counted, without the page watching the whole history (Plan shows today
-    /// and the days ahead only).
+    /// Every live line, finished ones too, so subtasks nest under their parents exactly as the
+    /// group page shows them. (Not windowed like Today: an open subtask whose parent was
+    /// finished long ago would nest under the wrong line.)
     @Query private var allLive: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
@@ -63,15 +62,9 @@ struct PlanView: View {
     }
     @State private var trees = TreeIndex()
 
-    /// `today`: the start of the current logical day (`AppModel.dayStart`); the finished lines
-    /// are read from two weeks before it, the same window Today uses. The tour's practice page
-    /// leaves it to the clock.
+    /// `today` is kept for the callers; every live line is read (see `allLive`).
     init(today: Date = DayBoundary.current.start(of: Date())) {
-        let since = DayBoundary.current.dayStart(byAdding: -14, to: today)
-        let past = Date.distantPast
-        _allLive = Query(filter: #Predicate<TaskItem> { task in
-            task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
-        }, sort: \TaskItem.sortOrder)
+        _allLive = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
     }
 
     /// Everything the page lists for the selected day.
@@ -88,9 +81,8 @@ struct PlanView: View {
         let importantBlocks: [PlanBlock]
         /// Every other open task, for Browse All Tasks.
         let others: [TaskItem]
-        /// The page's lines by group (open ones and those finished in the last two weeks), made
-        /// once per render: the totals, the day strip and Browse read the nesting from it instead
-        /// of each fetching the groups again.
+        /// Every live line by group, made once per render: the totals, the day strip and Browse
+        /// read the nesting from it instead of each fetching the groups again.
         let full: [UUID?: [TaskItem]]
         /// Power Hours planned for the day (open), and with what's already done on it.
         let plannedHours: Double
@@ -141,6 +133,17 @@ struct PlanView: View {
         let home = focusHome
         page(lists)
             .navigationTitle("Plan")
+            // During a system Focus, the same note as on Today says why other groups are away.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let label = focusLabel {
+                    FocusFilterNote(groups: label) {
+                        Motion.animate(Motion.list) { app.focusFilterLifted = true }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.s)
+                }
+            }
             .safeAreaInset(edge: .bottom) {
                 QuickEntryBar(defaultGroupID: home, placeholder: "Add a task for \(shortDay(lists.day))", plansFor: lists.day)
             }
@@ -157,6 +160,12 @@ struct PlanView: View {
                 if wants { takeListFocusIfAsked() }
             }
             #endif
+    }
+
+    /// "Work": the groups a system Focus shows while it hides others (nil: every group shows).
+    private var focusLabel: String? {
+        guard FocusFilterState.shown(app.focusFilterShown, in: groups) != nil else { return nil }
+        return FocusFilterState.label(app.focusFilterIDs, in: groups)
     }
 
     /// Where a line typed into the bar goes during a system Focus that shows only some groups:
@@ -1196,8 +1205,8 @@ struct PlanBlock: Identifiable {
 /// without its parent names it. Planning or unplanning the line takes its subtasks along
 /// (`TaskStore.plan` plans whole blocks).
 enum PlanBlocks {
-    /// Stored order and nesting of each group that `tasks` belong to, from the lines `live`
-    /// holds (the page's: open ones and those finished in the last two weeks).
+    /// Stored order and nesting of each group that `tasks` belong to, from every live line
+    /// (finished ones included), the way the group page nests them.
     static func layouts(for tasks: [TaskItem], live: [TaskItem]) -> [UUID?: SectionLayout] {
         let needed = Set(tasks.map(\.groupID))
         var result: [UUID?: SectionLayout] = [:]

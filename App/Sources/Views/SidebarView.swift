@@ -32,8 +32,10 @@ struct SidebarView: View {
         @Bindable var app = app
         let today = app.dayStart
         let openTasks = allOpen.activeOnly(groups)
-        let todayCount = openTasks.filter { PageBuilder.isOnToday($0, dayStart: today) }.count
-        let tomorrowCount = openTasks.filter { $0.isPlanned(for: DayBoundary.current.dayStart(byAdding: 1, to: today)) }.count
+        // Today and Plan follow a system Focus's groups (until Today's Show All), so do their counts.
+        let focusTasks = openTasks.focusFiltered(groups, ids: app.focusFilterShown)
+        let todayCount = focusTasks.filter { PageBuilder.isOnToday($0, dayStart: today) }.count
+        let tomorrowCount = focusTasks.filter { $0.isPlanned(for: DayBoundary.current.dayStart(byAdding: 1, to: today)) }.count
         let dueCount = openTasks.filter { task in
             guard let due = task.dueLocal else { return false }
             return DateText.dayDelta(due, today: today) <= 0

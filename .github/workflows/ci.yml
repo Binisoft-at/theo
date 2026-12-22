@@ -110,6 +110,9 @@ jobs:
           }
           xcrun simctl ui "$UDID" appearance light
           shoot today-light -TheoScreen today
+          shoot today-firstsync-light -TheoScreen today -TheoFirstSync
+          shoot today-focus-filter-light -TheoScreen today -TheoFocusFilter
+          shoot plan-focus-filter-light -TheoScreen plan -TheoFocusFilter
           shoot today-yesterday-light -TheoScreen today -TheoTodayOffset -1
           shoot today-tomorrow-light -TheoScreen today -TheoTodayOffset 1
           # A subtask planned without its task, with its place opened from "↳ Task".
@@ -175,6 +178,7 @@ jobs:
           wait "$REC" || true
           xcrun simctl ui "$UDID" appearance dark
           shoot today-dark -TheoScreen today
+          shoot today-focus-filter-dark -TheoScreen today -TheoFocusFilter
           shoot widgets-dark -TheoWidgetGallery
           shoot priority-dark -TheoScreen priority
           shoot tour-priority-dark -TheoTour -TheoTourStep priority
@@ -251,6 +255,7 @@ jobs:
           wshoot watch-detail -TheoScreen detail
           wshoot watch-tomorrow -TheoScreen tomorrow
           wshoot watch-focus -TheoScreen focus
+          wshoot watch-firstsync -TheoFirstSync
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "TheoWatch"' --style compact > shots/watch-log.txt 2>&1 || true
 
       # Only on GitHub's Macs: on a self-hosted Mac, screencapture would grab that Mac's screen.
@@ -294,6 +299,21 @@ jobs:
           open "$APP" --args -TheoDemo -TheoWidgetGallery -TheoWidgetKinds
           sleep 12
           screencapture -x shots/mac-widget-kinds.png || true
+          pkill -x Theo || true
+          sleep 2
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusFilter
+          sleep 12
+          screencapture -x shots/mac-today-focus-filter.png || true
+          pkill -x Theo || true
+          sleep 2
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoShortcutsWindow
+          sleep 14
+          screencapture -x shots/mac-shortcuts.png || true
+          pkill -x Theo || true
+          sleep 2
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoFindHiddenSidebar
+          sleep 14
+          screencapture -x shots/mac-find.png || true
           pkill -x Theo || true
           sleep 2
           open "$APP" --args -TheoDemo -TheoScreen today -TheoQuickAddPanel

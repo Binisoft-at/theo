@@ -15,6 +15,38 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.13: Theo follows your Focus, the watch face keeps up, sync tells the truth
+
+- **Focus filter**: Settings → Focus → a Focus (Work, say) → Add Filter → Theo → pick groups
+  (on the Mac: System Settings → Focus). While that Focus is on, Today, Plan, the widgets, the
+  Mac menu bar panel, the counts beside Today and on the app icon, and "What's left today"
+  show only those groups (with their subgroups). With "Only Their Reminders" (on by default)
+  only their reminders come through. A small "Focus: Work · Show All" note on Today and Plan
+  brings everything back until the Focus changes. Tasks typed on Today or Plan during such a
+  Focus go into its first group, so they stay in view.
+- **The watch face keeps up with the iPhone**: what you change on the iPhone shows on Theo's
+  complications within moments instead of waiting for iCloud (needs a Theo complication on
+  the current face). Something just checked off on the watch never comes back from an older
+  picture.
+- **From the wrist to the phone**: with a task's details open on the watch, the iPhone offers
+  Theo in its App Switcher and opens that task.
+- **A new device**: while iCloud is still bringing your tasks, Today says "Bringing your tasks
+  from iCloud…" (the watch: "Loading from iCloud") instead of looking empty.
+- **Switching Apple Accounts**: signing out of iCloud or into another account clears the old
+  account's widgets, reminders and Spotlight results. Tasks are never deleted; they stay in
+  iCloud.
+- **Honest sync on the watch**: the line under Today says when a change couldn't be saved (in
+  red, with a short buzz), when you're signed out, or when changes aren't syncing.
+- **Less work in the background**: after a change or a delivery from iCloud, task numbers,
+  widgets, Spotlight, reminders and calendar entries update together in one pass, a moment
+  later. The watch's background refreshes are shorter.
+- **Mac**: ⌘F with the sidebar hidden brings it back with the cursor in the search field, and
+  the Mac remembers whether you hid the sidebar.
+- Subgroups are in the same order on every device; on the watch, "@Name" picks the same group
+  as on the iPhone. Details' pills (deadline, Power Hours, priority, group) wrap instead of
+  running off the edge, and Today's Power Hours figures are never cut short. The watch's
+  Tomorrow page no longer repeats tomorrow's date on every line.
+
 ## New in 1.12: Today at a glance, focus on the Lock Screen, a better watch, Mac and iPad
 
 ### iPhone and iPad

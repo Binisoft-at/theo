@@ -624,7 +624,10 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { task in
             task.deletedAt == nil && task.isDone == false && task.plannedDay != nil
         })
-        let planned = ((try? container.mainContext.fetch(descriptor)) ?? []).activeOnly(groups)
+        // During a system Focus only its groups, as Today shows them (until Today's Show All).
+        let focus: Set<UUID>?
+        if let app = AppModel.shared { focus = app.focusFilterShown } else { focus = FocusFilterState.groupIDs }
+        let planned = ((try? container.mainContext.fetch(descriptor)) ?? []).activeOnly(groups).focusFiltered(groups, ids: focus)
         return planned.filter { $0.isPlanned(for: today) }.count
     }
 
