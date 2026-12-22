@@ -176,8 +176,8 @@
   the row of buttons.
 - The menu bar panel pauses, resumes, skips a break or stops the focus timer; Settings → Quick
   Add → Menu Bar shows today's count beside the icon or hides it. With nothing typed in its
-  field, ↓ ↑ pick one of today's lines, Return ticks it off and ⇧Return shows it in Theo; its
-  foot has Settings…. It takes your accent and Light / Dark setting, as Settings does.
+  field, ↓ ↑ pick one of today's lines, Return ticks it off and ⇧Return shows it in Theo. It
+  takes your accent and Light / Dark setting, as Settings does, and has Settings… beside Quit.
 - Quick Add is Liquid Glass. Focus, the tour and the Day Review fit a 13-inch MacBook (Focus
   keeps Start Without a Task in view at its foot), and a selected line stays readable (white
   circle and details on the highlight, a deeper amber in light mode).
