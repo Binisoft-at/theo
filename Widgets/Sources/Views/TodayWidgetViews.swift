@@ -8,47 +8,62 @@ import WidgetKit
 enum TodayWidgetSize {
     case small, medium, large
 
-    /// Tasks listed (the small one names only the next task).
-    var lineLimit: Int {
+    /// The row counts the list tries, longest first: it shows the first that fits the widget's
+    /// height at the user's text size (`TodayListView`). The small one names only the next task.
+    var rowCounts: [Int] {
         switch self {
-        case .small: 1
-        case .medium: 4
-        case .large: 8
+        case .small: [1]
+        case .medium: [5, 4, 3, 2, 1]
+        case .large: [11, 10, 9, 8, 6]
         }
     }
 }
 
-/// Today on the Home Screen or the Mac desktop: the open count, the Power Hours left and the
-/// next tasks ranked like Today. The round button in front of a task checks it off, a tap on
-/// the task opens it, anywhere else opens Today. The background comes from the widget
+/// Today on the Home Screen or the Mac desktop: the count still to do, the Power Hours left and
+/// the next tasks ranked like Today (in the evening, once today's plan is done, tomorrow's). The
+/// round button in front of a task checks it off, a tap on the task opens it, anywhere else
+/// opens Today (Plan when nothing is planned). The background comes from the widget
 /// (`containerBackground`), so it's left out here.
 struct TodayWidgetView: View {
     let page: WidgetSnapshot.Page?
     let size: TodayWidgetSize
+    /// The moment the widget shows (its timeline entry's date): a task due at a set time comes
+    /// up as "next" in the hour before it.
+    var now: Date = Date()
+    /// Tomorrow's page while `page` is today's (`TodayWidgetEntry.tomorrow`).
+    var tomorrow: WidgetSnapshot.Page? = nil
 
     var body: some View {
         content
-            .widgetURL(WidgetLinks.today)
+            .widgetURL(link)
     }
 
     @ViewBuilder
     private var content: some View {
         if let page {
             if size == .small {
-                TodaySmallView(page: page)
+                TodaySmallView(page: page, now: now, tomorrow: tomorrow)
             } else {
-                TodayListView(page: page, size: size)
+                TodayListView(page: page, size: size, now: now, tomorrow: tomorrow)
             }
         } else {
             TodayNoSnapshotView()
         }
     }
+
+    /// Where a tap outside the rows leads: Plan when there's nothing planned to see on Today.
+    private var link: URL {
+        guard let page, WidgetStyle.needsPlanning(page) else { return WidgetLinks.today }
+        return WidgetLinks.plan
+    }
 }
 
-/// Small: the open count in a ring that fills as the day gets done, the next task and the
-/// Power Hours left.
+/// Small: the count still to do in a ring that fills as the day gets done, the next task and
+/// the Power Hours left.
 struct TodaySmallView: View {
     let page: WidgetSnapshot.Page
+    var now: Date = Date()
+    var tomorrow: WidgetSnapshot.Page? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -60,18 +75,30 @@ struct TodaySmallView: View {
             }
             Spacer(minLength: 2)
             nextTask
-            TodayFootnote(page: page)
+            TodayFootnote(page: page, tomorrow: WidgetStyle.tomorrowToShow(page, tomorrow: tomorrow))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    /// "Next" and the task Today ranks first, or, in the hour before a task due at a set time,
+    /// that time and that task.
     @ViewBuilder
     private var nextTask: some View {
-        if let line = WidgetStyle.next(page) {
-            Text("Next")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            HStack(alignment: .top, spacing: 5) {
+        let timed = WidgetStyle.timedNext(page, at: now)
+        if let line = timed ?? WidgetStyle.next(page) {
+            if let due = timed?.due {
+                Label(WidgetStyle.time(due), systemImage: "clock")
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(WidgetTint.today)
+                    .lineLimit(1)
+                    .accessibilityLabel("At \(WidgetStyle.time(due))")
+            } else {
+                Text("Next")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            HStack(alignment: .top, spacing: 0) {
                 TodayCheckButton(line: line)
                 TodayTitleText(line: line, font: .subheadline.weight(.semibold), maxLines: 2)
             }
@@ -83,23 +110,30 @@ struct TodaySmallView: View {
     }
 }
 
-/// Under the small widget's next task: "2,5 PH left" with Power Hours' timer, or what got done.
+/// Under the small widget's next task: "2,5 PH left" with Power Hours' timer, what got done,
+/// or in the evening "Tomorrow: 4 planned".
 struct TodayFootnote: View {
     let page: WidgetSnapshot.Page
+    /// Tomorrow's page once today's plan is done (`WidgetStyle.tomorrowToShow`).
+    var tomorrow: WidgetSnapshot.Page? = nil
 
     private var text: String {
+        if let tomorrow { return "Tomorrow: \(tomorrow.open) planned" }
         if page.open == 0 { return WidgetStyle.emptyDetail(page) }
         if page.powerHoursLeft > 0 { return WidgetStyle.powerHours(page.powerHoursLeft) + " left" }
-        return "\(page.open) open"
+        return "\(page.open) to do"
     }
 
-    /// Power Hours' timer or done's check; the plain count and the empty hint go without.
+    /// Power Hours' timer, done's check or tomorrow's moon; the plain count and the empty hint go
+    /// without.
     private var symbol: String? {
+        if tomorrow != nil { return "moon.zzz.fill" }
         if page.open == 0 { return page.done > 0 ? "checkmark" : nil }
         return page.powerHoursLeft > 0 ? "timer" : nil
     }
 
     private var color: Color {
+        if tomorrow != nil { return WidgetTint.tomorrow }
         if page.open == 0 { return page.done > 0 ? WidgetTint.done : .secondary }
         return page.powerHoursLeft > 0 ? WidgetTint.powerHours : .secondary
     }
@@ -119,22 +153,49 @@ struct TodayFootnote: View {
         .fontDesign(.rounded)
         .monospacedDigit()
         .foregroundStyle(color)
+        // Dimmed while a check-off runs, until the widget has the new numbers.
+        .invalidatableContent()
     }
 }
 
 /// Medium and large: a header, then the open planned tasks, then what Today's carry-over strip
-/// offers (left open on an earlier day, or due without a plan) if there's room.
+/// offers (left open on an earlier day, or due without a plan) if there's room. Once nothing on
+/// today's plan is left or waiting, tomorrow's planned tasks follow under "Tomorrow". As many
+/// rows as the widget has room for at the user's text size: the longest list that fits.
 struct TodayListView: View {
     let page: WidgetSnapshot.Page
     let size: TodayWidgetSize
+    var now: Date = Date()
+    var tomorrow: WidgetSnapshot.Page? = nil
 
     var body: some View {
-        let limit = size.lineLimit
+        // Spelled out: ViewThatFits takes its candidates one by one, not from a ForEach.
+        ViewThatFits(in: .vertical) {
+            column(limit: rows(0))
+            column(limit: rows(1))
+            column(limit: rows(2))
+            column(limit: rows(3))
+            column(limit: rows(4))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// The size's `index`th row count, longest first (the shortest once they run out).
+    private func rows(_ index: Int) -> Int {
+        let counts = size.rowCounts
+        return counts[min(index, counts.count - 1)]
+    }
+
+    /// The widget with up to `limit` rows. No flexible frame or spacer inside: ViewThatFits
+    /// compares the height each candidate needs.
+    private func column(limit: Int) -> some View {
         let planned = Array(page.lines.filter { $0.isPlanned }.prefix(limit))
-        // The empty message and the "Not on today's plan" caption take a line each.
-        let room = planned.isEmpty ? limit - 2 : limit - planned.count - 1
-        let unplanned: [WidgetSnapshot.Line] = room > 0 ? Array(page.lines.filter { !$0.isPlanned }.prefix(room)) : []
-        VStack(alignment: .leading, spacing: size == .large ? 7 : 5) {
+        // The empty message and a caption ("Not on today's plan", "Tomorrow") take a row each.
+        let room = max(0, planned.isEmpty ? limit - 2 : limit - planned.count - 1)
+        let unplanned = Array(page.lines.filter { !$0.isPlanned }.prefix(room))
+        let later = planned.isEmpty ? WidgetStyle.tomorrowToShow(page, tomorrow: tomorrow) : nil
+        let laterLines = Array((later?.lines ?? []).filter { $0.isPlanned }.prefix(room))
+        return VStack(alignment: .leading, spacing: size == .large ? 7 : 5) {
             if size == .large {
                 TodayLargeHeader(page: page)
             } else {
@@ -150,30 +211,37 @@ struct TodayListView: View {
                     .foregroundStyle(.secondary)
                 TodayLineList(lines: unplanned, day: page.dayStart)
             }
-            Spacer(minLength: 0)
+            if let later, !laterLines.isEmpty {
+                Label("Tomorrow", systemImage: "moon.zzz.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(WidgetTint.tomorrow)
+                // Tomorrow's own day, so "Today" and the times read right.
+                TodayLineList(lines: laterLines, day: later.dayStart)
+            }
             if size == .large {
                 TodayMoreText(page: page, shown: planned.count)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
 /// Rows with a check-off button in front; the rest of each row opens its task
-/// (`theo://task/<id>`).
+/// (`theo://task/<id>`). A row checked off slides away to the left as the widget redraws.
 struct TodayLineList: View {
     let lines: [WidgetSnapshot.Line]
     let day: Date
 
     var body: some View {
         ForEach(lines) { line in
-            HStack(spacing: 6) {
+            // No spacing: the button's own target reaches up to the title (`TodayCheckButton`).
+            HStack(spacing: 0) {
                 TodayCheckButton(line: line)
                 Link(destination: WidgetLinks.task(line.id)) {
                     TodayLineRow(line: line, day: day)
                 }
             }
             .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
+            .transition(.opacity.combined(with: .move(edge: .leading)))
         }
     }
 }
@@ -181,6 +249,10 @@ struct TodayLineList: View {
 /// The round button that checks a task off right in the widget: a ring in the group's colour
 /// (the grey dashed one of Off Plan when it isn't on the plan). Theo checks it off in its store
 /// (`CheckOffTaskFromWidgetIntent`) and the widget redraws without it.
+///
+/// The circle is 16 points; the target around it is 22 wide and as tall as a row, so a tap
+/// just beside the circle checks the task off instead of opening it. The 6 points on its right
+/// are the gap to the title: put it in a row with no spacing of its own.
 struct TodayCheckButton: View {
     let line: WidgetSnapshot.Line
 
@@ -191,6 +263,8 @@ struct TodayCheckButton: View {
                 .foregroundStyle(line.isPlanned ? WidgetStyle.groupColor(line.groupColor) : WidgetTint.offPlan)
                 .widgetAccentable()
                 .frame(width: 16, height: 16)
+                .padding(.trailing, 6)
+                .padding(.vertical, 2)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -276,13 +350,13 @@ struct TodayCompactHeader: View {
     }
 }
 
-/// "3 open  2,5 PH  ⚠ 1" (open, Power Hours left, overdue).
+/// "3 to do  2,5 PH  ⚠ 1" (still to do, Power Hours left, overdue).
 struct TodayCounts: View {
     let page: WidgetSnapshot.Page
 
     var body: some View {
         HStack(spacing: 7) {
-            Text("\(page.open) open")
+            Text("\(page.open) to do")
                 .foregroundStyle(.secondary)
             if page.powerHoursLeft > 0 {
                 Text(WidgetStyle.powerHours(page.powerHoursLeft))
@@ -299,10 +373,12 @@ struct TodayCounts: View {
         .fontDesign(.rounded)
         .monospacedDigit()
         .lineLimit(1)
+        // Dimmed while a check-off runs, until the widget has the new numbers.
+        .invalidatableContent()
     }
 }
 
-/// Large: the ring with the day's date, and the numbers on the right.
+/// Large: the ring with the day's date, and the Power Hours on the right.
 struct TodayLargeHeader: View {
     let page: WidgetSnapshot.Page
 
@@ -315,39 +391,55 @@ struct TodayLargeHeader: View {
                     Text("Today")
                         .font(.headline)
                 }
-                Text(page.dayStart.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                Text(page.dayStart.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             Spacer(minLength: 4)
             TodayLargeNumbers(page: page)
+                .layoutPriority(1)
         }
     }
 }
 
+/// Large, on the right: the day's Power Hours as one bar in the accent with what's left and
+/// done under it, as on Today ("3,5 PH left · 0,75 done"), and the overdue tasks if there are any.
 struct TodayLargeNumbers: View {
+    @Environment(\.theoWidgetAccent) private var accent
     let page: WidgetSnapshot.Page
 
+    private var plannedHours: Double { page.powerHoursLeft + page.powerHoursDone }
+
     var body: some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            if page.powerHoursLeft > 0 {
-                Text(WidgetStyle.powerHours(page.powerHoursLeft) + " left")
-                    .foregroundStyle(WidgetTint.powerHours)
-            }
-            if page.done > 0 {
-                Text("\(page.done) done")
-                    .foregroundStyle(WidgetTint.done)
+        VStack(alignment: .trailing, spacing: 3) {
+            if plannedHours > 0 {
+                ProgressView(value: min(page.powerHoursDone, plannedHours), total: plannedHours)
+                    .progressViewStyle(.linear)
+                    .tint(accent)
+                    .frame(width: 112)
+                    .accessibilityHidden(true)
+                HStack(spacing: 3) {
+                    Image(systemName: "timer")
+                        .imageScale(.small)
+                        .accessibilityHidden(true)
+                    Text(WidgetStyle.hoursLeftAndDone(page))
+                        .minimumScaleFactor(0.85)
+                }
+                .foregroundStyle(.secondary)
             }
             if page.overdue > 0 {
                 Text("\(page.overdue) overdue")
                     .foregroundStyle(WidgetTint.overdue)
             }
         }
-        .font(.caption.weight(.semibold))
+        .font(.caption2.weight(.semibold))
         .fontDesign(.rounded)
         .monospacedDigit()
         .lineLimit(1)
+        // Dimmed while a check-off runs, until the widget has the new numbers.
+        .invalidatableContent()
     }
 }
 
@@ -365,6 +457,7 @@ struct TodayMoreText: View {
             Text(TodayMoreText.text(more: more, folded: folded))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .invalidatableContent()
         }
     }
 
@@ -376,16 +469,20 @@ struct TodayMoreText: View {
     }
 }
 
-/// "All planned done" (green) or "Nothing planned" (indigo, the planning colour).
+/// "All planned done" (green) or "Nothing planned" (indigo, the planning colour). With nothing
+/// planned, a tap on the widget opens Plan (`TodayWidgetView`).
 struct TodayEmptyMessage: View {
     let page: WidgetSnapshot.Page
 
+    /// Something on the day's plan got done (the same test as the title's).
+    private var plannedDone: Bool { (page.plannedDone ?? page.done) > 0 }
+
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: page.done > 0 ? "checkmark.circle.fill" : "calendar.badge.plus")
+            Image(systemName: plannedDone ? "checkmark.circle.fill" : "calendar.badge.plus")
                 .font(.title3)
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(page.done > 0 ? WidgetTint.done : WidgetTint.planned)
+                .foregroundStyle(plannedDone ? WidgetTint.done : WidgetTint.planned)
                 .widgetAccentable()
             VStack(alignment: .leading, spacing: 1) {
                 Text(WidgetStyle.emptyTitle(page))
@@ -417,8 +514,10 @@ struct TodayNoSnapshotView: View {
     }
 }
 
-/// The open count inside a green ring that fills as tasks get done.
+/// The count still to do inside a ring in the accent that fills as the day's plan gets done,
+/// like the ring on Today.
 struct TodayCountRing: View {
+    @Environment(\.theoWidgetAccent) private var accent
     let page: WidgetSnapshot.Page
     var diameter: CGFloat = 44
 
@@ -426,11 +525,11 @@ struct TodayCountRing: View {
         let progress = CGFloat(WidgetStyle.progress(page))
         ZStack {
             Circle()
-                .stroke(WidgetTint.done.opacity(0.2), lineWidth: 5.5)
+                .stroke(accent.opacity(0.2), lineWidth: 5.5)
             Circle()
                 .trim(from: 0, to: progress)
                 .stroke(
-                    AngularGradient(colors: [WidgetTint.done.opacity(0.7), WidgetTint.done], center: .center, startAngle: .zero, endAngle: .degrees(360 * Double(max(progress, 0.001)))),
+                    AngularGradient(colors: [accent.opacity(0.7), accent], center: .center, startAngle: .zero, endAngle: .degrees(360 * Double(max(progress, 0.001)))),
                     style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
@@ -445,7 +544,9 @@ struct TodayCountRing: View {
         .padding(2.5)
         .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(page.open) open, \(page.done) done")
+        .accessibilityLabel("\(page.open) to do, \(page.done) done")
+        // Dimmed while a check-off runs, until the widget has the new numbers.
+        .invalidatableContent()
     }
 }
 #endif
