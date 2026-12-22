@@ -1449,8 +1449,8 @@ struct AccentInkForeground: ViewModifier {
 }
 
 /// Under Today's card while a system Focus shows only some groups (Settings → Focus → Add Filter
-/// → Theo): "Focus shows Work · Show All" on one quiet line of glass. A tap shows every group
-/// again until the Focus changes; the Focus itself stays on.
+/// → Theo): "Focus: Work · Show All" on one quiet line of glass. A tap shows every group again
+/// until the Focus changes; the Focus itself stays on.
 private struct FocusFilterNote: View {
     /// "Work", "Work, Errands", "Work +2".
     let groups: String
@@ -1463,7 +1463,7 @@ private struct FocusFilterNote: View {
                     .theoFont(.caption, weight: .semibold)
                     .foregroundStyle(Tint.planned)
                     .accessibilityHidden(true)
-                Text("Focus shows " + groups)
+                Text("Focus: " + groups)
                     .theoFont(.subheadline, weight: .medium)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
