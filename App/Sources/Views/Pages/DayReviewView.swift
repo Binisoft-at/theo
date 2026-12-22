@@ -270,13 +270,23 @@ struct DayReviewView: View {
     }
 
     /// The day's Power Hours told apart: focus hours, and the ones done during tutoring (WITL).
+    /// Only the icons carry their colours, so the comparison below stays the one coloured line.
     private func splitLine(_ split: PowerHours.Split) -> some View {
         HStack(spacing: 14) {
-            Label(PowerHours.number(split.focus) + " PH focus", systemImage: "scope")
-                .foregroundStyle(Tint.powerHours)
-            Label(PowerHours.formatWITL(split.witl) + " · tutoring", systemImage: "graduationcap.fill")
-                .foregroundStyle(Tint.witl)
+            Label {
+                Text(PowerHours.number(split.focus) + " PH focus")
+            } icon: {
+                Image(systemName: "scope")
+                    .foregroundStyle(Tint.powerHours)
+            }
+            Label {
+                Text(PowerHours.formatWITL(split.witl) + " · tutoring")
+            } icon: {
+                Image(systemName: "graduationcap.fill")
+                    .foregroundStyle(Tint.witl)
+            }
         }
+        .foregroundStyle(Color.primary)
         .theoFont(.subheadline, weight: .semibold)
         .monospacedDigit()
         .accessibilityElement(children: .combine)
@@ -294,7 +304,7 @@ struct DayReviewView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Quietly: how much of the day's page got done.
+    /// Quietly: how much of the day's plan got done.
     private func shareRing(_ share: Double) -> some View {
         VStack(spacing: 4) {
             ZStack {
@@ -307,12 +317,12 @@ struct DayReviewView: View {
                     .minimumScaleFactor(0.7)
             }
             .frame(width: 44, height: 44)
-            Text("of the page")
+            Text("of the plan")
                 .theoFont(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(Int((share * 100).rounded())) percent of the day's tasks done")
+        .accessibilityLabel("\(Int((share * 100).rounded())) percent of the day's plan done")
     }
 
     /// The day against the average: green and pointing up when it's ahead, a calm grey when
@@ -329,9 +339,10 @@ struct DayReviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(text)
                     .modifier(RollingFigures(text: text))
+                // Plain grey, not a paler shade of the line's green.
                 Text(usual)
                     .theoFont(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                     .modifier(RollingFigures(text: usual))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -496,7 +507,7 @@ struct DayReviewView: View {
             Toggle("Power Hours", isOn: $showPowerHours.animation(motion))
             Toggle("Worked On", isOn: $showBreakdown.animation(motion))
             Toggle("Comparison", isOn: $showComparison.animation(motion))
-            Toggle("Share of the Page Done", isOn: $showShare.animation(motion))
+            Toggle("Share of the Plan Done", isOn: $showShare.animation(motion))
             Toggle("Finished Tasks", isOn: $showTasks.animation(motion))
             Picker("Compare With", selection: $compareDays.animation(motion)) {
                 ForEach([7, 14, 30], id: \.self) { days in
@@ -610,10 +621,11 @@ private struct FinishedRow: View {
             }
             Spacer(minLength: 0)
             if line.counts && task.estimate > 0 {
+                // Quiet figures: "PH" or "WITL" says which kind they are.
                 Text(PowerHours.format(task.estimate, witl: task.isWITL))
                     .theoFont(.caption, weight: .semibold, design: .rounded)
                     .monospacedDigit()
-                    .foregroundStyle(task.isWITL ? Tint.witl : Tint.powerHours)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.leading, CGFloat(line.depth) * 22)

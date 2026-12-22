@@ -33,7 +33,7 @@ struct TodayView: View {
     @State private var filter: TaskFilter = .all
     /// What a usual day gets done and what the day before got done, kept between renders: they
     /// change only when something is finished, so typing into a line doesn't recount a week.
-    @State private var weekCache: WeekFigures?
+    @State private var weekCache: WeekFigures? = nil
 
     init(dayStart: Date) {
         self.dayStart = dayStart
@@ -803,7 +803,7 @@ struct TodayHeader: View {
                         .modifier(RollingFigures(text: figures))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        .padding(.horizontal, ringLine + 3)
+                        .padding(.horizontal, ringLine + 1)
                 }
             }
             .frame(width: ringSide, height: ringSide)
@@ -1074,7 +1074,8 @@ struct TodayInbox: View {
                     .accessibilityHidden(true)
             }
             .padding(.leading, 14)
-            .padding(.trailing, 16)
+            // The chevron sits over the × of the rows it opens.
+            .padding(.trailing, 19)
             .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
