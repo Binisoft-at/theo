@@ -85,32 +85,8 @@ struct SidebarView: View {
                 }
             }
             if !favoriteGroups.isEmpty || !favoriteViews.isEmpty {
-                Section("Favorites") {
-                    // The first nine have ⌃⌘1–9 (Go menu), shown while ⌘ is held.
-                    ForEach(Array(favoriteGroups.enumerated()), id: \.element.uuid) { index, group in
-                        NavigationLink(value: SidebarItem.group(group.uuid)) {
-                            SidebarRow(title: group.displayName, symbol: group.symbol, color: group.color.color,
-                                       count: groupCounts[group.uuid] ?? 0, shortcut: Self.favoriteShortcut(index),
-                                       isOwn: true)
-                                .modifier(taskDrop(on: .group(group.uuid)))
-                        }
-                        .contextMenu {
-                            Button {
-                                Motion.animate(Motion.list) { app.store.setFavorite(group, false) }
-                            } label: {
-                                Label("Remove from Favorites", systemImage: "star.slash")
-                            }
-                        }
-                    }
-                    ForEach(Array(favoriteViews.enumerated()), id: \.element.uuid) { index, view in
-                        NavigationLink(value: SidebarItem.view(view.uuid)) {
-                            SidebarRow(title: view.displayName, symbol: view.symbol, color: view.color.color,
-                                       count: viewCounts[view.uuid] ?? 0,
-                                       shortcut: Self.favoriteShortcut(favoriteGroups.count + index), isOwn: true)
-                        }
-                        .contextMenu { viewMenu(view) }
-                    }
-                }
+                favoritesSection(groups: favoriteGroups, views: favoriteViews,
+                                 groupCounts: groupCounts, viewCounts: viewCounts)
             }
             // Theo's own pages: rounded-square tiles, each in its page's colour. What you made
             // (groups, views, tags) gets round ones below, like the lists in Reminders. On the
@@ -153,81 +129,7 @@ struct SidebarView: View {
             }
             }
 
-            Section("Groups") {
-                ForEach(tree, id: \.group.uuid) { item in
-                    let group = item.group
-                    NavigationLink(value: SidebarItem.group(group.uuid)) {
-                        SidebarRow(
-                            title: group.displayName,
-                            symbol: group.symbol,
-                            color: group.color.color,
-                            count: groupCounts[group.uuid] ?? 0,
-                            isOwn: true,
-                            // Switched off: a pause mark before the count.
-                            isPaused: !group.isActive
-                        )
-                        .padding(.leading, CGFloat(item.level) * 16)
-                        // Switched off (or inside a group that is): dimmed.
-                        .opacity(off.contains(group.uuid) ? 0.45 : 1)
-                        .modifier(taskDrop(on: .group(group.uuid)))
-                    }
-                    #if os(iOS)
-                    .swipeActions(edge: .leading) {
-                        Button {
-                            Motion.animate(Motion.list) { app.store.setActive(group, !group.isActive) }
-                        } label: {
-                            Label(group.isActive ? "Off" : "On", systemImage: group.isActive ? "pause.circle" : "play.circle")
-                        }
-                        .tint(group.isActive ? .gray : .green)
-                    }
-                    #endif
-                    .contextMenu {
-                        Button {
-                            Motion.animate(Motion.list) { app.store.setActive(group, !group.isActive) }
-                        } label: {
-                            Label(group.isActive ? "Switch Off" : "Switch On", systemImage: group.isActive ? "pause.circle" : "play.circle")
-                        }
-                        Button {
-                            Motion.animate(Motion.list) { app.store.setFavorite(group, !group.isFavorite) }
-                        } label: {
-                            Label(group.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: group.isFavorite ? "star.slash" : "star")
-                        }
-                        Button {
-                            app.groupEditor = .edit(group)
-                        } label: {
-                            Label("Edit Group…", systemImage: "pencil")
-                        }
-                        Button {
-                            app.groupEditor = .subgroup(group)
-                        } label: {
-                            Label("New Subgroup…", systemImage: "folder.badge.plus")
-                        }
-                        Button(role: .destructive) {
-                            groupPendingDelete = group
-                        } label: {
-                            Label("Delete Group…", systemImage: "trash")
-                        }
-                    }
-                }
-                .onMove { source, destination in
-                    var reordered = tree.map(\.group)
-                    reordered.move(fromOffsets: source, toOffset: destination)
-                    app.store.reorderGroups(reordered)
-                }
-                Button {
-                    app.groupEditor = .new
-                } label: {
-                    // An action, not a place: the accent's + in the icons' column.
-                    Label {
-                        Text("New Group")
-                            .theoFont(.body)
-                    } icon: {
-                        IconTile(symbol: "plus", kind: .bare)
-                    }
-                    .foregroundStyle(.tint)
-                }
-                .buttonStyle(.borderless)
-            }
+            groupsSection(tree: tree, off: off, groupCounts: groupCounts)
 
             if !tags.isEmpty {
                 Section("Tags") {
@@ -418,6 +320,117 @@ extension SidebarView {
             Motion.animate(Motion.list) { app.store.deleteView(view) }
         } label: {
             Label("Delete View", systemImage: "trash")
+        }
+    }
+
+    /// The Groups section, in the groups' tree order. Its own function, like `favoritesSection`.
+    func groupsSection(tree: [(group: TaskGroup, level: Int)], off: Set<UUID>, groupCounts: [UUID?: Int]) -> some View {
+        Section("Groups") {
+            ForEach(tree, id: \.group.uuid) { item in
+                let group = item.group
+                NavigationLink(value: SidebarItem.group(group.uuid)) {
+                    SidebarRow(
+                        title: group.displayName,
+                        symbol: group.symbol,
+                        color: group.color.color,
+                        count: groupCounts[group.uuid] ?? 0,
+                        isOwn: true,
+                        // Switched off: a pause mark before the count.
+                        isPaused: !group.isActive
+                    )
+                    .padding(.leading, CGFloat(item.level) * 16)
+                    // Switched off (or inside a group that is): dimmed.
+                    .opacity(off.contains(group.uuid) ? 0.45 : 1)
+                    .modifier(taskDrop(on: .group(group.uuid)))
+                }
+                #if os(iOS)
+                .swipeActions(edge: .leading) {
+                    Button {
+                        Motion.animate(Motion.list) { app.store.setActive(group, !group.isActive) }
+                    } label: {
+                        Label(group.isActive ? "Off" : "On", systemImage: group.isActive ? "pause.circle" : "play.circle")
+                    }
+                    .tint(group.isActive ? .gray : .green)
+                }
+                #endif
+                .contextMenu {
+                    Button {
+                        Motion.animate(Motion.list) { app.store.setActive(group, !group.isActive) }
+                    } label: {
+                        Label(group.isActive ? "Switch Off" : "Switch On", systemImage: group.isActive ? "pause.circle" : "play.circle")
+                    }
+                    Button {
+                        Motion.animate(Motion.list) { app.store.setFavorite(group, !group.isFavorite) }
+                    } label: {
+                        Label(group.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: group.isFavorite ? "star.slash" : "star")
+                    }
+                    Button {
+                        app.groupEditor = .edit(group)
+                    } label: {
+                        Label("Edit Group…", systemImage: "pencil")
+                    }
+                    Button {
+                        app.groupEditor = .subgroup(group)
+                    } label: {
+                        Label("New Subgroup…", systemImage: "folder.badge.plus")
+                    }
+                    Button(role: .destructive) {
+                        groupPendingDelete = group
+                    } label: {
+                        Label("Delete Group…", systemImage: "trash")
+                    }
+                }
+            }
+            .onMove { source, destination in
+                var reordered = tree.map(\.group)
+                reordered.move(fromOffsets: source, toOffset: destination)
+                app.store.reorderGroups(reordered)
+            }
+            Button {
+                app.groupEditor = .new
+            } label: {
+                // An action, not a place: the accent's + in the icons' column.
+                Label {
+                    Text("New Group")
+                        .theoFont(.body)
+                } icon: {
+                    IconTile(symbol: "plus", kind: .bare)
+                }
+                .foregroundStyle(.tint)
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+
+    /// The Favorites section. A function of its own: inside `body` it made the sidebar one
+    /// expression too big for Xcode 26.0's type checker.
+    func favoritesSection(groups favoriteGroups: [TaskGroup], views favoriteViews: [SavedView],
+                          groupCounts: [UUID?: Int], viewCounts: [UUID: Int]) -> some View {
+        Section("Favorites") {
+            // The first nine have ⌃⌘1–9 (Go menu), shown while ⌘ is held.
+            ForEach(Array(favoriteGroups.enumerated()), id: \.element.uuid) { (index: Int, group: TaskGroup) in
+                NavigationLink(value: SidebarItem.group(group.uuid)) {
+                    SidebarRow(title: group.displayName, symbol: group.symbol, color: group.color.color,
+                               count: groupCounts[group.uuid] ?? 0, shortcut: Self.favoriteShortcut(index),
+                               isOwn: true)
+                        .modifier(taskDrop(on: .group(group.uuid)))
+                }
+                .contextMenu {
+                    Button {
+                        Motion.animate(Motion.list) { app.store.setFavorite(group, false) }
+                    } label: {
+                        Label("Remove from Favorites", systemImage: "star.slash")
+                    }
+                }
+            }
+            ForEach(Array(favoriteViews.enumerated()), id: \.element.uuid) { (index: Int, view: SavedView) in
+                NavigationLink(value: SidebarItem.view(view.uuid)) {
+                    SidebarRow(title: view.displayName, symbol: view.symbol, color: view.color.color,
+                               count: viewCounts[view.uuid] ?? 0,
+                               shortcut: Self.favoriteShortcut(favoriteGroups.count + index), isOwn: true)
+                }
+                .contextMenu { viewMenu(view) }
+            }
         }
     }
 
