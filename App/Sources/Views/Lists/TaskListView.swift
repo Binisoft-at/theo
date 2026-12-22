@@ -1643,7 +1643,7 @@ struct TaskListView<Header: View>: View {
     /// Where a row's divider (and so the insert line) starts, as the row places its text.
     private func lineLeading(_ row: ListRow) -> CGFloat {
         if case .task(_, let depth, _) = row {
-            return TaskRowView.textLeading(depth: depth, checkSide: TaskRowView.checkSide(scaled: scaledCheck))
+            return TaskRowView.textLeading(depth: depth, checkSide: TaskRowView.cappedCheckSide(scaledCheck))
         }
         return 30
     }

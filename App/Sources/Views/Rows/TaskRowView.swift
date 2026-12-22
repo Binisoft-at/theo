@@ -44,7 +44,7 @@ struct TaskRowView: View {
     private var onHighlight: Bool { prominence == .increased }
 
     /// The full-size circle's side here (a subtask's own circle is a little smaller).
-    private var checkSide: CGFloat { Self.checkSide(scaled: scaledCheck) }
+    private var checkSide: CGFloat { Self.cappedCheckSide(scaledCheck) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -289,7 +289,7 @@ struct TaskRowView: View {
     static let subtaskCheckScale: CGFloat = 0.86
 
     /// The circle's side for a value `@ScaledMetric` grew from `standardCheckSide`.
-    static func checkSide(scaled: CGFloat) -> CGFloat { min(scaled, largestCheckSide) }
+    static func cappedCheckSide(_ scaled: CGFloat) -> CGFloat { min(scaled, largestCheckSide) }
 
     /// Where a row's text (and its divider) starts: past the indent and the check circle
     /// (34 points at the standard text size).
