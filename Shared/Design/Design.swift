@@ -161,8 +161,13 @@ extension Color {
 /// The few neutral colours Theo's surfaces are made of (the Unison design's: warm paper in
 /// light mode, deep navy in dark mode). Meaning gets its colour from `Tint`.
 enum Palette {
-    /// A card lying on the page: white in light mode, a lifted navy in dark mode (#1B2438).
+    /// A card lying on the page: white in light mode, a lifted navy in dark mode (#1B2438). The
+    /// Mac keeps its lifted grey there, as its windows and sidebar stay the system's own.
+    #if os(macOS)
+    static let card = Color(light: .white, dark: Color(white: 0.135))
+    #else
     static let card = Color(light: .white, dark: Color(red: 0x1B / 255, green: 0x24 / 255, blue: 0x38 / 255))
+    #endif
     /// The page under cards: warm paper (#F8F7F4), so white cards stand out without lines; deep
     /// navy (#111727) in dark mode.
     static let canvas = Color(light: Color(red: 0xF8 / 255, green: 0xF7 / 255, blue: 0xF4 / 255),
