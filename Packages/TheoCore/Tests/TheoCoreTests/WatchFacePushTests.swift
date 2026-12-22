@@ -1,0 +1,113 @@
+import Foundation
+import Testing
+@testable import TheoCore
+
+@Suite("Watch face push from the iPhone")
+struct WatchFacePushSpacingTests {
+    private let now = Date(timeIntervalSince1970: 50_000)
+
+    @Test func theFirstOneGoesAtOnce() {
+        #expect(WatchFacePush.wait(remaining: 50, lastSent: nil, now: now) == 0)
+        #expect(WatchFacePush.wait(remaining: 3, lastSent: nil, now: now) == 0)
+    }
+
+    @Test func nothingGoesOnceTheDayIsUsedUp() {
+        #expect(WatchFacePush.wait(remaining: 0, lastSent: nil, now: now) == nil)
+        #expect(WatchFacePush.wait(remaining: -1, lastSent: now.addingTimeInterval(-3600), now: now) == nil)
+    }
+
+    @Test func aBurstSendsOneAMinuteWhilePlentyIsLeft() {
+        #expect(WatchFacePush.wait(remaining: 40, lastSent: now.addingTimeInterval(-20), now: now) == 40)
+        #expect(WatchFacePush.wait(remaining: 20, lastSent: now.addingTimeInterval(-60), now: now) == 0)
+        #expect(WatchFacePush.wait(remaining: 20, lastSent: now.addingTimeInterval(-600), now: now) == 0)
+    }
+
+    @Test func halfAnHourApartOnceFewAreLeft() {
+        #expect(WatchFacePush.wait(remaining: 19, lastSent: now.addingTimeInterval(-60), now: now) == 29 * 60)
+        #expect(WatchFacePush.wait(remaining: 1, lastSent: now.addingTimeInterval(-31 * 60), now: now) == 0)
+    }
+
+    @Test func aClockSetBackCountsAsJustSent() {
+        #expect(WatchFacePush.wait(remaining: 40, lastSent: now.addingTimeInterval(300), now: now) == 60)
+    }
+}
+
+@Suite("The iPhone's snapshot on the watch face")
+struct PhoneSnapshotRuleTests {
+    private let made = Date(timeIntervalSince1970: 100_000)
+    private var dayEnd: Date { made.addingTimeInterval(12 * 3600) }
+    private var now: Date { made.addingTimeInterval(5) }
+
+    @Test func aQuietWatchTakesIt() {
+        let watch = PhoneSnapshot.WatchState(lastImport: made.addingTimeInterval(-600))
+        #expect(PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil, watch: watch, lastTaken: nil, now: now))
+        #expect(PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil, watch: PhoneSnapshot.WatchState(),
+                                      lastTaken: nil, now: now))
+    }
+
+    @Test func aWatchICloudAlreadyCaughtUpKeepsItsOwn() {
+        let watch = PhoneSnapshot.WatchState(lastImport: made.addingTimeInterval(60))
+        #expect(!PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil, watch: watch, lastTaken: nil, now: now))
+    }
+
+    @Test func aDeliveryRightAfterItDoesNotCount() {
+        // It may have started before the iPhone's change reached iCloud.
+        let watch = PhoneSnapshot.WatchState(lastImport: made.addingTimeInterval(3))
+        #expect(PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil, watch: watch, lastTaken: nil, now: now))
+        #expect(PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: watch, now: now))
+    }
+
+    @Test func aChangeOnTheWristThatTheIPhoneHasNotSeenWins() {
+        let saved = made.addingTimeInterval(-120)
+        // Not uploaded yet.
+        let pending = PhoneSnapshot.WatchState(lastSave: saved)
+        #expect(!PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: made.addingTimeInterval(-10),
+                                       watch: pending, lastTaken: nil, now: now))
+        // Uploaded, but the iPhone last heard from iCloud before that.
+        let uploaded = PhoneSnapshot.WatchState(lastSave: saved, lastSaveUploaded: saved.addingTimeInterval(8))
+        #expect(!PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: saved.addingTimeInterval(5),
+                                       watch: uploaded, lastTaken: nil, now: now))
+        #expect(!PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil,
+                                       watch: uploaded, lastTaken: nil, now: now))
+        // The iPhone has it.
+        #expect(PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: saved.addingTimeInterval(30),
+                                      watch: uploaded, lastTaken: nil, now: now))
+    }
+
+    @Test func anOlderOneArrivingLateIsLeftAlone() {
+        let watch = PhoneSnapshot.WatchState()
+        #expect(!PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil, watch: watch,
+                                       lastTaken: made.addingTimeInterval(30), now: now))
+        #expect(!PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil, watch: watch, lastTaken: made, now: now))
+        #expect(PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil, watch: watch,
+                                      lastTaken: made.addingTimeInterval(-30), now: now))
+    }
+
+    @Test func yesterdaysPageIsNotTaken() {
+        #expect(!PhoneSnapshot.accepts(made: made, dayEnd: now, phoneImport: nil, watch: PhoneSnapshot.WatchState(),
+                                       lastTaken: nil, now: now))
+    }
+
+    @Test func itStaysUntilICloudCatchesUp() {
+        let quiet = PhoneSnapshot.WatchState(lastImport: made.addingTimeInterval(-600), lastSave: made.addingTimeInterval(-900))
+        #expect(PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: quiet, now: made.addingTimeInterval(300)))
+        var delivered = quiet
+        delivered.lastImport = made.addingTimeInterval(45)
+        #expect(!PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: delivered, now: made.addingTimeInterval(300)))
+    }
+
+    @Test func aChangeOnTheWristReplacesIt() {
+        let changed = PhoneSnapshot.WatchState(lastSave: made.addingTimeInterval(20))
+        #expect(!PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: changed, now: made.addingTimeInterval(30)))
+    }
+
+    @Test func itGoesWithItsDayOrAfterTwoHours() {
+        let quiet = PhoneSnapshot.WatchState()
+        #expect(!PhoneSnapshot.keeps(made: made, dayEnd: made.addingTimeInterval(60), watch: quiet,
+                                     now: made.addingTimeInterval(60)))
+        #expect(PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: quiet,
+                                    now: made.addingTimeInterval(PhoneSnapshot.keepLimit - 1)))
+        #expect(!PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: quiet,
+                                     now: made.addingTimeInterval(PhoneSnapshot.keepLimit)))
+    }
+}

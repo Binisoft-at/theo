@@ -360,12 +360,12 @@ private struct WidgetSettingsInputs: Equatable {
     }
 }
 
-/// Keeps the widgets' snapshot current: rebuilt shortly after every save (here or synced from
-/// another device), when the day-start setting, the folded subtasks or the accent change, when
-/// the next logical day starts, when the time zone changes and (on the Mac) when it wakes. It's
-/// written only when something the widgets show changed, and then the widgets reload. The
-/// iPhone/iPad/Mac app starts it through `WidgetBridge`, the watch app in `TheoWatchApp`; both
-/// also call it when they come to the front or leave.
+/// Keeps the widgets' snapshot current: rebuilt once saves (here or synced from another
+/// device) have settled (`StoreSettled`), when the day-start setting, the folded subtasks or
+/// the accent change, when the next logical day starts, when the time zone changes and (on the
+/// Mac) when it wakes. It's written only when something the widgets show changed, and then the
+/// widgets reload. The iPhone/iPad/Mac app starts it through `WidgetBridge`, the watch app in
+/// `TheoWatchApp`; both also call it when they come to the front or leave.
 ///
 /// It reads only what Today reads: open tasks and those finished in the last two weeks, not the
 /// whole history.
@@ -377,6 +377,15 @@ final class WidgetSnapshotWriter {
     /// Post this to have the snapshot rebuilt and written right away (a widget's check-off that
     /// ran inside the app: the widget reloads as soon as the intent returns).
     static let refreshRequest = Notification.Name("TheoWidgetSnapshotRefresh")
+
+    /// Told after a snapshot built here was written: the iPhone hands it on to the watch's face
+    /// (`PhoneWatchLink`); the watch notes that its face shows its own again (`WatchPhoneLink`).
+    static var didWrite: (@MainActor (WidgetSnapshot) -> Void)?
+
+    /// Asked before a snapshot built here is written; true leaves the file as it is. The watch
+    /// keeps what the iPhone sent while it knows more than the watch's own copy of the tasks
+    /// (`WatchPhoneLink`), so a stale rebuild never replaces it.
+    static var shouldYield: (@MainActor (WidgetSnapshot) -> Bool)?
 
     /// How long a burst of saves gets to settle before a rebuild. Longer on the watch: its
     /// complications aren't visible while Theo is open there, and it writes anyway as it goes
@@ -401,6 +410,10 @@ final class WidgetSnapshotWriter {
     #endif
     /// The settings the last build used; a change rebuilds.
     private var appliedSettings: WidgetSettingsInputs
+    /// When an iCloud account switch was last announced (`StoreReset`), and how long after it
+    /// an empty store still means the old account's tasks have left (not a new device).
+    private var accountResetAt: Date?
+    private static let accountResetWindow: TimeInterval = 15 * 60
     #if os(macOS)
     /// The Mac looks for widget check-offs now and then, in case their signal didn't arrive.
     private var checkOffPoll: Task<Void, Never>?
@@ -417,19 +430,20 @@ final class WidgetSnapshotWriter {
         observers.append(center.addObserver(forName: WidgetSnapshotWriter.refreshRequest, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.writeNow() }
         })
+        // Signed out of iCloud or into another account: the old account's tasks don't stay on
+        // the widgets.
+        observers.append(center.addObserver(forName: StoreReset.notification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.clearIfEmpty() }
+        })
         #if os(iOS) || os(macOS)
         listenForWidgetCheckOffs()
         #endif
-        // Every save of Theo's store, from any part of the app: lists, the Mac's Quick Add
-        // panel, Siri and Shortcuts, notification actions (which change nothing on screen, so
-        // activation alone wouldn't catch them). Not the tour's practice store.
-        observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
-            MainActor.assumeIsolated {
-                guard let saved = note.object as? ModelContext, saved.container === container else { return }
-                self?.scheduleSoon()
-            }
-        })
-        observers.append(CloudImports.observe { [weak self] in self?.scheduleSoon() })
+        // Every save of Theo's store, from any part of the app (lists, the Mac's Quick Add
+        // panel, Siri and Shortcuts, notification actions, which change nothing on screen, so
+        // activation alone wouldn't catch them), and every iCloud import, once they've settled
+        // (`StoreSettled`, together with Spotlight, reminders and the rest). Not the tour's
+        // practice store.
+        observers.append(StoreSettled.observe(.widgets, in: container) { [weak self] _ in self?.storeSettled() })
         observers.append(center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.appliedSettings != WidgetSettingsInputs.current else { return }
@@ -473,13 +487,23 @@ final class WidgetSnapshotWriter {
         scheduleSoon(after: 0.5)
     }
 
-    /// Writes now only if a rebuild is waiting (a save or an import that hasn't settled yet) or
-    /// what's on disk is out of date (a new day). The watch calls it as it goes to the
-    /// background and after a background wake that brought nothing, instead of rebuilding
-    /// every time.
+    /// Writes now only if a rebuild is waiting (a save or an import that hasn't settled yet,
+    /// here or in `StoreSettled`) or what's on disk is out of date (a new day). The watch calls
+    /// it as it goes to the background and after a background wake that brought nothing,
+    /// instead of rebuilding every time.
     func flushIfPending() {
-        guard pending != nil || !isWrittenCurrent else { return }
+        guard pending != nil || StoreSettled.isSettling(container) || !isWrittenCurrent else { return }
         writeNow()
+    }
+
+    /// Saves and imports have settled: rebuilt now; on the watch after its longer pause (its
+    /// complications aren't visible while Theo is open there).
+    private func storeSettled() {
+        #if os(watchOS)
+        scheduleSoon()
+        #else
+        writeNow()
+        #endif
     }
 
     /// Rebuilds once a burst of saves has settled (by default 2 seconds, on the watch 10).
@@ -505,21 +529,81 @@ final class WidgetSnapshotWriter {
         let tasks = pageTasks()
         let groups = store.liveGroups()
         // An empty store is a new or reinstalled device before iCloud has delivered anything:
-        // the widgets keep what they show instead of "Nothing planned".
-        if tasks.isEmpty && groups.isEmpty && !hasAnyTask() { return }
+        // the widgets keep what they show instead of "Nothing planned". Not for a while after an
+        // account switch: then the old account's tasks have left, also when iCloud took them
+        // away only after `clearIfEmpty()` looked.
+        if tasks.isEmpty && groups.isEmpty && !hasAnyTask() {
+            if let accountResetAt, Date().timeIntervalSince(accountResetAt) < Self.accountResetWindow {
+                removeFiles()
+            }
+            return
+        }
         let snapshot = WidgetSnapshot.build(tasks: tasks, groups: groups)
         refreshAtNextDay(snapshot.today.dayEnd)
         #if os(iOS) || os(macOS)
         writeLists(tasks: tasks, groups: groups)
         #endif
         if let written, written.hasSameContent(as: snapshot) { return }
+        if let shouldYield = Self.shouldYield, shouldYield(snapshot) { return }
         do {
             try snapshot.write()
             written = snapshot
             WidgetCenter.shared.reloadAllTimelines()
+            Self.didWrite?(snapshot)
         } catch {
             print("Theo: widget snapshot not written: \(error)")
         }
+    }
+
+    /// Writes a snapshot made elsewhere (on the watch: the one the iPhone just sent) and reloads
+    /// the widgets; from then on it's what new builds are compared with. Returns false when
+    /// nothing was written: the file already says the same, or it couldn't be written.
+    @discardableResult
+    func writeReceived(_ snapshot: WidgetSnapshot) -> Bool {
+        if let written, written.hasSameContent(as: snapshot) { return false }
+        do {
+            try snapshot.write()
+            written = snapshot
+            WidgetCenter.shared.reloadAllTimelines()
+            return true
+        } catch {
+            print("Theo: received widget snapshot not written: \(error)")
+            return false
+        }
+    }
+
+    /// After the iCloud account changed (`StoreReset`): an empty store means the old account's
+    /// tasks have left this device, so the widgets go back to "Open Theo" instead of listing
+    /// them; otherwise they're rebuilt from what's there now. (A new or reinstalled device is
+    /// empty before its first delivery too, but no switch is announced then: its widgets keep
+    /// what they show, see `writeNow()`.)
+    func clearIfEmpty() {
+        accountResetAt = Date()
+        let store = TaskStore(context: container.mainContext)
+        guard store.liveGroups().isEmpty, !hasAnyTask() else {
+            writeNow()
+            return
+        }
+        pending?.cancel()
+        pending = nil
+        removeFiles()
+    }
+
+    /// Deletes the widgets' files, so they show "Open Theo"; reloads them only when there was
+    /// something to delete.
+    private func removeFiles() {
+        var files = [WidgetSnapshot.fileURL]
+        #if os(iOS) || os(macOS)
+        files.append(WidgetLists.fileURL)
+        writtenLists = nil
+        #endif
+        written = nil
+        let manager = FileManager.default
+        let existing = files.compactMap { $0 }.filter { manager.fileExists(atPath: $0.path) }
+        for url in existing {
+            try? manager.removeItem(at: url)
+        }
+        if !existing.isEmpty { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     #if os(iOS) || os(macOS)

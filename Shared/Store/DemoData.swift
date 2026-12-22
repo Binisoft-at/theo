@@ -7,6 +7,8 @@ import TheoCore
 @MainActor
 enum DemoData {
     static func seed(_ context: ModelContext) {
+        // `-TheoFirstSync`: a new device before iCloud's first delivery has nothing yet.
+        guard !ProcessInfo.processInfo.arguments.contains("-TheoFirstSync") else { return }
         let store = TaskStore(context: context)
         let boundary = DayBoundary.current
         let today = boundary.start(of: Date())

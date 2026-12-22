@@ -189,7 +189,8 @@ struct TodayView: View {
                     dayStart: dayStart,
                     kind: kind,
                     carry: carry,
-                    doneYesterday: week.doneDayBefore
+                    doneYesterday: week.doneDayBefore,
+                    storeIsEmpty: tasks.isEmpty
                 )
             }
         }
@@ -1201,7 +1202,8 @@ struct TodayInbox: View {
 }
 
 /// A day with nothing planned: it says so by the day's name, and offers to plan it or to bring
-/// over what's left from earlier days. A past one just says it was empty.
+/// over what's left from earlier days. A past one just says it was empty. On a new device
+/// before iCloud's first delivery, it says the tasks are on their way instead.
 struct PlanPrompt: View {
     let dayStart: Date
     var kind: PageDay = .today
@@ -1209,13 +1211,47 @@ struct PlanPrompt: View {
     var carry = CarryOver.Result()
     /// Finished yesterday, for the link to its review.
     var doneYesterday: [TaskItem] = []
+    /// The page has no task at all to read (open or recently finished): before iCloud's first
+    /// delivery that means the tasks haven't arrived yet, not that nothing is planned.
+    var storeIsEmpty = false
 
     @Environment(AppModel.self) private var app
+    /// The wait for the first delivery ran out (a delivery that never comes doesn't keep the
+    /// page waiting; the sync line still says what's going on).
+    @State private var firstSyncExpired = false
 
     var body: some View {
+        let waits = storeIsEmpty && !firstSyncExpired && app.sync.waitsForFirstSync(hasTasks: false)
+        Group {
+            if waits {
+                FirstSyncWaitPrompt(kind: kind)
+                    .transition(.opacity)
+            } else {
+                planContent
+                    .transition(.opacity)
+            }
+        }
+        .animation(Motion.resolved(Motion.layout), value: waits)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+        .listRowSeparator(.hidden)
+        .task(id: app.sync.firstSyncDeadline) {
+            firstSyncExpired = false
+            let left = app.sync.firstSyncDeadline.timeIntervalSinceNow
+            guard left > 0 else {
+                firstSyncExpired = true
+                return
+            }
+            try? await Task.sleep(for: .seconds(left))
+            if !Task.isCancelled { firstSyncExpired = true }
+        }
+    }
+
+    /// Nothing planned: the day's name, Plan, and what earlier days left.
+    private var planContent: some View {
         let leftOver = carry.leftOver
         let due = carry.dueUnplanned
-        VStack(spacing: 12) {
+        return VStack(spacing: 12) {
             ZStack {
                 Circle().fill(.tint.opacity(0.1))
                 Circle()
@@ -1249,9 +1285,6 @@ struct PlanPrompt: View {
                 .padding(.top, 4)
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .listRowSeparator(.hidden)
     }
 
     /// "Yesterday: 4 done · 3,5 PH (1 WITL) · Review".
@@ -1324,6 +1357,50 @@ struct PlanPrompt: View {
         }
         .buttonBorderShape(.capsule)
         .padding(.top, 4)
+    }
+}
+
+/// A new device (or another iCloud account) before iCloud's first delivery: a calm note that the
+/// tasks are on their way, in the plan prompt's place and shape, instead of "Nothing planned",
+/// which would read as if they were gone. A task can be added meanwhile (not on a past day).
+struct FirstSyncWaitPrompt: View {
+    var kind: PageDay = .today
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Circle().fill(.tint.opacity(0.1))
+                Circle()
+                    .strokeBorder(.tint.opacity(0.16), lineWidth: 1)
+                    .padding(-10)
+                Image(systemName: "icloud.and.arrow.down")
+                    .font(.system(size: 32, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.tint)
+                    .symbolEffect(.pulse, isActive: !reduceMotion)
+            }
+            .frame(width: 84, height: 84)
+            .padding(.vertical, Space.s)
+            .accessibilityHidden(true)
+            VStack(spacing: 6) {
+                Text("Bringing your tasks from iCloud…")
+                    .theoFont(.title3, weight: .bold, design: .rounded)
+                Text(detail)
+                    .theoFont(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Space.l)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var detail: String {
+        if kind == .past { return "This takes a moment on a new device." }
+        return "This takes a moment on a new device. You can add a task below meanwhile."
     }
 }
 

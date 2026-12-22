@@ -35,6 +35,10 @@ final class SyncMonitor {
     /// iCloud has delivered this account's data to this device at least once. Until then the
     /// store may look empty while the tasks are still on their way.
     private(set) var firstImportDone: Bool
+    /// When the current wait for a first delivery began: the launch, or the last account switch.
+    /// An empty Today says the tasks are on their way only for a while after it
+    /// (`waitsForFirstSync`).
+    private(set) var firstSyncWaitStart = Date()
     /// Problems of each side; only lasting ones are shown (see `SyncTrouble`).
     private(set) var uploads = SyncTrouble()
     private(set) var downloads = SyncTrouble()
@@ -60,6 +64,8 @@ final class SyncMonitor {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// iPhone and iPad: the background time taken while an upload is still on its way.
     @ObservationIgnored private var uploadHold: Task<Void, Never>?
+    /// An account switch was announced; the next iCloud setup announces it once more.
+    @ObservationIgnored private var resetFollowUpPending = false
     /// Screenshots only (`-TheoSyncDemo offline` with the demo data): the state shown instead of
     /// "Synced just now", so the sync line can be seen where it's quiet otherwise.
     @ObservationIgnored private var demoState: SyncState?
@@ -68,11 +74,7 @@ final class SyncMonitor {
     private static let lastExportKey = "sync.lastExport"
     private static let eventsKey = "sync.events"
 
-    #if os(macOS)
-    nonisolated static let accountAttentionMessage = "Your Apple Account needs attention. Open System Settings and click your name to sign in again."
-    #else
-    nonisolated static let accountAttentionMessage = "Your Apple Account needs attention. Open Settings and tap your name to sign in again."
-    #endif
+    nonisolated static var accountAttentionMessage: String { SyncDiagnosis.accountAttentionMessage }
 
     /// `container` is the store whose saves have to reach iCloud; the tour's practice page
     /// passes nil and gets a monitor that reads as synced and never holds Theo back.
@@ -125,9 +127,11 @@ final class SyncMonitor {
     var state: SyncState { demoState ?? SyncState.resolve(signals) }
 
     /// `-TheoSyncDemo offline` (an hour since the last sync, a change waiting) or `waiting`
-    /// (a new device), for screenshots of the sync line.
+    /// (a new device), for screenshots of the sync line. `-TheoFirstSync`: a new device before
+    /// iCloud's first delivery, with an empty store (`DemoData`), for Today's wait.
     private static func requestedDemoState(at now: Date) -> SyncState? {
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("-TheoFirstSync") { return .waitingForFirstSync }
         guard let index = args.firstIndex(of: "-TheoSyncDemo"), index + 1 < args.count else { return nil }
         switch args[index + 1] {
         case "offline": return .offline(lastSynced: now.addingTimeInterval(-3600), pending: true)
@@ -138,6 +142,19 @@ final class SyncMonitor {
 
     /// The cloud beside the status.
     var symbolName: String { state.symbolName }
+
+    /// An empty page on a new device (or after an account switch) says the tasks are on their
+    /// way instead of "Nothing planned": while iCloud's first delivery hasn't come (signed in,
+    /// online, nothing failing; never for the demo data or a store on this device only), for a
+    /// minute and a half at most after the wait began. `hasTasks`: what the page reads isn't
+    /// empty, so there's something to show anyway.
+    func waitsForFirstSync(hasTasks: Bool, at now: Date = Date()) -> Bool {
+        FirstSyncWait.showsPlaceholder(state: state, hasTasks: hasTasks, since: firstSyncWaitStart, now: now,
+                                       limit: FirstSyncWait.pageLimit)
+    }
+
+    /// When an empty page stops waiting for the first delivery (views redraw then).
+    var firstSyncDeadline: Date { firstSyncWaitStart.addingTimeInterval(FirstSyncWait.pageLimit) }
 
     private var storeSignal: SyncSignals.Store {
         guard isLive else { return .demo }
@@ -376,7 +393,8 @@ final class SyncMonitor {
     }
 
     /// Asks CloudKit about the account (at most once a minute unless `force`). "Couldn't tell"
-    /// keeps what was known, so it never raises an alarm.
+    /// keeps what was known, so it never raises an alarm. Also notices another account, or a
+    /// sign-out, since Theo last looked (`StoreReset`).
     func refreshAccount(force: Bool = false) {
         guard let cloudContainer else { return }
         let now = Date()
@@ -385,7 +403,40 @@ final class SyncMonitor {
         Task { @MainActor [weak self] in
             guard let status = try? await cloudContainer.accountStatus() else { return }
             self?.apply(status)
+            if await StoreReset.isSwitch(status, container: cloudContainer) {
+                self?.accountSwitched()
+            }
         }
+    }
+
+    /// This device signed out of iCloud or into another account. iCloud's copy of the old
+    /// account's tasks leaves the device (they stay in iCloud), so what was known about sync
+    /// starts over: Import from Notes, task numbers and Thalia wait for the new account's first
+    /// delivery, and widgets, reminders and Spotlight rebuild from what the store holds now
+    /// (`StoreReset`), a few seconds on and again once iCloud has set up the new account.
+    /// Nothing is deleted here.
+    private func accountSwitched() {
+        guard isLive, Persistence.storeKind == .cloud else { return }
+        let defaults = UserDefaults.standard
+        // The same mark the Thalia exchange clears on another iCloud identity.
+        defaults.set(false, forKey: ThaliaSettings.importSeenKey)
+        firstImportDone = false
+        firstSyncWaitStart = Date()
+        lastImport = nil
+        lastExport = nil
+        defaults.removeObject(forKey: Self.lastImportKey)
+        defaults.removeObject(forKey: Self.lastExportKey)
+        // Changes saved under the old account never go to the new one.
+        ledger = UploadLedger()
+        uploads = SyncTrouble()
+        downloads = SyncTrouble()
+        setup = SyncTrouble()
+        // For the sync report: when it happened (never which account).
+        let line = "\(SyncEventLog.timestamp(Date())) account changed: widgets, reminders and Spotlight rebuilt"
+        recentEvents = SyncEventLog.appending(line, to: recentEvents)
+        defaults.set(recentEvents, forKey: Self.eventsKey)
+        resetFollowUpPending = true
+        StoreReset.announce(after: 5)
     }
 
     private func apply(_ status: CKAccountStatus) {
@@ -466,6 +517,12 @@ final class SyncMonitor {
                 uploads.failed(diagnosis.message, passing: diagnosis.passing, definitive: diagnosis.definitive)
             }
         case .setup:
+            if resetFollowUpPending {
+                // iCloud has set up after an account switch: the old account's tasks are gone
+                // from the store by now, so widgets, reminders and Spotlight look once more.
+                resetFollowUpPending = false
+                StoreReset.announce(after: 2)
+            }
             if event.succeeded {
                 setup.succeeded()
             } else if let diagnosis {
@@ -545,123 +602,11 @@ final class SyncMonitor {
 
     // MARK: - Errors in plain words
 
-    /// What an error means for the user: the words, whether it passes by itself, whether it's
-    /// worth showing at once, and its codes for the report.
-    struct Diagnosis: Sendable {
-        let message: String
-        let passing: Bool
-        let definitive: Bool
-        let domain: String
-        let code: Int
-        let innerCodes: [Int]
-    }
+    /// What an error means for the user (`SyncDiagnosis`, shared with the watch).
+    typealias Diagnosis = SyncDiagnosis.Result
 
     nonisolated static func diagnose(_ error: Error) -> Diagnosis {
-        let ns = unwrap(error)
-        let inner = innerErrors(of: ns)
-        return Diagnosis(
-            message: describe(error),
-            passing: isPassing(error),
-            definitive: isDefinitive(error),
-            domain: ns.domain,
-            code: ns.code,
-            innerCodes: inner.map(\.code).sorted()
-        )
-    }
-
-    /// The error iCloud really gave: Core Data wraps CloudKit's errors in its own.
-    nonisolated static func unwrap(_ error: Error) -> NSError {
-        let ns = error as NSError
-        if ns.domain == NSCocoaErrorDomain, let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError {
-            return underlying
-        }
-        return ns
-    }
-
-    /// The errors of the single records inside a partial failure.
-    nonisolated static func innerErrors(of ns: NSError) -> [NSError] {
-        let partial = (ns.userInfo[CKPartialErrorsByItemIDKey] as? [AnyHashable: Error])
-            ?? (ns.userInfo["CKPartialErrors"] as? [AnyHashable: Error])
-            ?? [:]
-        return partial.values.map { $0 as NSError }
-    }
-
-    /// Core Data's own code for an error (or the one it wraps), if it's one of Core Data's.
-    nonisolated private static func cocoaCode(_ error: Error) -> Int? {
-        let ns = error as NSError
-        if ns.domain == NSCocoaErrorDomain { return ns.code }
-        return nil
-    }
-
-    /// The record error that says most: the first inner one that doesn't pass by itself.
-    nonisolated private static func telling(_ ns: NSError) -> NSError {
-        let inner = innerErrors(of: ns)
-        guard !inner.isEmpty else { return ns }
-        return inner.first { !isPassingCode($0) } ?? inner[0]
-    }
-
-    /// Codes iCloud retries on its own: no connection, busy, an edit on two devices at once.
-    nonisolated private static func isPassingCode(_ ns: NSError) -> Bool {
-        if ns.domain == NSURLErrorDomain { return true }
-        guard ns.domain == CKError.errorDomain, let code = CKError.Code(rawValue: ns.code) else { return false }
-        let passing: [CKError.Code] = [
-            .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy,
-            .serverRecordChanged, .batchRequestFailed, .limitExceeded, .operationCancelled,
-        ]
-        return passing.contains(code)
-    }
-
-    /// No connection, iCloud busy, or only records that clashed with an edit from another
-    /// device: it sorts itself out.
-    nonisolated static func isPassing(_ error: Error) -> Bool {
-        let ns = unwrap(error)
-        if ns.domain == CKError.errorDomain, ns.code == CKError.Code.partialFailure.rawValue {
-            let inner = innerErrors(of: ns)
-            return !inner.isEmpty && inner.allSatisfy { isPassingCode($0) }
-        }
-        return isPassingCode(ns)
-    }
-
-    /// Problems that won't pass without the user (iCloud full, signed out): shown at once.
-    nonisolated static func isDefinitive(_ error: Error) -> Bool {
-        if cocoaCode(error) == 134400 { return true }
-        let ns = telling(unwrap(error))
-        guard ns.domain == CKError.errorDomain, let code = CKError.Code(rawValue: ns.code) else { return false }
-        return [.quotaExceeded, .notAuthenticated, .accountTemporarilyUnavailable].contains(code)
-    }
-
-    /// An error in plain words, for the common iCloud problems; Apple's text for the rest.
-    nonisolated static func describe(_ error: Error) -> String {
-        switch cocoaCode(error) {
-        case 134400?: return "Not signed in to iCloud on this device."
-        case 134419?: return "iCloud sync couldn't start. Quit and reopen Theo."
-        default: break
-        }
-        let ns = telling(unwrap(error))
-        if ns.domain == NSURLErrorDomain {
-            return "No internet connection. Theo syncs once it's back."
-        }
-        if ns.domain == CKError.errorDomain, let code = CKError.Code(rawValue: ns.code) {
-            switch code {
-            case .quotaExceeded:
-                return "iCloud storage is full, so changes made here can't be saved to iCloud. Free up space in iCloud settings."
-            case .notAuthenticated:
-                return "Not signed in to iCloud on this device."
-            case .accountTemporarilyUnavailable:
-                return accountAttentionMessage
-            case .userDeletedZone, .zoneNotFound:
-                return "Theo's iCloud data was deleted on another device or in Settings. If tasks are missing, restore a backup (Settings → Backups)."
-            case .networkUnavailable, .networkFailure:
-                return "No internet connection. Theo syncs once it's back."
-            case .serviceUnavailable, .requestRateLimited, .zoneBusy, .limitExceeded, .operationCancelled:
-                return "iCloud is busy right now. Theo tries again on its own."
-            case .serverRecordChanged, .batchRequestFailed:
-                return "The same task was changed on two devices at once. iCloud sorts it out on its own."
-            default:
-                break
-            }
-        }
-        return ns.localizedDescription
+        SyncDiagnosis.diagnose(error)
     }
 
     // MARK: - Sync report

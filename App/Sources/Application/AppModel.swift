@@ -549,6 +549,14 @@ final class AppModel {
         if !waited, Persistence.storeKind == .cloud, seen < TutorialCatalog.version {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(seen == 0 ? 20 : 6))
+                // A new device: the tour waits for iCloud's first delivery (at most a minute
+                // more), so it doesn't start while the tasks are still arriving underneath. Not
+                // when nothing can arrive (signed out, offline, sync failing).
+                var extra = 0
+                while self.sync.state == .waitingForFirstSync && extra < 60 {
+                    try? await Task.sleep(for: .seconds(5))
+                    extra += 5
+                }
                 self.offerTourIfNeeded(waited: true)
             }
             return

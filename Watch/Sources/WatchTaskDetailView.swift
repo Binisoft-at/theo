@@ -216,6 +216,9 @@ struct WatchTaskDetailView: View {
         .sensoryFeedback(.selection, trigger: pickCount)
         .onAppear { isShown = true }
         .onDisappear { isShown = false }
+        // Handoff: the iPhone offers this task in its App Switcher, and opens its details.
+        .modifier(WatchTaskHandoff(taskID: task.uuid,
+                                   title: task.trimmedTitle.isEmpty ? String(localized: "Untitled") : task.trimmedTitle))
     }
 
     /// The title with its priority marks (struck through once done), the notes, then the
@@ -387,5 +390,31 @@ struct WatchTaskDetailView: View {
     private func isDue(on date: Date) -> Bool {
         guard let due = task.dueLocal else { return false }
         return Calendar.current.isDate(due, inSameDayAs: date)
+    }
+}
+
+/// Handoff from the wrist to the iPhone (same Apple Account, Handoff on in the iPhone's
+/// settings): while a task's details are open on the watch, the iPhone offers Theo in its App
+/// Switcher, and Theo opens there with that task's details (`HandoffActivities`, through
+/// `AppModel.openLink`). The activity is the iPhone app's own task type (`TheoActivityPrefix` in
+/// the watch's Info.plist names the iPhone app, whose bundle ID differs from the watch's).
+private struct WatchTaskHandoff: ViewModifier {
+    /// The key the iPhone reads the task from, as in App/Sources/Application/Handoff.swift.
+    private static let taskKey = "task"
+
+    let taskID: UUID
+    let title: String
+
+    func body(content: Content) -> some View {
+        // Plain values only: the closure runs often, and never holds on to the task itself.
+        let id = taskID.uuidString
+        let name = title
+        let key = Self.taskKey
+        return content.userActivity(AppIdentifiers.taskActivity) { activity in
+            activity.title = name
+            activity.userInfo = [key: id]
+            activity.requiredUserInfoKeys = [key]
+            activity.isEligibleForHandoff = true
+        }
     }
 }

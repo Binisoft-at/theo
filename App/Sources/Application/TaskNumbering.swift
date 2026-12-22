@@ -8,13 +8,14 @@ import UIKit
 import AppKit
 #endif
 
-/// Hands out task IDs (`TaskNumbers`): a quiet pass shortly after every save, after each iCloud
-/// import and when Theo comes to the front. It gives every group without a prefix one from its
-/// name, every task without a number the next one (in the order tasks were created, so tasks
-/// that existed before IDs did are numbered too), settles clashes between devices, and gives the
-/// finished copies of ongoing tasks their task's ID. Runs on iPhone, iPad and Mac (the watch
-/// shows the IDs it receives), only on the store that syncs, and only once iCloud has delivered
-/// this device's data, so a half-filled store never hands out numbers that are already taken.
+/// Hands out task IDs (`TaskNumbers`): a quiet pass once saves and iCloud imports have settled
+/// (`StoreSettled`, before everything else that follows them) and when Theo comes to the front.
+/// It gives every group without a prefix one from its name, every task without a number the
+/// next one (in the order tasks were created, so tasks that existed before IDs did are numbered
+/// too), settles clashes between devices, and gives the finished copies of ongoing tasks their
+/// task's ID. Runs on iPhone, iPad and Mac (the watch shows the IDs it receives), only on the
+/// store that syncs, and only once iCloud has delivered this device's data, so a half-filled
+/// store never hands out numbers that are already taken.
 ///
 /// The same pass tidies what two devices did to the same tasks while apart (`TaskStore+Repair`):
 /// after an iCloud import, a subtask that ended up under the wrong task goes back under its own,
@@ -28,6 +29,8 @@ final class TaskNumbering {
     private var observers: [NSObjectProtocol] = []
     /// iCloud brought changes since the last pass: check the subtasks' places.
     private var importedSinceLastRun = false
+    /// A save left something to number since the last pass.
+    private var owed = false
     /// The repairs are under way: their own saves mustn't record the places of subtasks they
     /// haven't reached yet (that would make the wrong place look right).
     private var repairing = false
@@ -60,20 +63,19 @@ final class TaskNumbering {
                 if !self.repairing { self.recordParents(after: note, in: saved) }
                 // A title typed or a box ticked changes no number: only new tasks, new groups and
                 // tasks moved to another group need the pass (or an import, which sets its flag).
-                if self.importedSinceLastRun || Self.needsNumbers(after: note, in: saved) { self.scheduleSoon() }
+                if Self.needsNumbers(after: note, in: saved) { self.owed = true }
             }
         })
         observers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
                                             queue: .main) { [weak self] note in
             guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
                     as? NSPersistentCloudKitContainer.Event,
-                  event.type == .import, event.endDate != nil else { return }
-            let succeeded = event.succeeded
-            MainActor.assumeIsolated {
-                if succeeded { self?.importedSinceLastRun = true }
-                self?.scheduleSoon()
-            }
+                  event.type == .import, event.endDate != nil, event.succeeded else { return }
+            MainActor.assumeIsolated { self?.importedSinceLastRun = true }
         })
+        // The pass itself runs once saves and imports have settled (`StoreSettled`), first of
+        // all, so the widgets, Spotlight and reminders that follow see what it hands out.
+        observers.append(StoreSettled.observe(.upkeep, in: container) { [weak self] _ in self?.storeSettled() })
         #if os(iOS)
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.becameActive() }
@@ -91,6 +93,15 @@ final class TaskNumbering {
     private func becameActive() {
         let stale = Date().timeIntervalSince(lastRunAt ?? .distantPast) > Self.activationInterval
         if importedSinceLastRun || !groupsToRecord.isEmpty || stale { scheduleSoon() }
+    }
+
+    /// Saves and imports have settled: a pass now when one is owed (an import, something to
+    /// number, subtasks still to record).
+    private func storeSettled() {
+        guard owed || importedSinceLastRun || !groupsToRecord.isEmpty else { return }
+        pending?.cancel()
+        pending = nil
+        run()
     }
 
     private func scheduleSoon(after seconds: Double = 1) {
@@ -137,9 +148,9 @@ final class TaskNumbering {
         }
         guard !groupIDs.isEmpty else { return }
         if importedSinceLastRun {
-            // iCloud brought changes the pass hasn't checked yet: record after the repairs.
+            // iCloud brought changes the pass hasn't checked yet: record after the repairs (the
+            // pass runs once this save has settled).
             groupsToRecord.formUnion(groupIDs)
-            scheduleSoon()
             return
         }
         let store = TaskStore(context: context)
@@ -157,6 +168,7 @@ final class TaskNumbering {
     /// One pass; saves only when something changed (that save starts one more pass, which then
     /// finds nothing to do).
     private func run() {
+        owed = false
         // Wait for iCloud's first delivery on this device (set by the Thalia exchange's watcher).
         guard UserDefaults.standard.bool(forKey: ThaliaSettings.importSeenKey) else { return }
         let context = container.mainContext

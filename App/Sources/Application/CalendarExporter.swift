@@ -51,6 +51,8 @@ final class CalendarExporter {
     /// When the last sync went through without a refusal (nil: none yet, or the last one
     /// failed).
     @ObservationIgnored private var lastSyncAt: Date?
+    /// A save since the last settled pass touched an appointment's task.
+    @ObservationIgnored private var savedSinceSync = false
     /// Coming back to Theo syncs only after this long: saves, iCloud imports and calendar
     /// changes sync on their own.
     private static let activationInterval: TimeInterval = 5 * 60
@@ -80,16 +82,13 @@ final class CalendarExporter {
             MainActor.assumeIsolated {
                 // Only a save that touched an appointment's task (a time, a linked one, a group).
                 guard let self, self.concerns(note, in: saved) else { return }
-                self.syncSoon()
+                self.savedSinceSync = true
             }
         })
-        // What other devices changed (an iCloud import), not every save's own bookkeeping.
-        observers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
-                                            queue: .main) { [weak self] note in
-            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
-                    as? NSPersistentCloudKitContainer.Event,
-                  event.type == .import, event.endDate != nil, event.succeeded else { return }
-            MainActor.assumeIsolated { self?.syncSoon() }
+        // Such saves, and what other devices changed (an iCloud import), once they've settled
+        // (`StoreSettled`, after everything else that follows the store).
+        observers.append(StoreSettled.observe(.calendar, in: app.container) { [weak self] burst in
+            self?.storeSettled(burst)
         })
         observers.append(center.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.syncSoon() }
@@ -283,6 +282,17 @@ final class CalendarExporter {
             }
         }
         return false
+    }
+
+    /// Saves and imports have settled: one sync when they brought other devices' changes or
+    /// touched an appointment's task here.
+    private func storeSettled(_ burst: StoreSettled.Burst) {
+        let touched = savedSinceSync
+        savedSinceSync = false
+        guard burst.imported || touched, !inert, !isDemo, isEnabled else { return }
+        pending?.cancel()
+        pending = nil
+        sync()
     }
 
     /// Brings the calendar in line shortly, once a burst of changes has settled.
