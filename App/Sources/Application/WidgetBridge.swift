@@ -148,7 +148,8 @@ extension AppModel {
             #endif
             requestQuickEntry()
         case .focus:
-            openFocusFromLink()
+            // Closes other sheets first on iPhone and iPad; reopens the window on the Mac.
+            presentFocusFromOutside()
         case .page, .group, .savedView, .tag:
             if let item = SidebarItem(link: link), let live = liveLinkTarget(item) {
                 go(live)
@@ -177,41 +178,5 @@ extension AppModel {
         default:
             return item
         }
-    }
-
-    /// The focus timer from a link (`theo://focus`: Shortcuts, the focus Live Activity), over
-    /// whatever page is open. On iPhone and iPad another sheet closes first, as for a task
-    /// (`presentFromOutside(_:)`): SwiftUI can't put a sheet over another one. (Private and
-    /// named apart from the focus timer's own `presentFocusFromOutside()`, so both build.)
-    private func openFocusFromLink() {
-        #if os(iOS)
-        guard !showFocus else { return }
-        let otherSheet = detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil
-            || dateBatch != nil || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil
-            || showImport || showSettings || showCalendar
-        guard otherSheet else {
-            showFocus = true
-            return
-        }
-        detailTask = nil
-        standTask = nil
-        standOverview = nil
-        moveBatch = nil
-        dateBatch = nil
-        tagBatch = nil
-        planBatch = nil
-        groupEditor = nil
-        reviewDay = nil
-        showImport = false
-        showSettings = false
-        showCalendar = false
-        Task { @MainActor [weak self] in
-            // Long enough for the sheet's closing animation.
-            try? await Task.sleep(for: .milliseconds(700))
-            self?.showFocus = true
-        }
-        #else
-        showFocus = true
-        #endif
     }
 }
