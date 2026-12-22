@@ -294,6 +294,8 @@ struct CoachLink {
 /// The floating card that explains the current step. A new step's symbol, title and words
 /// blur into place over the old ones while the card takes their size; the step number rolls
 /// and the progress moves along with it. A step done turns the symbol into a bouncing check.
+/// The cards about Theo itself (the welcome, What's New, Meet Theo and the finish) show Theo,
+/// the task buddy, above their title instead of a symbol, unless Theo is set to Quiet.
 struct TutorialCoach: View {
     let step: TutorialStep
     let index: Int
@@ -305,6 +307,27 @@ struct TutorialCoach: View {
     var link: CoachLink? = nil
 
     @State private var isFolded = false
+    /// Settings → Appearance → Theo, from the real settings: the practice page has its own
+    /// (`defaultAppStorage`), which never holds this one.
+    @AppStorage(Prefs.buddyPresence, store: UserDefaults.standard) private var presenceRaw = BuddyPresence.standard.rawValue
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The steps whose card shows Theo instead of a symbol.
+    private static let buddySteps: Set<String> = [
+        TutorialCatalog.welcome.id, TutorialCatalog.whatsNew.id, "meet-theo", TutorialCatalog.finish.id,
+    ]
+
+    /// Theo stands above the title on the cards about Theo, while the card is open and Theo
+    /// isn't Quiet. Folded, the card keeps just its line, with the step's symbol.
+    private var showsBuddy: Bool {
+        Self.buddySteps.contains(step.id) && !isFolded
+            && (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure
+    }
+
+    /// About 120 points; smaller with the largest text sizes, so the words keep their room.
+    private var buddySide: CGFloat {
+        typeSize.isAccessibilitySize ? 72 : 120
+    }
 
     /// The fold and close buttons: a finger's size on iPhone and iPad, a pointer's on the Mac.
     #if os(macOS)
@@ -334,6 +357,13 @@ struct TutorialCoach: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if showsBuddy {
+                // Happy once the tour is done; decorative (the title says what the card is).
+                TheoBuddy(mood: step.id == TutorialCatalog.finish.id ? .happy : .neutral, detail: .full)
+                    .frame(width: buddySide, height: buddySide)
+                    .frame(maxWidth: .infinity)
+                    .transition(.opacity)
+            }
             header
             if !isFolded {
                 VStack(alignment: .leading, spacing: 10) {
@@ -366,19 +396,22 @@ struct TutorialCoach: View {
         .animation(Motion.resolved(Motion.layout), value: index)
     }
 
-    /// The step's symbol, its title and "Step 3 of 12", then fold and close.
+    /// The step's symbol (Theo above it instead, on the cards about Theo), its title and
+    /// "Step 3 of 12", then fold and close.
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: isMet ? "checkmark.circle.fill" : step.symbol)
-                .theoFont(.title2)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(isMet ? AnyShapeStyle(Tint.done) : AnyShapeStyle(TintShapeStyle.tint))
-                .contentTransition(.symbolEffect(.replace))
-                // Only once it's done: a new step's symbol is a new view, so it doesn't bounce.
-                .symbolEffect(.bounce, value: isMet)
-                .frame(width: 32)
-                .id(index)
-                .transition(.blurReplace)
+            if !showsBuddy {
+                Image(systemName: isMet ? "checkmark.circle.fill" : step.symbol)
+                    .theoFont(.title2)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(isMet ? AnyShapeStyle(Tint.done) : AnyShapeStyle(TintShapeStyle.tint))
+                    .contentTransition(.symbolEffect(.replace))
+                    // Only once it's done: a new step's symbol is a new view, so it doesn't bounce.
+                    .symbolEffect(.bounce, value: isMet)
+                    .frame(width: 32)
+                    .id(index)
+                    .transition(.blurReplace)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(isMet ? "Nice, that's it!" : step.title)
                     .theoFont(.headline)

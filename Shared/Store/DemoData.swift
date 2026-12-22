@@ -188,6 +188,22 @@ enum DemoData {
             tutoring.plannedDay = calendarDay(-daysAgo)
             tutoring.plannedSince = tutoring.plannedDay
         }
+        // `-TheoDayDone`: the day's plan all checked off, with what earlier days left open and
+        // what is due by today planned in and done too (Today never calls a day done while
+        // those wait), so Today and the watch show a finished day.
+        if ProcessInfo.processInfo.arguments.contains("-TheoDayDone") {
+            let finished = store.liveTasks().filter { task in
+                guard !task.isDone else { return false }
+                if task.isPlanned(for: today) || task.isLeftOver(before: today) { return true }
+                guard task.plannedDay == nil, let due = task.dueLocal else { return false }
+                return DateText.dayDelta(due, today: today) <= 0
+            }
+            for task in finished where !task.isPlanned(for: today) {
+                task.plannedDay = todayKey
+                task.plannedSince = todayKey
+            }
+            store.setDone(finished, true)
+        }
         store.save()
     }
 }

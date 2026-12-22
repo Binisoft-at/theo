@@ -715,6 +715,13 @@ final class AppModel {
 
     private func applyLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
+        // Theo, the task buddy, in screenshots: -TheoBuddyQuiet sets Quiet for the run, every
+        // other demo run starts from the standard again (a setting stays on the simulator).
+        // -TheoDayDone (the day's plan all checked off) is made with the demo data (DemoData).
+        if Persistence.isDemo {
+            let presence: BuddyPresence = args.contains("-TheoBuddyQuiet") ? .quiet : .standard
+            UserDefaults.standard.set(presence.rawValue, forKey: Prefs.buddyPresence)
+        }
         if args.contains("-TheoTour") { startTour() }
         // The first-run tour (the essentials), as a new user sees it.
         if args.contains("-TheoTourFirstRun") { tour = TourRequest(steps: TutorialCatalog.steps(newerThan: 0)) }
@@ -761,9 +768,9 @@ final class AppModel {
                 // Settings' four groups.
                 presentSettingsAtLaunch()
                 #endif
-            case "settings-thalia", "settings-calendar", "settings-tips":
+            case "settings-thalia", "settings-calendar", "settings-tips", "settings-appearance":
                 // The group with that section, scrolled to it (`SettingsView.launchSection`);
-                // More Tips opened.
+                // More Tips opened; General with Appearance (Theo's setting) at its top.
                 #if os(iOS)
                 presentSettingsAtLaunch()
                 #endif
