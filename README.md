@@ -62,7 +62,9 @@
   something. Yellow text (date, arrows, links) is a deeper amber in light mode, easy to read
   outdoors.
 - **Details at a glance**: deadline, Power Hours, priority and group are pills right under the
-  title, each one tap to change. Ongoing, Ranking and the dates are folded under More.
+  title, each one tap to change. Ongoing, Ranking and the dates are folded under More. Beside
+  the list (iPad, Mac) the priority is just its pill, and the Plan and Deadline chips go on in
+  a second line instead of being cut off at the edge.
 - **iPad**: in a wide window Details opens in a column beside the list, and lists and the
   bottom bar keep a comfortable reading width. Drag text from another app onto a group,
   Today or Plan in the sidebar and each line becomes a task there.
@@ -140,8 +142,10 @@
   turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text.)
 - Menus: View → Show Sidebar, Group Today By, Completed Tasks; Task → Duplicate (⌘D),
   Deadline…, Tags…, Ongoing, Pause/Resume and Stop Focus.
-- The details column has one slim row of action buttons; with nothing selected on Today it
-  shows tomorrow's plan.
+- The details column has one slim row of action buttons, small clear glass circles; with
+  nothing selected on Today it shows tomorrow's plan under "At a Glance" (Today's card already
+  says the date). Its Stand section shows only once a stand is recorded: Record Stand… is in
+  the row of buttons.
 - The menu bar panel pauses, resumes, skips a break or stops the focus timer; Settings → Quick
   Add → Menu Bar shows today's count beside the icon or hides it.
 - Quick Add is Liquid Glass. Focus, the tour and the Day Review fit a 13-inch MacBook, and a

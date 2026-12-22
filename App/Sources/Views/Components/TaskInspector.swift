@@ -60,8 +60,9 @@ struct TaskInspector: View {
 
     /// Nothing selected: today's numbers and what's coming. The day's title, two figures side
     /// by side (open and done, each with its Power Hours) whose numbers roll as the day goes,
-    /// or, beside Today's page and its card, just tomorrow's plan in one line; what's overdue,
-    /// then the deadlines ahead with their dates lined up on the right.
+    /// or, beside Today's page and its card (which already says the date), a quiet "At a
+    /// Glance" and just tomorrow's plan in one line; what's overdue, then the deadlines ahead
+    /// with their dates lined up on the right.
     private var glance: some View {
         let today = app.dayStart
         let open = openTasks.activeOnly(groups)
@@ -78,8 +79,13 @@ struct TaskInspector: View {
             .prefix(8)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(DateText.pageTitle(today))
-                    .theoFont(.title3, weight: .bold)
+                if pageIsToday {
+                    Text("At a Glance")
+                        .theoFont(.headline)
+                } else {
+                    Text(DateText.pageTitle(today))
+                        .theoFont(.title3, weight: .bold)
+                }
                 if pageIsToday {
                     tomorrowLine(open, today: today, full: full)
                         .transition(.opacity)
@@ -165,8 +171,10 @@ private struct InspectorActionBar: View {
     var body: some View {
         let done = task.isDone
         let ongoing = task.isOngoing
-        GlassEffectContainer(spacing: 6) {
-            HStack(spacing: 6) {
+        // The container's spacing is below the row's, so the circles stay apart instead of
+        // melting into one another.
+        GlassEffectContainer(spacing: 4) {
+            HStack(spacing: 8) {
                 InspectorActionButton(title: done ? "Reopen" : "Done", shortcut: "⌘↩",
                                       symbol: done ? "arrow.uturn.backward" : "checkmark", color: Tint.done) {
                     Motion.animate(Motion.list) { app.markDone([task], !done) }
@@ -195,8 +203,10 @@ private struct InspectorActionBar: View {
     }
 }
 
-/// A small glass circle with the action's symbol in its colour. The tooltip names it and its
-/// shortcut; the symbol morphs when the action turns into its opposite (Done and Reopen).
+/// A small glass circle with the action's symbol in its colour. Clear glass, not the accent's
+/// tint, so the symbols read and the row stays quieter than the task's title. The tooltip names
+/// it and its shortcut; the symbol morphs when the action turns into its opposite (Done and
+/// Reopen).
 private struct InspectorActionButton: View {
     let title: String
     let shortcut: String?
@@ -214,12 +224,12 @@ private struct InspectorActionButton: View {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(color)
-                .frame(width: 18, height: 18)
+                .frame(width: 30, height: 30)
                 .contentTransition(.symbolEffect(.replace))
+                .contentShape(Circle())
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
         .help(tooltip)
         .accessibilityLabel(title)
     }
@@ -287,8 +297,12 @@ private struct GlanceLine: View {
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if let due = task.dueLocal {
-                    // The date never shortens; the title gives way first.
-                    Text(DateText.due(due, hasTime: task.dueHasTime, today: today))
+                    // The date never shortens; the title gives way first. Today at a set time
+                    // is just the time: the orange already says it's today.
+                    let text = task.dueHasTime && DateText.dayDelta(due, today: today) == 0
+                        ? due.formatted(date: .omitted, time: .shortened)
+                        : DateText.due(due, hasTime: task.dueHasTime, today: today)
+                    Text(text)
                         .monospacedDigit()
                         .foregroundStyle(dueColor)
                         .fixedSize()
