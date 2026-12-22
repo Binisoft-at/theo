@@ -853,15 +853,6 @@ struct TheoShortcuts: AppShortcutsProvider {
             systemImageName: "calendar.badge.plus"
         )
         AppShortcut(
-            intent: OpenTaskIntent(),
-            phrases: [
-                "Open a task in \(.applicationName)",
-                "Show a task in \(.applicationName)",
-            ],
-            shortTitle: "Open Task",
-            systemImageName: "arrow.up.forward.app"
-        )
-        AppShortcut(
             intent: OpenPageIntent(),
             phrases: [
                 "Open \(\.$page) in \(.applicationName)",
@@ -869,6 +860,15 @@ struct TheoShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Open Page",
             systemImageName: "rectangle.stack"
+        )
+        AppShortcut(
+            intent: OpenTaskIntent(),
+            phrases: [
+                "Open a task in \(.applicationName)",
+                "Show a task in \(.applicationName)",
+            ],
+            shortTitle: "Open Task",
+            systemImageName: "arrow.up.forward.app"
         )
     }
 }

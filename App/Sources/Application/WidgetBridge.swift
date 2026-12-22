@@ -86,7 +86,7 @@ extension AppModel {
             #endif
             requestQuickEntry()
         case .focus:
-            presentFocusFromOutside()
+            openFocusFromLink()
         case .page, .group, .savedView, .tag:
             if let item = SidebarItem(link: link), let live = liveLinkTarget(item) {
                 go(live)
@@ -117,10 +117,11 @@ extension AppModel {
         }
     }
 
-    /// The focus timer from outside (a link, Shortcuts), over whatever page is open. On iPhone
-    /// and iPad another sheet closes first, as for a task (`presentFromOutside(_:)`): SwiftUI
-    /// can't put a sheet over another one.
-    func presentFocusFromOutside() {
+    /// The focus timer from a link (`theo://focus`: Shortcuts, the focus Live Activity), over
+    /// whatever page is open. On iPhone and iPad another sheet closes first, as for a task
+    /// (`presentFromOutside(_:)`): SwiftUI can't put a sheet over another one. (Private and
+    /// named apart from the focus timer's own `presentFocusFromOutside()`, so both build.)
+    private func openFocusFromLink() {
         #if os(iOS)
         guard !showFocus else { return }
         let otherSheet = detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil
