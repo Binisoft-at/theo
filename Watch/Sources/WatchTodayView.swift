@@ -115,14 +115,19 @@ struct WatchTodayView: View {
         }
     }
 
-    /// How current the page is: when iCloud last brought changes, or that it doesn't sync.
+    /// How current the page is: iCloud bringing changes right now, when it last did, or that
+    /// it doesn't sync. Follows along while Today is on screen (`WatchSyncState`).
     @ViewBuilder private var syncNote: some View {
         if !Persistence.isDemo {
+            let sync = WatchSyncState.shared
             Group {
                 if Persistence.storeKind != .cloud {
                     Label("Not syncing: iCloud isn't available on this watch.", systemImage: "exclamationmark.icloud")
                         .foregroundStyle(.orange)
-                } else if let last = WatchBackground.lastSync {
+                } else if sync.importing {
+                    Label("Updating…", systemImage: "arrow.triangle.2.circlepath")
+                        .foregroundStyle(.secondary)
+                } else if let last = sync.lastSync {
                     Text("Synced \(last.formatted(date: Calendar.current.isDateInToday(last) ? .omitted : .abbreviated, time: .shortened))")
                         .foregroundStyle(.secondary)
                 }
