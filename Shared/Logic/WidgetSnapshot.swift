@@ -241,9 +241,11 @@ struct WidgetLists: Codable, Equatable, Sendable {
         var color: String?
         /// The group's SF Symbol.
         var symbol: String?
-        /// Open tasks in the group (an ongoing task once; its finished copies aren't counted).
+        /// Open tasks on the group's page: its own and those of its subgroups that are on (an
+        /// ongoing task once; its finished copies aren't counted).
         var open: Int
-        /// The open tasks in the group's own order, nested, at most `lineLimit`.
+        /// Those tasks as the page lists them (ranked, nested; the subgroups' after the
+        /// group's own), at most `lineLimit`.
         var lines: [WidgetSnapshot.Line]
     }
 

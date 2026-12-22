@@ -15,7 +15,7 @@ enum ListWidgetState: Equatable {
 }
 
 /// One group on the Home Screen or the Mac desktop: its symbol, name and open count, then its
-/// open tasks in the group's own order, as many as fit. The round button in front of a task
+/// open tasks as its page lists them, as many as fit. The round button in front of a task
 /// checks it off, a tap on the task opens it, anywhere else opens the group. The background
 /// comes from the widget (`containerBackground`), so it's left out here.
 struct ListWidgetView: View {
