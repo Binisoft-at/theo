@@ -268,29 +268,47 @@ extension WidgetSnapshot {
 // MARK: - The groups' lists (the "List" widget)
 
 extension WidgetLists {
-    /// Every live group in the sidebar's order (subgroups after their parent), each with its
-    /// open tasks in the group's own order, nested as on its page. Groups switched off are
-    /// listed too: the widget shows the group it was set to. Pure: reads, changes nothing.
+    /// Every live group in the sidebar's order (subgroups after their parent), each with the
+    /// open tasks its page lists: its own, then those of its subgroups that are on, each ranked
+    /// and nested as on the page. Groups switched off are listed too: the widget shows the group
+    /// it was set to. Pure: reads, changes nothing.
     @MainActor
-    static func build(tasks: [TaskItem], groups: [TaskGroup], now: Date = Date()) -> WidgetLists {
+    static func build(tasks: [TaskItem], groups: [TaskGroup], now: Date = Date(), boundary: DayBoundary = .current) -> WidgetLists {
         let liveGroups = groups.filter { $0.deletedAt == nil }
         let byGroup = Dictionary(grouping: tasks.filter { $0.deletedAt == nil && $0.groupID != nil }, by: \.groupID)
+        let ordered = GroupTree.ordered(liveGroups).map(\.group)
+        let today = boundary.start(of: now)
         var items: [Item] = []
-        for entry in GroupTree.ordered(liveGroups).prefix(groupLimit) {
-            let group = entry.group
-            // The whole section (finished lines too), so each open line nests under its real
-            // parent; a subtask whose parent is finished moves up a level instead.
-            let section = (byGroup[group.uuid] ?? []).inManualOrder()
-            let depths = Checklist.visibleDepths(ordered: section) { index in
-                !section[index].isDone && section[index].loggedFor == nil
+        for group in ordered.prefix(groupLimit) {
+            // As the group's page (SmartPages): its own tasks, then each subgroup's, leaving out
+            // subgroups switched off (the group itself shows, on or off).
+            var members = [group]
+            let inside = Set(GroupTree.descendants(of: group.uuid, in: liveGroups).map(\.uuid))
+            if !inside.isEmpty {
+                let offBelow = GroupTree.inactiveIDs(liveGroups.filter { $0.uuid != group.uuid })
+                members += ordered.filter { inside.contains($0.uuid) && !offBelow.contains($0.uuid) }
             }
             var open = 0
             var lines: [WidgetSnapshot.Line] = []
-            for index in section.indices {
-                guard let depth = depths[index] else { continue }
-                open += 1
-                if lines.count < lineLimit {
-                    lines.append(WidgetSnapshot.line(for: section[index], depth: min(depth, 2), planned: true))
+            for member in members {
+                // The whole section in its own order (finished lines too), so each open line
+                // nests under its nearest open ancestor: one under a finished parent moves up a
+                // level. Then ranked by importance and urgency, as on the page.
+                let section = (byGroup[member.uuid] ?? []).inManualOrder()
+                let depths = Checklist.visibleDepths(ordered: section) { index in
+                    !section[index].isDone && section[index].loggedFor == nil
+                }
+                let openLines: [SnapshotLine] = section.indices.compactMap { index in
+                    depths[index].map { SnapshotLine(task: section[index], indent: $0) }
+                }
+                let ranked = Checklist.displayOrder(openLines, showCompleted: false, rank: { line in
+                    line.task.matrixScore(today: today)
+                })
+                for entry in ranked {
+                    open += 1
+                    if lines.count < lineLimit {
+                        lines.append(WidgetSnapshot.line(for: entry.item.task, depth: min(entry.depth, 2), planned: true))
+                    }
                 }
             }
             items.append(Item(
