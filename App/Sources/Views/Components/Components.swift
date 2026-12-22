@@ -58,8 +58,8 @@ struct CheckCircle: View {
         #endif
     }
 
-    /// The room the circle takes around itself in a layout, as it always has.
-    private static let layoutMargin: CGFloat = 4
+    /// The room the circle takes around itself in a layout (on each side), as it always has.
+    static let layoutMargin: CGFloat = 4
 
     var body: some View {
         Button(action: action) {

@@ -27,23 +27,30 @@ struct TaskRowView: View {
     @AppStorage(Prefs.showAge) private var showAge = true
     @AppStorage(Prefs.showNotesPreview) private var showNotesPreview = true
     @State private var checkedPreview = false
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.detailZoom) private var detailZoom
+    /// `.increased` on a selected Mac line (the accent highlight): colours step back to white,
+    /// as the text does.
+    @Environment(\.backgroundProminence) private var prominence
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(AppModel.self) private var app
+    /// The check circle's side as Dynamic Type sizes the text (22 points at the standard size).
+    @ScaledMetric(relativeTo: .body) private var scaledCheck: CGFloat = 22
 
     private var displayDone: Bool { task.isDone || checkedPreview }
 
     /// A line with subtasks reads like a small group: bolder, with a ring for its progress.
     private var isParent: Bool { style.subtaskCount > 0 }
 
+    private var onHighlight: Bool { prominence == .increased }
+
+    /// The full-size circle's side here (a subtask's own circle is a little smaller).
+    private var checkSide: CGFloat { Self.checkSide(scaled: scaledCheck) }
+
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            CheckCircle(done: displayDone, priority: task.priority, action: tapCheck)
-                .scaleEffect(depth > 0 ? 0.86 : 1, anchor: .center)
-                .padding(.top, -3)
-                .padding(.leading, -4)
+            checkCircle
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 titleLine
                 if isEditing {
                     // The description, right under the title while the line is being edited.
@@ -85,8 +92,8 @@ struct TaskRowView: View {
                         .tracking(0.5)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Capsule().fill(Color.orange.opacity(0.16)))
-                        .foregroundStyle(.orange)
+                        .background(Capsule().fill(onHighlight ? Color.white.opacity(0.22) : Color.orange.opacity(0.16)))
+                        .foregroundStyle(onHighlight ? Color.white : Color.orange)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Stand")
@@ -108,24 +115,89 @@ struct TaskRowView: View {
             }
         }
         // Subtasks step in by one circle's width per level: the hierarchy shows in the indent alone.
-        .padding(.leading, Self.indent(depth: depth))
+        .padding(.leading, Self.indent(depth: depth, checkSide: checkSide))
         // The row has no insets of its own (see TaskListView), so its edges are the divider lines.
-        .padding(.vertical, depth > 0 ? 6 : 9)
+        .padding(.vertical, depth > 0 ? 5 : 7)
         // The divider starts where the text does and runs to the end, the same span the
         // insert line uses.
-        .alignmentGuide(.listRowSeparatorLeading) { _ in Self.textLeading(depth: depth) }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in Self.textLeading(depth: depth, checkSide: checkSide) }
         .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
         .opacity(task.isDone && !isEditing ? 0.75 : 1)
         .animation(Motion.resolved(Motion.tap), value: displayDone)
+        // VoiceOver: the line is one element (its title, then what its small line says) with
+        // its actions in the rotor, instead of a stop for every circle, pill and tag. While
+        // it's being typed in, its fields are reached one by one.
+        .accessibilityElement(children: isEditing ? .contain : .ignore)
+        .accessibilityLabel(isEditing ? "" : spokenTitle)
+        .accessibilityValue(isEditing || !voiceOver ? "" : spokenFacts)
+        #if os(iOS)
+        // A double-tap lands on the title, as a tap does (while selecting, the list's own
+        // selection takes it).
+        .accessibilityHint(isEditing || app.isSelecting ? "" : (task.isDone ? "Double-tap for details" : "Double-tap to edit"))
+        #endif
+        .accessibilityActions {
+            if !isEditing {
+                Button(displayDone ? "Mark as not done" : "Mark as done") { tapCheck() }
+                #if os(macOS)
+                if !task.isDone {
+                    Button("Edit") { onBeginEdit() }
+                }
+                #endif
+                Button("Details") { onInfo() }
+                if style.subtaskCount > 0 {
+                    Button(style.subtasksFolded ? "Show subtasks" : "Hide subtasks") { onToggleSubtasks() }
+                }
+                if task.hasStand && !task.isDone {
+                    Button("Stand") { app.standTask = task }
+                }
+            }
+        }
         // A check still waiting for its animation counts at once when Theo leaves the screen
         // (often on the way to Thalia): it's saved and delivered before iOS suspends Theo.
-        .onChange(of: scenePhase) { _, phase in
-            guard phase != .active, checkedPreview else { return }
-            checkedPreview = false
-            onToggle()
+        // Only a line with such a check watches for that, not every line on the page.
+        .background {
+            if checkedPreview {
+                SceneLeaveWatcher(action: commitPendingCheck)
+            }
         }
         // Its details grow out of this line and shrink back into it.
         .detailZoomSource(task.rowID, in: detailZoom)
+    }
+
+    /// The check circle in front of the title. Its frame is a full circle's slot at every level,
+    /// so a subtask's smaller circle sits centred where a full one would and the text starts at
+    /// `textLeading`.
+    private var checkCircle: some View {
+        let side = checkSide
+        let slot = side + 2 * CheckCircle.layoutMargin
+        return CheckCircle(done: displayDone, priority: task.priority,
+                           size: depth > 0 ? side * Self.subtaskCheckScale : side, action: tapCheck)
+            .frame(width: slot, height: slot)
+            // Centred on the title's first line: the circle grows with the text up to its
+            // largest size; past that the line keeps growing and the circle stays in its middle.
+            .padding(.top, (scaledCheck - side) / 2 - 3)
+            .padding(.leading, -CheckCircle.layoutMargin)
+            // Its wider touch area (see `CheckCircle`) wins over the title's tap where they meet.
+            .zIndex(1)
+    }
+
+    /// What VoiceOver calls the line: its title and its priority.
+    private var spokenTitle: String {
+        let title = task.trimmedTitle.isEmpty ? "New task" : task.title
+        guard task.priority != .normal else { return title }
+        return title + ", " + task.priority.title.lowercased() + " priority"
+    }
+
+    /// What VoiceOver reads after the title: done or not, then what the small line under the
+    /// title shows, in its order.
+    private var spokenFacts: String {
+        var parts: [String] = [displayDone ? "Done" : "Open"]
+        parts += TaskMetaLine(task: task, style: style, today: today, showAge: showAge).spokenParts
+        if task.hasStand && !task.isDone { parts.append("Stand noted") }
+        if style.subtaskCount > 0 {
+            parts.append("\(style.subtasksDone) of \(style.subtaskCount) subtasks done" + (style.subtasksFolded ? ", folded" : ""))
+        }
+        return parts.joined(separator: ", ")
     }
 
     @ViewBuilder
@@ -143,7 +215,7 @@ struct TaskRowView: View {
             if task.priority != .normal {
                 Text(task.priority.marks)
                     .theoFont(.body, weight: .heavy)
-                    .foregroundStyle(task.priority.color)
+                    .foregroundStyle(onHighlight ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(task.priority.color))
                     .accessibilityLabel("\(task.priority.title) priority")
             }
             if isEditing {
@@ -208,13 +280,30 @@ struct TaskRowView: View {
         }
     }
 
-    /// Where a row's text (and its divider) starts: past the indent and the check circle.
-    static func textLeading(depth: Int) -> CGFloat { 34 + indent(depth: depth) }
+    /// The check circle's side at the standard text size.
+    static let standardCheckSide: CGFloat = 22
+    /// The largest the circle grows with the text (Dynamic Type's accessibility sizes): big
+    /// enough to see and hit, small enough to leave the title its room on an iPhone.
+    static let largestCheckSide: CGFloat = 34
+    /// A subtask's circle, a little smaller than its parent's.
+    static let subtaskCheckScale: CGFloat = 0.86
+
+    /// The circle's side for a value `@ScaledMetric` grew from `standardCheckSide`.
+    static func checkSide(scaled: CGFloat) -> CGFloat { min(scaled, largestCheckSide) }
+
+    /// Where a row's text (and its divider) starts: past the indent and the check circle
+    /// (34 points at the standard text size).
+    static func textLeading(depth: Int, checkSide: CGFloat = TaskRowView.standardCheckSide) -> CGFloat {
+        checkSide + 12 + indent(depth: depth, checkSide: checkSide)
+    }
 
     /// One circle's width for the first level, less for each deeper one, so deep subtasks keep
-    /// room for their text on an iPhone.
-    static func indent(depth: Int) -> CGFloat {
-        depth <= 0 ? 0 : 30 + CGFloat(depth - 1) * 18
+    /// room for their text on an iPhone. Both grow with the circle (30 and 18 points at the
+    /// standard text size).
+    static func indent(depth: Int, checkSide: CGFloat = TaskRowView.standardCheckSide) -> CGFloat {
+        guard depth > 0 else { return 0 }
+        let step = 18 * checkSide / standardCheckSide
+        return checkSide + 2 * CheckCircle.layoutMargin + CGFloat(depth - 1) * step
     }
 
     /// Focus ID of a task's description field (the title's is `rowID`).
@@ -228,8 +317,17 @@ struct TaskRowView: View {
         if !task.trimmedTitle.isEmpty, app.selectedRowIDs != [task.rowID] {
             app.selectedRowIDs = [task.rowID]
         }
+        // The keyboard goes back to the list, so the next ↓ or Space acts on the line at once.
+        app.wantsListFocus = true
     }
     #endif
+
+    /// A check still waiting for its animation counts now (Theo is leaving the screen).
+    private func commitPendingCheck() {
+        guard checkedPreview else { return }
+        checkedPreview = false
+        onToggle()
+    }
 
     private var notesBinding: Binding<String> {
         Binding(
@@ -279,6 +377,24 @@ struct TaskRowView: View {
     }
 }
 
+/// Calls `action` when Theo leaves the screen (the app goes to the background, another app comes
+/// in front). A line adds it only while it has a check to count first, so the scene's changes
+/// don't redraw every line on the page.
+private struct SceneLeaveWatcher: View {
+    let action: () -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { action() }
+            }
+    }
+}
+
 /// Secondary information under a task title: deadline, repeat, Power Hours, plan, group, tags,
 /// days carried over. The numbers (deadline, Power Hours) never shorten; when the line is tight
 /// the parent, group, tags and carried-over days give way first.
@@ -289,9 +405,28 @@ struct TaskMetaLine: View {
     let showAge: Bool
 
     @Environment(AppModel.self) private var app
+    /// `.increased` on a selected Mac line (the accent highlight).
+    @Environment(\.backgroundProminence) private var prominence
 
     /// Tags shown by name; the others are counted ("+2").
     private static let tagLimit = 2
+
+    /// What the line shows that takes some work to read from the task (the deadline's day, the
+    /// repeat, the tags): read once each time the line is drawn.
+    private struct Facts {
+        let due: Date?
+        let recurrence: Recurrence?
+        let tags: [String]
+        let estimate: String?
+        let planned: Date?
+        let carried: Int
+    }
+
+    private func readFacts() -> Facts {
+        let due = task.dueLocal
+        return Facts(due: due, recurrence: task.recurrence, tags: shownTags, estimate: estimateText,
+                     planned: plannedToShow(due: due), carried: carriedDays)
+    }
 
     /// Days it has been on the plan without being done, from the day its current run of plans
     /// began. 0 when it isn't planned, is done, or was planned before Theo kept track of that.
@@ -310,18 +445,19 @@ struct TaskMetaLine: View {
     }
 
     /// Anything to show besides the days carried over.
-    private var hasContent: Bool {
+    private func hasContent(_ facts: Facts) -> Bool {
         // Split up so the type checker doesn't have to solve one long chain of `!= nil`s.
-        if task.dueLocal != nil || task.recurrence != nil || estimateText != nil { return true }
-        if !shownTags.isEmpty || task.isOngoing || plannedToShow != nil { return true }
+        if facts.due != nil || facts.recurrence != nil || facts.estimate != nil { return true }
+        if !facts.tags.isEmpty || task.isOngoing || facts.planned != nil { return true }
         if style.showGroup && task.group != nil { return true }
         return style.parentTitle != nil || task.traitProposalGroupID != nil
     }
 
     /// Its tags, without the one the page is about (on #bills, "#bills" on every line says nothing).
     private var shownTags: [String] {
-        guard let hidden = style.hiddenTag else { return task.tags }
-        return task.tags.filter { $0 != hidden }
+        let tags = task.tags
+        guard let hidden = style.hiddenTag else { return tags }
+        return tags.filter { $0 != hidden }
     }
 
     /// "Ongoing · yesterday": an ongoing task and when it was last checked off.
@@ -336,9 +472,9 @@ struct TaskMetaLine: View {
     }
 
     /// The day it's planned for, unless that's also the deadline's day (the deadline says it).
-    private var plannedToShow: Date? {
+    private func plannedToShow(due: Date?) -> Date? {
         guard style.showDeferred, !task.isDone, let planned = task.plannedDayLocal else { return nil }
-        if let due = task.dueLocal, DateText.dayDelta(due, today: planned) == 0 { return nil }
+        if let due, DateText.dayDelta(due, today: planned) == 0 { return nil }
         return planned
     }
 
@@ -372,47 +508,55 @@ struct TaskMetaLine: View {
         return showsWITL ? Tint.witl : .secondary
     }
 
+    /// A part in a colour of its own. On a selected Mac line it turns white like the words
+    /// around it (`.primary` is white there): blue, red or orange on the accent highlight is
+    /// hard to read.
+    private func hue(_ color: Color) -> AnyShapeStyle {
+        prominence == .increased ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(color)
+    }
+
     var body: some View {
-        let carried = carriedDays
-        if carried >= 1 || hasContent {
+        let facts = readFacts()
+        if facts.carried >= 1 || hasContent(facts) {
             MetaLineLayout(spacing: 10) {
-                if let due = task.dueLocal {
+                if let due = facts.due {
                     dueLabel(due)
                         .layoutPriority(2)
                 }
                 // With or without a deadline: a repeat is never invisible.
-                if let recurrence = task.recurrence {
-                    let title = recurrence.title(firstDue: task.dueLocal)
+                if let recurrence = facts.recurrence {
+                    let title = recurrence.title(firstDue: facts.due)
                     Image(systemName: "repeat")
                         .help(title)
                         .accessibilityLabel(title)
                 }
-                if task.dueLocal != nil && task.dueHasTime && !task.isDone && !task.reminderOffsets.isEmpty {
+                if facts.due != nil && task.dueHasTime && !task.isDone && !task.reminderOffsets.isEmpty {
                     Image(systemName: "bell.fill")
                         .accessibilityLabel("Reminder on")
                 }
                 if task.isOngoing && !task.isDone {
                     Label(ongoingText, systemImage: "infinity")
-                        .foregroundStyle(Color.teal)
+                        .foregroundStyle(hue(Color.teal))
                         .help("Ongoing: checking it off logs it for the day, the task stays")
                 }
-                if let estimateText {
-                    Label(estimateText, systemImage: showsWITL ? "graduationcap" : "timer")
-                        .foregroundStyle(estimateColor)
+                if let estimate = facts.estimate {
+                    Label(estimate, systemImage: showsWITL ? "graduationcap" : "timer")
+                        .foregroundStyle(hue(estimateColor))
                         .help(showsWITL ? "WITL: Power Hours done during tutoring" : "")
                         .fixedSize()
                         .layoutPriority(2)
                 }
-                if let planned = plannedToShow {
+                if let planned = facts.planned {
                     if DateText.dayDelta(planned, today: today) == 0 {
                         // Planned for today: just Today's sun, the word would only crowd the line.
                         Image(systemName: "sun.max.fill")
-                            .foregroundStyle(Tint.today)
+                            .foregroundStyle(hue(Tint.today))
                             .accessibilityLabel("Planned for today")
                     } else {
-                        Label(DateText.due(planned, hasTime: false, today: today), systemImage: "calendar.badge.checkmark")
-                            .foregroundStyle(Tint.planned)
-                            .accessibilityLabel("Planned for " + DateText.due(planned, hasTime: false, today: today))
+                        let day = DateText.due(planned, hasTime: false, today: today)
+                        Label(day, systemImage: "calendar.badge.checkmark")
+                            .foregroundStyle(hue(Tint.planned))
+                            .accessibilityLabel("Planned for " + day)
                     }
                 }
                 if let parentTitle = style.parentTitle {
@@ -427,12 +571,12 @@ struct TaskMetaLine: View {
                         Text(group.displayName)
                     } icon: {
                         Image(systemName: group.symbol)
-                            .foregroundStyle(group.color.color)
+                            .foregroundStyle(hue(group.color.color))
                     }
                     .layoutPriority(-1)
                     .metaDroppable()
                 }
-                let tags = shownTags
+                let tags = facts.tags
                 ForEach(Array(tags.prefix(Self.tagLimit)), id: \.self) { tag in
                     TagChip(tag: tag)
                         .layoutPriority(-1)
@@ -445,9 +589,10 @@ struct TaskMetaLine: View {
                         .help(tags.dropFirst(Self.tagLimit).map { "#" + $0 }.joined(separator: " "))
                         .accessibilityLabel("\(tags.count - Self.tagLimit) more tags")
                 }
-                if carried >= 1 {
+                if facts.carried >= 1 {
+                    let carried = facts.carried
                     Label("\(carried)d", systemImage: "arrow.uturn.forward")
-                        .foregroundStyle(carried >= 3 ? Color.orange : Color.secondary)
+                        .foregroundStyle(hue(carried >= 3 ? Color.orange : Color.secondary))
                         .layoutPriority(-1)
                         .metaDroppable()
                         .help(carriedHelp(carried))
@@ -458,7 +603,7 @@ struct TaskMetaLine: View {
                         TraitProposalMenu(task: task, group: proposal.group, traits: proposal.traits)
                     } label: {
                         Label("Suggested", systemImage: "wand.and.stars")
-                            .foregroundStyle(Color.purple)
+                            .foregroundStyle(hue(Color.purple))
                     }
                     .menuStyle(.button)
                     .menuIndicator(.hidden)
@@ -472,6 +617,51 @@ struct TaskMetaLine: View {
             .lineLimit(1)
             .foregroundStyle(.secondary)
         }
+    }
+
+    /// The line in words, in the order it shows its parts: what VoiceOver reads after a task's
+    /// title (see `TaskRowView`). Reads only the task, so a row can ask for it without drawing it.
+    var spokenParts: [String] {
+        let facts = readFacts()
+        var parts: [String] = []
+        if let due = facts.due {
+            if !task.isDone && DateText.dayDelta(due, today: today) < 0 {
+                parts.append("Was due " + DateText.dueInline(due, hasTime: false, today: today))
+            } else {
+                parts.append("Due " + DateText.due(due, hasTime: task.dueHasTime, today: today))
+            }
+        }
+        if let recurrence = facts.recurrence {
+            parts.append(recurrence.title(firstDue: facts.due))
+        }
+        if facts.due != nil && task.dueHasTime && !task.isDone && !task.reminderOffsets.isEmpty {
+            parts.append("Reminder on")
+        }
+        if task.isOngoing && !task.isDone {
+            parts.append(ongoingText)
+        }
+        if let estimate = facts.estimate {
+            parts.append(estimate.replacingOccurrences(of: "Σ ", with: "In all ")
+                .replacingOccurrences(of: "PH", with: "Power Hours"))
+        }
+        if let planned = facts.planned {
+            parts.append(DateText.dayDelta(planned, today: today) == 0
+                ? "Planned for today"
+                : "Planned for " + DateText.due(planned, hasTime: false, today: today))
+        }
+        if let parentTitle = style.parentTitle {
+            parts.append("Subtask of " + parentTitle)
+        }
+        if style.showGroup, let group = task.group, group.deletedAt == nil {
+            parts.append("In " + group.displayName)
+        }
+        if !facts.tags.isEmpty {
+            parts.append("Tagged " + facts.tags.joined(separator: ", "))
+        }
+        if facts.carried >= 1 {
+            parts.append("Carried over \(facts.carried) day\(facts.carried == 1 ? "" : "s")")
+        }
+        return parts
     }
 
     /// A new deadline re-ranks the line: it glides there.
@@ -499,6 +689,9 @@ struct TaskMetaLine: View {
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
             .fixedSize()
+            #if os(macOS)
+            .help("Move the deadline")
+            #endif
             .accessibilityHint("Move the deadline")
         } else {
             let lateToday = !task.isDone && delta == 0 && task.dueHasTime && due < Date()
@@ -510,7 +703,7 @@ struct TaskMetaLine: View {
                     .fixedSize()
             } else {
                 label
-                    .foregroundStyle(task.isDone ? Color.secondary : Tint.deadline.opacity(0.9))
+                    .foregroundStyle(hue(task.isDone ? Color.secondary : Tint.deadline.opacity(0.9)))
                     .fixedSize()
             }
         }
@@ -531,15 +724,24 @@ struct SubtaskBadge: View {
     #else
     @ScaledMetric(relativeTo: .caption) private var ringSize: CGFloat = 13
     #endif
+    /// `.increased` on a selected Mac line: white on the accent highlight, like the text.
+    @Environment(\.backgroundProminence) private var prominence
+
+    private var onHighlight: Bool { prominence == .increased }
 
     private var complete: Bool { total > 0 && done >= total }
 
     private var fraction: Double { total > 0 ? Double(done) / Double(total) : 0 }
 
+    private var ink: AnyShapeStyle {
+        if onHighlight { return AnyShapeStyle(HierarchicalShapeStyle.primary) }
+        return complete ? AnyShapeStyle(TintShapeStyle.tint) : AnyShapeStyle(Color.secondary)
+    }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                MiniRing(fraction: fraction, lineWidth: max(1.5, ringSize * 0.16))
+                MiniRing(fraction: fraction, tint: onHighlight ? Color.white : nil, lineWidth: max(1.5, ringSize * 0.16))
                     .frame(width: ringSize, height: ringSize)
                 Text("\(done)/\(total)")
                     .rollingNumber(done)
@@ -549,17 +751,20 @@ struct SubtaskBadge: View {
                     .rotationEffect(.degrees(folded ? 0 : 90))
             }
             .theoFont(.caption, weight: .semibold, design: .rounded)
-            .foregroundStyle(complete ? AnyShapeStyle(TintShapeStyle.tint) : AnyShapeStyle(Color.secondary))
+            .foregroundStyle(ink)
             .padding(.leading, 6)
             .padding(.trailing, 8)
             .padding(.vertical, 4)
-            .background(Capsule().fill(Color.secondary.opacity(0.1)))
+            .background(Capsule().fill(onHighlight ? Color.white.opacity(0.22) : Color.secondary.opacity(0.1)))
             .contentShape(Capsule())
         }
         // Borderless: inside a list row a custom button style can make the whole row the button.
         .buttonStyle(.borderless)
         .padding(.top, 1)
         .animation(Motion.resolved(Motion.tap), value: folded)
+        #if os(macOS)
+        .help(folded ? "Show Subtasks (→)" : "Hide Subtasks (←)")
+        #endif
         .accessibilityLabel(folded ? "Show \(total) subtasks" : "Hide \(total) subtasks")
         .accessibilityValue("\(done) of \(total) done")
     }
@@ -726,12 +931,17 @@ struct MetaLineLayout: Layout {
 struct MetaPill: ViewModifier {
     let color: Color
 
+    /// `.increased` on a selected Mac line: white on a faint white capsule, as colour on the
+    /// accent highlight is hard to read.
+    @Environment(\.backgroundProminence) private var prominence
+
     func body(content: Content) -> some View {
-        content
-            .foregroundStyle(color)
+        let onHighlight = prominence == .increased
+        return content
+            .foregroundStyle(onHighlight ? Color.white : color)
             .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
-            .background(Capsule().fill(color.opacity(0.13)))
+            .background(Capsule().fill(onHighlight ? Color.white.opacity(0.22) : color.opacity(0.13)))
     }
 }
 
