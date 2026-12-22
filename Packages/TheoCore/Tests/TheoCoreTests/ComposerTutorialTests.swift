@@ -277,11 +277,21 @@ struct TutorialTests {
     }
 
     @Test func whatsNewInVersion20() {
-        let steps = TutorialCatalog.steps(newerThan: 19)
-        #expect(TutorialCatalog.version == 20)
+        let steps = TutorialCatalog.steps(newerThan: 19).filter { $0.since == 20 }
+        #expect(steps.map(\.id) == ["plan-words"])
+    }
+
+    /// The calmer Today, details at a glance, focus on the Lock Screen, Siri and Handoff,
+    /// smarter widgets, visible sync, the Mac and iPad, the watch, and More Tips.
+    @Test func whatsNewInVersion21() {
+        let steps = TutorialCatalog.steps(newerThan: 20)
+        #expect(TutorialCatalog.version == 21)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["plan-words"])
+        #expect(steps.dropFirst().dropLast().map(\.id) == [
+            "details-glance", "focus-everywhere", "today-glance", "siri-pages", "widgets-smarter",
+            "sync-glance", "mac-calm", "watch-new", "more-tips",
+        ])
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

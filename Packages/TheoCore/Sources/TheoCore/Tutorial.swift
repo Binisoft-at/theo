@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 20
+    public static let version = 21
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -282,6 +282,13 @@ public enum TutorialCatalog {
             goal: .openDetails
         ),
         TutorialStep(
+            id: "details-glance", since: 21, symbol: "capsule",
+            title: "Details at a glance",
+            body: "Under a task's title, pills show its deadline, Power Hours, priority and group: tap one to change it right there. Ongoing, Ranking and the dates wait under More. On an iPad in a wide window, Details opens beside the list, so the list stays in view.",
+            macBody: "Under a task's title, pills show its deadline, Power Hours, priority and group: click one to change it right there. Ongoing, Ranking and the dates wait under More. Above the details, one slim row of buttons holds the task's actions; hover over one to see its shortcut.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "estimate", since: 2, symbol: "timer",
             title: "Time it in Power Hours",
             body: "One PH is 50 focused minutes. Type \u{201C}0,5ph\u{201D} in the bottom bar, tap the PH chip, or touch and hold a task → Estimate. Today adds up what's planned and what's done.",
@@ -314,6 +321,13 @@ public enum TutorialCatalog {
             title: "Focus on the right task",
             body: "Opened without a task, the focus timer offers today's top tasks, so the time is booked on one; a running timer can still be given a task (Choose Task). The ring keeps its progress after a pause or +5 min, and \u{201C}Break's over\u{201D} comes also while the phone stays locked.",
             macBody: "Opened without a task, the focus timer offers today's top tasks, so the time is booked on one. While it runs, the menu bar and every page show the time left. Theo also keeps its window where you put it, even partly off the screen.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "focus-everywhere", since: 21, symbol: "lock.iphone",
+            title: "Focus from anywhere",
+            body: "While the focus timer runs, the Lock Screen and the Dynamic Island show the time left, with Pause, +5 min and Done. Add Start Focus to Control Center or the Action button, or say \u{201C}Start focus in Theo\u{201D}. The banner at the end of a stretch has buttons too.",
+            macBody: "Say \u{201C}Start focus in Theo\u{201D} or use Shortcuts to start and stop the timer. The menu bar panel pauses, resumes, skips a break or stops it, and the banner at the end of a stretch has buttons too.",
             goal: .none
         ),
         TutorialStep(
@@ -387,6 +401,13 @@ public enum TutorialCatalog {
             title: "Yesterday and tomorrow on Today",
             body: "Tap ‹ or › next to the date on Today, or swipe the day's card sideways: Today shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Tap the date to pick any day, and \u{201C}Today\u{201D} leads back.",
             macBody: "Click ‹ or › next to the date on Today: it shows the day before or after, in the same layout. A past day shows what got done and what its plan left open, a coming day what's planned for it. Click the date to pick any day, and \u{201C}Today\u{201D} leads back.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "today-glance", since: 21, symbol: "sun.horizon",
+            title: "A calmer Today",
+            body: "Today's card holds the date, what's left and the ring: tap the ring for the Day Review, use ‹ › or swipe the card for other days. When several things wait (left from earlier, due, appointments to name), they fold into one line: tap it and it stays open for the rest of the day.",
+            macBody: "Today's card holds the date, what's left and the ring: click the ring for the Day Review. ⌘← and ⌘→ step through the days, ⌘T comes back to today. When several things wait (left from earlier, due, appointments to name), they fold into one line: click it and it stays open for the rest of the day.",
             goal: .none
         ),
         TutorialStep(
@@ -563,6 +584,27 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "siri-pages", since: 21, symbol: "waveform",
+            title: "Siri, Spotlight and Handoff",
+            body: "Say \u{201C}Add a task to Work in Theo\u{201D} and Siri only asks what the task is, or \u{201C}Open Plan in Theo\u{201D} to jump to a page; on a German iPhone Siri answers in German. Spotlight finds your groups too. The task or page open on your Mac shows up in the iPhone's App Switcher: tap it to carry on there.",
+            macBody: "Say \u{201C}Open Plan in Theo\u{201D} to jump to a page, or select text in any app and choose Services → Add to Theo. Spotlight finds your groups too. The task or page open on your iPhone shows up in the Mac's Dock: click it to carry on there.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "widgets-smarter", since: 21, symbol: "square.grid.2x2.fill",
+            title: "Smarter widgets",
+            body: "Theo's widgets wear your accent colour and show as many tasks as fit. Check off the next task right from the Lock Screen. In the evening, once today's plan is done, they show tomorrow, and an hour before a task with a time it comes up as next.",
+            macBody: "Theo's widgets wear your accent colour and show as many tasks as fit. In the evening, once today's plan is done, they show tomorrow, and an hour before a task with a time it comes up as next.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "sync-glance", since: 21, symbol: "icloud",
+            title: "Sync you can see",
+            body: "The foot of the Lists page says when Theo last synced with iCloud, or what's in the way, and stays quiet while all is well. Settings → iCloud Sync shows when changes came in and went out, and Copy Sync Report gives a summary without any of your tasks.",
+            macBody: "The foot of the sidebar says when Theo last synced with iCloud, or what's in the way. Settings → iCloud Sync shows when changes came in and went out, and Copy Sync Report gives a summary without any of your tasks. Quitting right after typing waits a moment out of sight until iCloud has the change.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "bar-and-mac", since: 10, symbol: "at",
             title: "New on the Mac and in the bottom bar",
             body: "Type @ or # in the bottom bar and Theo offers your groups and tags; tap one to put it in. “@Work/Admin” files into a subgroup. On an iPad with the sidebar showing, drag tasks onto it: onto a group or Quick Entry to move them there, onto Today or Plan to plan them for today or tomorrow.",
@@ -570,10 +612,30 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "mac-calm", since: 21, symbol: "macbook",
+            title: "New on the Mac and iPad",
+            body: "Drag text from another app onto a group, Today or Plan in the sidebar: each line becomes a task there. On an iPad, lists keep a comfortable reading width instead of stretching across the screen.",
+            macBody: "Search sits at the top of the sidebar (⌘F). Hold ⌘ to see each page's shortcut; Help → Keyboard Shortcuts (⌘/) lists the rest. ⌘X cuts lines, Esc in a line hands the keys back to the list, and text dropped from another app becomes tasks where you drop it. Settings → Quick Add → Menu Bar can show today's count or hide the icon.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "watch-new", since: 21, symbol: "applewatch.watchface",
+            title: "New on Apple Watch",
+            body: "On the watch, the + at the top of Today adds a task. Double Tap checks off the top task, with Undo. Focus on a task starts a timer that books its time, Lists → Tomorrow shows tomorrow's plan, and \u{201C}Add to Theo\u{201D} works with Siri on the watch itself.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "everywhere", since: 1, symbol: "applewatch",
             title: "Everywhere you are",
             body: "Today, Plan, Overview, Lists and Search are in the tab bar; Upcoming, the Matrix, History and each group are under Lists. Search finds everything. Theo syncs with your Mac through iCloud, and on Apple Watch you can check things off and add tasks by voice.",
-            macBody: "Every page is in the sidebar with its shortcut in grey (⌘1–9, ⇧⌘O Overview, ⇧⌘A All Tasks), and the keys worth remembering are listed below it. ⌘F searches everything, ⇧⌘F opens the focus timer, and the menu bar icon adds tasks from anywhere. Theo syncs with your iPhone through iCloud, and on Apple Watch you can check things off and add tasks by voice.",
+            macBody: "Every page is in the sidebar: hold ⌘ to see its shortcut (⌘1–9, ⇧⌘O Overview, ⇧⌘A All Tasks), and Help → Keyboard Shortcuts (⌘/) lists the rest. ⌘F searches everything from the top of the sidebar, ⇧⌘F opens the focus timer, and the menu bar icon adds tasks from anywhere. Theo syncs with your iPhone through iCloud, and on Apple Watch you can check things off and add tasks by voice.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "more-tips", since: 21, symbol: "lightbulb",
+            title: "Settings and More Tips",
+            body: "Settings opens on four groups: General, Reminders & Focus, Connections, and Backups & Help. Every gesture and feature the first tour skips is in Backups & Help → More Tips, by topic, with a practice page for each.",
+            macBody: "Settings has four groups: General, Reminders & Focus, Connections, and Backups & Help. Every gesture and feature the first tour skips is in Backups & Help → More Tips, by topic, with a practice page for each.",
             goal: .none
         ),
         finish,
@@ -640,6 +702,10 @@ public enum TutorialCatalog {
         "calendar": .connections, "calendar-export": .connections, "thalia": .connections,
         "capture-anywhere": .connections, "widgets": .connections, "widget-check": .connections,
         "bar-and-mac": .devices, "everywhere": .devices,
+        // Version 21.
+        "details-glance": .lists, "focus-everywhere": .powerHours, "today-glance": .planning,
+        "siri-pages": .connections, "widgets-smarter": .connections, "sync-glance": .connections,
+        "mac-calm": .devices, "watch-new": .devices, "more-tips": .basics,
     ]
 }
 
