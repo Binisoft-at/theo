@@ -7,8 +7,6 @@ struct GroupPageView: View {
     let groupID: UUID?
 
     @Environment(AppModel.self) private var app
-    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
-    private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
     @AppStorage(Prefs.completedMode) private var completedRaw = CompletedMode.bottom.rawValue
@@ -20,19 +18,30 @@ struct GroupPageView: View {
             PageEmptyState(title: "Group Not Found", symbol: "folder", color: Color.secondary,
                            message: "It may have been deleted on another device.")
         } else {
-            content(group: group)
+            let inside = insideIDs
+            // A group shown without subgroups reads only its own lines (all of them, finished
+            // ones of any age: the page shows them); with subgroups, and for Quick Entry, every
+            // live line is read.
+            GroupPageTasks(ownGroup: inside.count == 1 ? groupID : nil) { tasks in
+                content(group: group, inside: inside, tasks: tasks)
+            }
         }
     }
 
-    @ViewBuilder
-    private func content(group: TaskGroup?) -> some View {
-        let completed = showAllCompleted ? CompletedMode.bottom : (CompletedMode(rawValue: completedRaw) ?? .bottom)
-        // The group's own tasks plus those of its subgroups, leaving out subgroups switched off
-        // (the page's own group always shows, on or off).
+    /// The group's own tasks plus those of its subgroups, leaving out subgroups switched off
+    /// (the page's own group always shows, on or off). Empty for Quick Entry.
+    private var insideIDs: Set<UUID> {
         let offBelow = GroupTree.inactiveIDs(groups.filter { $0.uuid != groupID })
-        let inside: Set<UUID> = groupID.map { id in
+        return groupID.map { id in
             Set([id] + GroupTree.descendants(of: id, in: groups).map(\.uuid).filter { !offBelow.contains($0) })
         } ?? []
+    }
+
+    /// `tasks`: the live tasks `GroupPageTasks` read (at least every line of the groups in
+    /// `inside`, or every live line).
+    @ViewBuilder
+    private func content(group: TaskGroup?, inside: Set<UUID>, tasks: [TaskItem]) -> some View {
+        let completed = showAllCompleted ? CompletedMode.bottom : (CompletedMode(rawValue: completedRaw) ?? .bottom)
         let mine = tasks.filter { task in
             if let groupID = task.groupID {
                 guard inside.contains(groupID) else { return false }
@@ -121,6 +130,28 @@ struct GroupPageView: View {
         var options = PageBuilder.Options(completed: completed, style: RowStyle(showDeferred: true), collapsedTasks: app.collapsedTaskIDs, rankDay: app.dayStart)
         options.fullSections = full
         return PageBuilder.groupPage(groupID: groupID, tasks: mine, groups: groups, options: options)
+    }
+}
+
+/// The live tasks a group's page reads: with `ownGroup`, that group's own lines (every one,
+/// finished ones of any age), not every task ever made; without it, every live line (Quick
+/// Entry, which also holds what a deleted group left behind, and a group shown with its
+/// subgroups). A query of its own, so the page's choice can change it.
+private struct GroupPageTasks<Content: View>: View {
+    @Query private var tasks: [TaskItem]
+    private let content: ([TaskItem]) -> Content
+
+    init(ownGroup: UUID?, @ViewBuilder content: @escaping ([TaskItem]) -> Content) {
+        if let id = ownGroup {
+            _tasks = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group?.uuid == id }, sort: \TaskItem.sortOrder)
+        } else {
+            _tasks = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
+        }
+        self.content = content
+    }
+
+    var body: some View {
+        content(tasks)
     }
 }
 

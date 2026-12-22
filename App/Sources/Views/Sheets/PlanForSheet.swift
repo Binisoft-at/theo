@@ -11,11 +11,23 @@ struct PlanForSheet: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
-    private var allLive: [TaskItem]
+    /// What was finished in the last two weeks: "a usual day" reads the last seven days of it
+    /// (and their groups from the store), not the whole history.
+    @Query private var recentlyDone: [TaskItem]
 
     @State private var otherDay = Date()
     @State private var showsCalendar = false
+
+    init(batch: TaskBatch) {
+        self.batch = batch
+        // From the start of Theo's day, so the window stays the same while the sheet is open.
+        let boundary = DayBoundary.current
+        let since = boundary.dayStart(byAdding: -14, to: boundary.start(of: Date()))
+        let past = Date.distantPast
+        _recentlyDone = Query(filter: #Predicate<TaskItem> { task in
+            task.deletedAt == nil && task.isDone == true && (task.completedAt ?? past) >= since
+        })
+    }
 
     private var tasks: [TaskItem] { batch.tasks.filter { !$0.isDone && $0.deletedAt == nil } }
 
@@ -141,7 +153,7 @@ struct PlanForSheet: View {
 
     /// "A usual day: 4 PH": what the figures are measured against.
     private var loadFooter: String {
-        let usual = PlanView.usualDay(allLive, today: app.dayStart)
+        let usual = PlanView.usualDay(recentlyDone, today: app.dayStart)
         let base = "Each day shows the Power Hours planned for it already; a blue dot means something is due."
         return usual > 0 ? base + " A usual day of yours: " + PowerHours.format(usual) + "." : base
     }

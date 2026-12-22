@@ -12,13 +12,26 @@ import UIKit
 /// Overview tab, so Back comes back here.
 struct OverviewView: View {
     @Environment(AppModel.self) private var app
-    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil })
-    private var tasks: [TaskItem]
+    /// The open tasks and those finished in the last two weeks, as on Today: every card reads
+    /// open lines or the last seven days, and the page doesn't fetch the whole history again
+    /// after every change (it stays alive in the tab bar and the sidebar while hidden).
+    @Query private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
     @Query(filter: #Predicate<SavedView> { $0.deletedAt == nil }, sort: \SavedView.sortOrder)
     private var views: [SavedView]
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
+
+    init() {
+        // From the start of Theo's day, so the window stays the same all day (a redraw doesn't
+        // hand the query a new date).
+        let boundary = DayBoundary.current
+        let since = boundary.dayStart(byAdding: -14, to: boundary.start(of: Date()))
+        let past = Date.distantPast
+        _tasks = Query(filter: #Predicate<TaskItem> { task in
+            task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
+        })
+    }
 
     private let tiles = [GridItem(.adaptive(minimum: 150), spacing: 12)]
 
@@ -36,9 +49,10 @@ struct OverviewView: View {
     private static let cardShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
     private static let rowShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
-    /// Every live line by group, made once per render (a plain box, so filling it redraws
-    /// nothing): every total on the page reads the nesting from it instead of fetching the
-    /// groups again for each card.
+    /// Every line the page has by group (open, and finished in the last two weeks, as Today
+    /// nests them), made once per render (a plain box, so filling it redraws nothing): every
+    /// total on the page reads the nesting from it instead of fetching the groups again for
+    /// each card.
     private final class SectionCache {
         var full: [UUID?: [TaskItem]] = [:]
 
