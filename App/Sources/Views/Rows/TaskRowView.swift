@@ -133,8 +133,10 @@ struct TaskRowView: View {
         #if os(iOS)
         // A double-tap lands on the title, as a tap does (while selecting, the list's own
         // selection takes it).
-        .accessibilityHint(isEditing || app.isSelecting ? "" : (task.isDone ? "Double-tap for details" : "Double-tap to edit"))
+        .accessibilityHint(spokenHint)
         #endif
+        // On iPhone and iPad, Stand, Today / Tomorrow, Deadline, Subtask and Delete come from the
+        // list's swipe actions, which VoiceOver offers as well.
         .accessibilityActions {
             if !isEditing {
                 Button(displayDone ? "Mark as not done" : "Mark as done") { tapCheck() }
@@ -147,9 +149,11 @@ struct TaskRowView: View {
                 if style.subtaskCount > 0 {
                     Button(style.subtasksFolded ? "Show subtasks" : "Hide subtasks") { onToggleSubtasks() }
                 }
+                #if os(macOS)
                 if task.hasStand && !task.isDone {
                     Button("Stand") { app.standTask = task }
                 }
+                #endif
             }
         }
         // A check still waiting for its animation counts at once when Theo leaves the screen
@@ -187,6 +191,16 @@ struct TaskRowView: View {
         guard task.priority != .normal else { return title }
         return title + ", " + task.priority.title.lowercased() + " priority"
     }
+
+    #if os(iOS)
+    /// What activating the line does: it lands on the title, as a tap does (while selecting, the
+    /// list's own selection takes it). Said without the gesture, which Switch Control and Voice
+    /// Control users make differently.
+    private var spokenHint: String {
+        if isEditing || app.isSelecting { return "" }
+        return task.isDone ? "Shows the details" : "Edits the task"
+    }
+    #endif
 
     /// What VoiceOver reads after the title: done or not, then what the small line under the
     /// title shows, in its order.

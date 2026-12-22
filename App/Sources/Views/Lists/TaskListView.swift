@@ -233,7 +233,7 @@ struct TaskListView<Header: View>: View {
             registerInsertHandler()
             #if os(macOS)
             startRightClick()
-            takeListFocusIfAsked()
+            takeListFocusIfAsked(appearing: true)
             #endif
             runInsertDemoIfAsked()
         }
@@ -1426,21 +1426,28 @@ struct TaskListView<Header: View>: View {
     /// picked from the Go menu, a search sent), so ↑ ↓, Space and Return work at once. With no
     /// line of the list selected, the first one is. A request this list can't take (a line here
     /// is being typed in) is dropped, never kept for later: the keyboard is never taken from
-    /// a field the cursor went to since.
-    private func takeListFocusIfAsked() {
+    /// a field the cursor went to since. `appearing`: the list has just come on screen, and the
+    /// request may be older than it (asked for on a page without a list): it never takes the
+    /// keyboard from a field being typed in then (the search field, the bar at the bottom).
+    private func takeListFocusIfAsked(appearing: Bool = false) {
         guard app.wantsListFocus, isVisible else { return }
         app.wantsListFocus = false
         let model = app
         // After this update: Esc's cursor has left its line by then, the page that was picked
         // has cleared the old selection, and a list that has just appeared is in its window.
         Task { @MainActor in
-            guard isVisible, focusedID == nil else { return }
+            guard isVisible, focusedID == nil, !(appearing && Self.isEditingText) else { return }
             let listed = Set(rows.map(\.id))
             if model.selectedRowIDs.isDisjoint(with: listed), let first = rows.first(where: { $0.task != nil }) {
                 model.selectedRowIDs = [first.id]
             }
             listFocused = true
         }
+    }
+
+    /// Text is being typed somewhere in the key window (a field's editor has the keyboard).
+    private static var isEditingText: Bool {
+        NSApp.keyWindow?.firstResponder is NSTextView
     }
     #endif
 
