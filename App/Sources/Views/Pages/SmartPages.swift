@@ -451,7 +451,7 @@ struct SubgroupSwitches: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        let children = groups.filter { $0.parentUUID == parent.uuid }.sorted { $0.sortOrder < $1.sortOrder }
+        let children = groups.filter { $0.parentUUID == parent.uuid }.sorted(by: GroupTree.precedes)
         if !children.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {

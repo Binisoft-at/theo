@@ -21,6 +21,14 @@ struct ImportView: View {
         NotesImport.parse(text, plainLinesAreHeadings: plainLinesAreHeadings)
     }
 
+    /// A new (or reinstalled) device whose store syncs through iCloud, before iCloud has
+    /// delivered the tasks: what's here isn't everything yet. Importing now ("Replace open
+    /// tasks" above all) would bring every task and group in twice once iCloud delivers. The
+    /// button comes back by itself as soon as the first delivery lands.
+    private var waitingForICloud: Bool {
+        Persistence.storeKind == .cloud && !Persistence.isDemo && !app.sync.firstImportDone
+    }
+
     var body: some View {
         let parsed = lines
         let headings = parsed.filter(\.isHeading).count
@@ -28,6 +36,18 @@ struct ImportView: View {
 
         NavigationStack {
             Form {
+                if waitingForICloud {
+                    Section {
+                        Label {
+                            Text("iCloud is still bringing your tasks to this device. Import once it's done, so nothing comes in twice.")
+                                .theoFont(.footnote)
+                        } icon: {
+                            Image(systemName: "icloud.and.arrow.down")
+                                .symbolEffect(.pulse)
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                }
                 Section {
                     TextEditor(text: $text)
                         .theoFont(.body, design: .monospaced)
@@ -87,9 +107,10 @@ struct ImportView: View {
                             runImport(parsed, replacing: false)
                         }
                     }
-                    .disabled(tasks == 0)
+                    .disabled(tasks == 0 || waitingForICloud)
                 }
             }
+            .animation(Motion.resolved(Motion.layout), value: waitingForICloud)
         }
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 620)
@@ -173,6 +194,8 @@ struct ImportView: View {
     }
 
     private func runImport(_ lines: [NotesImport.Line], replacing: Bool) {
+        // The button is off then; the question may have been open when iCloud's state changed.
+        guard !waitingForICloud else { return }
         let store = app.store
         let start = Date()
         if replacing {

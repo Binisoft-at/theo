@@ -1,4 +1,5 @@
 import SwiftUI
+import TheoCore
 
 /// A banner above every page when Theo can't keep tasks the normal way, so nothing is lost
 /// silently: red when they live in memory only (gone after quitting), orange when they stay on
@@ -21,9 +22,14 @@ struct StorageWarningBanner: View {
         guard !Persistence.isDemo else { return nil }
         switch Persistence.storeKind {
         case .cloud:
-            if !app.sync.hasICloudAccount { return .uploadsFailing("Not signed in to iCloud on this device.") }
-            guard !app.sync.exportErrorIsPassing else { return nil }
-            return app.sync.exportError.map { .uploadsFailing($0) }
+            // The account as CloudKit sees it (not iCloud Drive's), and only upload trouble that
+            // lasts: a clash with an edit from another device or a busy iCloud passes by itself.
+            switch app.sync.account {
+            case .noAccount: return .uploadsFailing("Not signed in to iCloud on this device.")
+            case .needsAttention: return .uploadsFailing(SyncMonitor.accountAttentionMessage)
+            case .available, .unknown: break
+            }
+            return app.sync.persistentExportError.map { .uploadsFailing($0) }
         case .local: return AppIdentifiers.appCloudKitContainer != nil ? .notSyncing : nil
         case .memory: return .notKept
         }

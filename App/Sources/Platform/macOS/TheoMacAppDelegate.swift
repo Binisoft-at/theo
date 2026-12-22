@@ -221,8 +221,31 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// ⌘Q right after typing: hand the last edits to the store (and iCloud) instead of relying
-    /// on autosave.
+    /// ⌘Q right after typing: the last edits are saved, and while iCloud hasn't taken them yet
+    /// Theo stays a few more seconds (at most six, less as soon as they're up), so the iPhone
+    /// gets them now and not the next time Theo opens on this Mac. Nothing waits when there's
+    /// nothing to send, no connection, no iCloud account, or a store that doesn't sync.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated { () -> NSApplication.TerminateReply in
+            guard let app = AppModel.shared else { return .terminateNow }
+            let sync = app.sync
+            let hadEdits = sync.hasUnsavedEdits
+            app.store.save()
+            guard sync.shouldWaitForUpload(afterSaving: hadEdits) else { return .terminateNow }
+            // Out of sight right away, as if it had quit; the Dock shows it until it has.
+            NSApp.hide(nil)
+            Task { @MainActor in
+                // The save's notice reaches the monitor first.
+                await Task.yield()
+                _ = await sync.waitForUpload(timeout: 6)
+                NSApp.reply(toApplicationShouldTerminate: true)
+            }
+            return .terminateLater
+        }
+    }
+
+    /// The last edits handed to the store (and iCloud) instead of relying on autosave, also
+    /// when quitting didn't go through `applicationShouldTerminate`.
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
             guard let app = AppModel.shared else { return }

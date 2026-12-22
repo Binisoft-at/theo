@@ -1475,6 +1475,9 @@ struct TaskStore {
     func addGroup(name: String, symbol: String = "list.bullet", color: TheoColor = .blue, isProject: Bool = false, parent: UUID? = nil) -> TaskGroup {
         let order = (liveGroups().map(\.sortOrder).max() ?? 0) + 1
         let group = TaskGroup(name: name, symbol: symbol, color: color, sortOrder: order)
+        // Two devices adding a group at the same time give them different places (by a tiny
+        // fraction from the group's ID), so both show the two groups in the same order.
+        group.sortOrder = order + Self.tieBreaker(group.uuid)
         group.isProject = isProject
         group.parentUUID = parent
         context.insert(group)

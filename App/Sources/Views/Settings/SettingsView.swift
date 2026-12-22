@@ -459,36 +459,58 @@ struct SettingsView: View {
     }
 
     private var syncSection: some View {
-        Section {
+        let sync = app.sync
+        return Section {
             LabeledContent {
                 HStack(spacing: 6) {
                     if let storageStatus {
                         Text(storageStatus)
                             .foregroundStyle(Persistence.storeKind == .memory ? Color.red : Color.orange)
                     } else {
-                        if app.sync.activeEvents > 0 {
+                        // Only once an event has run for a moment, so it doesn't flicker on each save.
+                        if sync.showsActivity {
                             ProgressView().controlSize(.small)
                         }
                         TimelineView(.periodic(from: .now, by: 30)) { context in
-                            Text(app.sync.statusText(at: context.date))
+                            Text(sync.statusText(at: context.date))
+                                .foregroundStyle(sync.state.needsAttention ? AnyShapeStyle(Color.orange) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
                         }
                     }
                 }
             } label: {
                 SettingLabel("Status", symbol: "icloud.fill", color: .blue)
             }
-            if let error = app.sync.lastError {
-                Text(error)
+            if let detail = sync.detail {
+                Text(detail)
                     .theoFont(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(sync.detailIsProblem ? AnyShapeStyle(Color.red) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
                     .textSelection(.enabled)
             }
+            // When each direction last worked: "it doesn't sync" usually means one of them.
+            if Persistence.storeKind == .cloud || Persistence.isDemo {
+                LabeledContent {
+                    Text(Self.syncTime(sync.lastImport))
+                } label: {
+                    SettingLabel("Received from iCloud", symbol: "icloud.and.arrow.down", color: .blue)
+                }
+                LabeledContent {
+                    Text(Self.syncTime(sync.lastExport))
+                } label: {
+                    SettingLabel("Sent to iCloud", symbol: "icloud.and.arrow.up", color: .blue)
+                }
+            }
+            CopySyncReportButton()
         } header: {
             Text("iCloud Sync")
         } footer: {
-            Text("Theo syncs through your private iCloud database, just like Notes. Nothing leaves your Apple account.")
+            Text("Theo syncs through your private iCloud database, just like Notes. Nothing leaves your Apple account. The sync report holds times and error codes only, no tasks, so it's safe to send.")
                 .theoFont(.footnote)
         }
+    }
+
+    /// "17 Dec 2026 at 10:42", or "Not yet".
+    private static func syncTime(_ date: Date?) -> String {
+        date.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Not yet"
     }
 
     /// Theo → Thalia: the switch (the same on every device) and what this device last wrote.

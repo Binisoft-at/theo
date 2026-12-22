@@ -54,6 +54,13 @@ struct TheoApp: App {
         // Apps with a menu bar extra otherwise start without their main window.
         .defaultLaunchBehavior(.presented)
         #endif
+        #if os(iOS)
+        // The background refresh (the identifier matches BGTaskSchedulerPermittedIdentifiers in
+        // Config/iOS/Info.plist): the new day, the backup and the widgets without opening Theo.
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
+            await BackgroundRefresh.run()
+        }
+        #endif
         .commands {
             TheoCommands(app: app)
         }

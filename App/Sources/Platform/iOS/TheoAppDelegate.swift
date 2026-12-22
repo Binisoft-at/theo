@@ -9,6 +9,21 @@ final class TheoAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// iCloud's silent push: something changed on another device. Core Data brings the change
+    /// in by itself; this gives it a moment and then rewrites the widgets, as the watch does.
+    /// (If iOS hands Core Data's pushes only to Core Data, nothing is lost: the import's own
+    /// watcher in `WidgetBridge` writes them too.)
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        Task { @MainActor in
+            await WidgetBridge.catchUp()
+            completionHandler(.newData)
+        }
+    }
+
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,

@@ -259,6 +259,17 @@ struct SidebarView: View {
                     SidebarRow(title: "Recently Deleted", symbol: "trash", color: .gray, count: 0, shortcut: "⌘7")
                 }
             }
+
+            #if os(iOS)
+            // The sync state at the foot of the list (the Mac has it under the sidebar). The
+            // iPhone shows it only when there's something to say.
+            Section {
+                SyncFooter(hidesWhenQuiet: !showsDayPages)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 0, leading: Space.m, bottom: 0, trailing: Space.m))
+            }
+            #endif
         }
         .navigationTitle("Theo")
         // A group deleted on another device: its page goes, like one deleted here.
@@ -659,30 +670,62 @@ struct ShortcutLegend: View {
 }
 #endif
 
-#if os(macOS)
-/// The sync state under the sidebar, lined up with the line above it. The cloud pulses while
-/// Theo syncs and turns into the warning one when something went wrong.
+/// The sync state in one quiet line: under the Mac's sidebar (lined up with the line above it),
+/// at the foot of the iPad's sidebar and the iPhone's Lists page, the way Mail says "Updated
+/// Just Now". The cloud pulses only while Theo has been syncing for a moment, and turns into the
+/// warning one when something needs a look. On the iPhone it stays out of sight while all is
+/// well and the last sync is recent (`hidesWhenQuiet`).
 struct SyncFooter: View {
+    var hidesWhenQuiet = false
+
     @Environment(AppModel.self) private var app
 
     var body: some View {
         let sync = app.sync
-        HStack(spacing: 6) {
-            Image(systemName: sync.lastError == nil ? "icloud" : "exclamationmark.icloud")
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.pulse, isActive: sync.activeEvents > 0)
-            // Redrawn every half minute, so "Synced 2 minutes ago" keeps up.
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                Text(sync.statusText(at: context.date))
-                    .lineLimit(1)
-                    .contentTransition(.opacity)
+        let state = sync.state
+        // Redrawn every half minute, so "Synced 2 minutes ago" keeps up.
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            if !(hidesWhenQuiet && state.isQuiet(at: context.date)) {
+                line(sync.statusText(at: context.date), state: state, pulses: sync.showsActivity)
             }
-            Spacer(minLength: 0)
+        }
+        .animation(Motion.resolved(Motion.tap), value: state)
+    }
+
+    private func line(_ text: String, state: SyncState, pulses: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: state.symbolName)
+                // Something to look at: the warning cloud in orange.
+                .foregroundStyle(state.needsAttention ? AnyShapeStyle(Color.orange) : AnyShapeStyle(Self.ink))
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.pulse, isActive: pulses)
+                .accessibilityHidden(true)
+            Text(text)
+                .lineLimit(Self.lineLimit)
+                .multilineTextAlignment(Self.textAlignment)
+                .contentTransition(.opacity)
         }
         .theoFont(.caption)
-        .foregroundStyle(.secondary)
-        .padding(.vertical, 2)
-        .animation(Motion.resolved(Motion.tap), value: sync.statusText)
+        .foregroundStyle(Self.ink)
+        .padding(.vertical, Self.verticalPadding)
+        .frame(maxWidth: .infinity, alignment: Self.alignment)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("iCloud sync: \(text)")
     }
+
+    #if os(macOS)
+    private static let ink = HierarchicalShapeStyle.secondary
+    private static let lineLimit = 1
+    private static let textAlignment = TextAlignment.leading
+    private static let alignment = Alignment.leading
+    private static let verticalPadding: CGFloat = 2
+    #else
+    /// As quiet as Mail's "Updated Just Now", centred under the list; two lines at large sizes.
+    private static let ink = HierarchicalShapeStyle.tertiary
+    private static let lineLimit = 2
+    private static let textAlignment = TextAlignment.center
+    private static let alignment = Alignment.center
+    private static let verticalPadding: CGFloat = 4
+    #endif
 }
-#endif
+

@@ -2,12 +2,20 @@ import Foundation
 
 /// Groups can sit inside other groups (subgroups). Helpers that walk that tree.
 enum GroupTree {
+    /// Whether `a` comes before `b` among its siblings. Equal places (two devices that added or
+    /// moved groups at the same time) are told apart by the groups' IDs, so every device shows
+    /// them in the same order. (The ID text is only made for a tie.)
+    static func precedes(_ a: TaskGroup, _ b: TaskGroup) -> Bool {
+        a.sortOrder != b.sortOrder ? a.sortOrder < b.sortOrder : a.uuid.uuidString < b.uuid.uuidString
+    }
+
     /// Groups in page order, each subgroup right after its parent, with its nesting level.
     /// Groups whose parent is gone (or that form a loop) are shown at the top level.
     static func ordered(_ groups: [TaskGroup]) -> [(group: TaskGroup, level: Int)] {
         let ids = Set(groups.map(\.uuid))
+        let sorted = groups.sorted(by: precedes)
         var children: [UUID?: [TaskGroup]] = [:]
-        for group in groups.sorted(by: { $0.sortOrder < $1.sortOrder }) {
+        for group in sorted {
             let parent = group.parentUUID.flatMap { ids.contains($0) && $0 != group.uuid ? $0 : nil }
             children[parent, default: []].append(group)
         }
@@ -21,7 +29,7 @@ enum GroupTree {
             }
         }
         visit(nil, level: 0)
-        for group in groups.sorted(by: { $0.sortOrder < $1.sortOrder }) where !visited.contains(group.uuid) {
+        for group in sorted where !visited.contains(group.uuid) {
             visited.insert(group.uuid)
             result.append((group, 0))
             visit(group.uuid, level: 1)
