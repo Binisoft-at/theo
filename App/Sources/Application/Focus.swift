@@ -105,6 +105,8 @@ extension AppModel {
         // The Lock Screen and the Dynamic Island follow, once this change is complete (Pause,
         // Resume and +5 min note the phase's full length right after saving).
         FocusActivityBridge.setNeedsUpdate(for: self)
+        // Control Center's Focus Timer shows on or off.
+        FocusControlBridge.update(for: self)
         #endif
     }
 

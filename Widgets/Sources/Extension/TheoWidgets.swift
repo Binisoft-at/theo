@@ -11,7 +11,7 @@ struct TheoWidgetsBundle: WidgetBundle {
         // Control Center (and on the Mac the menu bar too).
         AddToTheoControl()
         #if os(iOS)
-        // Focus: Control Center's Start Focus and the Lock Screen / Dynamic Island timer.
+        // Focus: Control Center's Focus Timer switch and the Lock Screen / Dynamic Island timer.
         StartFocusControl()
         FocusLiveActivity()
         PowerHoursWidget()

@@ -96,18 +96,30 @@ private struct FocusActivityLockScreen: View {
     }
 }
 
-/// Control Center, the Lock Screen's controls and the Action button: "Start Focus" starts the
-/// timer on the top task of today's plan (or lets the one that's there go on), without opening
-/// Theo; the Lock Screen and the Dynamic Island then show it.
+/// Control Center, the Lock Screen's controls and the Action button: the Focus Timer switch.
+/// On starts the timer on the top task of today's plan (a paused one goes on), off stops it and
+/// books the time, without opening Theo; the Lock Screen and the Dynamic Island show the timer.
+/// It shows on while a timer is there. The kind stays the one of the earlier "Start Focus"
+/// button, so a control already placed keeps its place.
 struct StartFocusControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "TheoStartFocus") {
-            ControlWidgetButton(action: StartFocusFromControlIntent()) {
-                Label("Start Focus", systemImage: "timer")
+        StaticControlConfiguration(kind: "TheoStartFocus", provider: FocusControlProvider()) { isOn in
+            ControlWidgetToggle("Focus Timer", isOn: isOn, action: SetFocusRunningIntent()) { on in
+                Label(on ? "Focusing" : "Start Focus", systemImage: "timer")
             }
         }
-        .displayName("Start Focus")
-        .description("Starts Theo's focus timer on the top task of today's plan.")
+        .displayName("Focus Timer")
+        .description("Starts or stops Theo's focus timer. It focuses on the top task of today's plan.")
+    }
+}
+
+/// Whether a focus timer is there, from the file Theo writes whenever that changes
+/// (`FocusControlState`); off until Theo has written it.
+struct FocusControlProvider: ControlValueProvider {
+    var previewValue: Bool { false }
+
+    func currentValue() async throws -> Bool {
+        FocusControlState.load()?.isRunning ?? false
     }
 }
 #endif

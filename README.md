@@ -104,8 +104,9 @@
 
 - **Lock Screen and Dynamic Island**: the running timer shows the time left, with Pause,
   +5 min and Done. On Apple Watch it shows in the Smart Stack.
-- **Start Focus** in Control Center, on the Lock Screen and the Action button (Control Center →
-  Edit → Add a Control → Theo).
+- **Focus Timer** in Control Center, on the Lock Screen and the Action button (Control Center →
+  Edit → Add a Control → Theo): it starts the timer, shows when one is running and, pressed
+  again, stops it.
 - **Siri**: "Start focus in Theo" and "Stop focus in Theo" ("Fokus in Theo starten" /
   "Fokus in Theo beenden").
 - The banners at the end of a stretch or a break have buttons (Skip Break or Start Focus, End

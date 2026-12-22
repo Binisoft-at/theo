@@ -196,9 +196,37 @@ struct FinishFocusTaskIntent: LiveActivityIntent {
     }
 }
 
-/// Control Center's, the Lock Screen's and the Action button's "Start Focus": the timer on the
-/// top task of today's plan, or the one that's there goes on. Theo stays in the background; the
-/// Live Activity shows the timer.
+/// Control Center's, the Lock Screen's and the Action button's Focus Timer (`StartFocusControl`):
+/// on starts the timer on the top task of today's plan (a paused one, or a break, goes on), off
+/// stops it and books the time. Theo stays in the background; the Live Activity shows the timer,
+/// and the control shows on while one is there (`FocusControlBridge`).
+struct SetFocusRunningIntent: SetValueIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Focus Timer"
+    static let openAppWhenRun: Bool = false
+    /// Only for the control; Shortcuts and Siri have Start Focus and Stop Focus.
+    static let isDiscoverable: Bool = false
+
+    @Parameter(title: "Focusing")
+    var value: Bool
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if let app = FocusIntentSupport.model() {
+            app.refreshDay()
+            if value {
+                _ = try? FocusIntentSupport.start(on: nil, in: app)
+            } else {
+                _ = FocusIntentSupport.stop(in: app)
+            }
+        }
+        await FocusIntentSupport.settle()
+        return .result()
+    }
+}
+
+/// The control's action before it became an on/off switch (it only started the timer, or let
+/// the one that's there go on). Nothing uses it any more; kept so an older system copy of the
+/// control still finds it.
 struct StartFocusFromControlIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Start Focus"
     static let openAppWhenRun: Bool = false
