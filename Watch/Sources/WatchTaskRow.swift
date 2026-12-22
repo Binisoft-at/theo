@@ -275,7 +275,11 @@ enum WatchCapture {
     /// planned for (unless they're due on a later day, as on iPhone, Mac and with Siri).
     static func add(_ text: String, groupID: UUID?, plansFor: Date?, context: ModelContext) -> (task: TaskItem, details: String)? {
         let store = TaskStore(context: context)
-        let refs = store.liveGroups().map { QuickParser.GroupRef(id: $0.uuid, name: $0.displayName, parentID: $0.parentUUID) }
+        // In page order (each subgroup after its parent, equal places by ID), as on iPhone, so
+        // "@Admin" picks the same group of two that match equally well on every device.
+        let refs = GroupTree.ordered(store.liveGroups()).map { item in
+            QuickParser.GroupRef(id: item.group.uuid, name: item.group.displayName, parentID: item.group.parentUUID)
+        }
         let today = DayBoundary.current.start(of: Date())
         let entry = QuickParser.parse(text, groups: refs, now: today)
         guard !entry.title.isEmpty else { return nil }
