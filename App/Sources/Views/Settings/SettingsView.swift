@@ -597,7 +597,7 @@ struct SettingsView: View {
                     }
                 }
                 .disabled(!reviewComparison)
-                Toggle("Share of the page done", isOn: $reviewShare)
+                Toggle("Share of the plan done", isOn: $reviewShare)
                 Toggle("Finished tasks", isOn: $reviewTasks)
             } label: {
                 SettingLabel("What it shows", symbol: "chart.bar.fill", color: Tint.done)

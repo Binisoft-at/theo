@@ -314,35 +314,40 @@ struct TodayView: View {
                     Label("Calendar Appointments…", systemImage: "calendar.badge.clock")
                 }
             }
+            // On the Mac these live in the menu bar (File, Help), so the ⋯ menu keeps to the page.
+            #if os(iOS)
             Button {
                 app.groupEditor = .new
             } label: {
                 Label("New Group…", systemImage: "folder.badge.plus")
             }
+            #endif
             Divider()
+            #if os(iOS)
             if !app.isSandbox {
-                #if os(iOS)
                 Button {
                     app.showSettings = true
                 } label: {
                     Label("Settings…", systemImage: "gearshape")
                 }
-                #endif
                 Button {
                     app.startTour()
                 } label: {
                     Label("Take the Tour", systemImage: "graduationcap")
                 }
             }
+            #endif
             ShareLink(item: LazyShareText { TextExport.markdown(title: DateText.pageTitle(dayStart), rows: rows) },
                       preview: SharePreview(DateText.pageTitle(dayStart))) {
                 Label("Share as Text", systemImage: "square.and.arrow.up")
             }
+            #if os(iOS)
             Button {
                 app.showImport = true
             } label: {
                 Label("Import from Notes…", systemImage: "square.and.arrow.down")
             }
+            #endif
         } label: {
             Label("More", systemImage: "ellipsis")
         }

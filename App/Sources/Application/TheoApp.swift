@@ -46,6 +46,9 @@ struct TheoApp: App {
                 // `-TheoWidgetGallery`: every widget size drawn from the tasks (screenshots).
                 if WidgetGallery.isRequested {
                     WidgetGallery()
+                } else if SnippetGallery.isRequested {
+                    // `-TheoSnippetGallery`: the cards Siri and Shortcuts show (screenshots).
+                    SnippetGallery()
                 } else {
                     RootView()
                 }
