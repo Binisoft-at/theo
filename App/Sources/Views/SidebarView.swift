@@ -1,6 +1,10 @@
 import SwiftUI
 import SwiftData
 import TheoCore
+#if os(macOS)
+import AppKit
+import Combine
+#endif
 
 /// The list of pages — like the folder list in Notes.
 struct SidebarView: View {
@@ -17,7 +21,12 @@ struct SidebarView: View {
     @Query(filter: #Predicate<SavedView> { $0.deletedAt == nil }, sort: \SavedView.sortOrder)
     private var views: [SavedView]
     @State private var groupPendingDelete: TaskGroup?
-    @AppStorage("sidebar.showShortcuts") private var showShortcuts = false
+    #if os(macOS)
+    /// ⌘ held for a moment: the pages show their shortcuts in place of their counts.
+    @State private var showsShortcutHints = false
+    /// Waits out a quick ⌘ press (a shortcut being typed), so the counts don't flicker.
+    @State private var hintTask: Task<Void, Never>?
+    #endif
 
     var body: some View {
         @Bindable var app = app
@@ -266,24 +275,23 @@ struct SidebarView: View {
             if case .group(let id)? = app.selection, !ids.contains(id) { app.leaveDeletedGroup(id) }
         }
         #if os(macOS)
+        // Calm by default: each page shows only its count. Holding ⌘ for a moment crossfades
+        // the counts into the pages' shortcuts (Help → Keyboard Shortcuts lists the rest).
+        .environment(\.sidebarShortcutHints, showsShortcutHints)
+        .onModifierKeysChanged(mask: .command, initial: false) { _, keys in
+            commandKey(isDown: keys.contains(.command))
+        }
+        // ⌘-Tab away never delivers the key going up.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            commandKey(isDown: false)
+        }
         .safeAreaInset(edge: .bottom) {
-            // On its own background, so the list never shows through it; the legend folds away
-            // (each item already shows its shortcut) and opens smoothly, the list giving way.
-            VStack(alignment: .leading, spacing: 6) {
-                DisclosureGroup(isExpanded: $showShortcuts.animation(Motion.resolved(Motion.list))) {
-                    ShortcutLegend()
-                        .padding(.top, 4)
-                } label: {
-                    Text("Keyboard Shortcuts")
-                        .theoFont(.caption, weight: .semibold)
-                        .foregroundStyle(.secondary)
-                }
-                SyncFooter()
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.bar)
+            // On its own background, so the list never shows through it.
+            SyncFooter()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.bar)
         }
         #endif
         .toolbar {
@@ -322,6 +330,26 @@ struct SidebarView: View {
             Text(GroupTree.deleteMessage(for: group))
         }
     }
+
+    #if os(macOS)
+    /// ⌘ went down or up. The shortcuts come in only once it has been held for a moment and is
+    /// still down; they go as soon as it's let go.
+    private func commandKey(isDown: Bool) {
+        hintTask?.cancel()
+        hintTask = nil
+        guard isDown else {
+            if showsShortcutHints {
+                Motion.animate(Motion.hover) { showsShortcutHints = false }
+            }
+            return
+        }
+        hintTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, NSEvent.modifierFlags.contains(.command) else { return }
+            Motion.animate(Motion.hover) { showsShortcutHints = true }
+        }
+    }
+    #endif
 
     /// Deletes a group with an Undo that brings back the group, its tasks and its subgroups.
     private func deleteGroup(_ group: TaskGroup, keepTasks: Bool) {
@@ -444,9 +472,21 @@ struct TaskDropTarget: ViewModifier {
     }
 }
 
+private struct SidebarShortcutHintsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// ⌘ is held over the Mac's sidebar: its pages show their shortcuts instead of their counts.
+    var sidebarShortcutHints: Bool {
+        get { self[SidebarShortcutHintsKey.self] }
+        set { self[SidebarShortcutHintsKey.self] = newValue }
+    }
+}
+
 /// A line in the sidebar: the page's icon on its tile, its name, and how many open tasks it
-/// holds (the number rolls when it changes, and fades in and out at zero). On the Mac, its
-/// shortcut in grey.
+/// holds (the number rolls when it changes, and fades in and out at zero). On the Mac, while ⌘
+/// is held, the count crossfades into the page's shortcut.
 struct SidebarRow: View {
     let title: String
     let symbol: String
@@ -454,13 +494,15 @@ struct SidebarRow: View {
     let count: Int
     /// Something is due today or late: the count in the overdue colour, a little bolder.
     var countIsAlert = false
-    /// Shown in grey on the Mac.
+    /// Shown in place of the count on the Mac while ⌘ is held.
     var shortcut: String?
     /// Something you made (a group, view or tag): a round tile. Theo's own pages keep the
     /// rounded square.
     var isOwn = false
     /// A switched-off group: a pause mark before the count.
     var isPaused = false
+
+    @Environment(\.sidebarShortcutHints) private var showsShortcutHints
 
     var body: some View {
         HStack {
@@ -479,24 +521,38 @@ struct SidebarRow: View {
                     .accessibilityLabel("Off")
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
-            if count > 0 {
-                Text("\(count)")
-                    .theoFont(.body, weight: countIsAlert ? .semibold : .regular)
-                    .rollingNumber(count)
-                    .foregroundStyle(countIsAlert ? Tint.overdue : Color.secondary)
-                    .transition(.opacity)
-            }
             #if os(macOS)
-            if let shortcut {
-                Text(shortcut)
-                    .theoFont(.caption2)
-                    .foregroundStyle(.tertiary)
-                    .frame(minWidth: 22, alignment: .trailing)
+            // One slot for both, so the title never moves as they cross over.
+            ZStack(alignment: .trailing) {
+                if showsShortcutHints, let shortcut {
+                    Text(shortcut)
+                        .theoFont(.body)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Shortcut \(shortcut)")
+                        .transition(.opacity)
+                } else if count > 0 {
+                    countText
+                }
+            }
+            .frame(minWidth: 22, alignment: .trailing)
+            #else
+            if count > 0 {
+                countText
             }
             #endif
         }
         .animation(Motion.resolved(Motion.tap), value: count == 0)
         .animation(Motion.resolved(Motion.tap), value: isPaused)
+    }
+
+    private var countText: some View {
+        Text("\(count)")
+            .theoFont(.body, weight: countIsAlert ? .semibold : .regular)
+            .monospacedDigit()
+            .rollingNumber(count)
+            .foregroundStyle(countIsAlert ? Tint.overdue : Color.secondary)
+            .transition(.opacity)
     }
 }
 
@@ -615,49 +671,6 @@ struct IconTile: View {
         }
     }
 }
-
-#if os(macOS)
-/// The shortcuts worth remembering, small and grey under the sidebar (the pages' own numbers
-/// sit next to each item): what it does on the left, the keys lined up on the right, the way a
-/// menu shows them.
-struct ShortcutLegend: View {
-    @AppStorage(HotKeyChoice.preferenceKey) private var hotKeyRaw = HotKeyChoice.standard.rawValue
-
-    private var items: [(keys: String, action: String)] {
-        var list: [(keys: String, action: String)] = [
-            ("⌘N", "New task"), ("⌥⌘N", "Subtask"), ("Return", "Edit line"), ("Esc", "Done editing"),
-            ("Space", "Done"), ("⌫", "Delete"), ("⌘]  ⌘[", "In / out"), ("←  →", "Fold / unfold"),
-            ("⌥⌘1–3", "Priority"), ("⌥⌘M", "Matrix"), ("⌥⌘J  ⌥⌘L", "Today / Tomorrow"), ("⌥⌘F", "Focus"),
-            ("⌘F", "Search"),
-        ]
-        // The Quick Add shortcut, as chosen in Settings.
-        let hotKey = HotKeyChoice(rawValue: hotKeyRaw) ?? .standard
-        // Only a shortcut that really works (another app may hold it).
-        if hotKey != .off, GlobalHotKey.shared.isWorking(hotKey) { list.append((keys: hotKey.title, action: "Add from any app")) }
-        return list
-    }
-
-    var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
-            ForEach(items, id: \.keys) { item in
-                GridRow {
-                    Text(item.action)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(item.keys)
-                        .foregroundStyle(.tertiary)
-                        .gridColumnAlignment(.trailing)
-                }
-            }
-        }
-        .theoFont(.caption2)
-        .padding(.leading, 16)
-        .padding(.trailing, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Keyboard shortcuts")
-    }
-}
-#endif
 
 #if os(macOS)
 /// The sync state under the sidebar, lined up with the line above it. The cloud pulses while

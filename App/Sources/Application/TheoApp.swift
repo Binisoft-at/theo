@@ -14,6 +14,10 @@ struct TheoApp: App {
     #endif
 
     @State private var app: AppModel
+    #if os(macOS)
+    /// Settings → Quick Add → Menu Bar: the icon, the icon with today's count, or nothing.
+    @AppStorage(MenuBarStyle.preferenceKey) private var menuBarStyleRaw = MenuBarStyle.icon.rawValue
+    #endif
 
     init() {
         // Day start, default Power Hours, focus lengths … the same on every device (before the
@@ -55,10 +59,28 @@ struct TheoApp: App {
         .defaultLaunchBehavior(.presented)
         #endif
         .commands {
+            #if os(macOS)
+            // View → Show / Hide Sidebar (⌃⌘S), as in every Mac app with a sidebar.
+            SidebarCommands()
+            #endif
             TheoCommands(app: app)
         }
 
         #if os(macOS)
+        // Help → Keyboard Shortcuts (⌘/): the keys worth knowing, in a small window of their own
+        // (the sidebar shows each page's key while ⌘ is held).
+        Window("Keyboard Shortcuts", id: "shortcuts") {
+            ShortcutLegend()
+                .padding(20)
+                .frame(width: 380)
+                .theoStoredTextSize()
+                .modifier(LiveAccentTint())
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        .defaultPosition(.topTrailing)
+
         Settings {
             SettingsView()
                 .environment(app)
@@ -69,7 +91,14 @@ struct TheoApp: App {
                 .theoStoredTextSize()
         }
 
-        MenuBarExtra {
+        // Hidden from Settings, or ⌘-dragged out of the menu bar (which the setter remembers).
+        // The Quick Add shortcut, the Dock menu and Services work without it.
+        MenuBarExtra(isInserted: Binding(
+            get: { menuBarStyleRaw != MenuBarStyle.hidden.rawValue },
+            set: { inserted in
+                if !inserted { menuBarStyleRaw = MenuBarStyle.hidden.rawValue }
+            }
+        )) {
             MenuBarView()
                 .environment(app)
                 .modelContainer(app.container)
@@ -77,9 +106,18 @@ struct TheoApp: App {
         } label: {
             MenuBarLabel()
                 .environment(app)
+                .modelContainer(app.container)
         }
         .menuBarExtraStyle(.window)
         #endif
+    }
+}
+
+extension AppModel {
+    /// Whether a task line is selected, answered without fetching anything: the menus ask on
+    /// every redraw, while typing too.
+    var hasSelectedTasks: Bool {
+        selectedRowIDs.contains { $0.hasPrefix("t-") }
     }
 }
 
@@ -99,9 +137,39 @@ struct TheoCommands: Commands {
     #endif
 
     /// No task selected: the Task menu's commands are dimmed (Start Focus aside: without a task
-    /// it opens the timer, which offers today's top tasks).
+    /// it opens the timer, which offers today's top tasks). Read from the selected rows' ids,
+    /// without fetching the tasks.
     private var nothingSelected: Bool {
-        target.selectedTasks.isEmpty
+        !target.hasSelectedTasks
+    }
+
+    /// A page from the Go menu. On the Mac the keyboard goes to the page's list, so ↓, Space
+    /// and Return work at once instead of staying in the sidebar or a field.
+    private func goTo(_ item: SidebarItem) {
+        let target = app.commandTarget
+        target.go(item)
+        #if os(macOS)
+        target.wantsListFocus = true
+        #endif
+    }
+
+    /// ⌘← / ⌘→: Today shows the day before or after the one it shows (switching to Today first).
+    /// While text is typed they move the cursor to the start or end of the line, as in any Mac
+    /// text field: the menu gets the keys before the field does.
+    private func stepDay(_ delta: Int) {
+        #if os(macOS)
+        if isEditingText {
+            let move = delta < 0
+                ? #selector(NSStandardKeyBindingResponding.moveToBeginningOfLine(_:))
+                : #selector(NSStandardKeyBindingResponding.moveToEndOfLine(_:))
+            _ = NSApp.sendAction(move, to: nil, from: nil)
+            return
+        }
+        #endif
+        let target = app.commandTarget
+        if target.selection != .today { goTo(.today) }
+        // As the ‹ › in the Today card: the page glides to the other day.
+        Motion.animate(Motion.list) { target.stepToday(by: delta) }
     }
 
     /// ⌘] / ⌘[: the line being typed in, else the first selected line, one level in or out.
@@ -156,34 +224,57 @@ struct TheoCommands: Commands {
             Divider()
         }
 
+        #if os(macOS)
+        // Today's Group By and Completed Tasks, under Show / Hide Sidebar, where a Mac app keeps
+        // how its content is shown (still in Today's ⋯ menu too).
+        CommandGroup(after: .sidebar) {
+            TodayViewOptions()
+        }
+        #endif
+
         CommandMenu("Go") {
-            // Searches every task from any page (the toolbar field on the Mac and iPad, the
-            // Search tab on iPhone).
+            // Searches every task from any page (the field at the top of the Mac's sidebar, the
+            // iPad's toolbar field, the Search tab on iPhone).
             Button("Find…") { app.wantsSearchFocus = true }
                 .keyboardShortcut("f")
             Divider()
-            Button("Today") { app.commandTarget.go(.today) }
+            Button("Today") {
+                // Today itself, not a day stepped away to earlier.
+                app.commandTarget.stepToday(by: 0)
+                goTo(.today)
+            }
                 .keyboardShortcut("1")
-            Button("Plan") { app.commandTarget.go(.plan) }
+            Button("Previous Day") { stepDay(-1) }
+                .keyboardShortcut(.leftArrow, modifiers: .command)
+            Button("Next Day") { stepDay(1) }
+                .keyboardShortcut(.rightArrow, modifiers: .command)
+            Button("Back to Today") {
+                let target = app.commandTarget
+                Motion.animate(Motion.list) { target.stepToday(by: 0) }
+                goTo(.today)
+            }
+                .keyboardShortcut("t")
+            Divider()
+            Button("Plan") { goTo(.plan) }
                 .keyboardShortcut("2")
-            Button("Upcoming") { app.commandTarget.go(.upcoming) }
+            Button("Upcoming") { goTo(.upcoming) }
                 .keyboardShortcut("3")
-            Button("Matrix") { app.commandTarget.go(.matrix) }
+            Button("Matrix") { goTo(.matrix) }
                 .keyboardShortcut("4")
-            Button("Quick Entry") { app.commandTarget.go(.quickEntry) }
+            Button("Quick Entry") { goTo(.quickEntry) }
                 .keyboardShortcut("5")
-            Button("History") { app.commandTarget.go(.history) }
+            Button("History") { goTo(.history) }
                 .keyboardShortcut("6")
-            Button("Recently Deleted") { app.commandTarget.go(.trash) }
+            Button("Recently Deleted") { goTo(.trash) }
                 .keyboardShortcut("7")
-            Button("Priority") { app.commandTarget.go(.priority) }
+            Button("Priority") { goTo(.priority) }
                 .keyboardShortcut("8")
             Button("Day Review") { app.commandTarget.reviewDay = DayRef(start: app.commandTarget.dayStart) }
                 .keyboardShortcut("9")
             Divider()
-            Button("Overview") { app.commandTarget.go(.overview) }
+            Button("Overview") { goTo(.overview) }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
-            Button("All Tasks") { app.commandTarget.go(.allTasks) }
+            Button("All Tasks") { goTo(.allTasks) }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
             Divider()
             Button("Focus Timer") { app.commandTarget.showFocus = true }
@@ -192,6 +283,10 @@ struct TheoCommands: Commands {
 
         CommandGroup(replacing: .help) {
             Button("Theo Tour") { app.startTour() }
+            #if os(macOS)
+            Button("Keyboard Shortcuts") { MainWindow.opener?(id: "shortcuts") }
+                .keyboardShortcut("/")
+            #endif
         }
 
         CommandMenu("Task") {
@@ -225,6 +320,13 @@ struct TheoCommands: Commands {
                 }
             }
             .keyboardShortcut("i")
+            .disabled(noSelection)
+            Button("Duplicate") {
+                run { target in
+                    for task in target.selectedTasks { target.store.duplicate(task) }
+                }
+            }
+            .keyboardShortcut("d")
             .disabled(noSelection)
             Divider()
             Button("Move Up") {
@@ -273,6 +375,21 @@ struct TheoCommands: Commands {
                 run { target in target.startFocus(on: target.selectedTasks.first) }
             }
             .keyboardShortcut("f", modifiers: [.command, .option])
+            // The running timer, without opening it.
+            let focusPaused = target.focus?.isPaused == true
+            Button(focusPaused ? "Resume Focus" : "Pause Focus") {
+                let target = self.target
+                if target.focus?.isPaused == true {
+                    target.resumeFocus()
+                } else {
+                    target.pauseFocus()
+                }
+            }
+            .disabled(target.focus == nil)
+            Button("Stop Focus") {
+                target.stopFocus()
+            }
+            .disabled(target.focus == nil)
             Button("Record Stand…") {
                 run { target in
                     if let task = target.selectedTasks.first, !task.isDone { target.standTask = task }
@@ -298,6 +415,13 @@ struct TheoCommands: Commands {
                 }
             }
             .disabled(noSelection)
+            Button("Ongoing / Not Ongoing") {
+                run { target in
+                    let tasks = target.selectedTasks
+                    target.store.setOngoing(tasks, !tasks.allSatisfy(\.isOngoing))
+                }
+            }
+            .disabled(noSelection)
             Button("Fold / Unfold Subtasks") {
                 run { target in
                     if let task = target.selectedTasks.first { withAnimation(.snappy) { target.toggleSubtasks(task) } }
@@ -314,6 +438,14 @@ struct TheoCommands: Commands {
                 run { target in target.store.setDue(target.selectedTasks, QuickDate.tomorrow.date(from: target.dayStart)) }
             }
             .keyboardShortcut("t", modifiers: [.command, .option, .shift])
+            .disabled(noSelection)
+            // No shortcut: ⌥⌘D belongs to the Dock and ⌃⌘D to Look Up.
+            Button("Deadline…") {
+                run { target in
+                    let tasks = target.selectedTasks
+                    if !tasks.isEmpty { target.dateBatch = TaskBatch(tasks: tasks) }
+                }
+            }
             .disabled(noSelection)
             Button("Do Today") {
                 run { target in target.plan(target.selectedTasks, for: target.dayStart) }
@@ -342,6 +474,13 @@ struct TheoCommands: Commands {
             }
             .keyboardShortcut("m", modifiers: [.command, .shift])
             .disabled(noSelection)
+            Button("Tags…") {
+                run { target in
+                    let tasks = target.selectedTasks
+                    if !tasks.isEmpty { target.tagBatch = TaskBatch(tasks: tasks) }
+                }
+            }
+            .disabled(noSelection)
             Divider()
             // Dimmed with nothing selected, ⌘⌫ reaches the field being typed in by itself.
             Button("Delete") {
@@ -361,6 +500,28 @@ struct TheoCommands: Commands {
 }
 
 #if os(macOS)
+/// View → Group Today By and Completed Tasks, each a submenu with the current choice ticked,
+/// the same settings as Today's ⋯ menu.
+private struct TodayViewOptions: View {
+    @AppStorage(Prefs.todayGrouping) private var groupingRaw = TodayGrouping.ranked.rawValue
+    @AppStorage(Prefs.completedMode) private var completedRaw = CompletedMode.bottom.rawValue
+
+    var body: some View {
+        Picker("Group Today By", selection: $groupingRaw) {
+            ForEach(TodayGrouping.allCases) { grouping in
+                Text(grouping.title).tag(grouping.rawValue)
+            }
+        }
+        .pickerStyle(.menu)
+        Picker("Completed Tasks", selection: $completedRaw) {
+            ForEach(CompletedMode.allCases) { mode in
+                Text(mode.title).tag(mode.rawValue)
+            }
+        }
+        .pickerStyle(.menu)
+    }
+}
+
 /// The accent as a tint that follows the setting (picked in Settings or arriving from another
 /// device), for the Settings window, which sits outside the main window's tint.
 private struct LiveAccentTint: ViewModifier {

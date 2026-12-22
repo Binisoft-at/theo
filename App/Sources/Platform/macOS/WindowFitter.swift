@@ -429,10 +429,6 @@ enum WindowCheck {
         app.go(.today)
         await pause(800)
 
-        UserDefaults.standard.set(true, forKey: "sidebar.showShortcuts")
-        await pause(1000)
-        await measure("today, keyboard shortcuts open", window)
-
         if let task = app.store.liveTasks().first(where: { !$0.isDone }) {
             app.showDetails(task)
             await pause(1200)
@@ -452,6 +448,11 @@ enum WindowCheck {
         await pause(1500)
         logSheet("day review", window)
         app.reviewDay = nil
+        await pause(1000)
+        app.showFocus = true
+        await pause(1500)
+        logSheet("focus", window)
+        app.showFocus = false
         await pause(1000)
         app.groupEditor = .new
         await pause(1500)
