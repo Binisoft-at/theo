@@ -24,9 +24,11 @@ struct ImportView: View {
     /// A new (or reinstalled) device whose store syncs through iCloud, before iCloud has
     /// delivered the tasks: what's here isn't everything yet. Importing now ("Replace open
     /// tasks" above all) would bring every task and group in twice once iCloud delivers. The
-    /// button comes back by itself as soon as the first delivery lands.
+    /// button comes back by itself as soon as the first delivery lands. Signed out of iCloud,
+    /// nothing is on its way, so Import isn't held (it would stay off for good).
     private var waitingForICloud: Bool {
         Persistence.storeKind == .cloud && !Persistence.isDemo && !app.sync.firstImportDone
+            && app.sync.account != .noAccount
     }
 
     var body: some View {

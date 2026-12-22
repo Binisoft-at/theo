@@ -633,8 +633,8 @@ final class SyncMonitor {
     /// An error in plain words, for the common iCloud problems; Apple's text for the rest.
     nonisolated static func describe(_ error: Error) -> String {
         switch cocoaCode(error) {
-        case 134400: return "Not signed in to iCloud on this device."
-        case 134419: return "iCloud sync couldn't start. Quit and reopen Theo."
+        case 134400?: return "Not signed in to iCloud on this device."
+        case 134419?: return "iCloud sync couldn't start. Quit and reopen Theo."
         default: break
         }
         let ns = telling(unwrap(error))
@@ -673,7 +673,7 @@ final class SyncMonitor {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "?"
         let build = info["CFBundleVersion"] as? String ?? "?"
-        var lines = [
+        var lines: [String] = [
             "Theo sync report · \(SyncEventLog.timestamp(now))",
             "Theo \(version) (\(build)) · \(Self.systemDescription)",
             "Store: \(Self.storeDescription(storeSignal))",
