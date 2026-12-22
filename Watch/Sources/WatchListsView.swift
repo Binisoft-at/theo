@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import TheoCore
 
-/// Every other page: Upcoming, Priority, Quick Entry and each group.
+/// Every other page: Tomorrow, Upcoming, Priority, Quick Entry and each group.
 struct WatchListsView: View {
     @Environment(WatchModel.self) private var model
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && !$0.isDone })
@@ -17,8 +17,12 @@ struct WatchListsView: View {
         // open tasks each group holds (one pass, not one per row).
         let active = openTasks.activeOnly(groups)
         let counts = Dictionary(grouping: openTasks, by: \.groupID).mapValues(\.count)
+        let tomorrow = DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart)
         List {
             Section {
+                // Tomorrow's plan, ranked like Today: the evening check.
+                link(.tomorrow, title: "Tomorrow", symbol: "moon.zzz", color: Tint.tomorrow,
+                     count: active.filter { $0.isPlanned(for: tomorrow) }.count)
                 // The same colours as these pages have in the iPhone's and Mac's sidebar.
                 link(.upcoming, title: "Upcoming", symbol: "calendar", color: .red, count: upcomingCount(active))
                 link(.priority, title: "Priority", symbol: "exclamationmark.3", color: .pink,
@@ -64,13 +68,16 @@ struct WatchListLabel: View {
     /// Subgroup depth (0 = top level).
     var level: Int = 0
 
+    /// The coloured circle grows with the watch's text size, and its icon with it.
+    @ScaledMetric(relativeTo: .body) private var badge: CGFloat = 28
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
                 .symbolVariant(.fill)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
+                .frame(width: badge, height: badge)
                 .background(color.gradient, in: Circle())
                 .accessibilityHidden(true)
             Text(title)
@@ -196,6 +203,8 @@ struct WatchGroupView: View {
         let sections = Dictionary(grouping: tasks, by: \.groupID)
         let rows = WatchPage.groupRows(tasks, groupID: groupID, sections: sections, dayStart: model.dayStart)
         let subgroups = WatchPage.subgroupSections(of: groupID, tasks: tasks, groups: groups, sections: sections, dayStart: model.dayStart)
+        // Just added here: what was understood, with Off Plan and Undo, for a few seconds.
+        let added = model.lastAdded.flatMap { $0.modelContext != nil && $0.deletedAt == nil ? $0 : nil }
         List {
             if let group, group.isProject {
                 Section {
@@ -203,7 +212,9 @@ struct WatchGroupView: View {
                 }
             }
             Section {
-                WatchAddTaskRow(groupID: groupID)
+                if let added {
+                    WatchAddedRow(task: added)
+                }
                 ForEach(rows) { row in
                     WatchTaskRow(task: row.task, depth: row.depth)
                 }
@@ -219,6 +230,28 @@ struct WatchGroupView: View {
             }
         }
         .navigationTitle(group?.displayName ?? String(localized: "Quick Entry"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                WatchAddButton(groupID: groupID)
+            }
+        }
+        .overlay {
+            if rows.isEmpty && subgroups.isEmpty && added == nil && !(group?.isProject ?? false) {
+                ContentUnavailableView {
+                    Label {
+                        Text("No Open Tasks")
+                    } icon: {
+                        Image(systemName: group?.symbol ?? "tray.and.arrow.down.fill")
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(group?.color.color ?? .teal)
+                    }
+                } description: {
+                    Text("Tap + to add one.")
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+        }
     }
 
     private func projectProgress(_ group: TaskGroup) -> some View {

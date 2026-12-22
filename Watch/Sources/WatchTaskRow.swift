@@ -5,11 +5,13 @@ import TheoCore
 
 /// One task. Tap checks it off: the circle fills with a small bounce, then the line sinks away
 /// after a short beat, like Notes. Swipe right for Done / Today or Tomorrow, swipe left for
-/// Details / Delete.
+/// Details / Delete. The first line on Today also answers Double Tap (`isUpNext`).
 struct WatchTaskRow: View {
     let task: TaskItem
     var depth: Int = 0
     var showGroup: Bool = false
+    /// The top line of Today: a Double Tap (finger and thumb, twice) checks it off.
+    var isUpNext = false
 
     @Environment(WatchModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -17,6 +19,8 @@ struct WatchTaskRow: View {
     @State private var checkedPreview = false
     /// Bumped by every check-off (tap or swipe) for the haptic.
     @State private var checkCount = 0
+    /// The check circle grows with the watch's text size, so it stays easy to hit.
+    @ScaledMetric(relativeTo: .body) private var circle: CGFloat = 22
 
     private var store: TaskStore { TaskStore(context: context) }
     private var displayDone: Bool { task.isDone || checkedPreview }
@@ -25,8 +29,8 @@ struct WatchTaskRow: View {
         Button(action: tapCheck) {
             HStack(alignment: .top, spacing: 10) {
                 // A subtask's circle is a little smaller, centred in the same column.
-                WatchCheckCircle(done: displayDone, priority: task.priority, diameter: depth > 0 ? 18 : 22)
-                    .frame(width: 22, height: 22)
+                WatchCheckCircle(done: displayDone, priority: task.priority, diameter: depth > 0 ? circle * 0.82 : circle)
+                    .frame(width: circle, height: circle)
                 VStack(alignment: .leading, spacing: 2) {
                     titleText
                         .lineLimit(3)
@@ -37,6 +41,8 @@ struct WatchTaskRow: View {
             .padding(.leading, CGFloat(min(depth, 3)) * 12)
             .padding(.vertical, 2)
         }
+        // One Double Tap per screen: on Today it's the top task (the system highlights it).
+        .handGestureShortcut(.primaryAction, isEnabled: isUpNext && !task.isDone)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if task.isDone {
                 Button {
@@ -52,6 +58,7 @@ struct WatchTaskRow: View {
                     // straight away: the row leaves before a view could play it.
                     WKInterfaceDevice.current().play(.success)
                     Motion.animate { store.setDone([task], true) }
+                    model.noteChecked(task)
                 } label: {
                     Label("Done", systemImage: "checkmark")
                 }
@@ -131,6 +138,7 @@ struct WatchTaskRow: View {
             }
             Motion.animate { store.setDone([task], true) }
             checkedPreview = false
+            model.noteChecked(task)
         }
     }
 }
@@ -257,67 +265,24 @@ struct WatchTaskMeta: View {
     }
 }
 
-/// "Add Task": dictate, scribble or type. Understands the same shortcuts as the iPhone entry bar
-/// ("tomorrow 5pm", "morgen 9 Uhr", "!!", "#tag", "@group"), read on the logical day.
-struct WatchAddTaskRow: View {
-    let groupID: UUID?
-    /// On Today, new tasks are planned for today.
-    var plansFor: Date?
-
-    @Environment(\.modelContext) private var context
-    @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
-    private var groups: [TaskGroup]
-    /// The task just added, with what was understood ("Work · due Fri"), Off Plan and Undo.
-    @State private var added: TaskItem?
-    @State private var addedText = ""
-
-    var body: some View {
-        TextFieldLink(prompt: Text("New task")) {
-            Label("Add Task", systemImage: "plus.circle.fill")
-                .foregroundStyle(.tint)
-        } onSubmit: { text in
-            add(text)
-        }
-        if let added, added.modelContext != nil, added.deletedAt == nil {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(addedText)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                // Each its own button (in a list row, plain buttons would all fire on one tap).
-                HStack {
-                    if added.plannedDay != nil {
-                        Button("Off Plan") {
-                            Motion.animate {
-                                TaskStore(context: context).plan([added], for: nil)
-                                self.added = nil
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                    Button("Undo", role: .destructive) {
-                        Motion.animate {
-                            TaskStore(context: context).purge([added])
-                            self.added = nil
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .font(.footnote)
-            }
-            .transition(.opacity)
-        }
-    }
-
-    private func add(_ text: String) {
-        let refs = groups.map { QuickParser.GroupRef(id: $0.uuid, name: $0.displayName, parentID: $0.parentUUID) }
+/// Adding a task on the watch, from the + button and from Siri: understands the same shortcuts
+/// as the iPhone entry bar ("tomorrow 5pm", "morgen 9 Uhr", "!!", "#tag", "@group"), read on
+/// the logical day.
+@MainActor
+enum WatchCapture {
+    /// Adds the task `text` describes and says what was understood ("Added: Work · due Fri ·
+    /// on today"); nil when there's nothing to add. `plansFor`: on Today, the day new tasks
+    /// are planned for (unless they're due on a later day, as on iPhone, Mac and with Siri).
+    static func add(_ text: String, groupID: UUID?, plansFor: Date?, context: ModelContext) -> (task: TaskItem, summary: String)? {
+        let store = TaskStore(context: context)
+        let refs = store.liveGroups().map { QuickParser.GroupRef(id: $0.uuid, name: $0.displayName, parentID: $0.parentUUID) }
         let today = DayBoundary.current.start(of: Date())
         let entry = QuickParser.parse(text, groups: refs, now: today)
-        guard !entry.title.isEmpty else { return }
+        guard !entry.title.isEmpty else { return nil }
         let placement = NewTaskPlacement(rawValue: UserDefaults.standard.string(forKey: Prefs.newTaskPlacement) ?? "") ?? .bottom
-        let store = TaskStore(context: context)
         let task: TaskItem = Motion.animate { () -> TaskItem in
             let task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
-            // On Today: planned unless it's due on a later day (as on iPhone, Mac and with Siri).
+            // "plan Monday" in the words put it on Monday's plan already.
             if let plansFor, entry.plannedDay == nil, CaptureSummary.plansToday(due: task.dueLocal, today: plansFor) {
                 store.plan([task], for: plansFor)
             }
@@ -330,12 +295,73 @@ struct WatchAddTaskRow: View {
             estimate: task.estimate, defaultEstimate: store.traits(of: group).estimate ?? PowerHours.defaultForNewTasks,
             recurrence: task.recurrence, ongoing: task.isOngoing, plannedDay: task.plannedDayLocal)
         if let plansFor, task.isPlanned(for: plansFor) { summary += " · on today" }
-        addedText = "Added: " + summary
-        added = task
-        let shown = task
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(8))
-            if added === shown { Motion.animate { added = nil } }
+        return (task, "Added: " + summary)
+    }
+}
+
+/// The + in the top corner of Today and of a group page: dictate, scribble or type a task. What
+/// was understood shows as the page's first row for a few seconds (`WatchAddedRow`).
+struct WatchAddButton: View {
+    let groupID: UUID?
+    /// On Today, new tasks are planned for today.
+    var plansFor: Date?
+
+    @Environment(WatchModel.self) private var model
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        TextFieldLink(prompt: Text("New task")) {
+            // The toolbar fills this button with the tint, like Lists; keep the glyph readable on it.
+            Image(systemName: "plus")
+                .fontWeight(.semibold)
+                .foregroundStyle(.black)
+        } onSubmit: { text in
+            add(text)
         }
+        .accessibilityLabel("Add Task")
+    }
+
+    private func add(_ text: String) {
+        guard let added = WatchCapture.add(text, groupID: groupID, plansFor: plansFor, context: context) else { return }
+        WKInterfaceDevice.current().play(.success)
+        Motion.animate { model.noteAdded(added.task, summary: added.summary) }
+    }
+}
+
+/// The task just added: what was understood, with Off Plan (when it went on a plan) and Undo.
+/// Leaves by itself after a few seconds.
+struct WatchAddedRow: View {
+    let task: TaskItem
+
+    @Environment(WatchModel.self) private var model
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.lastAddedText)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            // Each its own button (in a list row, plain buttons would all fire on one tap).
+            HStack {
+                if task.plannedDay != nil {
+                    Button("Off Plan") {
+                        Motion.animate {
+                            TaskStore(context: context).plan([task], for: nil)
+                            model.lastAdded = nil
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                }
+                Button("Undo", role: .destructive) {
+                    Motion.animate {
+                        TaskStore(context: context).purge([task])
+                        model.lastAdded = nil
+                    }
+                }
+                .buttonStyle(.bordered)
+            }
+            .font(.footnote)
+        }
+        .transition(.opacity)
     }
 }

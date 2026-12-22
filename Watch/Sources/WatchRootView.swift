@@ -48,6 +48,7 @@ struct WatchRootView: View {
         case .lists: WatchListsView()
         case .upcoming: WatchUpcomingView()
         case .priority: WatchPriorityView()
+        case .tomorrow: WatchTomorrowView()
         case .group(let id): WatchGroupView(groupID: id)
         case .task(let task): WatchTaskDetailView(task: task)
         }
