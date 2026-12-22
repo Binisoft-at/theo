@@ -148,6 +148,17 @@ jobs:
           # Calendar: the made-up appointments waiting to be answered, and Settings → Calendar.
           shoot calendar-light -TheoScreen calendar
           shoot settings-calendar-light -TheoScreen settings-calendar
+          shoot today-inbox-open-light -TheoScreen today -TheoInboxOpen
+          shoot today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          shoot alltasks-ax-light -TheoScreen alltasks -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          shoot settings-light -TheoScreen settings
+          shoot settings-tips-light -TheoScreen settings-tips
+          shoot tour-firstrun-light -TheoTourFirstRun
+          shoot sidebar-sync-light -TheoScreen sidebar -TheoSyncDemo offline
+          shoot snippets-light -TheoSnippetGallery
+          shoot widgets-evening-light -TheoWidgetGallery -TheoWidgetEvening
+          shoot widgets-timed-light -TheoWidgetGallery -TheoWidgetTimed
+          shoot widgets-focus-light -TheoWidgetGallery -TheoFocusActivity
           # The insert motion, recorded: -TheoInsertDemo adds a blank line between two tasks four
           # seconds after the page shows (TaskListView), as dragging the + there would.
           xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
@@ -166,7 +177,42 @@ jobs:
           shoot widgets-dark -TheoWidgetGallery
           shoot priority-dark -TheoScreen priority
           shoot tour-priority-dark -TheoTour -TheoTourStep priority
+          shoot snippets-dark -TheoSnippetGallery
+          shoot widgets-focus-dark -TheoWidgetGallery -TheoFocusActivity
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "Theo"' --style compact > shots/ios-log.txt 2>&1 || true
+
+      # The iPad: the reading width, the details column beside the list, Settings' groups.
+      - name: iPad screenshots
+        if: env.SHOTS == 'true' && !inputs.mac_only
+        continue-on-error: true
+        run: |
+          set -x
+          APP=build/Build/Products/Debug-iphonesimulator/Theo.app
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPad Air') or x['name'].startswith('iPad Pro')]; print(c[0]['udid'] if c else '')")
+          if [ -z "$UDID" ]; then
+            RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')]; print(r[-1]['identifier'] if r else '')")
+            DEVICE_TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; t=[x for x in json.load(sys.stdin)['devicetypes'] if x.get('productFamily')=='iPad' and ('Air' in x['name'] or 'Pro' in x['name'])]; print(t[-1]['identifier'] if t else '')")
+            UDID=$(xcrun simctl create "CI iPad" "$DEVICE_TYPE" "$RUNTIME")
+          fi
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          pshoot() {
+            local name=$1; shift
+            xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+            xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
+            sleep 10
+            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+          }
+          xcrun simctl ui "$UDID" appearance light
+          pshoot ipad-today-light -TheoScreen today
+          pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
+          pshoot ipad-plan-light -TheoScreen plan
+          pshoot ipad-settings-light -TheoScreen settings
+          xcrun simctl shutdown "$UDID" || true
 
       - name: Watch screenshots
         if: env.SHOTS == 'true' && !inputs.mac_only
@@ -196,6 +242,8 @@ jobs:
           wshoot watch-lists -TheoScreen lists
           wshoot watch-upcoming -TheoScreen upcoming
           wshoot watch-detail -TheoScreen detail
+          wshoot watch-tomorrow -TheoScreen tomorrow
+          wshoot watch-focus -TheoScreen focus
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "TheoWatch"' --style compact > shots/watch-log.txt 2>&1 || true
 
       # Only on GitHub's Macs: on a self-hosted Mac, screencapture would grab that Mac's screen.

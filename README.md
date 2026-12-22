@@ -15,6 +15,127 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.12: Today at a glance, focus on the Lock Screen, a better watch, Mac and iPad
+
+### iPhone and iPad
+
+- **A calmer Today**: the date, what's left and the ring sit together on one smaller card,
+  so the first task starts higher on the screen. Tap the ring for the Day Review; ‹ › or a
+  swipe on the card shows other days, and both arrows and the Today button are easier to hit.
+  A day with nothing planned says so by name ("Nothing planned for Thursday").
+- **Things waiting fold into one line**: tasks left from earlier, tasks due and appointments
+  to name become "8 things waiting". Tap it to open them; it stays open for the rest of the
+  day. Their buttons and the "All" filter are quieter, so colour shows where it means
+  something. Yellow text (date, arrows, links) is a deeper amber in light mode, easy to read
+  outdoors.
+- **Details at a glance**: deadline, Power Hours, priority and group are pills right under the
+  title, each one tap to change. Ongoing, Ranking and the dates are folded under More.
+- **iPad**: in a wide window Details opens in a column beside the list, and lists and the
+  bottom bar keep a comfortable reading width. Drag text from another app onto a group,
+  Today or Plan in the sidebar and each line becomes a task there.
+- **Settings in four groups** (General, Reminders & Focus, Connections, Backups & Help), each
+  with a one-line summary. New users get a short first tour; every other tip is in
+  Settings → Backups & Help → More Tips, by topic, with a practice page for each.
+- **Lists**: lines sit closer together, section names have no line under them, check circles
+  and the + beside a section are easier to hit and grow with larger text. VoiceOver reads a
+  task as one item (title, deadline, Power Hours, plan) with Mark as Done, Details and Show
+  Subtasks as actions.
+- **Plan**: the row of days and the list share one background, with no seam.
+- **Day Review**: "of the plan" instead of "of the page", calmer colours.
+
+### Focus
+
+- **Lock Screen and Dynamic Island**: the running timer shows the time left, with Pause,
+  +5 min and Done. On Apple Watch it shows in the Smart Stack.
+- **Start Focus** in Control Center, on the Lock Screen and the Action button (Control Center →
+  Edit → Add a Control → Theo).
+- **Siri**: "Start focus in Theo" and "Stop focus in Theo" ("Fokus in Theo starten" /
+  "Fokus in Theo beenden").
+- The banners at the end of a stretch or a break have buttons (Skip Break or Start Focus, End
+  Focus), also on the watch. The timer screen uses less battery.
+
+### Siri, Shortcuts, Spotlight, Handoff
+
+- "Add a task to Work in Theo" ("Aufgabe zu Arbeit in Theo hinzufügen") puts it straight into
+  that group; "Open Plan in Theo" or "Show History in Theo" opens a page.
+- Siri answers in German on a German iPhone or Mac (the app itself stays as it is), and What's
+  Left Today and Add Task show a small card with the ring and the next tasks, or the new task.
+- **Handoff**: the task or page open on the Mac shows up in the iPhone's and iPad's App
+  Switcher, and the other way round in the Mac's Dock.
+- Spotlight finds groups too, and a task's deadline and #tags.
+- New Shortcuts actions: Plan Task (any day from today on), Get Today's Tasks, Open Group; Add
+  Task has a Group field.
+
+### Widgets
+
+- They wear your accent colour, say "to do" like Today, and medium and large show as many
+  tasks as really fit. The large one has the day's Power Hours as one bar.
+- The check circle is easier to hit, and a tap just beside it no longer opens the task. On the
+  Lock Screen, check off the next task right from the rectangular widget.
+- In the evening, once today's plan is done, they list tomorrow. An hour before a task with a
+  time, the small widget, the Lock Screen and the watch show it as next, with its time; Smart
+  Stacks bring Theo up in the morning and before such tasks.
+- **New**: Power Hours on the Lock Screen and watch faces; Today in extra large on iPad and Mac
+  (today and tomorrow side by side); **List**, any group's open tasks with check-off (choose
+  the group under Edit Widget); **This Week**, Power Hours planned per day against a usual day.
+  On the Mac, Add to Theo in Control Center and the menu bar.
+
+### Apple Watch
+
+- Tasks show as soon as you raise your wrist; Add Task is the + at the top right of Today and
+  every group.
+- **Double Tap** checks off the top task on Today (with "Done · Undo" for a moment) and marks a
+  task done in its details.
+- A task's details have Done and Today/Tomorrow in a bar at the bottom, a Plan section and a
+  Power Hours picker. **Focus** on a task starts a timer that keeps counting with the screen
+  dimmed, taps your wrist when it's over and books the time on the task.
+- Lists → **Tomorrow** shows tomorrow's plan. "Left from Earlier" shows the three most pressing
+  tasks and folds the rest away.
+- **Siri on the watch itself**: "Add to Theo", "What's left in Theo".
+- Changes from iPhone and Mac arrive sooner, check-offs reach iCloud before the watch sleeps,
+  and Today says "Updating…" while iCloud brings changes. Calmer in Always On.
+
+### Mac
+
+- Search is always at the top of the sidebar (⌘F, Return goes to the results). The sidebar is
+  calmer: hold ⌘ to see each page's shortcut; Help → Keyboard Shortcuts (⌘/) lists them all.
+- ⌘← / ⌘→ step through days, ⌘T comes back to today. ⌘X cuts lines (with Undo), Esc in a line
+  hands the keys back to the list, and text dragged in from another app becomes tasks where you
+  drop it.
+- **Services → Add to Theo**: select text in any app, right-click → Services → Add to Theo, and
+  Quick Add opens with it. (If it's missing: open Theo once from the Applications folder, or
+  turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text.)
+- Menus: View → Show Sidebar, Group Today By, Completed Tasks; Task → Duplicate (⌘D),
+  Deadline…, Tags…, Ongoing, Pause/Resume and Stop Focus.
+- The details column has one slim row of action buttons; with nothing selected on Today it
+  shows tomorrow's plan.
+- The menu bar panel pauses, resumes, skips a break or stops the focus timer; Settings → Quick
+  Add → Menu Bar shows today's count beside the icon or hides it.
+- Quick Add is Liquid Glass. Focus, the tour and the Day Review fit a 13-inch MacBook, and a
+  selected line stays readable (white circle and details on the highlight).
+
+### Sync
+
+- Quitting the Mac right after typing waits a moment out of sight until iCloud has the change;
+  on iPhone and iPad, changes made just before leaving (from a banner, Siri or a widget) go out
+  right away.
+- The status is calm and honest: no flicker while you type, "Offline" instead of "Sync problem"
+  without a connection, and orange only for problems that last. iPhone and iPad show it at the
+  foot of the Lists page and the sidebar (on iPhone only when there's something to say).
+- Settings → iCloud Sync shows when changes last came in and went out; **Copy Sync Report**
+  gives a summary (times and error codes, never tasks) to send if sync ever misbehaves.
+- On a new device, Import from Notes waits until iCloud has brought your tasks, so nothing is
+  imported twice. Widgets update when changes arrive in the background and once a day after
+  your day starts. Groups made on two devices at once keep the same order everywhere.
+
+### Faster
+
+- Saving, checking off, Undo, selecting many tasks and the background work (Spotlight,
+  reminders, the morning summary) no longer go through every task ever finished. Switching back
+  to Theo (every click into the Mac window) no longer restarts numbering, the calendar export
+  and a widget rebuild. Today doesn't recount the week while you type; Overview, a group's page,
+  Details and the Plan sheet load faster.
+
 ## New in 1.11.1: calmer lists, details that zoom out of their line
 
 - **Lines never end in "…"**: when a task's small line is full, its group, tags or days
@@ -324,10 +445,10 @@
 
 ### Today at a glance
 
-- **Widgets**: Today on the Home Screen. Small shows the open count in a ring that fills as the day gets done, the Power Hours left and the next task; medium the next 4 tasks; large the next 8 with the day's numbers. On the Lock Screen there's a ring, the next task, and a line above the clock ("3 open · 2,5 PH left"). Also on the Mac desktop and as Apple Watch complications, corners included. Tasks are ranked like Today, with priority marks, the group's colour and the deadline (red overdue, orange today). What earlier days left open or is due without a plan follows under "Not on today's plan". Tap a task to open it, anywhere else for Today. At your day start they switch to the new day by themselves. Checking tasks off from a widget isn't possible yet: widgets only see a summary Theo writes, not the tasks themselves. Open Theo once after updating so the widgets have something to show.
+- **Widgets**: Today on the Home Screen. Small shows the count still to do in a ring that fills as the day gets done, the Power Hours left and the next task; medium and large as many tasks as fit, large with the day's numbers. On the Lock Screen there's a ring, the next task, and a line above the clock ("3 to do · 2,5 PH left"). Also on the Mac desktop and as Apple Watch complications, corners included. Tasks are ranked like Today, with priority marks, the group's colour and the deadline (orange when overdue or due today). What earlier days left open or is due without a plan follows under "Not on today's plan". Tap a task to open it, anywhere else for Today. At your day start they switch to the new day by themselves. Tap the circle in front of a task to check it off. Open Theo once after updating so the widgets have something to show.
   - To add one on iPhone or iPad: touch and hold the Home Screen → Edit → Add Widget → Theo. On the Mac: right-click the desktop → Edit Widgets → Theo.
 - **Control Center → Add to Theo** (iPhone and iPad; also on the Lock Screen and the Action button): opens Theo with the cursor in the bottom bar. Control Center → Edit → Add a Control → Theo.
-- **Links**: `theo://today`, `theo://task/<id>` and `theo://quick-entry` open Theo, e.g. from a Shortcuts "Open URL" action.
+- **Links**: `theo://today`, `theo://task/<id>` and `theo://quick-entry` open Theo, e.g. from a Shortcuts "Open URL" action. Since 1.12 also `theo://plan`, `upcoming`, `priority`, `matrix`, `overview`, `alltasks`, `history`, `quick`, `trash`, `focus`, `group/<id>`, `view/<id>`, `tag/<name>` and, on the Mac, `theo://quick-add` (the Quick Add panel).
 
 ### Typing and planning
 
@@ -418,7 +539,7 @@
 - **Default Power Hours**: every new task starts with 0,25 PH (Settings → Tasks; remove it per task any time).
 - **Groups pass things on**: a group can give its tasks an importance, Power Hours, tags and a deadline N days out; subgroups inherit them unless they set their own. New tasks take them where nothing was typed. A task moved in keeps its own values and shows a **Suggested** chip (Apply All, one part, or Keep Mine). A group page's header says what new tasks get ("New tasks get 1 PH · #work"); tap it to edit.
 - **Switch groups off**: a group or subgroup that's off keeps its tasks out of Today, Plan, Upcoming, Priority, the Matrix, the menu bar, reminders and the watch. Tap a subgroup on its parent's page, swipe a group in the sidebar, or use the group editor. A saved view that names a group still shows it; its switched-off subgroups stay hidden unless ticked.
-- **Day review**: tap the ring on Today (⌘9 on the Mac), or open a day in History: Power Hours worked and what they went into, a comparison with the 7/14/30 days before (weekday names, or a date every 7 days), a quiet share of the page done, and every finished task. Export finished tasks as CSV (this day, 7 days, 30 days, everything). Settings → Day Review → What it shows picks what's shown.
+- **Day review**: tap the ring on Today (⌘9 on the Mac), or open a day in History: Power Hours worked and what they went into, a comparison with the 7/14/30 days before (weekday names, or a date every 7 days), a quiet share of the plan done, and every finished task. Export finished tasks as CSV (this day, 7 days, 30 days, everything). Settings → Day Review → What it shows picks what's shown.
 - **Ongoing tasks** (∞, "laufend"): work that never ends. Checking one off logs a finished copy for the day (it counts in History and the day review, with its Power Hours) and the task stays. Plan offers them under Ongoing; unchecking the logged copy takes it back. Give one a deadline and a repeat too, and it comes back on its own.
 - **Import that starts over**: Import from Notes can replace everything (the old tasks go to Recently Deleted for 30 days, with Undo). `> lines` become notes of the task above, and `∞` marks ongoing tasks.
 - **All Tasks**: every task, filtered by status, group, tag, importance, deadline, planned day, size or ongoing, grouped by group, top group, priority, deadline, tag, size or planned day, and sorted by priority and deadline, rank, deadline, Power Hours, newest or title. Ready-made views (Due This Week, Important, Quick Wins, Ongoing, Not Planned, Done) and saved ones switch in one tap. **Save as View** keeps a combination in the sidebar (synced, with its open count), and views and groups can be **favourites** at the top of the sidebar.
