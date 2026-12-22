@@ -90,9 +90,18 @@ struct FocusView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
+                #if os(macOS)
+                // Esc closes it, as every sheet on the Mac (a Mac sheet takes Esc only from a
+                // cancel button; Return no longer closes the timer by accident).
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+                #else
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Close") { dismiss() }
                 }
+                #endif
             }
         }
         .task(id: app.focus) { await endPhaseOnTime() }

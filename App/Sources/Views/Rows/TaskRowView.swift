@@ -166,6 +166,11 @@ struct TaskRowView: View {
         }
         // Its details grow out of this line and shrink back into it.
         .detailZoomSource(task.rowID, in: detailZoom)
+        #if os(macOS)
+        // Typing a few letters with the list focused (as in Finder or Mail) finds a line by its
+        // title: otherwise the list would read its ID ("SL-12") and priority marks ("!!!") first.
+        .typeSelectEquivalent(task.trimmedTitle.isEmpty ? "New Task" : task.trimmedTitle)
+        #endif
     }
 
     /// The check circle in front of the title. Its frame is a full circle's slot at every level,

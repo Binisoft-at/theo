@@ -587,9 +587,18 @@ struct MatrixPageView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
+                #if os(macOS)
+                // Esc closes it, as every sheet on the Mac (a Mac sheet takes Esc only from a
+                // cancel button).
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { self.cluster = nil }
+                        .keyboardShortcut(.cancelAction)
+                }
+                #else
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { self.cluster = nil }
                 }
+                #endif
             }
         }
         .presentationDetents([.medium, .large])

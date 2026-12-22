@@ -161,8 +161,8 @@
 - Search is always at the top of the sidebar (⌘F, Return goes to the results). The sidebar is
   calmer: hold ⌘ to see each page's shortcut; Help → Keyboard Shortcuts (⌘/) lists them all.
 - ⌘← / ⌘→ step through days, ⌘T comes back to today. ⌘X cuts lines (with Undo), Esc in a line
-  hands the keys back to the list, and text dragged in from another app becomes tasks where you
-  drop it.
+  or in the bottom bar hands the keys back to the list, and text dragged in from another app
+  becomes tasks where you drop it.
 - **Services → Add to Theo**: select text in any app, right-click → Services → Add to Theo, and
   Quick Add opens with it. (If it's missing: open Theo once from the Applications folder, or
   turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text.)

@@ -606,6 +606,9 @@ struct QuickEntryBar: View {
         guard !suggestions.isEmpty else {
             guard focused else { return .ignored }
             focused = false
+            // The keys go back to the list (as Esc in a line does): ↑ ↓, Space and Return work
+            // at once, without a click on the list first.
+            app.wantsListFocus = true
             return .handled
         }
         suggestionsHiddenFor = text
