@@ -136,8 +136,8 @@ struct PlanView: View {
             // During a system Focus, the same note as on Today says why other groups are away.
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let label = focusLabel {
-                    FocusFilterNote(groups: label) {
-                        app.liftFocusFilter()
+                    FocusFilterNote(groups: label, lifted: app.focusFilterLifted) {
+                        app.liftFocusFilter(!app.focusFilterLifted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Space.m)
@@ -162,9 +162,10 @@ struct PlanView: View {
             #endif
     }
 
-    /// "Work": the groups a system Focus shows while it hides others (nil: every group shows).
+    /// "Work": the groups a system Focus shows (nil: no Focus filters Theo). Also while "Show All"
+    /// has set it aside, so the note can take it back.
     private var focusLabel: String? {
-        guard FocusFilterState.shown(app.focusFilterShown, in: groups) != nil else { return nil }
+        guard FocusFilterState.shown(app.focusFilterIDs, in: groups) != nil else { return nil }
         return FocusFilterState.label(app.focusFilterIDs, in: groups)
     }
 

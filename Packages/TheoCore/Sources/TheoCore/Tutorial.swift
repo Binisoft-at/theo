@@ -333,8 +333,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "focus-filter", since: 22, symbol: "moon.fill",
             title: "Theo follows your Focus",
-            body: "In Settings → Focus, pick a Focus (Work, say), tap Add Filter → Theo and choose groups. While that Focus is on, Today, Plan and the widgets show only those groups, and only their reminders come through. \u{201C}Show All\u{201D} under Today's card brings the rest back for now.",
-            macBody: "In System Settings → Focus, pick a Focus (Work, say), add Theo's filter and choose groups. While that Focus is on, Today, Plan, the menu bar panel and the widgets show only those groups. \u{201C}Show All\u{201D} under Today's card brings the rest back for now.",
+            body: "In Settings → Focus, pick a Focus (Work, say), tap Add Filter → Theo and choose groups. While that Focus is on, Today, Plan and the widgets show only those groups, and only their reminders come through. \u{201C}Show All\u{201D} under Today's card brings the rest back for now, \u{201C}Back to\u{201D} the Focus's groups again.",
+            macBody: "In System Settings → Focus, pick a Focus (Work, say), add Theo's filter and choose groups. While that Focus is on, Today, Plan, the menu bar panel and the widgets show only those groups. \u{201C}Show All\u{201D} under Today's card brings the rest back for now, \u{201C}Back to\u{201D} the Focus's groups again.",
             goal: .none
         ),
         TutorialStep(

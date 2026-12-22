@@ -194,7 +194,10 @@ struct TodayView: View {
                 showsFilters: !visible.isEmpty || filter != .all,
                 filter: $filter,
                 tags: chipTags,
-                focusGroups: focus == nil ? nil : FocusFilterState.label(app.focusFilterIDs, in: groups)
+                // Also while "Show All" has set it aside, so it can be taken back.
+                focusGroups: FocusFilterState.shown(app.focusFilterIDs, in: groups) == nil ? nil
+                    : FocusFilterState.label(app.focusFilterIDs, in: groups),
+                focusLifted: app.focusFilterLifted
             )
             if showsPlanPrompt {
                 PlanPrompt(
@@ -449,8 +452,10 @@ struct TodayHeader: View {
     @Binding var filter: TaskFilter
     let tags: [String]
     /// "Work": the groups a system Focus shows, named in a note under the card with "Show All";
-    /// nil while every group shows.
+    /// nil while no Focus filters Theo.
     var focusGroups: String? = nil
+    /// "Show All" was tapped: the note offers "Back to Focus" instead.
+    var focusLifted = false
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -552,8 +557,8 @@ struct TodayHeader: View {
         VStack(alignment: .leading, spacing: Space.s) {
             summaryCard
             if let focusGroups {
-                FocusFilterNote(groups: focusGroups) {
-                    app.liftFocusFilter()
+                FocusFilterNote(groups: focusGroups, lifted: focusLifted) {
+                    app.liftFocusFilter(!focusLifted)
                 }
                 .transition(.scale(scale: 0.96, anchor: .topLeading).combined(with: .opacity))
             }
@@ -1531,16 +1536,18 @@ struct AccentInkForeground: ViewModifier {
 struct FocusFilterNote: View {
     /// "Work", "Work, Errands", "Work +2".
     let groups: String
-    let showAll: () -> Void
+    /// "Show All" was tapped: every group shows, and the note offers the Focus's filter back.
+    var lifted = false
+    let toggle: () -> Void
 
     var body: some View {
-        Button(action: showAll) {
+        Button(action: toggle) {
             HStack(spacing: 6) {
-                Image(systemName: "moon.fill")
+                Image(systemName: lifted ? "moon" : "moon.fill")
                     .theoFont(.caption, weight: .semibold)
-                    .foregroundStyle(Tint.planned)
+                    .foregroundStyle(lifted ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Tint.planned))
                     .accessibilityHidden(true)
-                Text("Focus: " + groups)
+                Text(lifted ? "All groups" : "Focus: " + groups)
                     .theoFont(.subheadline, weight: .medium)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -1548,11 +1555,10 @@ struct FocusFilterNote: View {
                     .theoFont(.subheadline)
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
-                Text("Show All")
+                Text(lifted ? "Back to " + groups : "Show All")
                     .theoFont(.subheadline, weight: .semibold)
                     .modifier(AccentInkForeground())
                     .lineLimit(1)
-                    .fixedSize()
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -1563,8 +1569,8 @@ struct FocusFilterNote: View {
         }
         .buttonStyle(.plain)
         .padding(.vertical, -6)
-        .accessibilityHint("Shows every group until the Focus changes")
-        .help("Show every group until the Focus changes")
+        .accessibilityHint(lifted ? "Shows only the Focus's groups again" : "Shows every group until the Focus changes")
+        .help(lifted ? "Show only the Focus's groups again" : "Show every group until the Focus changes")
     }
 }
 

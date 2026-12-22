@@ -219,10 +219,11 @@ final class AppModel {
     /// Today's "Show All": the Focus filter is set aside until the Focus changes.
     var focusFilterLifted = false
 
-    /// "Show All" on Today or Plan: every group until the Focus changes.
-    func liftFocusFilter() {
-        guard !focusFilterLifted else { return }
-        Motion.animate(Motion.list) { focusFilterLifted = true }
+    /// "Show All" on Today or Plan: every group until the Focus changes. "Back to Focus" (`lifted`
+    /// false) filters again.
+    func liftFocusFilter(_ lifted: Bool = true) {
+        guard focusFilterLifted != lifted else { return }
+        Motion.animate(Motion.list) { focusFilterLifted = lifted }
         // The app icon's badge counts what Today shows.
         reminders?.scheduleSoon()
     }
