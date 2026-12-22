@@ -41,7 +41,8 @@ jobs:
     # Public repository: always GitHub's own Macs, never a self-hosted runner (even if an
     # organisation-wide MAC_RUNNER variable exists for the private Binisoft apps).
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 50
+    # Screenshots of iPhone, iPad, watch and Mac take about 50 minutes on their own.
+    timeout-minutes: 80
     env:
       SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.screenshots) || contains(github.event.head_commit.message, '[screenshots]') }}
     steps:
