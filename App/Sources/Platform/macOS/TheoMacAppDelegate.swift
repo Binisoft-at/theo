@@ -152,9 +152,24 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
     /// Add panel then show and plan for today, not yesterday).
     private var dayTimer: Timer?
 
+    /// Before any window opens: no window tabs (each would mirror the one window, since every
+    /// page lives in one model; View would offer Show Tab Bar), and "Add to Theo" in every app's
+    /// Services menu.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            NSWindow.allowsAutomaticWindowTabbing = false
+            TheoServices.register()
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         dayTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
-            MainActor.assumeIsolated { AppModel.shared?.refreshDay() }
+            MainActor.assumeIsolated {
+                AppModel.shared?.refreshDay()
+                // A focus phase that ran out ends on time also while the menu bar icon is hidden
+                // and every window is closed (the icon's own clock checks it otherwise).
+                AppModel.shared?.tickFocus()
+            }
         }
         // CloudKit's silent pushes: changes from the iPhone arrive within seconds instead of
         // whenever the Mac happens to check.
