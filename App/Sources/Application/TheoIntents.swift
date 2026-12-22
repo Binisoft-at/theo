@@ -2,6 +2,7 @@ import AppIntents
 import CoreSpotlight
 import Foundation
 import SwiftData
+import SwiftUI
 import TheoCore
 #if os(iOS)
 import UIKit
@@ -12,8 +13,10 @@ import UIKit
 // to run an intent. They never open a second container: two on the same iCloud-synced store
 // can duplicate or damage synced data. Without the model they ask to open Theo instead. No
 // extra target, entitlement or Info.plist key is needed; Xcode extracts the intents' metadata
-// at build time. Single tasks are `TaskEntity`s: Shortcuts and Siri can complete, plan and open
-// one, and Spotlight finds the open ones (`TaskSpotlight` keeps its index current).
+// at build time. Single tasks are `TaskEntity`s and groups `GroupEntity`s: Shortcuts and Siri
+// can complete, plan and open a task, add to and open a group, and Spotlight finds the open
+// tasks and every group (`TaskSpotlight` keeps its index current). The answers are English or
+// German (`IntentText`, App/Resources/Intents.xcstrings).
 
 // MARK: - Tasks as entities
 
@@ -28,6 +31,37 @@ struct TaskEntity: AppEntity, IndexedEntity {
     let groupPath: String
     /// "SL-3"; empty until the numbering pass has given it one.
     let idLabel: String
+    /// Its tags, without "#".
+    let tags: [String]
+
+    // What a shortcut can read from a task ("Get Details of Task"), taken when the entity is
+    // made. Fine for a shortcut; "On Today's Plan" changes with the day by itself, so it never
+    // goes into `indexSignature`.
+
+    /// The deadline (a day alone is its midnight).
+    @Property(title: "Due")
+    var due: Date?
+    /// "Work › Admin", or "Quick Entry".
+    @Property(title: "Group")
+    var group: String
+    /// 0 = none, 1 = "!", 2 = "!!", 3 = "!!!".
+    @Property(title: "Priority")
+    var priority: Int
+    @Property(title: "On Today's Plan")
+    var isPlannedToday: Bool
+
+    init(id: UUID, title: String, groupPath: String, idLabel: String, tags: [String],
+         due: Date?, priority: Int, isPlannedToday: Bool) {
+        self.id = id
+        self.title = title
+        self.groupPath = groupPath
+        self.idLabel = idLabel
+        self.tags = tags
+        self.due = due
+        self.group = groupPath
+        self.priority = priority
+        self.isPlannedToday = isPlannedToday
+    }
 
     /// "SL-3 · Work › Admin".
     var subtitle: String {
@@ -38,29 +72,47 @@ struct TaskEntity: AppEntity, IndexedEntity {
         DisplayRepresentation(title: "\(title)", subtitle: "\(subtitle)")
     }
 
-    /// What Spotlight searches besides the title: the ID and the groups.
+    /// What Spotlight shows and searches: the title, the ID and group (also as the place it's
+    /// in), the deadline and the tags ("#bills" and "bills"). Higher priorities rank a little
+    /// higher among Theo's results. Notes stay out (long text bloats the index).
     var attributeSet: CSSearchableItemAttributeSet {
         let attributes = CSSearchableItemAttributeSet()
+        attributes.title = title
+        attributes.displayName = title
         attributes.contentDescription = subtitle
-        attributes.keywords = [idLabel, groupPath].filter { !$0.isEmpty }
+        attributes.containerTitle = groupPath
+        attributes.dueDate = due
+        attributes.keywords = ([idLabel, groupPath] + tags.map { "#" + $0 } + tags).filter { !$0.isEmpty }
+        attributes.rankingHint = NSNumber(value: Double(min(max(priority, 0), 3)) / 3)
         return attributes
     }
 
-    /// Everything Spotlight shows: a change re-indexes the task.
+    /// Everything Spotlight has of the task: a change re-indexes it. (The day it's planned for
+    /// isn't in it, so a new day doesn't re-index every task.)
     var indexSignature: String {
-        title + "\n" + subtitle
+        let dueKey = due.map { String(Int($0.timeIntervalSince1970)) } ?? ""
+        return [title, subtitle, dueKey, tags.joined(separator: ","), String(priority)].joined(separator: "\n")
     }
 }
 
 extension TaskEntity {
     @MainActor
-    init(_ task: TaskItem, groups: [TaskGroup]) {
+    init(_ task: TaskItem, groups: [TaskGroup], today: Date = DayBoundary.current.start(of: Date())) {
         let name = task.trimmedTitle
         var path = "Quick Entry"
         if let group = task.group, group.deletedAt == nil {
             path = GroupTree.path(of: group, in: groups)
         }
-        self.init(id: task.uuid, title: name.isEmpty ? "New Task" : name, groupPath: path, idLabel: task.idLabel ?? "")
+        self.init(
+            id: task.uuid,
+            title: name.isEmpty ? "New Task" : name,
+            groupPath: path,
+            idLabel: task.idLabel ?? "",
+            tags: task.tags,
+            due: task.dueLocal,
+            priority: task.priority.rawValue,
+            isPlannedToday: task.isPlanned(for: today)
+        )
     }
 }
 
@@ -110,15 +162,146 @@ struct TaskEntityQuery: EntityStringQuery {
         let dated = open
             .filter { $0.dueLocal != nil && !$0.isPlanned(for: today) }
             .sorted { ($0.dueLocal ?? .distantFuture) < ($1.dueLocal ?? .distantFuture) }
-        return (planned + dated).prefix(Self.limit).map { TaskEntity($0, groups: groups) }
+        return (planned + dated).prefix(Self.limit).map { TaskEntity($0, groups: groups, today: today) }
     }
 }
+
+// MARK: - Groups as entities
+
+/// One group as Shortcuts, Siri and Spotlight see it: "Add a task to Work in Theo", the Group
+/// in Add Task, Open Group, and the group's page in Spotlight.
+struct GroupEntity: AppEntity, IndexedEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Group")
+    static let defaultQuery = GroupEntityQuery()
+
+    let id: UUID
+    let name: String
+    /// "Work › Clients"; the name alone for a group at the top level.
+    let path: String
+    /// The group's SF Symbol.
+    let symbol: String
+
+    var displayRepresentation: DisplayRepresentation {
+        if path == name {
+            return DisplayRepresentation(title: "\(name)", image: .init(systemName: symbol))
+        }
+        return DisplayRepresentation(title: "\(name)", subtitle: "\(path)", image: .init(systemName: symbol))
+    }
+
+    /// Spotlight finds a group by its name and the groups it sits in.
+    var attributeSet: CSSearchableItemAttributeSet {
+        let attributes = CSSearchableItemAttributeSet()
+        attributes.title = name
+        attributes.displayName = name
+        attributes.contentDescription = path == name ? "Group in Theo" : path
+        attributes.keywords = path == name ? [name] : [name, path]
+        return attributes
+    }
+
+    /// Everything Spotlight has of the group: a change re-indexes it.
+    var indexSignature: String {
+        [name, path, symbol].joined(separator: "\n")
+    }
+}
+
+extension GroupEntity {
+    @MainActor
+    init(_ group: TaskGroup, groups: [TaskGroup]) {
+        self.init(id: group.uuid, name: group.displayName, path: GroupTree.path(of: group, in: groups), symbol: group.symbol)
+    }
+}
+
+/// Finds groups by name or path, and suggests the groups that are on, in sidebar order. Siri
+/// learns the suggested ones' names for "Add a task to <group> in Theo" (see
+/// `TaskSpotlight`, which tells it when they change).
+struct GroupEntityQuery: EntityStringQuery {
+    @MainActor
+    func entities(for identifiers: [UUID]) async throws -> [GroupEntity] {
+        guard let app = AppModel.shared else { return [] }
+        let groups = app.store.liveGroups()
+        return identifiers.compactMap { id -> GroupEntity? in
+            guard let group = groups.first(where: { $0.uuid == id }) else { return nil }
+            return GroupEntity(group, groups: groups)
+        }
+    }
+
+    @MainActor
+    func entities(matching string: String) async throws -> [GroupEntity] {
+        let text = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return try await suggestedEntities() }
+        guard let app = AppModel.shared else { return [] }
+        let groups = app.store.liveGroups()
+        let ordered = GroupTree.ordered(groups).map { $0.group }
+        // Names first ("Work"), then groups inside a match ("Work › Clients").
+        let byName = ordered.filter { $0.displayName.localizedCaseInsensitiveContains(text) }
+        let byPath = ordered.filter { group in
+            !byName.contains { $0 === group } && GroupTree.path(of: group, in: groups).localizedCaseInsensitiveContains(text)
+        }
+        return (byName + byPath).map { GroupEntity($0, groups: groups) }
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [GroupEntity] {
+        guard let app = AppModel.shared else { return [] }
+        let groups = app.store.liveGroups()
+        return GroupTree.ordered(groups.activeOnly).map { GroupEntity($0.group, groups: groups) }
+    }
+}
+
+// MARK: - Pages
+
+/// The pages Siri and Shortcuts can open ("Open Plan in Theo"). The German names are synonyms,
+/// so "Öffne Verlauf in Theo" finds History.
+enum TheoPage: String, AppEnum {
+    case today
+    case plan
+    case upcoming
+    case priority
+    case matrix
+    case overview
+    case allTasks
+    case history
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Page")
+    static let caseDisplayRepresentations: [TheoPage: DisplayRepresentation] = [
+        .today: DisplayRepresentation(title: "Today", image: .init(systemName: "sun.max.fill"), synonyms: ["Heute"]),
+        .plan: DisplayRepresentation(title: "Plan", image: .init(systemName: "calendar.badge.plus"), synonyms: ["Planung"]),
+        .upcoming: DisplayRepresentation(title: "Upcoming", image: .init(systemName: "calendar"), synonyms: ["Demnächst", "Bald"]),
+        .priority: DisplayRepresentation(title: "Priority", image: .init(systemName: "exclamationmark.3"), synonyms: ["Priorität", "Prioritäten"]),
+        .matrix: DisplayRepresentation(title: "Matrix", image: .init(systemName: "square.grid.3x3.fill"), synonyms: ["Eisenhower-Matrix"]),
+        .overview: DisplayRepresentation(title: "Overview", image: .init(systemName: "chart.pie.fill"), synonyms: ["Überblick", "Übersicht"]),
+        .allTasks: DisplayRepresentation(title: "All Tasks", image: .init(systemName: "tray.full.fill"), synonyms: ["Alle Aufgaben"]),
+        .history: DisplayRepresentation(title: "History", image: .init(systemName: "clock.arrow.circlepath"), synonyms: ["Verlauf"]),
+    ]
+
+    /// The page in the sidebar (and its `theo://` link).
+    var item: SidebarItem {
+        switch self {
+        case .today: .today
+        case .plan: .plan
+        case .upcoming: .upcoming
+        case .priority: .priority
+        case .matrix: .matrix
+        case .overview: .overview
+        case .allTasks: .allTasks
+        case .history: .history
+        }
+    }
+}
+
+// MARK: - Intents for one task
 
 /// The task an intent was given, still there; or a friendly error.
 @MainActor
 private func theoTask(_ entity: TaskEntity, in app: AppModel) throws -> TaskItem {
     guard let task = app.store.task(id: entity.id), task.deletedAt == nil else { throw TheoIntentError.taskGone }
     return task
+}
+
+/// The task's title as an answer names it (the picked entity's when the title was cleared).
+@MainActor
+private func spokenTitle(_ task: TaskItem, entity: TaskEntity) -> String {
+    task.trimmedTitle.isEmpty ? entity.title : task.trimmedTitle
 }
 
 /// "Complete Task": checks a task off (an ongoing one is logged and stays).
@@ -139,9 +322,10 @@ struct CompleteTaskIntent: AppIntent {
         let app = try theoModel()
         app.refreshDay()
         let item = try theoTask(task, in: app)
-        let name = item.trimmedTitle.isEmpty ? task.title : item.trimmedTitle
+        let name = spokenTitle(item, entity: task)
         guard !item.isDone else {
-            return .result(dialog: "“\(name)” is already done.")
+            let message = String(localized: "“\(name)” is already done.", table: "Intents")
+            return .result(dialog: "\(message)")
         }
         let ongoing = item.isOngoing
         app.store.setDone([item], true)
@@ -149,7 +333,9 @@ struct CompleteTaskIntent: AppIntent {
         #if os(iOS)
         IntentBackgroundHold.begin()
         #endif
-        let message = ongoing ? "Logged “\(name)”. It stays on your list." : "Checked off “\(name)”."
+        let message = ongoing
+            ? String(localized: "Logged “\(name)”. It stays on your list.", table: "Intents")
+            : String(localized: "Checked off “\(name)”.", table: "Intents")
         return .result(dialog: "\(message)")
     }
 }
@@ -171,20 +357,61 @@ struct PlanTaskForTodayIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let app = try theoModel()
         app.refreshDay()
-        let today = app.dayStart
-        let item = try theoTask(task, in: app)
-        let name = item.trimmedTitle.isEmpty ? task.title : item.trimmedTitle
+        let message = try PlanTaskIntent.plan(task, on: app.dayStart, app: app)
+        return .result(dialog: "\(message)")
+    }
+}
+
+/// "Plan Task": puts a task (with its subtasks) on the plan of any day from today on, e.g. in a
+/// Sunday-evening shortcut that plans the week.
+struct PlanTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Plan Task"
+    static let description = IntentDescription("Puts a task on the plan of a day in Theo: today or a later day.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Task", requestValueDialog: IntentDialog("Which task?"))
+    var task: TaskEntity
+
+    @Parameter(title: "Day", requestValueDialog: IntentDialog("For which day?"))
+    var day: Date
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Plan \(\.$task) for \(\.$day)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let app = try theoModel()
+        app.refreshDay()
+        let start = DayBoundary.current.start(ofPicked: day)
+        guard start >= app.dayStart else { throw TheoIntentError.dayIsOver }
+        let message = try Self.plan(task, on: start, app: app)
+        return .result(dialog: "\(message)")
+    }
+
+    /// Plans the task for the logical day starting at `start` (today or later) and says so.
+    @MainActor
+    static func plan(_ entity: TaskEntity, on start: Date, app: AppModel) throws -> String {
+        let item = try theoTask(entity, in: app)
+        let name = spokenTitle(item, entity: entity)
         guard !item.isDone else {
-            return .result(dialog: "“\(name)” is already done.")
+            return String(localized: "“\(name)” is already done.", table: "Intents")
         }
-        if !item.isPlanned(for: today) {
-            app.store.plan([item], for: today)
+        if !item.isPlanned(for: start) {
+            app.store.plan([item], for: start)
             #if os(iOS)
             IntentBackgroundHold.begin()
             #endif
         }
-        let message = "“\(name)” is on today's plan."
-        return .result(dialog: "\(message)")
+        switch DateText.dayDelta(start, today: app.dayStart) {
+        case 0:
+            return String(localized: "“\(name)” is on today's plan.", table: "Intents")
+        case 1:
+            return String(localized: "“\(name)” is on tomorrow's plan.", table: "Intents")
+        default:
+            let day = IntentText.planDay(start)
+            return String(localized: "“\(name)” is planned for \(day).", table: "Intents")
+        }
     }
 }
 
@@ -214,10 +441,51 @@ struct OpenTaskIntent: OpenIntent {
     }
 }
 
-// MARK: - Intents for the whole app
+// MARK: - Pages and groups
+
+/// "Open Page": Theo on Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History.
+struct OpenPageIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Page"
+    static let description = IntentDescription("Opens Theo on a page: Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History.")
+    static let openAppWhenRun: Bool = true
+
+    @Parameter(title: "Page", requestValueDialog: IntentDialog("Which page?"))
+    var page: TheoPage
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Open \(\.$page)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        // Like the page's link (theo://plan): on the Mac also the window, reopened if closed.
+        guard let app = AppModel.shared, let url = page.item.link.url else { return .result() }
+        app.openLink(url)
+        return .result()
+    }
+}
+
+/// "Open Group": the group's page (Spotlight uses it for a tapped group too). Today when the
+/// group was deleted since.
+struct OpenGroupIntent: OpenIntent {
+    static let title: LocalizedStringResource = "Open Group"
+    static let description = IntentDescription("Opens a group's page in Theo.")
+
+    @Parameter(title: "Group", requestValueDialog: IntentDialog("Which group?"))
+    var target: GroupEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard let app = AppModel.shared, let url = TheoLink.group(target.id).url else { return .result() }
+        app.openLink(url)
+        return .result()
+    }
+}
+
+// MARK: - Adding tasks
 
 /// Adds one task, understood like a line typed into the composer:
-/// "Call Anna tomorrow 5pm !! @Work #calls".
+/// "Call Anna tomorrow 5pm !! @Work #calls". "@Work" in the words wins over the Group.
 struct AddTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Add Task"
     static let description = IntentDescription("Adds a task to Theo. Understands !!, dates, #tags, @groups, PH and repeats.")
@@ -226,18 +494,36 @@ struct AddTaskIntent: AppIntent {
     @Parameter(title: "Task", requestValueDialog: IntentDialog("What's the task?"))
     var text: String
 
+    /// Where it goes unless the words name a group ("@Work"); none: Quick Entry.
+    @Parameter(title: "Group")
+    var group: GroupEntity?
+
     /// Also when it's due on a later day (otherwise it goes on today's plan unless it is).
     @Parameter(title: "Plan for Today", default: false)
     var planForToday: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Add \(\.$text) to Theo") {
+        Summary("Add \(\.$text) to \(\.$group)") {
             \.$planForToday
         }
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+        let added = try Self.add(text: text, groupID: group?.id, planForToday: planForToday)
+        return .result(dialog: added.dialog, view: added.snippet)
+    }
+
+    /// What adding said and shows.
+    struct Added {
+        let dialog: IntentDialog
+        let snippet: AddedTaskSnippet
+    }
+
+    /// Adds the task the words describe: in the group they name ("@Work"), else in `groupID`'s
+    /// (when it's still there), else in Quick Entry. Shared by Add Task and Add Task to Group.
+    @MainActor
+    static func add(text: String, groupID: UUID?, planForToday: Bool) throws -> Added {
         let app = try theoModel()
         app.refreshDay()
         let today = app.dayStart
@@ -257,8 +543,9 @@ struct AddTaskIntent: AppIntent {
             entry.notes = entry.notes.isEmpty ? more : entry.notes + "\n" + more
         }
         let placement = NewTaskPlacement(rawValue: UserDefaults.standard.string(forKey: Prefs.newTaskPlacement) ?? "") ?? .bottom
-        // The store gives a repeat without a date its first date (today), as everywhere else.
-        let task = store.addTask(entry, defaultGroupID: nil, placement: placement)
+        // The store gives a repeat without a date its first date (today), as everywhere else,
+        // and files the task in the group the words name before `defaultGroupID`.
+        let task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
         // As everywhere else: on today's plan unless it's due on a later day.
         // "plan Monday" in the words put it on Monday's plan already.
         if entry.plannedDay == nil, planForToday || CaptureSummary.plansToday(due: task.dueLocal, today: today) {
@@ -273,18 +560,103 @@ struct AddTaskIntent: AppIntent {
         IntentBackgroundHold.begin()
         #endif
 
+        return Added(dialog: dialog(for: task, groups: groups, today: today),
+                     snippet: snippet(for: task, groups: groups, today: today))
+    }
+
+    /// Siri says "Added “Call the bank” to Work" on a screen, where the card shows the rest, and
+    /// everything without one: "… · due tomorrow 17:00 · repeats every Monday · on today's plan".
+    @MainActor
+    private static func dialog(for task: TaskItem, groups: [TaskGroup], today: Date) -> IntentDialog {
+        let title = task.trimmedTitle
         let place = task.group.map { GroupTree.path(of: $0, in: groups) } ?? "Quick Entry"
-        var parts = ["Added “\(task.trimmedTitle)” to \(place)"]
+        var parts = [String(localized: "Added “\(title)” to \(place)", table: "Intents")]
         if let due = task.dueLocal {
-            parts.append("due " + DateText.dueInline(due, hasTime: task.dueHasTime, today: today))
+            let day = IntentText.day(due, hasTime: task.dueHasTime, today: today)
+            parts.append(String(localized: "due \(day)", table: "Intents"))
         }
         if let recurrence = task.recurrence {
-            parts.append("repeats " + recurrence.title.lowercased())
+            let rule = IntentText.repeats(recurrence, firstDue: task.dueLocal)
+            parts.append(String(localized: "repeats \(rule)", table: "Intents"))
         }
-        if task.isOngoing { parts.append("ongoing") }
-        if task.isPlanned(for: today) { parts.append("on today's plan") }
-        let message = parts.joined(separator: " · ")
-        return .result(dialog: "\(message)")
+        if task.isOngoing { parts.append(String(localized: "ongoing", table: "Intents")) }
+        if task.isPlanned(for: today) {
+            parts.append(String(localized: "on today's plan", table: "Intents"))
+        } else if let planned = task.plannedDayLocal, planned > today {
+            let day = IntentText.day(planned, hasTime: false, today: today)
+            parts.append(String(localized: "planned for \(day)", table: "Intents"))
+        }
+        let full = IntentText.joined(parts)
+        let short = String(localized: "Added “\(title)” to \(place).", table: "Intents")
+        return IntentDialog(full: "\(full)", supporting: "\(short)")
+    }
+
+    /// The card: the group's symbol and colour, the title and what was read from the words.
+    @MainActor
+    private static func snippet(for task: TaskItem, groups: [TaskGroup], today: Date) -> AddedTaskSnippet {
+        let group = task.group.flatMap { $0.deletedAt == nil ? $0 : nil }
+        var chips: [SnippetChip] = []
+        if let due = task.dueLocal {
+            chips.append(SnippetChip(text: DateText.due(due, hasTime: task.dueHasTime, today: today),
+                                     symbol: "calendar", tint: WidgetStyle.dueColor(due, day: today)))
+        }
+        if task.isPlanned(for: today) {
+            chips.append(SnippetChip(text: "Today's plan", symbol: "sun.max.fill", tint: WidgetTint.today))
+        } else if let planned = task.plannedDayLocal, planned > today {
+            chips.append(SnippetChip(text: "Plan: " + DateText.pageName(planned, today: today),
+                                     symbol: "calendar.badge.checkmark", tint: WidgetTint.planned))
+        }
+        if let recurrence = task.recurrence {
+            chips.append(SnippetChip(text: recurrence.title(firstDue: task.dueLocal), symbol: "repeat", tint: WidgetTint.planned))
+        }
+        if task.isOngoing {
+            chips.append(SnippetChip(text: "Ongoing", symbol: "infinity", tint: WidgetTint.ongoing))
+        }
+        if task.estimate > 0 {
+            chips.append(SnippetChip(text: PowerHours.format(task.estimate, witl: task.isWITL),
+                                     symbol: "timer", tint: WidgetTint.powerHours))
+        }
+        return AddedTaskSnippet(
+            title: task.trimmedTitle,
+            priority: task.priority.rawValue,
+            place: group.map { GroupTree.path(of: $0, in: groups) } ?? "Quick Entry",
+            symbol: group?.symbol ?? "tray.and.arrow.down.fill",
+            color: WidgetStyle.groupColor(group?.colorName),
+            chips: chips
+        )
+    }
+}
+
+/// "Add a task to Work in Theo": the group is part of the phrase, so Siri only asks for the
+/// task. "@Home" in the words still wins, as everywhere.
+struct AddTaskToGroupIntent: AppIntent {
+    static let title: LocalizedStringResource = "Add Task to Group"
+    static let description = IntentDescription("Adds a task to a group in Theo. Understands !!, dates, #tags, PH and repeats.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Group", requestValueDialog: IntentDialog("Which group?"))
+    var group: GroupEntity
+
+    @Parameter(title: "Task", requestValueDialog: IntentDialog("What's the task?"))
+    var text: String
+
+    /// Also when it's due on a later day (otherwise it goes on today's plan unless it is).
+    @Parameter(title: "Plan for Today", default: false)
+    var planForToday: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Add \(\.$text) to \(\.$group)") {
+            \.$planForToday
+        }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+        // Deleted since Siri learnt its name: nothing goes to Quick Entry unasked.
+        guard let app = AppModel.shared else { throw TheoIntentError.notRunning }
+        guard app.store.group(id: group.id) != nil else { throw TheoIntentError.groupGone }
+        let added = try AddTaskIntent.add(text: text, groupID: group.id, planForToday: planForToday)
+        return .result(dialog: added.dialog, view: added.snippet)
     }
 }
 
@@ -316,41 +688,56 @@ struct OpenQuickEntryIntent: AppIntent {
     }
 }
 
-/// "7 open today · 3,5 PH left · next: Pay the invoice", read out by Siri.
+// MARK: - Today
+
+/// "7 open today · 3,5 PH left · next: Pay the invoice", read out by Siri, with Today's card
+/// (the widget's ring and the next tasks) on a screen.
 struct TodaySummaryIntent: AppIntent {
     static let title: LocalizedStringResource = "What's Left Today"
     static let description = IntentDescription("Tells you how many tasks on today's plan are still open, the Power Hours left and what's next.")
     static let openAppWhenRun: Bool = false
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
         let app = try theoModel()
         app.refreshDay()
         let today = app.dayStart
         let store = app.store
         let groups = store.liveGroups()
+        let tasks = store.liveTasks()
         // What Today shows: tasks planned for today, outside switched-off groups.
-        let live = store.liveTasks().activeOnly(groups)
+        let live = tasks.activeOnly(groups)
         let open = live.filter { !$0.isDone && $0.isPlanned(for: today) }
         let earlier = live.filter { $0.isLeftOver(before: today) }.count
 
         var parts: [String] = []
         if open.isEmpty {
-            parts.append("Nothing open on today's plan")
+            parts.append(String(localized: "Nothing open on today's plan", table: "Intents"))
         } else {
-            parts.append("\(open.count) open today")
+            let count = open.count.formatted()
+            parts.append(String(localized: "\(count) open today", table: "Intents"))
             let left = PageBuilder.estimateTotals(open).open
-            if left > 0 { parts.append(PowerHours.format(left) + " left") }
-            if let next = Self.topRanked(open, groups: groups, today: today) {
-                parts.append("next: \(next.trimmedTitle)")
+            if left > 0 {
+                let hours = PowerHours.format(left)
+                parts.append(String(localized: "\(hours) left", table: "Intents"))
             }
         }
-        // Left open on an earlier day's plan: said out loud, so nothing waits unnoticed.
-        if earlier > 0 {
-            parts.append(earlier == 1 ? "1 still open from an earlier day" : "\(earlier) still open from earlier days")
+        // On a screen Siri says only this much: the card lists the tasks.
+        let short = IntentText.joined(parts)
+        if let next = Self.topRanked(open, groups: groups, today: today) {
+            let title = next.trimmedTitle
+            parts.append(String(localized: "next: \(title)", table: "Intents"))
         }
-        let message = parts.joined(separator: " · ")
-        return .result(dialog: "\(message)")
+        // Left open on an earlier day's plan: said out loud, so nothing waits unnoticed.
+        if earlier == 1 {
+            parts.append(String(localized: "1 still open from an earlier day", table: "Intents"))
+        } else if earlier > 1 {
+            let count = earlier.formatted()
+            parts.append(String(localized: "\(count) still open from earlier days", table: "Intents"))
+        }
+        let full = IntentText.joined(parts)
+        let page = WidgetSnapshot.build(tasks: tasks, groups: groups).today
+        return .result(dialog: IntentDialog(full: "\(full)", supporting: "\(short)"), view: TodaySnippetView(page: page))
     }
 
     /// The open task ranked first: highest matrix score; equal scores keep page order, as in Today.
@@ -369,11 +756,47 @@ struct TodaySummaryIntent: AppIntent {
     }
 }
 
+/// "Get Today's Tasks": the open tasks on today's plan in Today's order (subtasks after their
+/// parents), for a shortcut: a morning note, a message, or a model's summary of the day.
+struct GetTodayTasksIntent: AppIntent {
+    static let title: LocalizedStringResource = "Get Today's Tasks"
+    static let description = IntentDescription("Gives the open tasks on today's plan in Theo, in the order Today shows them.")
+    static let openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<[TaskEntity]> {
+        let app = try theoModel()
+        app.refreshDay()
+        let today = app.dayStart
+        let store = app.store
+        let groups = store.liveGroups()
+        let tasks = store.liveTasks()
+        let planned = tasks.activeOnly(groups).filter { !$0.isDone && $0.loggedFor == nil && $0.isPlanned(for: today) }
+        guard !planned.isEmpty else { return .result(value: []) }
+        // Ranked like Today, nested by the real parents.
+        var options = PageBuilder.Options()
+        options.rankDay = today
+        options.fullSections = Dictionary(grouping: tasks, by: \.groupID)
+        let ordered = PageBuilder.rankedRows(planned, options: options).compactMap { row -> TaskItem? in
+            guard case .task(let task, _, _) = row, !task.isDone else { return nil }
+            return task
+        }
+        return .result(value: ordered.map { TaskEntity($0, groups: groups, today: today) })
+    }
+}
+
+// MARK: - Siri phrases
+
 /// The phrases Siri understands and the actions Spotlight and the Shortcuts app offer
-/// without any setup. Every phrase has to name the app. The German phrases are in
+/// without any setup. Every phrase has to name the app; a phrase can name one entity or enum
+/// parameter (a group, a page), never free text. The German phrases are in
 /// App/Resources/AppShortcuts.xcstrings, under each shortcut's first phrase (written there with
-/// `${applicationName}`); a phrase changed here needs its entry there changed too.
+/// `${applicationName}` and `${group}`); a phrase changed here needs its entry there changed
+/// too. At most 10 App Shortcuts.
 struct TheoShortcuts: AppShortcutsProvider {
+    /// Theo's warm orange for its actions in Shortcuts and Spotlight.
+    static let shortcutTileColor: ShortcutTileColor = .orange
+
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: AddTaskIntent(),
@@ -384,6 +807,15 @@ struct TheoShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Add Task",
             systemImageName: "plus.circle"
+        )
+        AppShortcut(
+            intent: AddTaskToGroupIntent(),
+            phrases: [
+                "Add a task to \(\.$group) in \(.applicationName)",
+                "New \(\.$group) task in \(.applicationName)",
+            ],
+            shortTitle: "Add to Group",
+            systemImageName: "folder.badge.plus"
         )
         AppShortcut(
             intent: TodaySummaryIntent(),
@@ -428,6 +860,15 @@ struct TheoShortcuts: AppShortcutsProvider {
             shortTitle: "Open Task",
             systemImageName: "arrow.up.forward.app"
         )
+        AppShortcut(
+            intent: OpenPageIntent(),
+            phrases: [
+                "Open \(\.$page) in \(.applicationName)",
+                "Show \(\.$page) in \(.applicationName)",
+            ],
+            shortTitle: "Open Page",
+            systemImageName: "rectangle.stack"
+        )
     }
 }
 
@@ -440,13 +881,25 @@ enum TheoIntentError: Error, CustomLocalizedStringResourceConvertible {
     case storageUnavailable
     /// The task was deleted (here or on another device) since it was picked.
     case taskGone
+    /// The group was deleted (here or on another device) since it was picked.
+    case groupGone
+    /// Plan Task was given a day before today.
+    case dayIsOver
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
-        case .notRunning: "Open Theo once, then try again."
-        case .nothingToAdd: "There's no task to add. Say or type it, for example “Call Anna tomorrow at 5”."
-        case .storageUnavailable: "Theo couldn't open your tasks, so nothing would be kept. Open Theo to see what's wrong."
-        case .taskGone: "That task isn't in Theo any more."
+        case .notRunning:
+            LocalizedStringResource("Open Theo once, then try again.", table: "Intents")
+        case .nothingToAdd:
+            LocalizedStringResource("There's no task to add. Say or type it, for example “Call Anna tomorrow at 5”.", table: "Intents")
+        case .storageUnavailable:
+            LocalizedStringResource("Theo couldn't open your tasks, so nothing would be kept. Open Theo to see what's wrong.", table: "Intents")
+        case .taskGone:
+            LocalizedStringResource("That task isn't in Theo any more.", table: "Intents")
+        case .groupGone:
+            LocalizedStringResource("That group isn't in Theo any more.", table: "Intents")
+        case .dayIsOver:
+            LocalizedStringResource("That day is over. Pick today or a later day.", table: "Intents")
         }
     }
 }
