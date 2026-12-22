@@ -88,7 +88,8 @@ final class StoreSettled {
                 self.arrived(saved: true)
             }
         })
-        observers.append(CloudImports.observe { [weak self] in self?.arrived(imported: true) })
+        // Only imports that brought something: most bring nothing (`CloudImports`).
+        observers.append(CloudImports.observe(in: container) { [weak self] in self?.arrived(imported: true) })
     }
 
     /// A save or an import: the burst settles once it's been quiet for a moment.
@@ -120,8 +121,9 @@ final class StoreSettled {
     }
 
     /// A save that inserted, changed or deleted something (not an empty one). One that doesn't
-    /// say counts as a change.
-    private static func changedSomething(_ note: Notification) -> Bool {
+    /// say counts as a change. Also for others who follow saves on their own (the Thalia
+    /// exchange, the watch's wait for an upload).
+    nonisolated static func changedSomething(_ note: Notification) -> Bool {
         let keys: [ModelContext.NotificationKey] = [.insertedIdentifiers, .updatedIdentifiers, .deletedIdentifiers]
         let lists = keys.compactMap { note.userInfo?[$0.rawValue] as? [PersistentIdentifier] }
         guard !lists.isEmpty else { return true }

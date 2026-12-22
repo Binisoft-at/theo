@@ -162,6 +162,11 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     private var dayChange: Task<Void, Never>?
     /// Something was saved here (not synced in) since the last rebuild.
     private var savedHere = false
+    /// What each reminder and summary looked like when this run of Theo last added it, by
+    /// identifier: one still pending exactly as wanted isn't added again (a settled save or an
+    /// iCloud delivery would otherwise hand dozens of unchanged requests to the system each
+    /// time). Empty at launch, so the first rebuild adds everything.
+    private var addedSignatures: [String: String] = [:]
     #if os(iOS)
     /// Keeps Theo running briefly after a banner action, so the change reaches iCloud.
     private var backgroundWork: UIBackgroundTaskIdentifier = .invalid
@@ -382,6 +387,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             (id.hasPrefix(Self.summaryPrefix) || id.hasPrefix(Self.badgePrefix)) && !wanted.contains(id)
         }
         if !removing.isEmpty { center.removePendingNotificationRequests(withIdentifiers: removing) }
+        for id in removing { addedSignatures[id] = nil }
 
         // Delivered: banners of finished, deleted or untimed tasks leave Notification Center
         // (on every device, as each one rebuilds after a sync), and so do earlier days'
@@ -412,10 +418,42 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         await updateBadge(badge)
         refreshAtNextDay(badgeOn || ReminderPrefs.summaryOn)
         guard allowed else { return }
+        // Pending as last added and unchanged: left alone. Anything else (new, changed, already
+        // delivered, or gone from the system's list) is added, which replaces a pending one.
+        let stillPending = Set(pendingIDs).subtracting(removing)
         for request in mornings + requests {
             guard run == generation else { return }
-            try? await center.add(request)
+            let signature = Self.signature(of: request)
+            if stillPending.contains(request.identifier), addedSignatures[request.identifier] == signature { continue }
+            do {
+                try await center.add(request)
+                addedSignatures[request.identifier] = signature
+            } catch {
+                addedSignatures[request.identifier] = nil
+            }
         }
+    }
+
+    /// Everything a reminder or summary request carries, as one string: two requests with the
+    /// same signature ring the same way at the same moment (the badge-only morning ones differ
+    /// only in their number, a reminder's Focus filter only in its criteria).
+    private static func signature(of request: UNNotificationRequest) -> String {
+        let content = request.content
+        let info = content.userInfo.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: "&")
+        let when: String
+        if let calendar = request.trigger as? UNCalendarNotificationTrigger {
+            when = "\(calendar.dateComponents)|\(calendar.repeats)"
+        } else {
+            when = request.trigger.map { String(describing: $0) } ?? "-"
+        }
+        let badge: String = content.badge?.stringValue ?? "-"
+        let criteria: String = content.filterCriteria ?? "-"
+        let sound: String = content.sound == nil ? "silent" : "sound"
+        let target: String = content.targetContentIdentifier ?? "-"
+        var parts: [String] = [content.title, content.subtitle, content.body]
+        parts += [content.threadIdentifier, content.categoryIdentifier, String(content.interruptionLevel.rawValue)]
+        parts += [badge, criteria, sound, target, String(content.relevanceScore), info, when]
+        return parts.joined(separator: "\u{1F}")
     }
 
     /// `criteria`: the task's groups for a Focus filter (`ReminderLabels.focusCriteria(for:)`).

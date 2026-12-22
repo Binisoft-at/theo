@@ -126,7 +126,8 @@ extension AppModel {
     /// ranked as the timer's own picks rank it; nil when nothing is open on today's plan.
     func nextFocusTask() -> TaskItem? {
         let store = self.store
-        let open = store.liveTasks().filter { !$0.isDone }
+        // Only the open lines, not the whole history (often a cold start from Siri or a control).
+        let open = store.openTasks()
         return FocusSuggestions.topTasks(open, groups: store.liveGroups(), app: self).first
     }
 
@@ -303,7 +304,8 @@ extension AppModel {
         // `lastDoneAt` keeps whole seconds only, hence the second of slack; the copies'
         // `completedAt` is exact.
         if let lastDone = task.lastDoneAt, lastDone.addingTimeInterval(1) > session.startedAt {
-            let logs = store.liveTasks()
+            // Only the task's own finished copies, not the whole history.
+            let logs = store.logs(of: id)
                 .compactMap { copy -> (copy: TaskItem, doneAt: Date)? in
                     guard copy.loggedFor == id, copy.isDone, let doneAt = copy.completedAt,
                           doneAt > session.startedAt else { return nil }

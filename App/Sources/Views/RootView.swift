@@ -20,6 +20,10 @@ struct RootView: View {
     /// The search field (at the top of the Mac's sidebar, in the iPad's toolbar), focused by
     /// Find… (⌘F).
     @FocusState private var searchFocused: Bool
+    /// What the iPad's and Mac's search looks for: the field's text once typing pauses
+    /// (`followSearch()`), so the whole history isn't searched again with every letter. Cleared
+    /// at once.
+    @State private var searchQuery = ""
     #if os(macOS)
     /// The sidebar is hidden (`sidebarVisibility`): Find… shows it again before the search field
     /// takes the cursor.
@@ -129,17 +133,30 @@ struct RootView: View {
         // as in Reminders (Find…, ⌘F, puts the cursor there). Esc or a page change clears it.
         .searchable(text: $app.searchText, placement: .sidebar, prompt: "Search all tasks")
         .searchFocused($searchFocused)
-        // Return in the field: the keyboard goes to the results, so ↓ and Space work on them.
+        // Return in the field: the keyboard goes to the results, so ↓ and Space work on them
+        // (the search runs at once then, without waiting for the pause).
         .onSubmit(of: .search) {
+            searchQuery = app.searchText
             app.wantsListFocus = true
         }
+        .task(id: app.searchText) { await followSearch() }
         #else
         return NavigationSplitView(preferredCompactColumn: $app.compactColumn) {
             splitSidebar
         } detail: {
             splitDetail
         }
+        .task(id: app.searchText) { await followSearch() }
         #endif
+    }
+
+    /// The search field's text becomes the query once typing pauses for a moment (as in the
+    /// Search tab); an emptied field at once.
+    private func followSearch() async {
+        if !app.searchText.isEmpty {
+            do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+        }
+        searchQuery = app.searchText
     }
 
     /// The split view's sidebar: every page and group.
@@ -163,7 +180,8 @@ struct RootView: View {
     private var splitDetail: some View {
         @Bindable var app = app
         return NavigationStack(path: $app.detailPath) {
-            DetailRouter(selection: app.selection, dayStart: app.dayStart, search: app.searchText)
+            // An emptied field shows the page at once, without waiting for the query to follow.
+            DetailRouter(selection: app.selection, dayStart: app.dayStart, search: app.searchText.isEmpty ? "" : searchQuery)
                 .navigationDestination(for: DayRef.self) { day in
                     DayPageView(day: day)
                 }
@@ -740,8 +758,12 @@ struct DetailRouter: View {
     }
 }
 
-/// The Search tab: everything, including History.
+/// The Search tab: everything, including History. It searches once typing pauses, so the whole
+/// history isn't searched again with every letter.
 struct SearchPage: View {
+    /// What's in the field.
+    @State private var typed = ""
+    /// What the results show: `typed` once typing pauses, an emptied field at once.
     @State private var query = ""
 
     var body: some View {
@@ -753,7 +775,13 @@ struct SearchPage: View {
             }
         }
         .navigationTitle("Search")
-        .searchable(text: $query, prompt: "Search all tasks")
+        .searchable(text: $typed, prompt: "Search all tasks")
+        .task(id: typed) {
+            if !typed.isEmpty {
+                do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+            }
+            query = typed
+        }
     }
 }
 

@@ -177,10 +177,11 @@ enum ThaliaBridge {
 }
 
 /// Keeps Theo's day files and `source.json` in step with its synced store: rebuilt (from all of the
-/// last 62 days) a couple of seconds after every save, after each iCloud import from another device,
-/// when Theo comes to the front, when a new calendar day starts and when the switch or a group's
-/// category changes. Building reads the store on the main actor; writing happens off it and never
-/// shows an error (problems go to the log).
+/// last 62 days) a couple of seconds after every save that changed something, after each iCloud
+/// import that brought something, when Theo comes to the front (at most every ten minutes, on a new
+/// day at once), when a new calendar day starts and when the switch or a group's category changes.
+/// Building reads the store on the main actor; writing happens off it and never shows an error
+/// (problems go to the log).
 @MainActor
 final class ThaliaExchange {
     private let container: ModelContainer
@@ -190,6 +191,12 @@ final class ThaliaExchange {
     /// No App Group on this device (or, on a Mac, not in the signed app): nothing is built anymore.
     private var unavailable = false
     private let startedAt = Date()
+    /// When the files were last built, and for which of Theo's days (`becameActive()`).
+    private var lastBuiltAt: Date?
+    private var lastBuiltDay: Date?
+    /// A write found this device still waiting for its first iCloud delivery: the next import
+    /// that works writes, whatever it brought.
+    private var waitsForFirstImport = false
     private var observers: [NSObjectProtocol] = []
     #if os(iOS)
     /// Keeps Theo running while it writes as it goes to the background.
@@ -199,29 +206,34 @@ final class ThaliaExchange {
     init(container: ModelContainer) {
         self.container = container
         let center = NotificationCenter.default
-        // Every save of Theo's store (a group's category is saved with the group).
+        // Every save of Theo's store that changed something (a group's category is saved with
+        // the group). An empty save changes nothing Thalia reads.
         observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
             MainActor.assumeIsolated {
-                guard let self, let saved = note.object as? ModelContext, saved.container === self.container else { return }
+                guard let self, let saved = note.object as? ModelContext, saved.container === self.container,
+                      StoreSettled.changedSomething(note) else { return }
                 self.changeArrived()
             }
         })
-        // Tasks finished on another device arrive through iCloud: right after each import. The
-        // first one that succeeds also opens the gate (see `importSeen`).
+        // Tasks finished on another device arrive through iCloud: right after each import that
+        // brought something (`CloudImports`). Most bring nothing, and a build reads a lot.
+        observers.append(CloudImports.observe(in: container) { [weak self] in self?.changeArrived() })
+        // Every import that worked: the first one opens the gate (see `importSeen`), and a
+        // write that waited for it goes now. A failed one changes nothing.
         observers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
                                             queue: .main) { [weak self] note in
             guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
                     as? NSPersistentCloudKitContainer.Event,
-                  event.type == .import, event.endDate != nil else { return }
-            let succeeded = event.succeeded
+                  event.type == .import, event.endDate != nil, event.succeeded else { return }
             MainActor.assumeIsolated {
-                if succeeded { UserDefaults.standard.set(true, forKey: ThaliaSettings.importSeenKey) }
+                UserDefaults.standard.set(true, forKey: ThaliaSettings.importSeenKey)
                 guard let self else { return }
-                if succeeded {
-                    self.importedThisLaunch = true
-                    self.repairIfDue()
+                self.importedThisLaunch = true
+                self.repairIfDue()
+                if self.waitsForFirstImport {
+                    self.waitsForFirstImport = false
+                    self.changeArrived()
                 }
-                self.changeArrived()
             }
         })
         // Another iCloud account: wait for its data before telling Thalia anything.
@@ -233,7 +245,7 @@ final class ThaliaExchange {
         })
         #if os(iOS)
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleSoon() }
+            MainActor.assumeIsolated { self?.becameActive() }
         })
         // iOS may suspend Theo next (often right after a task is ticked off, on the way to Thalia):
         // the last change shouldn't wait for the next launch.
@@ -250,7 +262,7 @@ final class ThaliaExchange {
         })
         #elseif os(macOS)
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleSoon() }
+            MainActor.assumeIsolated { self?.becameActive() }
         })
         // A task ticked off just before ⌘Q still reaches Thalia.
         observers.append(center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
@@ -259,6 +271,17 @@ final class ThaliaExchange {
         #endif
         scheduleSoon(after: Self.launchDelay)
     }
+
+    /// Theo came to the front (on a Mac, every click into its window). Saves, imports and the
+    /// day change write anyway, so the files are built again here only when the last build is
+    /// ten minutes old, or was for an earlier day, or none has been made since launch.
+    private func becameActive() {
+        let day = DayBoundary.current.start(of: Date())
+        if let last = lastBuiltAt, Date().timeIntervalSince(last) < Self.activationInterval, lastBuiltDay == day { return }
+        scheduleSoon()
+    }
+
+    private static let activationInterval: TimeInterval = 10 * 60
 
     /// A save or an iCloud import: written a moment later, or right away while Theo is in the
     /// background on the iPhone (iOS may suspend it any second, and Thalia there would read the
@@ -304,6 +327,7 @@ final class ThaliaExchange {
         // next write.
         guard UserDefaults.standard.bool(forKey: ThaliaSettings.importSeenKey) else {
             ThaliaSettings.shared.unavailable = "Wartet auf den ersten iCloud-Abgleich auf diesem Gerät."
+            waitsForFirstImport = true
             finishBackgroundWork()
             return
         }
@@ -320,6 +344,9 @@ final class ThaliaExchange {
         }
         let deliver = ThaliaSettings.shared.deliver
         let records = records(including: deliver)
+        let builtAt = Date()
+        lastBuiltAt = builtAt
+        lastBuiltDay = DayBoundary.current.start(of: builtAt)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         let repair = repairNext
         repairNext = false
@@ -377,8 +404,9 @@ final class ThaliaExchange {
             if let date { ThaliaSettings.shared.noteWritten(date) }
             if repaired { UserDefaults.standard.set(Self.repairVersion, forKey: Self.repairKey) }
         case .failed:
-            // Tried again with the next write.
+            // Tried again with the next write, also the next time Theo comes to the front.
             if repaired { repairNext = true }
+            lastBuiltAt = nil
             ThaliaSettings.shared.lastFailure = "Die Dateien für Thalia konnten nicht geschrieben werden. Theo versucht es bei der nächsten Änderung wieder."
             ThaliaSettings.shared.noteChecked(Date())
         }

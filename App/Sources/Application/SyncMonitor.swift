@@ -498,7 +498,7 @@ final class SyncMonitor {
         case .import:
             if event.succeeded {
                 setLastImport(end)
-                downloads.succeeded()
+                if let cleared = Self.cleared(downloads) { downloads = cleared }
                 if !firstImportDone {
                     firstImportDone = true
                     // The same mark the Thalia exchange sets (Backups and task numbers wait for it).
@@ -510,9 +510,11 @@ final class SyncMonitor {
         case .export:
             if event.succeeded {
                 setLastExport(end)
-                uploads.succeeded()
+                if let cleared = Self.cleared(uploads) { uploads = cleared }
                 // Only what was saved before this upload started is surely in it.
-                ledger.uploaded(startedAt: event.start)
+                var covered = ledger
+                covered.uploaded(startedAt: event.start)
+                if covered != ledger { ledger = covered }
             } else if let diagnosis {
                 uploads.failed(diagnosis.message, passing: diagnosis.passing, definitive: diagnosis.definitive)
             }
@@ -524,7 +526,7 @@ final class SyncMonitor {
                 StoreReset.announce(after: 2)
             }
             if event.succeeded {
-                setup.succeeded()
+                if let cleared = Self.cleared(setup) { setup = cleared }
             } else if let diagnosis {
                 // Sync didn't start: worth saying at once, unless it's only the connection.
                 setup.failed(diagnosis.message, passing: diagnosis.passing, definitive: true)
@@ -533,6 +535,15 @@ final class SyncMonitor {
             break
         }
         log(event, end: end)
+    }
+
+    /// One side worked: its trouble cleared, or nil when there was none. Only a real change is
+    /// written back: every write (even of the same value) redraws the views that show the sync
+    /// state.
+    private static func cleared(_ side: SyncTrouble) -> SyncTrouble? {
+        var next = side
+        next.succeeded()
+        return next == side ? nil : next
     }
 
     private func setLastImport(_ date: Date) {

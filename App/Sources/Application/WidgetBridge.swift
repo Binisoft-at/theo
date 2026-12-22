@@ -55,8 +55,9 @@ enum WidgetBridge {
         // A change from another device that iCloud brought while Theo is in the background
         // (woken by its push): the widgets are written right after the store has taken the
         // change in, with the time that takes, and the time is kept a moment longer for the
-        // settled pass that follows (`StoreSettled`: task numbers, Spotlight, reminders).
-        observers.append(CloudImports.observe {
+        // settled pass that follows (`StoreSettled`: task numbers, Spotlight, reminders). Only
+        // for an import that brought something (`CloudImports`).
+        observers.append(CloudImports.observe(in: app.container) {
             guard UIApplication.shared.applicationState == .background else { return }
             let work = BackgroundWork.begin("Theo widgets")
             Task { @MainActor in

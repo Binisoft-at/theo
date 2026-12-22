@@ -315,9 +315,12 @@ enum WatchUploadHold {
     static func start(container: ModelContainer) {
         guard observers.isEmpty else { return }
         let center = NotificationCenter.default
+        // Only a save that changed something: an empty one starts no upload, and the next
+        // wrist-down would keep Theo running for nothing.
         observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { note in
             MainActor.assumeIsolated {
-                guard let saved = note.object as? ModelContext, saved.container === container else { return }
+                guard let saved = note.object as? ModelContext, saved.container === container,
+                      StoreSettled.changedSomething(note) else { return }
                 WatchUploadHold.lastSave = Date()
             }
         })

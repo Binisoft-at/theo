@@ -457,9 +457,9 @@ final class WidgetSnapshotWriter {
         #endif
         // Every save of Theo's store, from any part of the app (lists, the Mac's Quick Add
         // panel, Siri and Shortcuts, notification actions, which change nothing on screen, so
-        // activation alone wouldn't catch them), and every iCloud import, once they've settled
-        // (`StoreSettled`, together with Spotlight, reminders and the rest). Not the tour's
-        // practice store.
+        // activation alone wouldn't catch them), and every iCloud import that brought something
+        // (`CloudImports`), once they've settled (`StoreSettled`, together with Spotlight,
+        // reminders and the rest). Not the tour's practice store.
         observers.append(StoreSettled.observe(.widgets, in: container) { [weak self] _ in self?.storeSettled() })
         observers.append(center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -567,7 +567,7 @@ final class WidgetSnapshotWriter {
         do {
             try snapshot.write()
             written = snapshot
-            WidgetCenter.shared.reloadAllTimelines()
+            Self.reloadSnapshotWidgets()
             // The watch follows no Focus (its own snapshot shows every group): it gets the
             // whole day, so its face doesn't switch between the two.
             if let didWrite = Self.didWrite {
@@ -587,12 +587,26 @@ final class WidgetSnapshotWriter {
         do {
             try snapshot.write()
             written = snapshot
-            WidgetCenter.shared.reloadAllTimelines()
+            Self.reloadSnapshotWidgets()
             return true
         } catch {
             print("Theo: received widget snapshot not written: \(error)")
             return false
         }
+    }
+
+    /// Reloads the widgets that read the snapshot. On iPhone, iPad and Mac only those, by kind:
+    /// the "List" widget reads its own file and is reloaded when that changes (`writeLists`),
+    /// so every configured List widget isn't redrawn for nothing (each reload also counts
+    /// against the widgets' daily allowance). The watch has only snapshot widgets.
+    private static func reloadSnapshotWidgets() {
+        #if os(watchOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #else
+        for kind in [WidgetLinks.todayKind, WidgetLinks.powerHoursKind, WidgetLinks.weekKind] {
+            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        }
+        #endif
     }
 
     /// After the iCloud account changed (`StoreReset`): an empty store means the old account's
@@ -749,6 +763,7 @@ private func theoWidgetCheckOffSignal(
 /// `.NSPersistentStoreRemoteChange`, which also fires for this app's own saves and iCloud's
 /// bookkeeping after them, so whatever follows saves would run twice.
 enum CloudImports {
+    /// Every import that finished, also one that brought nothing.
     static func observe(_ action: @escaping @MainActor () -> Void) -> NSObjectProtocol {
         NotificationCenter.default.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil,
                                                queue: .main) { note in
@@ -758,4 +773,122 @@ enum CloudImports {
             MainActor.assumeIsolated { action() }
         }
     }
+
+    /// Only the imports that brought something into `container`'s store (see `ImportGate`).
+    /// iCloud runs an import every time Theo comes to the front and with every push, and on a
+    /// Mac often when its window is clicked. Most bring nothing, and each one would otherwise
+    /// start the whole pass that follows the store: task numbers and repairs, widgets,
+    /// Spotlight, reminders, the calendar and Thalia. Whenever that can't be told, an import
+    /// counts, as every import did before. The token is kept with the follower's other
+    /// observers.
+    ///
+    /// On the watch every import counts: only its complications follow, and reading the
+    /// store's whole history once (for the first comparison) could cost it more memory than it
+    /// has in the background.
+    @MainActor
+    static func observe(in container: ModelContainer, _ action: @escaping @MainActor () -> Void) -> NSObjectProtocol {
+        #if os(watchOS)
+        return observe(action)
+        #else
+        ImportGate.gate(for: container).actions.append(action)
+        return NSObject()
+        #endif
+    }
 }
+
+#if !os(watchOS)
+/// Tells once per finished import whether it brought anything into a store, and then runs every
+/// follower of `CloudImports.observe(in:)` together (were each to look for itself, the first
+/// would leave nothing new for the others). It reads the store's history (SwiftData keeps one,
+/// iCloud sync relies on it) from the point it had reached at the import before, which this
+/// device remembers. Any change since then counts, also one saved here. When it can't tell (no
+/// point remembered yet, or history that was trimmed meanwhile), the import counts.
+@MainActor
+private final class ImportGate {
+    /// One per store.
+    private static var gates: [ObjectIdentifier: ImportGate] = [:]
+
+    static func gate(for container: ModelContainer) -> ImportGate {
+        let key = ObjectIdentifier(container)
+        if let gate = gates[key] { return gate }
+        let gate = ImportGate(container: container)
+        gates[key] = gate
+        return gate
+    }
+
+    /// Who runs after an import that brought something, in the order they asked.
+    var actions: [@MainActor () -> Void] = []
+    private let container: ModelContainer
+    /// Where the store's history had got to at the last import (per data file, so a build run
+    /// from Xcode, which keeps its own, never mixes them up).
+    private let tokenKey: String
+    /// The newest point in the history is being looked up, off the main thread.
+    private var seeding = false
+    private var observer: NSObjectProtocol?
+
+    private init(container: ModelContainer) {
+        self.container = container
+        tokenKey = "cloudImports.historyToken." + (container.configurations.first?.url.lastPathComponent ?? "store")
+        observer = NotificationCenter.default.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification,
+                                                          object: nil, queue: .main) { [weak self] note in
+            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+                    as? NSPersistentCloudKitContainer.Event,
+                  event.type == .import, event.endDate != nil, event.succeeded else { return }
+            MainActor.assumeIsolated {
+                guard let self, self.broughtChanges() else { return }
+                for action in self.actions { action() }
+            }
+        }
+    }
+
+    /// Whether the store's history holds a change since the last import, and remembers how far
+    /// it reaches now. Only the changes since then are read, which is usually a handful.
+    private func broughtChanges() -> Bool {
+        // Only the store that syncs is ever imported into.
+        guard Persistence.storeKind == .cloud, !Persistence.isDemo else { return true }
+        guard let data = UserDefaults.standard.data(forKey: tokenKey),
+              let last = try? JSONDecoder().decode(DefaultHistoryToken.self, from: data) else {
+            seed()
+            return true
+        }
+        var descriptor = HistoryDescriptor<DefaultHistoryTransaction>()
+        descriptor.predicate = #Predicate<DefaultHistoryTransaction> { $0.token > last }
+        guard let transactions = try? ModelContext(container).fetchHistory(descriptor) else {
+            // The point is too old (the history before it was trimmed) or can't be read: start
+            // over from the newest one.
+            UserDefaults.standard.removeObject(forKey: tokenKey)
+            seed()
+            return true
+        }
+        if let newest = transactions.map(\.token).max() { remember(newest) }
+        return transactions.contains { !$0.changes.isEmpty }
+    }
+
+    /// The first comparison: the newest point in the whole history, looked up off the main
+    /// thread (it reads everything once). Until it's there, every import counts.
+    private func seed() {
+        guard !seeding else { return }
+        seeding = true
+        let container = self.container
+        Task.detached(priority: .utility) { [weak self] in
+            let all = try? ModelContext(container).fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>())
+            let newest = all?.map(\.token).max()
+            await self?.seeded(newest)
+        }
+    }
+
+    private func seeded(_ newest: DefaultHistoryToken?) {
+        seeding = false
+        if let newest { remember(newest) }
+    }
+
+    /// Kept only when it's further on than the point already remembered.
+    private func remember(_ token: DefaultHistoryToken) {
+        let defaults = UserDefaults.standard
+        if let data = defaults.data(forKey: tokenKey),
+           let kept = try? JSONDecoder().decode(DefaultHistoryToken.self, from: data), kept >= token { return }
+        guard let data = try? JSONEncoder().encode(token) else { return }
+        defaults.set(data, forKey: tokenKey)
+    }
+}
+#endif
