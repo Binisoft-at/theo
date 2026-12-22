@@ -25,6 +25,12 @@ public enum PowerHours {
         number(value, locale: locale) + " PH"
     }
 
+    /// A usual day as it is shown: to the nearest quarter (a very small one as it is), "~1 PH".
+    public static func usualDay(_ hours: Double, locale: Locale = .current) -> String {
+        let quarter = (hours * 4).rounded() / 4
+        return "~" + format(quarter > 0 ? quarter : hours, locale: locale)
+    }
+
     /// "0,5 WITL".
     public static func formatWITL(_ value: Double, locale: Locale = .current) -> String {
         number(value, locale: locale) + " WITL"

@@ -151,11 +151,11 @@ struct PlanForSheet: View {
         return Calendar.current.isDate(commonDay, inSameDayAs: day)
     }
 
-    /// "A usual day: 4 PH": what the figures are measured against.
+    /// "A usual day of yours: ~4 PH": what the figures are measured against.
     private var loadFooter: String {
         let usual = PlanView.usualDay(recentlyDone, today: app.dayStart)
         let base = "Each day shows the Power Hours planned for it already; a blue dot means something is due."
-        return usual > 0 ? base + " A usual day of yours: " + PowerHours.format(usual) + "." : base
+        return usual > 0 ? base + " A usual day of yours: " + PowerHours.usualDay(usual) + "." : base
     }
 
     private func pick(_ day: Date?) {

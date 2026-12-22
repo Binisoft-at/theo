@@ -161,7 +161,8 @@ struct PriorityButton: View {
 }
 
 /// A progress ring (the Today header, the day review, the focus timer): a soft track and an arc
-/// in the tint with round ends that grows smoothly to its new value.
+/// in the tint with round ends that grows smoothly to its new value. At nothing done it is the
+/// track alone (a round end at 12 o'clock looked like a start).
 struct ProgressRing: View {
     let progress: Double
     var lineWidth: CGFloat = 5
@@ -173,6 +174,7 @@ struct ProgressRing: View {
                 .trim(from: 0, to: max(0.0001, min(progress, 1)))
                 .stroke(.tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .opacity(progress > 0 ? 1 : 0)
                 .animation(Motion.resolved(Motion.layout), value: progress)
         }
     }

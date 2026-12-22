@@ -140,7 +140,8 @@ struct PlanView: View {
                         app.liftFocusFilter(!app.focusFilterLifted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Space.m)
+                    // In line with the day strip and the cards under it.
+                    .padding(.horizontal, Space.l)
                     .padding(.vertical, Space.s)
                 }
             }
@@ -652,7 +653,7 @@ struct PlanView: View {
         let barTint: Color = over ? Color.orange : Tint.powerHours
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("A usual day: ~" + PowerHours.format(typical))
+                Text("A usual day: " + PowerHours.usualDay(usual))
                     .monospacedDigit()
                     .contentTransition(.numericText(value: typical))
                 Spacer(minLength: 0)
@@ -1426,19 +1427,11 @@ struct DayStrip: View {
         return Button {
             Motion.animate(Motion.tap) { onSelect(day) }
         } label: {
-            chipLabel(offset: offset, day: day, planned: planned.count, estimate: estimate, isSelected: isSelected, onFill: onFill)
+            chipLabel(offset: offset, day: day, planned: planned.count, estimate: estimate, due: dueCount > 0,
+                      isSelected: isSelected, onFill: onFill)
                 .frame(width: chipWidth * grow, height: chipHeight * grow)
                 .background {
                     shape.fill(Color.secondary.opacity(wash))
-                }
-                .overlay(alignment: .topTrailing) {
-                    // Something open is due that day.
-                    if dueCount > 0 {
-                        Circle()
-                            .fill(isSelected ? onFill : Tint.deadline)
-                            .frame(width: 5, height: 5)
-                            .padding(6)
-                    }
                 }
                 .contentShape(shape)
         }
@@ -1452,8 +1445,9 @@ struct DayStrip: View {
     }
 
     /// "Today" (in Today's orange until it's selected), the date in rounded figures, and the
-    /// day's planned Power Hours, which roll as tasks are planned.
-    private func chipLabel(offset: Int, day: Date, planned: Int, estimate: Double, isSelected: Bool, onFill: Color) -> some View {
+    /// day's planned Power Hours, which roll as tasks are planned. `due`: something open is due
+    /// that day, a small dot at the date's top corner (clear of "Today" and the chip's corner).
+    private func chipLabel(offset: Int, day: Date, planned: Int, estimate: Double, due: Bool, isSelected: Bool, onFill: Color) -> some View {
         let weekday: String = offset == 0 ? "Today" : day.formatted(.dateTime.weekday(.abbreviated))
         let figure: String = planned == 0 ? " " : (estimate > 0 ? PowerHours.format(estimate) : "\(planned)")
         let weekdayColor: Color = isSelected ? onFill : (offset == 0 ? Tint.today : Color.primary)
@@ -1469,6 +1463,14 @@ struct DayStrip: View {
                 .monospacedDigit()
                 .theoFont(.title3, weight: .bold, design: .rounded)
                 .foregroundStyle(dateColor)
+                .overlay(alignment: .topTrailing) {
+                    Circle()
+                        .fill(isSelected ? onFill : Tint.deadline)
+                        .frame(width: 5, height: 5)
+                        .offset(x: 6, y: 3)
+                        .opacity(due ? 1 : 0)
+                        .accessibilityHidden(true)
+                }
             Text(figure)
                 .monospacedDigit()
                 .theoFont(.caption2, weight: .medium)

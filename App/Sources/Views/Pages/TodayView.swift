@@ -532,14 +532,12 @@ struct TodayHeader: View {
         return text
     }
 
-    /// "usual day ~3 PH", or "more than usual (~3 PH)" for a plan clearly bigger; nil until
-    /// there's enough history to tell.
+    /// "usual day ~3 PH", or "above usual ~3 PH" for a plan clearly bigger; nil until there's
+    /// enough history to tell.
     private var usualText: String? {
         guard usual > 0 else { return nil }
-        // A usual day to the nearest quarter (a very small one as it is).
-        let quarter = (usual * 4).rounded() / 4
-        let amount = "~" + PowerHours.format(quarter > 0 ? quarter : usual)
-        return isOverplanned ? "more than usual (\(amount))" : "usual day \(amount)"
+        let amount = PowerHours.usualDay(usual)
+        return isOverplanned ? "above usual \(amount)" : "usual day \(amount)"
     }
 
     /// Finished appointments from the calendar nobody answered yet (Settings → Calendar).
@@ -865,9 +863,9 @@ struct TodayHeader: View {
     }
 
     /// Power Hours still open and done, against a usual day: the meter and its words on one line
-    /// where they fit, else the meter beside the figures with a usual day under them, else
-    /// (narrow, or large text) the meter across with the words under it. A plan clearly bigger
-    /// than a usual day turns orange and opens Plan.
+    /// where they fit, else the meter across with the figures and a usual day on one line under
+    /// it, else (narrow, or large text) the meter across with the words wrapping under it. A plan
+    /// clearly bigger than a usual day turns orange and opens Plan.
     @ViewBuilder
     private var powerLine: some View {
         let meter = PowerMeter(done: doneEstimate, open: openEstimate, usual: usual, warns: isOverplanned)
@@ -895,14 +893,15 @@ struct TodayHeader: View {
                 usualLabel
                     .fixedSize()
             }
-            HStack(alignment: .center, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 6) {
                 meter
-                    .frame(minWidth: Self.meterMinWidth, maxWidth: .infinity)
-                VStack(alignment: .trailing, spacing: Space.xxs) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     figures
+                        .fixedSize()
+                    Spacer(minLength: Space.s)
                     usualLabel
+                        .fixedSize()
                 }
-                .fixedSize()
             }
             VStack(alignment: .leading, spacing: 6) {
                 meter
@@ -1077,7 +1076,8 @@ struct TodayInbox: View {
             .padding(.leading, 14 + iconColumn + 10)
     }
 
-    /// "8 things waiting", the rows' icons in their colours, and a chevron that opens them.
+    /// "8 things waiting", the rows' icons in their colours with how many each holds, and a
+    /// chevron that opens them.
     private func foldRow(_ items: [Item], open: Bool) -> some View {
         let count = items.reduce(0) { $0 + $1.count }
         let text = count == 1 ? "1 thing waiting" : "\(count) things waiting"
@@ -1100,9 +1100,13 @@ struct TodayInbox: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 6) {
                     ForEach(items) { item in
-                        Image(systemName: item.symbol)
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(item.color)
+                        HStack(spacing: 2) {
+                            Image(systemName: item.symbol)
+                                .symbolRenderingMode(.hierarchical)
+                            Text("\(item.count)")
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(item.color)
                     }
                 }
                 .theoFont(.caption, weight: .semibold)
@@ -1120,7 +1124,7 @@ struct TodayInbox: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(text)
+        .accessibilityLabel(text + ": " + items.map(\.text).joined(separator: ", "))
         .accessibilityValue(open ? "Shown" : "Folded")
         .accessibilityHint(open ? "Folds them away" : "Shows them")
     }

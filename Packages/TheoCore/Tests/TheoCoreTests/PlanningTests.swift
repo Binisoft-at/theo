@@ -38,6 +38,15 @@ struct PowerHoursTests {
         #expect(PowerHours.format(2, locale: Locale(identifier: "en_US")) == "2 PH")
     }
 
+    @Test func usualDayIsRoundedToAQuarter() {
+        let english = Locale(identifier: "en_US")
+        #expect(PowerHours.usualDay(0.93, locale: english) == "~1 PH")
+        #expect(PowerHours.usualDay(1.6, locale: english) == "~1.5 PH")
+        // Under an eighth it would round to nothing, so it stays as it is.
+        #expect(PowerHours.usualDay(0.1, locale: english) == "~0.1 PH")
+        #expect(PowerHours.usualDay(2.4, locale: Locale(identifier: "de_AT")) == "~2,5 PH")
+    }
+
     @Test func parentEstimateCountsOnlyWithoutEstimatedSubtasks() {
         let lines = [
             PlanLine(sortOrder: 0, indent: 0, estimate: 2),   // parent with a total ...

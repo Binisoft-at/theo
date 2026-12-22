@@ -202,8 +202,9 @@
   bottom bar; one tap decides. The deadline chip's menu also offers "Plan for That Day
   Instead", the plan chip's menu "Make It the Deadline".
 - **Today's card says it once**: the ring holds the count of what's done, so the line under
-  "12 to do" only adds what's new (things done beyond the plan). The Power Hours line keeps to
-  one line: what's left and done on the left, a usual day on the right.
+  "12 to do" only adds what's new (things done beyond the plan). The Power Hours line keeps its
+  words to one line: what's left and done on the left, a usual day on the right (under the bar
+  when they don't fit beside it).
 - **One card instead of three banners**: unfinished from earlier, due by today and
   appointments to name sit in one card as a short list, their buttons lined up on the right.
 
