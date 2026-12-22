@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import SwiftUI
 import UserNotifications
@@ -140,6 +141,12 @@ extension AppModel {
         )
         saveFocus()
         if show { showFocus = true }
+        // Started in Theo itself (Siri, Shortcuts and the controls pass `show: false`): the
+        // system learns when focus usually starts and can suggest Start Focus then (Siri
+        // Suggestions, Spotlight). Never for the tour, the demo or the in-memory store.
+        if show && mirrorsFocus {
+            Task { _ = try? await IntentDonationManager.shared.donate(intent: StartFocusIntent()) }
+        }
     }
 
     /// Pause, or go on after one (also the next round that waits for a tap). The phase keeps its
