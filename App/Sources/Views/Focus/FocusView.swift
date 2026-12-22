@@ -97,7 +97,7 @@ struct FocusView: View {
         .onReceive(clock) { tick($0) }
         .modifier(FocusHaptics(state: runState, rounds: app.focus?.rounds ?? 0))
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 620)
+        .frame(minWidth: 400, idealWidth: 460, minHeight: 460, idealHeight: 640)
         #else
         .presentationDetents([.large])
         #endif

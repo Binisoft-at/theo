@@ -54,7 +54,8 @@ final class QuickAddPanel {
         }
     }
 
-    func show() {
+    /// Opens the panel; `text` (from Services) is typed in, in place of any draft.
+    func show(text: String? = nil) {
         guard let app = AppModel.shared else {
             GlobalHotKey.focusComposer()
             return
@@ -65,11 +66,13 @@ final class QuickAddPanel {
         if let closedAt, Date().timeIntervalSince(closedAt) > Self.draftLifetime {
             state.text = ""
         }
+        if let text { state.text = text }
         state.confirmation = nil
+        // Tags may have changed since last time: counted again on the first `#`.
+        state.tagCounts = nil
         let panel = self.panel ?? makePanel()
         self.panel = panel
         panel.appearance = Self.appearance
-        host?.removeFromSuperview()
         // A fresh SwiftUI view each time, so the field takes the cursor as it appears.
         let hosting = NSHostingView(rootView: QuickAddPanelRoot(app: app, state: state))
         let fitting = hosting.fittingSize.height
@@ -78,10 +81,12 @@ final class QuickAddPanel {
         // its top edge where it is.
         hosting.sizingOptions = []
         place(panel, height: height)
-        if let content = panel.contentView {
-            hosting.frame = content.bounds
+        // Edge to edge inside the glass (replacing the last one), also should the glass leave
+        // its content's frame alone.
+        if let glass = panel.contentView as? NSGlassEffectView {
+            hosting.frame = glass.bounds
             hosting.autoresizingMask = [.width, .height]
-            content.addSubview(hosting)
+            glass.contentView = hosting
         }
         host = hosting
         // Key without activating Theo: the app in front stays in front.
@@ -103,7 +108,7 @@ final class QuickAddPanel {
         closedAt = Date()
         state.confirmation = nil
         panel.orderOut(nil)
-        host?.removeFromSuperview()
+        (panel.contentView as? NSGlassEffectView)?.contentView = nil
         host = nil
     }
 
@@ -139,13 +144,11 @@ final class QuickAddPanel {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.animationBehavior = .utilityWindow
-        // Frosted like Spotlight; the mask rounds it, and the shadow follows the mask.
-        let background = NSVisualEffectView()
-        background.material = .popover
-        background.blendingMode = .behindWindow
-        background.state = .active
-        background.maskImage = QuickAddLayout.roundedMask(radius: QuickAddLayout.cornerRadius)
-        panel.contentView = background
+        // Liquid Glass, like Spotlight on macOS 26: it rounds itself and draws its own edge, and
+        // the window's shadow follows its shape.
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = QuickAddLayout.cornerRadius
+        panel.contentView = glass
         return panel
     }
 
@@ -281,7 +284,8 @@ final class QuickAddPanel {
     private func currentPicks() -> [QuickAddSuggestion] {
         guard state.suggestionsHiddenFor != state.text, TokenCompletion.activeToken(in: state.text) != nil,
               let app = AppModel.shared else { return [] }
-        return QuickAddSuggestions.items(for: state.text, hiddenFor: state.suggestionsHiddenFor, groups: app.store.liveGroups(), store: app.store)
+        return QuickAddSuggestions.items(for: state.text, hiddenFor: state.suggestionsHiddenFor, groups: app.store.liveGroups(),
+                                         state: state, store: app.store)
     }
 
     /// ⌘ shortcuts: editing ones go to the field, ⌘W and ⌘. close, ⌘Q quits; every other one
@@ -335,6 +339,8 @@ final class QuickAddPanel {
         // The panel may have been open across the start of a new day.
         app.refreshDay()
         let added = addTasks(raw, app: app)
+        // A new #tag counts from the next pick on.
+        state.tagCounts = nil
         guard !added.isEmpty else {
             // Only shortcuts ("!! #home") and no title yet: nothing to add.
             NSSound.beep()
@@ -443,6 +449,9 @@ final class QuickAddState {
     var highlight = 0
     /// Esc hid the picks for this text; they come back once it changes.
     var suggestionsHiddenFor: String?
+    /// Open tasks per tag for the `#` picks: counted once, on the first `#` after the panel
+    /// opened, instead of on every key typed. Not observed: it only caches.
+    @ObservationIgnored var tagCounts: [String: Int]?
 
     /// The pick Tab or Return would take.
     func highlighted(in items: [QuickAddSuggestion]) -> QuickAddSuggestion? {
@@ -506,7 +515,8 @@ struct QuickAddSuggestion: Identifiable {
 /// (`TokenCompletion`, up to six).
 enum QuickAddSuggestions {
     @MainActor
-    static func items(for text: String, hiddenFor: String?, groups: [TaskGroup], store: TaskStore) -> [QuickAddSuggestion] {
+    static func items(for text: String, hiddenFor: String?, groups: [TaskGroup], state: QuickAddState,
+                      store: TaskStore) -> [QuickAddSuggestion] {
         guard hiddenFor != text, let token = TokenCompletion.activeToken(in: text) else { return [] }
         switch token.kind {
         case .group:
@@ -527,9 +537,7 @@ enum QuickAddSuggestions {
                 )
             }
         case .tag:
-            let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false })
-            let open = (try? store.context.fetch(descriptor)) ?? []
-            let counts = TokenCompletion.tagCounts(open.map { $0.tags })
+            let counts = tagCounts(state: state, store: store)
             return TokenCompletion.tags(matching: token.prefix, counts: counts).map { found in
                 QuickAddSuggestion(
                     id: "t-" + found.tag,
@@ -542,6 +550,17 @@ enum QuickAddSuggestions {
                 )
             }
         }
+    }
+
+    /// Open tasks per tag, fetched on the first `#` and kept until the panel opens again.
+    @MainActor
+    private static func tagCounts(state: QuickAddState, store: TaskStore) -> [String: Int] {
+        if let cached = state.tagCounts { return cached }
+        let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false })
+        let open = (try? store.context.fetch(descriptor)) ?? []
+        let counts = TokenCompletion.tagCounts(open.map { $0.tags })
+        state.tagCounts = counts
+        return counts
     }
 }
 
@@ -589,20 +608,6 @@ enum QuickAddLayout {
     /// start at the same place.
     static let iconColumn: CGFloat = 22
     static let gap: CGFloat = 12
-
-    /// A stretchable rounded rectangle for the frosted background's mask.
-    @MainActor
-    static func roundedMask(radius: CGFloat) -> NSImage {
-        let edge = radius * 2 + 1
-        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
-            return true
-        }
-        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        image.resizingMode = .stretch
-        return image
-    }
 }
 
 /// The panel's SwiftUI content with what the main window gives its views: the model, the
@@ -646,10 +651,6 @@ private struct QuickAddPanelView: View {
         }
         .frame(width: QuickAddLayout.width)
         .fixedSize(horizontal: false, vertical: true)
-        .overlay {
-            RoundedRectangle(cornerRadius: QuickAddLayout.cornerRadius, style: .circular)
-                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
-        }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
         } action: { newHeight in
@@ -716,7 +717,7 @@ private struct QuickAddPanelView: View {
 
     /// The `@group` / `#tag` picks for the word being typed, as under the bottom bar.
     private var picks: [QuickAddSuggestion] {
-        QuickAddSuggestions.items(for: state.text, hiddenFor: state.suggestionsHiddenFor, groups: groups, store: app.store)
+        QuickAddSuggestions.items(for: state.text, hiddenFor: state.suggestionsHiddenFor, groups: groups, state: state, store: app.store)
     }
 
     private var trimmed: String {

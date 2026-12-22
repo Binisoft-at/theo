@@ -10,11 +10,15 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #else
     @Environment(\.openSettings) private var openSettings
+    /// Handed to `MainWindow`, so "Open Theo", the Dock and the Keyboard Shortcuts window work
+    /// also while the menu bar icon is hidden (it used to be the only one handing it over).
+    @Environment(\.openWindow) private var openWindow
     #endif
     @AppStorage(Prefs.appearance) private var appearanceRaw = AppearanceChoice.system.rawValue
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.notes.rawValue
     @AppStorage(Prefs.textSize) private var textSizeRaw = TextSizeChoice.platformDefault.rawValue
-    /// The toolbar search field (Mac and iPad), focused by Find… (⌘F).
+    /// The search field (at the top of the Mac's sidebar, in the iPad's toolbar), focused by
+    /// Find… (⌘F).
     @FocusState private var searchFocused: Bool
 
     private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
@@ -112,8 +116,12 @@ struct RootView: View {
             SidebarView(usesSelection: true)
                 #if os(macOS)
                 .shrinkableColumn("sidebar")
-                #endif
+                // A little slimmer on the Mac, so a 13-inch MacBook's window leaves the page
+                // room next to the details column.
+                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
+                #else
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+                #endif
         } detail: {
             NavigationStack(path: $app.detailPath) {
                 DetailRouter(selection: app.selection, dayStart: app.dayStart, search: app.searchText)
@@ -124,15 +132,17 @@ struct RootView: View {
                     .shrinkableColumn("page")
                     #endif
             }
+            #if os(iOS)
             // One search over every task, from any page (Find…, ⌘F). Esc or a page change clears it.
             .searchable(text: $app.searchText, placement: .toolbar, prompt: "Search all tasks")
             .searchFocused($searchFocused)
+            #endif
             #if os(macOS)
             // The space a wide window has to spare goes to the selected task's details.
             .inspector(isPresented: $app.showInspector) {
                 TaskInspector()
                     .shrinkableColumn("details")
-                    .inspectorColumnWidth(min: 280, ideal: 340, max: 480)
+                    .inspectorColumnWidth(min: 260, ideal: 300, max: 440)
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -157,6 +167,16 @@ struct RootView: View {
             }
             #endif
         }
+        #if os(macOS)
+        // One search over every task, from any page, always in sight at the top of the sidebar
+        // as in Reminders (Find…, ⌘F, puts the cursor there). Esc or a page change clears it.
+        .searchable(text: $app.searchText, placement: .sidebar, prompt: "Search all tasks")
+        .searchFocused($searchFocused)
+        // Return in the field: the keyboard goes to the results, so ↓ and Space work on them.
+        .onSubmit(of: .search) {
+            app.wantsListFocus = true
+        }
+        #endif
     }
 
     #if os(iOS)
@@ -197,13 +217,17 @@ struct RootView: View {
         #else
         .sheet(item: $app.tour) { request in
             TutorialView(steps: request.steps) { app.finishTour() }
-                .frame(minWidth: 760, idealWidth: 900, minHeight: 600, idealHeight: 780)
+                // Fits a 13-inch MacBook above the Dock: the practice page scrolls when it's short.
+                .frame(minWidth: 700, idealWidth: 900, minHeight: 480, idealHeight: 780)
                 .theoStoredTextSize()
         }
         #endif
         .onAppear {
             // Shake to undo / ⌘Z for every change, not just text.
             app.container.mainContext.undoManager = undoManager
+            #if os(macOS)
+            MainWindow.opener = openWindow
+            #endif
             // A Find… from while no window was open would otherwise stay set, and the next ⌘F
             // would change nothing.
             app.wantsSearchFocus = false
@@ -434,7 +458,8 @@ struct AppChrome: ViewModifier {
                 .tint(accent)
                 .theoStoredTextSize()
                 #if os(macOS)
-                .frame(minWidth: 520, minHeight: 620)
+                // Short enough for a 13-inch MacBook above the Dock; the review scrolls.
+                .frame(minWidth: 520, minHeight: 480, idealHeight: 640)
                 #endif
             }
             .overlay {
@@ -585,7 +610,8 @@ struct InsertGhost: View {
 struct DetailRouter: View {
     let selection: SidebarItem?
     let dayStart: Date
-    /// The toolbar search (Mac and iPad): while it holds text, the results replace the page.
+    /// The search over every task (Mac and iPad): while it holds text, the results replace the
+    /// page.
     var search = ""
 
     @Environment(AppModel.self) private var app

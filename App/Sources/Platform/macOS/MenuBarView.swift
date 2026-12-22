@@ -47,7 +47,7 @@ struct MenuBarView: View {
         // `!isDone` too: the query can lag a moment behind a tick, and a line must not show twice.
         let today = openTasks.activeOnly(groups).filter { !$0.isDone && PageBuilder.isOnToday($0, dayStart: app.dayStart) }
         let tickedHere = ticked.filter { $0.modelContext != nil && !$0.isDeleted && $0.deletedAt == nil && $0.isDone }
-        let all = blocks(today + tickedHere)
+        let all = blocks(today + tickedHere, groupedFrom: openTasks + tickedHere)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(DateText.pageTitle(app.dayStart))
@@ -193,13 +193,16 @@ struct MenuBarView: View {
 
     // MARK: - Rows
 
-    /// Today's tasks the way Today ranks them, cut into top-level blocks.
-    private func blocks(_ tasks: [TaskItem]) -> [MenuBarBlock] {
+    /// Today's tasks the way Today ranks them, cut into top-level blocks. `context`: the open
+    /// tasks (and the ones ticked here), whose groups say who is whose parent.
+    private func blocks(_ tasks: [TaskItem], groupedFrom context: [TaskItem]) -> [MenuBarBlock] {
         var options = PageBuilder.Options()
         options.rankDay = app.dayStart
         options.collapsedTasks = app.collapsedTaskIDs
         // Nest by the real parents, so a subtask planned without its parent stands on its own.
-        options.fullSections = Dictionary(grouping: app.store.liveTasks(), by: \.groupID)
+        // From the open tasks the panel already has, not a fetch of every task ever made on
+        // each redraw (only a subtask whose task is already finished then stands on its own).
+        options.fullSections = Dictionary(grouping: context, by: \.groupID)
         var result: [MenuBarBlock] = []
         for row in PageBuilder.rankedRows(tasks, options: options) {
             guard case .task(let task, let depth, let style) = row else { continue }
@@ -412,26 +415,59 @@ struct MenuBarView: View {
     }
 }
 
-/// The running focus timer: focus or break, the time left rolling down, and what it's booked on;
-/// a click opens the timer in Theo's window.
+/// The running focus timer: focus or break, the time left rolling down, and what it's booked on.
+/// A click on it opens the timer in Theo's window; the buttons on its right pause or resume it,
+/// stop it, and end a break early, right here.
 private struct MenuBarFocusLine: View {
     let session: FocusSession
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Button {
-            MainWindow.reopen()
-            app.showFocus = true
-        } label: {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                line(remaining: session.remaining(at: context.date))
+        let isRest = session.phase == .rest
+        HStack(spacing: 2) {
+            // Siblings, not one big button: a button inside another's label never gets the click.
+            Button {
+                MainWindow.reopen()
+                app.showFocus = true
+            } label: {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    summary(remaining: session.remaining(at: context.date))
+                }
+            }
+            .buttonStyle(.plain)
+            .help("Open the focus timer")
+            if isRest {
+                MenuBarFocusControl(title: "Skip Break", symbol: "forward.end.fill") {
+                    app.skipBreak()
+                }
+                .transition(.opacity)
+            }
+            MenuBarFocusControl(title: session.isPaused ? "Resume" : "Pause",
+                                symbol: session.isPaused ? "play.fill" : "pause.fill") {
+                if session.isPaused {
+                    app.resumeFocus()
+                } else {
+                    app.pauseFocus()
+                }
+            }
+            MenuBarFocusControl(title: "Stop Focus", symbol: "stop.fill") {
+                app.stopFocus()
             }
         }
-        .buttonStyle(.plain)
-        .help("Open the focus timer")
+        .theoFont(.subheadline)
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .padding(.vertical, 4)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(.tint)
+                .opacity(0.12)
+        }
+        .tint(isRest ? Color.green : nil)
+        .animation(Motion.resolved(Motion.tap), value: isRest)
     }
 
-    private func line(remaining: TimeInterval) -> some View {
+    private func summary(remaining: TimeInterval) -> some View {
         let isRest = session.phase == .rest
         let phase: String = session.isPaused ? "Paused" : (isRest ? "Break" : "Focus")
         let booked: String = session.taskID == nil ? "No task chosen" : session.title
@@ -449,21 +485,40 @@ private struct MenuBarFocusLine: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .imageScale(.small)
-                .foregroundStyle(.tertiary)
         }
-        .theoFont(.subheadline)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(.tint)
-                .opacity(0.12)
-        }
-        .tint(isRest ? Color.green : nil)
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
         .animation(Motion.resolved(Motion.tap), value: Int(remaining.rounded(.up)))
+    }
+}
+
+/// A small round button on the focus line: the symbol in grey, darker under the pointer with a
+/// soft circle behind it, its name as a tooltip.
+private struct MenuBarFocusControl: View {
+    let title: String
+    let symbol: String
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isHovered ? Color.primary : Color.secondary)
+                .frame(width: 26, height: 26)
+                .background {
+                    Circle()
+                        .fill(Color.primary.opacity(isHovered ? 0.1 : 0))
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
+        .onHover { inside in
+            Motion.animate(Motion.hover) { isHovered = inside }
+        }
     }
 }
 
