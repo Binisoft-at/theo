@@ -31,6 +31,9 @@ struct TodayView: View {
     @AppStorage(Prefs.quickEntryCollapsed) private var quickCollapsed = false
     @AppStorage(Prefs.todayGrouping) private var groupingRaw = TodayGrouping.ranked.rawValue
     @State private var filter: TaskFilter = .all
+    /// What a usual day gets done and what the day before got done, kept between renders: they
+    /// change only when something is finished, so typing into a line doesn't recount a week.
+    @State private var weekCache: WeekFigures? = nil
 
     init(dayStart: Date) {
         self.dayStart = dayStart
@@ -86,6 +89,48 @@ struct TodayView: View {
         return result
     }
 
+    /// What the week's figures are read from: the page's day and the finished lines the query
+    /// holds (how many, the latest, their Power Hours). Cheap to take on every render.
+    private struct DoneSignature: Hashable {
+        var day: Date
+        var count = 0
+        var latest = Date.distantPast
+        var estimates = 0.0
+    }
+
+    /// The figures that only move when something is finished (or unfinished).
+    private struct WeekFigures {
+        let signature: DoneSignature
+        /// Power Hours a usual day gets done (0 until there's enough history to tell).
+        let usual: Double
+        /// Finished on the day before the page's, for the empty page's link to its review.
+        let doneDayBefore: [TaskItem]
+    }
+
+    private func doneSignature() -> DoneSignature {
+        var signature = DoneSignature(day: dayStart)
+        for task in tasks where task.isDone {
+            signature.count += 1
+            signature.estimates += task.estimate
+            if let finishedAt = task.completedAt, finishedAt > signature.latest { signature.latest = finishedAt }
+        }
+        return signature
+    }
+
+    /// The kept figures while they're current, else counted afresh (`body` then keeps them).
+    private func weekFigures(_ signature: DoneSignature, sections: [UUID?: [TaskItem]]) -> WeekFigures {
+        if let weekCache, weekCache.signature == signature { return weekCache }
+        let lastWeek = finishedLastWeek()
+        // What a usual day gets done, the way the Day Review counts a day (the page's own
+        // sections hold those lines: no second fetch).
+        let usual = DayReview.activeAverage(lastWeek.map {
+            DayReview.Day(start: $0.key, powerHours: PageBuilder.estimateTotals($0.value, fullSections: sections).done,
+                          done: $0.value.count)
+        })
+        let dayBefore = DayBoundary.current.dayStart(byAdding: -1, to: dayStart)
+        return WeekFigures(signature: signature, usual: usual, doneDayBefore: lastWeek[dayBefore] ?? [])
+    }
+
     var body: some View {
         let kind = PageDay(dayStart, today: app.dayStart)
         let active = tasks.activeOnly(groups)
@@ -102,7 +147,7 @@ struct TodayView: View {
             $0.isDone && (kind == .past ? $0.wasPlanned(on: dayStart) : $0.isPlanned(for: dayStart))
         }.count
         let extraDone = visible.count - open - done
-        let estimates = PageBuilder.estimateTotals(visible, fullSections: sections)
+        // The day's Power Hours left and done in one pass, with their tutoring (WITL) part.
         let splits = PageBuilder.estimateSplits(visible, fullSections: sections)
         // What earlier days left open is offered on today only.
         let carry = kind == .today
@@ -112,13 +157,10 @@ struct TodayView: View {
         // done), so ticking a task off doesn't shuffle the chips under the finger.
         let openTags = Set(visible.filter { !$0.isDone }.flatMap { $0.tags })
         let chipTags = Sections.tags(in: visible).filter(openTags.contains)
-        let lastWeek = finishedLastWeek()
-        // What a usual day gets done, the way the Day Review counts a day (the page's own
-        // sections hold those lines: no second fetch).
-        let usual = DayReview.activeAverage(lastWeek.map {
-            DayReview.Day(start: $0.key, powerHours: PageBuilder.estimateTotals($0.value, fullSections: sections).done,
-                          done: $0.value.count)
-        })
+        let signature = doneSignature()
+        let week = weekFigures(signature, sections: sections)
+        // Nothing on the day's plan: the prompt to plan it says so, and the header steps back.
+        let showsPlanPrompt = open + done == 0 && (kind != .past || visible.isEmpty)
 
         // A past day shows what happened: no new lines planned into it, no reordering.
         TaskListView(rows: rows, allowsReorder: kind != .past && grouping.allowsReorder && filter == .all,
@@ -129,24 +171,30 @@ struct TodayView: View {
                 open: open,
                 done: done,
                 extraDone: extraDone,
-                openEstimate: estimates.open,
-                doneEstimate: estimates.done,
+                openEstimate: splits.open.total,
+                doneEstimate: splits.done.total,
                 openWITL: splits.open.witl,
                 doneWITL: splits.done.witl,
-                usual: usual,
+                usual: week.usual,
                 carry: carry,
                 offersCarryOver: kind == .today && open + done > 0,
+                isBlank: showsPlanPrompt,
+                // An empty page has nothing to filter (a filter that's on stays to be turned off).
+                showsFilters: !visible.isEmpty || filter != .all,
                 filter: $filter,
                 tags: chipTags
             )
-            if open + done == 0 && (kind != .past || visible.isEmpty) {
+            if showsPlanPrompt {
                 PlanPrompt(
                     dayStart: dayStart,
                     kind: kind,
                     carry: carry,
-                    doneYesterday: lastWeek[DayBoundary.current.dayStart(byAdding: -1, to: dayStart)] ?? []
+                    doneYesterday: week.doneDayBefore
                 )
             }
+        }
+        .onChange(of: signature, initial: true) {
+            if weekCache?.signature != week.signature { weekCache = week }
         }
         .navigationTitle(DateText.pageName(dayStart, today: app.dayStart))
         #if os(iOS)
@@ -353,8 +401,9 @@ struct TodayView: View {
     }
 }
 
-/// Today's header, read as one unit: the ring with the day's count, the date, how many are open
-/// and done, and the Power Hours; then the filters and, in the morning, the carry-over strip.
+/// Today's header, read as one compact unit: the date over the day's count with its ring beside
+/// them, the day's Power Hours on one line; then the filters and what's waiting (left open from
+/// earlier, due, appointments to name), so the first task still starts in the top half.
 struct TodayHeader: View {
     let date: Date
     /// Today, or a day before or after it (the arrows step there).
@@ -374,11 +423,17 @@ struct TodayHeader: View {
     var carry = CarryOver.Result()
     /// Shows the carry-over strip (an empty page has the plan prompt's buttons instead).
     var offersCarryOver = false
+    /// Nothing is planned and the plan prompt below speaks for the day: the card shows just the
+    /// date (and what got done anyway), no ring and no "fresh day".
+    var isBlank = false
+    /// The filter chips (an empty page has nothing to filter).
+    var showsFilters = true
     @Binding var filter: TaskFilter
     let tags: [String]
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The start of the day the carry-over strip was hidden on (seconds since 1970), per device.
     @AppStorage("today.carryDismissedDay") private var carryDismissedDay: Double = 0
     /// The tour's practice page hides it without touching the real setting.
@@ -393,9 +448,22 @@ struct TodayHeader: View {
     #if os(macOS)
     @Environment(\.textScale) private var textScale
     private var ringSide: CGFloat { 58 * textScale }
+    private var ringLine: CGFloat { 7 }
+    private var ringFigureStyle: Font.TextStyle { .title3 }
+    private var ringCheckStyle: Font.TextStyle { .title2 }
+    private var cardPadding: EdgeInsets { EdgeInsets(top: Space.l, leading: Space.l, bottom: Space.l, trailing: Space.l) }
     #else
-    @ScaledMetric(relativeTo: .title) private var ringSide: CGFloat = 60
+    /// A compact ring that grows with the text.
+    @ScaledMetric(relativeTo: .title) private var ringSide: CGFloat = 46
+    private var ringLine: CGFloat { 5 }
+    private var ringFigureStyle: Font.TextStyle { .subheadline }
+    private var ringCheckStyle: Font.TextStyle { .title3 }
+    /// Snug above and below, so the card takes little of the screen's height.
+    private var cardPadding: EdgeInsets { EdgeInsets(top: Space.m, leading: Space.l, bottom: Space.m, trailing: Space.l) }
     #endif
+
+    /// The meter keeps at least this much room beside the words.
+    private static let meterMinWidth: CGFloat = 56
 
     private var total: Int { open + done }
 
@@ -404,12 +472,14 @@ struct TodayHeader: View {
     /// Everything planned for the day is done.
     private var dayComplete: Bool { total > 0 && open == 0 }
 
-    /// The line under the big figures (which say how many are left; the ring says how many of
-    /// the plan are done, so it isn't said again). nil: nothing more to say.
+    /// The small words beside (or under) the big figures, which say how many are left; the ring
+    /// says how many of the plan are done, so it isn't said again. nil: nothing more to say.
     private var summary: String? {
         if total == 0 {
-            let nothing = kind == .past ? "Nothing was planned" : "Nothing planned yet"
-            return extraDone > 0 ? nothing + " · \(extraDone) done" : nothing + "."
+            // The plan prompt below says nothing is planned; here only what got done anyway.
+            if isBlank { return extraDone > 0 ? "\(extraDone) done so far" : nil }
+            // A day gone by with work done off the plan (the big figure counts it).
+            return "Nothing was planned"
         }
         let extra = extraDone > 0 ? " · \(extraDone) more done" : ""
         if open == 0 {
@@ -458,9 +528,12 @@ struct TodayHeader: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        VStack(alignment: .leading, spacing: Space.s) {
             summaryCard
-            filterChips
+            if showsFilters {
+                filterChips
+                    .transition(.opacity)
+            }
             if showsCarryOver || pendingAppointments > 0 {
                 TodayInbox(date: date, carry: showsCarryOver ? carry : CarryOver.Result(), appointments: pendingAppointments) {
                     hideCarryOver()
@@ -485,36 +558,19 @@ struct TodayHeader: View {
     /// rounded figures, the ring, and the day's Power Hours as one bar against a usual day.
     /// Confetti when the last planned task gets done.
     private var summaryCard: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .center, spacing: Space.l) {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    dayLine
-                    headline
-                    if let summary {
-                        Text(summary)
-                            .theoFont(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .modifier(RollingFigures(text: summary))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity)
-                    }
-                }
-                Spacer(minLength: 0)
-                ring
-            }
+        VStack(alignment: .leading, spacing: Space.s) {
+            topRow
             if openEstimate > 0 || doneEstimate > 0 {
-                VStack(alignment: .leading, spacing: 6) {
-                    PowerMeter(done: doneEstimate, open: openEstimate, usual: usual, warns: isOverplanned)
-                    estimateLine
-                }
-                .transition(.opacity)
+                powerLine
+                    .transition(.opacity)
             }
             if let session = app.focus {
                 FocusPill(session: session)
                     .transition(.scale(scale: 0.92, anchor: .leading).combined(with: .opacity))
             }
         }
-        .theoCard(tint: accent)
+        .padding(cardPadding)
+        .theoCard(padding: 0, tint: accent)
         .overlay { ConfettiBurst(trigger: dayCompletions) }
         .animation(Motion.resolved(Motion.layout), value: app.focus != nil)
         // A sideways swipe on the card steps a day, as the arrows do.
@@ -523,6 +579,25 @@ struct TodayHeader: View {
             guard !app.isSandbox, abs(across) > 60, abs(across) > 2 * abs(value.translation.height) else { return }
             step(across < 0 ? 1 : -1)
         })
+    }
+
+    /// The date over the day's count, with the ring beside them. At the largest text sizes the
+    /// ring goes under the count instead of squeezing it.
+    private var topRow: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
+        return layout {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                dayLine
+                headline
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if total > 0 {
+                ring
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
+        }
     }
 
     // MARK: - Other days
@@ -557,21 +632,7 @@ struct TodayHeader: View {
                 }
                 stepButton(1)
                 if kind != .today {
-                    Button {
-                        step(0)
-                    } label: {
-                        Text("Today")
-                            .theoFont(.caption, weight: .semibold)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.16)))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.tint)
-                    .padding(.leading, 4)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
-                    .help("Back to today")
+                    todayPill
                 }
             }
             .padding(.leading, -6)
@@ -584,24 +645,55 @@ struct TodayHeader: View {
             .theoFont(.caption, weight: .bold)
             .textCase(.uppercase)
             .tracking(0.8)
-            .foregroundStyle(.tint)
+            .foregroundStyle(ink)
             .lineLimit(1)
     }
 
-    /// ‹ or ›: the day before or after.
+    /// ‹ or ›: the day before or after. The chevron keeps its small frame; its touch area is a
+    /// full 44 points around it.
     private func stepButton(_ days: Int) -> some View {
         Button {
             step(days)
         } label: {
             Image(systemName: days < 0 ? "chevron.left" : "chevron.right")
                 .theoFont(.caption, weight: .bold)
-                .foregroundStyle(.tint)
+                .foregroundStyle(ink)
                 .frame(width: 26, height: 22)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 11)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, -9)
+        .padding(.vertical, -11)
+        // Above the date where their touch areas meet: a tap just beside a chevron steps.
+        .zIndex(1)
         .accessibilityLabel(days < 0 ? "Day before" : "Day after")
         .help(days < 0 ? "Day before" : "Day after")
+    }
+
+    /// Back to today, from another day. A small pill with a 44-point touch area.
+    private var todayPill: some View {
+        Button {
+            step(0)
+        } label: {
+            Text("Today")
+                .theoFont(.caption, weight: .semibold)
+                .foregroundStyle(ink)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(accent.opacity(0.16)))
+                .padding(.vertical, 11)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -11)
+        .padding(.leading, 4)
+        // Above the › beside it, whose wider touch area reaches into the pill: a tap on the
+        // pill itself always leads back to today.
+        .zIndex(2)
+        .transition(.scale(scale: 0.8).combined(with: .opacity))
+        .help("Back to today")
     }
 
     /// Any day, on a month calendar.
@@ -622,60 +714,99 @@ struct TodayHeader: View {
         Motion.animate(Motion.list) { app.stepToday(by: days) }
     }
 
-    /// How much is left, in big rounded figures: "3 to do", or a word when there's nothing.
+    /// How much is left in big rounded figures ("12 to do"), with the summary as a small caption
+    /// beside it while it fits and under it otherwise. A blank day shows only the caption.
     @ViewBuilder
     private var headline: some View {
+        if isBlank {
+            if let summary {
+                caption(summary, wraps: true)
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    figure
+                    if let summary {
+                        caption(summary, wraps: false)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    figure
+                    if let summary {
+                        caption(summary, wraps: true)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The summary in small quiet words, on one line or wrapping.
+    private func caption(_ text: String, wraps: Bool) -> some View {
+        Text(text)
+            .theoFont(.footnote)
+            .foregroundStyle(.secondary)
+            .lineLimit(wraps ? nil : 1)
+            .fixedSize(horizontal: false, vertical: wraps)
+            .modifier(RollingFigures(text: text))
+    }
+
+    /// "12 to do", or a word when nothing is left.
+    @ViewBuilder
+    private var figure: some View {
         if total == 0 {
-            Text(kind == .past ? (extraDone > 0 ? "\(extraDone) done" : "A quiet day") : "A fresh day")
+            Text("\(extraDone) done")
                 .theoFont(.title, weight: .bold, design: .rounded)
+                .lineLimit(1)
         } else if open == 0 {
             Text("All done")
                 .theoFont(.title, weight: .bold, design: .rounded)
+                .lineLimit(1)
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(open)")
-                    .theoFont(.largeTitle, weight: .bold, design: .rounded)
+                    .theoFont(.title, weight: .bold, design: .rounded)
                     .rollingNumber(open)
                 Text(kind == .past ? "left open" : "to do")
-                    .theoFont(.title3, weight: .semibold, design: .rounded)
+                    .theoFont(.headline, design: .rounded)
                     .foregroundStyle(.secondary)
             }
+            .lineLimit(1)
             .accessibilityElement(children: .combine)
         }
     }
 
-    /// The accent chosen in Settings, for the card's wash.
-    private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .notes).color }
+    private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .notes }
 
-    /// The day's progress, done over planned, with the count in the middle (a check once it's
-    /// all done); a tap opens the day review. When the last planned task gets done, the ring
-    /// closes and bounces once.
+    /// The accent chosen in Settings, for the card's wash.
+    private var accent: Color { accentChoice.color }
+
+    /// The accent for the card's words (the date, ‹ ›, "Today"): deep enough to read on the
+    /// light card, the accent itself in dark mode.
+    private var ink: Color { accentChoice.ink }
+
+    /// The day's progress, done over planned, with "done/planned" in the middle (a check once
+    /// it's all done); a tap opens the day review. When the last planned task gets done, the
+    /// ring closes and bounces once.
     private var ring: some View {
         let lift: CGFloat = reduceMotion ? 1 : 1.1
+        let figures = "\(done)/\(total)"
         return Button {
             app.reviewDay = DayRef(start: date)
         } label: {
             ZStack {
-                ProgressRing(progress: progress, lineWidth: 7)
+                ProgressRing(progress: progress, lineWidth: ringLine)
                 if dayComplete {
                     Image(systemName: "checkmark")
-                        .theoFont(.title2, weight: .bold, design: .rounded)
+                        .theoFont(ringCheckStyle, weight: .bold, design: .rounded)
                         .foregroundStyle(.tint)
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
                 } else {
-                    VStack(spacing: 0) {
-                        Text("\(done)")
-                            .theoFont(.title3, weight: .bold, design: .rounded)
-                            .rollingNumber(done)
-                        if total > 0 {
-                            Text("of \(total)")
-                                .theoFont(.caption2, weight: .medium, design: .rounded)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(.horizontal, 8)
+                    Text(figures)
+                        .theoFont(ringFigureStyle, weight: .bold, design: .rounded)
+                        .modifier(RollingFigures(text: figures))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(.horizontal, ringLine + 1)
                 }
             }
             .frame(width: ringSide, height: ringSide)
@@ -701,13 +832,15 @@ struct TodayHeader: View {
         .help("Day Review")
     }
 
-    /// Power Hours still open and done today, against a usual day. The timer sits right before
-    /// its words, and a long line wraps under the words, not under the icon. A plan clearly
-    /// bigger than a usual day turns orange and opens Plan.
-    /// What's left and done on the left, a usual day on the right, under the meter's two ends;
-    /// on one line when it fits, the usual day under it otherwise (never a ragged wrap).
+    /// Power Hours still open and done, against a usual day: the meter and its words on one line
+    /// where they fit, else the meter beside the figures with a usual day under them, else
+    /// (narrow, or large text) the meter across with the words under it. A plan clearly bigger
+    /// than a usual day turns orange and opens Plan.
     @ViewBuilder
-    private var estimateLine: some View {
+    private var powerLine: some View {
+        let meter = PowerMeter(done: doneEstimate, open: openEstimate, usual: usual, warns: isOverplanned)
+            // The words say the same.
+            .accessibilityHidden(true)
         let figures = HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: "timer")
                 .imageScale(.small)
@@ -722,12 +855,22 @@ struct TodayHeader: View {
                 .modifier(RollingFigures(text: text))
         }
         let line = ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            HStack(alignment: .center, spacing: Space.s) {
+                meter
+                    .frame(minWidth: Self.meterMinWidth, maxWidth: .infinity)
                 figures
-                Spacer(minLength: Space.s)
                 usualLabel
             }
-            VStack(alignment: .leading, spacing: Space.xxs) {
+            HStack(alignment: .center, spacing: Space.s) {
+                meter
+                    .frame(minWidth: Self.meterMinWidth, maxWidth: .infinity)
+                VStack(alignment: .trailing, spacing: Space.xxs) {
+                    figures
+                    usualLabel
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                meter
                 figures
                 usualLabel
             }
@@ -738,7 +881,7 @@ struct TodayHeader: View {
             Button {
                 app.go(.plan)
             } label: {
-                line.foregroundStyle(Tint.today)
+                line.foregroundStyle(Tint.todayInk)
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens Plan")
@@ -748,11 +891,12 @@ struct TodayHeader: View {
     }
 
     /// The filters, in a row that scrolls from one edge of the screen to the other while its
-    /// first chip lines up with the text above.
+    /// first chip lines up with the text above. "All" stays quiet: colour shows only once a
+    /// real filter is on.
     private var filterChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ChipButton(title: "All", isOn: filter == .all) { select(.all) }
+                ChipButton(title: "All", isOn: filter == .all, emphasized: false) { select(.all) }
                 ChipButton(title: "Priority", symbol: "exclamationmark", color: Tint.priority, isOn: filter == .priority) {
                     toggle(.priority)
                 }
@@ -795,8 +939,9 @@ struct TodayHeader: View {
 
 /// Under Today's chips, on one card: what earlier days left open, what's due without a plan,
 /// and finished appointments nobody named yet. Each row says what it is (its words open Plan,
-/// or the appointments) and has its one-tap action in one column on the right, so it reads as a
-/// short list instead of a stack of banners. × hides the carry-over until tomorrow.
+/// or the appointments) and has its one-tap action, a tinted capsule, in one column on the
+/// right. Two or more fold under one "8 things waiting" line; opened, they stay open for the
+/// rest of the day. × hides the carry-over until tomorrow.
 struct TodayInbox: View {
     let date: Date
     let carry: CarryOver.Result
@@ -804,13 +949,25 @@ struct TodayInbox: View {
     let onHide: () -> Void
 
     @Environment(AppModel.self) private var app
-    @Environment(\.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var hoversHide = false
+    /// The start of the day the folded rows were opened on (seconds since 1970), per device:
+    /// they stay open for the rest of that day.
+    @AppStorage("today.inboxOpenedDay") private var openedDay: Double = 0
+    /// The column of the rows' icons, grown with the text.
+    @ScaledMetric(relativeTo: .subheadline) private var iconColumn: CGFloat = 24
+
+    /// The screenshots can show the rows opened ("-TheoInboxOpen").
+    private static let opensForScreenshots = ProcessInfo.processInfo.arguments.contains("-TheoInboxOpen")
 
     private struct Item: Identifiable {
         let id: String
         let symbol: String
         let color: Color
+        /// The action's words: `color`, deep enough to read on its pale capsule.
+        let ink: Color
+        /// How many tasks or appointments it stands for.
+        let count: Int
         let text: String
         let action: String
         let hint: String
@@ -825,7 +982,7 @@ struct TodayInbox: View {
         let leftOver = carry.leftOver
         if !leftOver.isEmpty {
             result.append(Item(
-                id: "left", symbol: "arrow.uturn.forward", color: Tint.today,
+                id: "left", symbol: "arrow.uturn.forward", color: Tint.today, ink: Tint.todayInk, count: leftOver.count,
                 text: "\(leftOver.count) unfinished from earlier", action: "Bring Over", hint: "Opens Plan", isCarry: true,
                 open: { app.go(.plan) }, perform: { app.plan(leftOver, for: date) }
             ))
@@ -833,14 +990,14 @@ struct TodayInbox: View {
         let due = carry.dueUnplanned
         if !due.isEmpty {
             result.append(Item(
-                id: "due", symbol: "calendar.badge.exclamationmark", color: Tint.overdue,
+                id: "due", symbol: "calendar.badge.exclamationmark", color: Tint.overdue, ink: Tint.todayInk, count: due.count,
                 text: "\(due.count) due by today", action: "Add", hint: "Opens Plan", isCarry: true,
                 open: { app.go(.plan) }, perform: { app.plan(due, for: date) }
             ))
         }
         if appointments > 0 {
             result.append(Item(
-                id: "appointments", symbol: "calendar.badge.clock", color: Tint.planned,
+                id: "appointments", symbol: "calendar.badge.clock", color: Tint.planned, ink: Tint.planned, count: appointments,
                 text: appointments == 1 ? "1 appointment to name" : "\(appointments) appointments to name",
                 action: "Answer", hint: "Shows the appointments", isCarry: false,
                 open: { app.showCalendar = true }, perform: { app.showCalendar = true }
@@ -849,68 +1006,163 @@ struct TodayInbox: View {
         return result
     }
 
+    /// The rows are shown: one alone always, several once opened today.
+    private func isOpen(folds: Bool) -> Bool {
+        !folds || openedDay == date.timeIntervalSince1970 || Self.opensForScreenshots
+    }
+
     var body: some View {
         let items = self.items
         let hidable = items.contains { $0.isCarry }
+        let folds = items.count >= 2
+        let open = isOpen(folds: folds)
         VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                if index > 0 {
-                    Rectangle()
-                        .fill(Palette.hairline)
-                        .frame(height: 1)
-                        .padding(.leading, 48)
+            if folds {
+                foldRow(items, open: open)
+            }
+            if open {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 || folds {
+                        divider
+                    }
+                    row(item, showsHide: index == 0 && item.isCarry, keepsHideColumn: hidable)
                 }
-                row(item, showsHide: index == 0 && item.isCarry, keepsHideColumn: hidable)
             }
         }
         .theoCard(padding: 0)
         .animation(Motion.resolved(Motion.list), value: items.map(\.id))
     }
 
-    /// Icon and words on the left (a tap opens where to pick by hand), the action on the right.
-    private func row(_ item: Item, showsHide: Bool, keepsHideColumn: Bool) -> some View {
-        HStack(spacing: Space.m) {
-            Button(action: item.open) {
-                HStack(spacing: 10) {
-                    Image(systemName: item.symbol)
-                        .theoFont(.subheadline, weight: .semibold)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(item.color)
-                        .frame(width: 24)
-                    Text(item.text)
-                        .theoFont(.subheadline, weight: .medium)
-                        .foregroundStyle(Color.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                        .modifier(RollingFigures(text: item.text))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+    private var divider: some View {
+        Rectangle()
+            .fill(Palette.hairline)
+            .frame(height: 1)
+            .padding(.leading, 14 + iconColumn + 10)
+    }
+
+    /// "8 things waiting", the rows' icons in their colours, and a chevron that opens them.
+    private func foldRow(_ items: [Item], open: Bool) -> some View {
+        let count = items.reduce(0) { $0 + $1.count }
+        let text = count == 1 ? "1 thing waiting" : "\(count) things waiting"
+        return Button {
+            Motion.animate(Motion.layout) {
+                openedDay = open ? 0 : date.timeIntervalSince1970
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(item.hint)
-            Button {
-                Motion.animate(Motion.list) { item.perform() }
-            } label: {
-                Text(item.action)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "tray.full")
                     .theoFont(.subheadline, weight: .semibold)
-                    .foregroundStyle(item.color.onFillForeground(in: environment))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(Capsule(style: .continuous).fill(item.color.gradient))
-                    .contentShape(Capsule())
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.secondary)
+                    .frame(width: iconColumn)
+                Text(text)
+                    .theoFont(.subheadline, weight: .medium)
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .modifier(RollingFigures(text: text))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 6) {
+                    ForEach(items) { item in
+                        Image(systemName: item.symbol)
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(item.color)
+                    }
+                }
+                .theoFont(.caption, weight: .semibold)
+                .accessibilityHidden(true)
+                Image(systemName: "chevron.down")
+                    .theoFont(.caption, weight: .bold)
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(open ? 180 : 0))
+                    .accessibilityHidden(true)
             }
-            .buttonStyle(.pressable)
-            if showsHide {
-                hideButton
-            } else if keepsHideColumn {
-                // The actions stay in one column under the first row's.
-                Color.clear.frame(width: 28, height: 1)
-            }
+            .padding(.leading, 14)
+            // The chevron sits over the × of the rows it opens.
+            .padding(.trailing, 19)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 10)
-        .padding(.vertical, 10)
+        .buttonStyle(.plain)
+        .accessibilityLabel(text)
+        .accessibilityValue(open ? "Shown" : "Folded")
+        .accessibilityHint(open ? "Folds them away" : "Shows them")
+    }
+
+    /// Icon and words on the left (a tap opens where to pick by hand), the action on the right;
+    /// at the largest text sizes the action goes under the words instead of shrinking them.
+    @ViewBuilder
+    private func row(_ item: Item, showsHide: Bool, keepsHideColumn: Bool) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(alignment: .top, spacing: Space.m) {
+                    itemLabel(item)
+                    if showsHide {
+                        hideButton
+                    }
+                }
+                actionButton(item)
+                    .padding(.leading, iconColumn + 10)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 10)
+            .padding(.vertical, 7)
+        } else {
+            HStack(spacing: Space.m) {
+                itemLabel(item)
+                actionButton(item)
+                if showsHide {
+                    hideButton
+                } else if keepsHideColumn {
+                    // The actions stay in one column under the first row's.
+                    Color.clear.frame(width: 28, height: 1)
+                }
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 10)
+            .padding(.vertical, 7)
+        }
+    }
+
+    private func itemLabel(_ item: Item) -> some View {
+        let stacks = typeSize.isAccessibilitySize
+        return Button(action: item.open) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: item.symbol)
+                    .theoFont(.subheadline, weight: .semibold)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(item.color)
+                    .frame(width: iconColumn)
+                Text(item.text)
+                    .theoFont(.subheadline, weight: .medium)
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(stacks ? nil : 1)
+                    .minimumScaleFactor(stacks ? 1 : 0.85)
+                    .fixedSize(horizontal: false, vertical: stacks)
+                    .modifier(RollingFigures(text: item.text))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(item.hint)
+    }
+
+    /// The row's one-tap action: its words in the row's colour on a pale capsule of it, so the
+    /// card has no block of saturated colour.
+    private func actionButton(_ item: Item) -> some View {
+        Button {
+            Motion.animate(Motion.list) { item.perform() }
+        } label: {
+            Text(item.action)
+                .theoFont(.subheadline, weight: .semibold)
+                .foregroundStyle(item.ink)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(Capsule(style: .continuous).fill(item.color.opacity(0.15)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.borderless)
     }
 
     /// × in a small round well. Its touch area is a full 44 points although it takes no more
@@ -938,8 +1190,8 @@ struct TodayInbox: View {
     }
 }
 
-/// Today with nothing planned: start planning, or bring over what's left from earlier days. A
-/// coming day offers Plan; a past one just says it was empty.
+/// A day with nothing planned: it says so by the day's name, and offers to plan it or to bring
+/// over what's left from earlier days. A past one just says it was empty.
 struct PlanPrompt: View {
     let dayStart: Date
     var kind: PageDay = .today
@@ -966,14 +1218,11 @@ struct PlanPrompt: View {
             }
             .frame(width: 84, height: 84)
             .padding(.vertical, Space.s)
-            VStack(spacing: 6) {
-                Text(title)
-                    .theoFont(.title3, weight: .bold, design: .rounded)
-                Text(message)
-                    .theoFont(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
+            .accessibilityHidden(true)
+            Text(title)
+                .theoFont(.title3, weight: .bold, design: .rounded)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             if kind != .past {
                 actions(leftOver: leftOver, due: due)
             }
@@ -984,6 +1233,7 @@ struct PlanPrompt: View {
                 } label: {
                     Label(dayBeforeText(dayBefore), systemImage: "chart.bar.xaxis")
                         .theoFont(.footnote, weight: .medium)
+                        .modifier(AccentInkForeground())
                 }
                 .buttonStyle(.borderless)
                 .padding(.top, 4)
@@ -993,8 +1243,6 @@ struct PlanPrompt: View {
         .padding(.vertical, 32)
         .listRowSeparator(.hidden)
     }
-
-    private var dayName: String { DateText.pageName(dayStart, today: app.dayStart) }
 
     /// "Yesterday: 4 done · 3,5 PH (1 WITL) · Review".
     private func dayBeforeText(_ dayBefore: Date) -> String {
@@ -1008,19 +1256,24 @@ struct PlanPrompt: View {
         return text + " · Review"
     }
 
+    /// "Nothing planned for today", "… for Thursday"; a day gone by: "Nothing planned or done
+    /// yesterday", "… on Monday".
     private var title: String {
+        let delta = DateText.dayDelta(dayStart, today: app.dayStart)
         switch kind {
-        case .today: return "Pick what today is for"
-        case .future: return "Nothing planned for " + (dayName == "Tomorrow" ? "tomorrow" : dayName) + " yet"
-        case .past: return "Nothing planned or done"
+        case .today: return "Nothing planned for today"
+        case .future: return "Nothing planned for " + dayName(delta)
+        case .past: return delta == -1 ? "Nothing planned or done yesterday" : "Nothing planned or done on " + dayName(delta)
         }
     }
 
-    private var message: String {
-        switch kind {
-        case .today: return "Today only shows the tasks you plan for it. Choose them in Plan, or add one below."
-        case .future: return "This day shows the tasks you plan for it. Choose them in Plan, or add one below."
-        case .past: return "This day had no tasks on its plan, and none were finished on it."
+    /// "tomorrow", "yesterday", the weekday within a week ("Thursday"), else "Tue, 15 Dec".
+    private func dayName(_ delta: Int) -> String {
+        switch delta {
+        case 1: return "tomorrow"
+        case -1: return "yesterday"
+        case -6...6: return dayStart.formatted(.dateTime.weekday(.wide))
+        default: return DateText.shortDay(dayStart)
         }
     }
 
@@ -1150,6 +1403,17 @@ struct OnAccentForeground: ViewModifier {
 
     func body(content: Content) -> some View {
         content.foregroundStyle((AccentChoice(rawValue: accentRaw) ?? .notes).color.onFillForeground(in: environment))
+    }
+}
+
+/// Words in the accent on a light page (a link, a date line): the chosen accent's ink
+/// (`AccentChoice.ink`), a deeper shade of Notes Yellow in light mode that reads on white, the
+/// accent itself in dark mode. Fills, rings and checks keep the bright accent.
+struct AccentInkForeground: ViewModifier {
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle((AccentChoice(rawValue: accentRaw) ?? .notes).ink)
     }
 }
 

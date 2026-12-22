@@ -237,6 +237,10 @@ struct PlanView: View {
         let hours = lists.dayHours
         return VStack(spacing: 0) {
             DayStrip(selected: lists.day, tasks: lists.openTasks, onSelect: { selected = $0 }, fullSections: lists.full)
+                #if os(iOS)
+                // The grouped list's grey, up behind the title too: strip and list read as one page.
+                .background(Color(uiColor: .systemGroupedBackground))
+                #endif
             planList(day: lists.day) {
                 Section {
                     summary(planned: lists.planned, estimate: lists.plannedHours, lines: lists.plannedBlocks.count, day: lists.day)
@@ -526,6 +530,9 @@ struct PlanView: View {
             DayStrip(selected: lists.day, tasks: lists.openTasks, onSelect: { selected = $0 }, onDrop: { day, items in
                 dropOnPlan(items, day: day)
             }, fullSections: lists.full)
+            #if os(iOS)
+            .background(Color(uiColor: .systemGroupedBackground))
+            #endif
             plannedList(lists)
         }
     }
