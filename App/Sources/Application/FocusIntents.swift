@@ -62,7 +62,8 @@ enum FocusIntentSupport {
     }
 
     /// Starts the timer on `entity` (nil: today's top task, or the timer that's there goes on)
-    /// and says what's running: "Focusing on “Write the report” until 11:13."
+    /// and says what's running: "Focusing on “Write the report” until 11:13." English or German,
+    /// like every answer (`IntentText`, App/Resources/Intents.xcstrings).
     static func start(on entity: TaskEntity?, in app: AppModel) throws -> String {
         // A phase that ran out while Theo was asleep is caught up first.
         app.tickFocus()
@@ -71,19 +72,19 @@ enum FocusIntentSupport {
             guard let task = app.store.task(id: entity.id), task.deletedAt == nil else { throw TheoIntentError.taskGone }
             guard !task.isDone else {
                 let name = task.trimmedTitle.isEmpty ? entity.title : task.trimmedTitle
-                return "“\(name)” is already done."
+                return String(localized: "“\(name)” is already done.", table: "Intents")
             }
             picked = task
         }
         if let session = app.focus, entity == nil || session.taskID == entity?.id {
             if session.phase == .focus && !session.isPaused {
-                return "Already " + focusingText(app)
+                return focusingSentence(app, already: true)
             }
             app.continueFocus()
         } else {
             app.startFocus(on: picked ?? app.nextFocusTask(), show: false)
         }
-        return focusingText(app).capitalizedFirst
+        return focusingSentence(app, already: false)
     }
 
     /// Stops the timer (booking the time) and says today's total.
@@ -94,23 +95,32 @@ enum FocusIntentSupport {
             // The Live Activity's Stop: one left behind without a timer goes away too.
             FocusActivityBridge.setNeedsUpdate(for: app)
             #endif
-            return "The focus timer isn't running."
+            return String(localized: "The focus timer isn't running.", table: "Intents")
         }
         let name: String? = session.taskID == nil ? nil : session.title
         app.stopFocus()
         let hours = FocusLog.seconds(on: Date()) / (PowerHours.minutesPerPH * 60)
-        let total = "Today: " + PowerHours.format(hours) + " focused."
-        guard let name else { return "Focus stopped. " + total }
-        return "Stopped focusing on “\(name)”. " + total
+        let total = PowerHours.format(hours)
+        guard let name else { return String(localized: "Focus stopped. Today: \(total) focused.", table: "Intents") }
+        return String(localized: "Stopped focusing on “\(name)”. Today: \(total) focused.", table: "Intents")
     }
 
-    /// "focusing on “Write the report” until 11:13." (lower case: it can follow "Already").
-    private static func focusingText(_ app: AppModel) -> String {
-        guard let session = app.focus else { return "not focusing." }
+    /// "Focusing on “Write the report” until 11:13.", or "Already focusing …" when it was
+    /// running before. Whole sentences, so each one has its German version in the table (a
+    /// sentence put together from pieces can't be translated).
+    private static func focusingSentence(_ app: AppModel, already: Bool) -> String {
+        guard let session = app.focus else { return String(localized: "The focus timer isn't running.", table: "Intents") }
         let now = Date()
         let end = now.addingTimeInterval(session.remaining(at: now)).formatted(date: .omitted, time: .shortened)
-        let what = session.taskID == nil ? "" : " on “\(session.title)”"
-        return "focusing\(what) until \(end)."
+        if session.taskID == nil {
+            return already
+                ? String(localized: "Already focusing until \(end).", table: "Intents")
+                : String(localized: "Focusing until \(end).", table: "Intents")
+        }
+        let title = session.title
+        return already
+            ? String(localized: "Already focusing on “\(title)” until \(end).", table: "Intents")
+            : String(localized: "Focusing on “\(title)” until \(end).", table: "Intents")
     }
 
     /// Before an intent returns: Theo keeps running a little (the booked time reaches iCloud),
@@ -120,14 +130,6 @@ enum FocusIntentSupport {
         IntentBackgroundHold.begin()
         await FocusActivityBridge.settle()
         #endif
-    }
-}
-
-private extension String {
-    /// "focusing …" → "Focusing …".
-    var capitalizedFirst: String {
-        guard let initial = first else { return self }
-        return initial.uppercased() + String(dropFirst())
     }
 }
 
@@ -194,9 +196,37 @@ struct FinishFocusTaskIntent: LiveActivityIntent {
     }
 }
 
-/// Control Center's, the Lock Screen's and the Action button's "Start Focus": the timer on the
-/// top task of today's plan, or the one that's there goes on. Theo stays in the background; the
-/// Live Activity shows the timer.
+/// Control Center's, the Lock Screen's and the Action button's Focus Timer (`StartFocusControl`):
+/// on starts the timer on the top task of today's plan (a paused one, or a break, goes on), off
+/// stops it and books the time. Theo stays in the background; the Live Activity shows the timer,
+/// and the control shows on while one is there (`FocusControlBridge`).
+struct SetFocusRunningIntent: SetValueIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Focus Timer"
+    static let openAppWhenRun: Bool = false
+    /// Only for the control; Shortcuts and Siri have Start Focus and Stop Focus.
+    static let isDiscoverable: Bool = false
+
+    @Parameter(title: "Focusing")
+    var value: Bool
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if let app = FocusIntentSupport.model() {
+            app.refreshDay()
+            if value {
+                _ = try? FocusIntentSupport.start(on: nil, in: app)
+            } else {
+                _ = FocusIntentSupport.stop(in: app)
+            }
+        }
+        await FocusIntentSupport.settle()
+        return .result()
+    }
+}
+
+/// The control's action before it became an on/off switch (it only started the timer, or let
+/// the one that's there go on). Nothing uses it any more; kept so an older system copy of the
+/// control still finds it.
 struct StartFocusFromControlIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Start Focus"
     static let openAppWhenRun: Bool = false

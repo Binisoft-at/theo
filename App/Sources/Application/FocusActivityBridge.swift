@@ -2,6 +2,7 @@
 import ActivityKit
 import Foundation
 import TheoCore
+import WidgetKit
 
 /// Keeps the focus timer's Live Activity (the Lock Screen, the Dynamic Island, the Apple Watch's
 /// Smart Stack) in step with the session: it starts with the timer, changes with every Pause,
@@ -38,6 +39,8 @@ enum FocusActivityBridge {
         guard !updatedAfterLaunch, app.mirrorsFocus else { return }
         updatedAfterLaunch = true
         setNeedsUpdate(for: app)
+        // The Focus Timer control too: a timer kept from before, or one that's gone.
+        FocusControlBridge.update(for: app)
     }
 
     /// Waits for the updates asked for so far. An intent or a banner's button returns only
@@ -100,6 +103,34 @@ enum FocusActivityBridge {
             content: content,
             pushType: nil
         )
+    }
+}
+
+/// The Focus Timer control in Control Center, on the Lock Screen and the Action button
+/// (`StartFocusControl` in the widget extension) shows whether a timer is there. The extension
+/// can't read Theo's own settings, so that goes into the App Group (`FocusControlState`)
+/// whenever it changes, and the control is asked to look again. Called from
+/// `AppModel.saveFocus()`, which every change of the timer goes through, and once after launch.
+/// Only for the real timer (`AppModel.mirrorsFocus`).
+@MainActor
+enum FocusControlBridge {
+    /// The control's kind (Widgets/Sources/Extension/FocusLiveActivity.swift).
+    static let kind = "TheoStartFocus"
+    /// What the file says, once read or written here; nil until then.
+    private static var written: Bool?
+
+    static func update(for app: AppModel) {
+        guard app.mirrorsFocus else { return }
+        let running = app.focus != nil
+        if written == nil { written = FocusControlState.load()?.isRunning }
+        guard written != running else { return }
+        do {
+            try FocusControlState(isRunning: running).write()
+            written = running
+            ControlCenter.shared.reloadControls(ofKind: kind)
+        } catch {
+            print("Theo: focus control state not written: \(error)")
+        }
     }
 }
 #endif

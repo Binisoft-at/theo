@@ -399,6 +399,11 @@ final class WidgetSnapshotWriter {
     /// (`WatchPhoneLink`), so a stale rebuild never replaces it.
     static var shouldYield: (@MainActor (WidgetSnapshot) -> Bool)?
 
+    /// The groups the pages show during a Focus, "Show All" included: the iPhone/iPad/Mac app
+    /// hands in `AppModel.focusFilterShown` (`WidgetBridge`), so the widgets list what Today
+    /// lists. nil (the watch): the Focus's groups as stored.
+    static var focusGroups: (@MainActor () -> Set<UUID>?)?
+
     /// How long a burst of saves gets to settle before a rebuild. Longer on the watch: its
     /// complications aren't visible while Theo is open there, and it writes anyway as it goes
     /// to the background (`flushIfPending()`).
@@ -550,7 +555,9 @@ final class WidgetSnapshotWriter {
             }
             return
         }
-        let snapshot = WidgetSnapshot.build(tasks: tasks, groups: groups)
+        let focus: Set<UUID>?
+        if let hook = Self.focusGroups { focus = hook() } else { focus = FocusFilterState.groupIDs }
+        let snapshot = WidgetSnapshot.build(tasks: tasks, groups: groups, focus: focus)
         refreshAtNextDay(snapshot.today.dayEnd)
         #if os(iOS) || os(macOS)
         writeLists(tasks: tasks, groups: groups)
@@ -564,7 +571,7 @@ final class WidgetSnapshotWriter {
             // The watch follows no Focus (its own snapshot shows every group): it gets the
             // whole day, so its face doesn't switch between the two.
             if let didWrite = Self.didWrite {
-                didWrite(FocusFilterState.groupIDs == nil ? snapshot : WidgetSnapshot.build(tasks: tasks, groups: groups, focus: nil))
+                didWrite(focus == nil ? snapshot : WidgetSnapshot.build(tasks: tasks, groups: groups, focus: nil))
             }
         } catch {
             print("Theo: widget snapshot not written: \(error)")

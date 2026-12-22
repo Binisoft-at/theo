@@ -70,17 +70,23 @@ struct ListWidgetEntry: TimelineEntry {
     let state: ListWidgetState
     /// The accent chosen in Theo (nil is Notes Yellow).
     var accent: String? = nil
+    /// The start of Theo's day the deadlines are read against ("New day starts at", 4:00 by
+    /// default), as on Today and the Today widget; nil: the entry's date.
+    var day: Date? = nil
 }
 
-/// Reads the group from Theo's list file: an entry for now and one for midnight, when "Today"
-/// and "Tomorrow" by the deadlines move on. Theo reloads the widget whenever it writes the file.
+/// Reads the group from Theo's list file: an entry for now and one for when Theo's next day
+/// starts, when "Today" and "Tomorrow" by the deadlines move on. Theo's day comes from Today's
+/// snapshot, so between midnight and the day's start a deadline reads as it does on Today.
+/// Theo reloads the widget whenever it writes the file.
 struct ListWidgetProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> ListWidgetEntry {
         ListWidgetEntry(date: Date(), state: .list(ListWidgetSamples.list()))
     }
 
     func snapshot(for configuration: ListWidgetIntent, in context: Context) async -> ListWidgetEntry {
-        let entry = ListWidgetProvider.entry(for: configuration, at: Date())
+        var entry = ListWidgetProvider.entry(for: configuration, at: Date())
+        entry.day = WidgetSnapshot.load()?.page(at: entry.date)?.dayStart
         // The system's widget gallery shows a sample group until Theo has written its own.
         if context.isPreview, case .list = entry.state {
             return entry
@@ -95,8 +101,14 @@ struct ListWidgetProvider: AppIntentTimelineProvider {
         let now = Date()
         let calendar = Calendar.current
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(86_400)
-        let entry = ListWidgetProvider.entry(for: configuration, at: now)
-        let later = ListWidgetEntry(date: midnight, state: entry.state, accent: entry.accent)
+        let current = WidgetSnapshot.load()?.page(at: now)
+        var entry = ListWidgetProvider.entry(for: configuration, at: now)
+        entry.day = current?.dayStart
+        // The next entry when Theo's next day begins (a page's end is the next one's start);
+        // at midnight before Theo has written a snapshot.
+        let next = current.map { $0.dayEnd > now ? $0.dayEnd : midnight } ?? midnight
+        var later = ListWidgetEntry(date: next, state: entry.state, accent: entry.accent)
+        later.day = current == nil ? nil : next
         return Timeline(entries: [entry, later], policy: .atEnd)
     }
 
@@ -146,7 +158,7 @@ struct ListWidgetEntryView: View {
     let entry: ListWidgetEntry
 
     var body: some View {
-        ListWidgetView(state: entry.state, size: ListWidgetEntryView.size(for: family), now: entry.date)
+        ListWidgetView(state: entry.state, size: ListWidgetEntryView.size(for: family), now: entry.day ?? entry.date)
     }
 
     private static func size(for family: WidgetFamily) -> TodayWidgetSize {

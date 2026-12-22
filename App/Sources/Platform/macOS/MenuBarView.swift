@@ -379,7 +379,13 @@ struct MenuBarView: View {
         let entry = QuickParser.parse(raw, groups: refs, now: app.dayStart)
         guard !entry.title.isEmpty else { return }
         let placement = NewTaskPlacement(rawValue: UserDefaults.standard.string(forKey: Prefs.newTaskPlacement) ?? "") ?? .bottom
-        let task = Motion.animate(Motion.list) { app.store.addTask(entry, defaultGroupID: nil, placement: placement) }
+        // During a system Focus that shows only some groups, new lines go to its first group (as
+        // on Today and Plan): Quick Entry's would leave the panel at once. "@Group" in the words
+        // still wins.
+        let focusHome: UUID? = FocusFilterState.shown(app.focusFilterShown, in: groups) == nil
+            ? nil
+            : FocusFilterState.chosenGroups(app.focusFilterIDs, in: groups.activeOnly).first?.uuid
+        let task = Motion.animate(Motion.list) { app.store.addTask(entry, defaultGroupID: focusHome, placement: placement) }
         // A global capture field: on today's plan unless the deadline is on a later day (read
         // from the task, so a repeat's first date counts).
         let planned = entry.plannedDay == nil && (task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) <= 0 } ?? true)

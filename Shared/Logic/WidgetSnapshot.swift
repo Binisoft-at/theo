@@ -463,3 +463,35 @@ enum WidgetCheckOffs {
     }
 }
 #endif
+
+#if os(iOS)
+/// Whether Theo's focus timer is there (focusing or on a break, paused or not), for the Focus
+/// Timer control in Control Center, on the Lock Screen and the Action button
+/// (`StartFocusControl`), which shows it as on or off. The timer itself is kept in Theo's own
+/// settings, which the widget extension can't read, so Theo writes this small file into the App
+/// Group (`<group>/Theo/focus-state.json`) whenever it changes (`FocusControlBridge`).
+struct FocusControlState: Codable, Equatable, Sendable {
+    static let fileName = "focus-state.json"
+
+    var isRunning: Bool
+
+    static var fileURL: URL? {
+        WidgetSnapshot.fileURL?
+            .deletingLastPathComponent()
+            .appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    /// What Theo last wrote; nil before it has written anything.
+    static func load() -> FocusControlState? {
+        guard let url = fileURL, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(FocusControlState.self, from: data)
+    }
+
+    /// Writes the file in one go (the control never reads half of it).
+    func write() throws {
+        guard let url = Self.fileURL else { throw WidgetSnapshot.WriteError.noAppGroup }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: url, options: .atomic)
+    }
+}
+#endif

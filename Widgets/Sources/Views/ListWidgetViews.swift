@@ -21,7 +21,8 @@ enum ListWidgetState: Equatable {
 struct ListWidgetView: View {
     let state: ListWidgetState
     let size: TodayWidgetSize
-    /// The moment shown (the timeline entry's date), for "Today" and "Tomorrow" by deadlines.
+    /// The day "Today" and "Tomorrow" by deadlines are read against: the start of Theo's day
+    /// the widget shows (`ListWidgetEntry.day`), else the moment shown.
     var now: Date = Date()
 
     var body: some View {

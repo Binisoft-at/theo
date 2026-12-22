@@ -1,4 +1,5 @@
 import AppIntents
+import Foundation
 import SwiftUI
 import WidgetKit
 
@@ -480,7 +481,7 @@ struct TodayTitleText: View {
     }
 }
 
-/// Medium: "☀ Today" and the counts in one line.
+/// Medium: "☀ Today", the counts and "+" in one line.
 struct TodayCompactHeader: View {
     let page: WidgetSnapshot.Page
 
@@ -491,7 +492,58 @@ struct TodayCompactHeader: View {
                 .font(.headline)
             Spacer(minLength: 4)
             TodayCounts(page: page)
+            // A little smaller than on large: the line stays as tall as "Today", so no row of
+            // tasks has to go.
+            TodayAddLink(diameter: 24)
+                .padding(.leading, 3)
         }
+    }
+}
+
+/// Medium and large: "+" opens Theo with the cursor in the new-task field; on the Mac it opens
+/// the floating Quick Add panel instead, and Theo's window stays where it is. (The small widget
+/// has no room for it; a tap there opens Today.)
+struct TodayAddLink: View {
+    @Environment(\.theoWidgetAccent) private var accent
+    @Environment(\.self) private var environment
+    var diameter: CGFloat = 26
+
+    private var url: URL {
+        #if os(macOS)
+        return WidgetLinks.quickAdd
+        #else
+        return WidgetLinks.quickEntry
+        #endif
+    }
+
+    var body: some View {
+        Link(destination: url) {
+            Image(systemName: "plus")
+                .font(.system(size: diameter * 0.5, weight: .bold, design: .rounded))
+                .foregroundStyle(symbolColor)
+                .frame(width: diameter, height: diameter)
+                .background {
+                    // Only the disc takes the tint where the system tints widgets, so the "+"
+                    // stays readable on it.
+                    Circle()
+                        .fill(accent)
+                        .widgetAccentable()
+                }
+        }
+        .accessibilityLabel("Add Task")
+    }
+
+    /// The "+" on the accent disc: near-black on a bright accent (Notes Yellow), white on the
+    /// others, by the same rule as Theo's own buttons on a fill (`onFillForeground` in the app,
+    /// which the widget extensions don't see).
+    private var symbolColor: Color {
+        let fill = accent.resolve(in: environment)
+        func linear(_ component: Float) -> Double {
+            let value = min(max(Double(component), 0), 1)
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * linear(fill.red) + 0.7152 * linear(fill.green) + 0.0722 * linear(fill.blue)
+        return luminance > 0.45 ? Color.black.opacity(0.85) : Color.white
     }
 }
 
@@ -527,7 +579,7 @@ struct TodayCounts: View {
     }
 }
 
-/// Large: the ring with the day's date, and the Power Hours on the right.
+/// Large: the ring with the day's date, the Power Hours on the right and "+" at the end.
 struct TodayLargeHeader: View {
     let page: WidgetSnapshot.Page
 
@@ -549,6 +601,7 @@ struct TodayLargeHeader: View {
             Spacer(minLength: 4)
             TodayLargeNumbers(page: page)
                 .layoutPriority(1)
+            TodayAddLink()
         }
     }
 }
@@ -567,7 +620,7 @@ struct TodayLargeNumbers: View {
                 ProgressView(value: min(page.powerHoursDone, plannedHours), total: plannedHours)
                     .progressViewStyle(.linear)
                     .tint(accent)
-                    .frame(width: 112)
+                    .frame(width: 96)
                     .accessibilityHidden(true)
                 HStack(spacing: 3) {
                     Image(systemName: "timer")

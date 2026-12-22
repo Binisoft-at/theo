@@ -44,9 +44,9 @@
   Mac menu bar panel, the counts beside Today and on the app icon, and "What's left today"
   show only those groups (with their subgroups). With "Only Their Reminders" (on by default)
   only their reminders come through. A small "Focus: Work · Show All" note on Today and Plan
-  brings everything back until the Focus changes; it then reads "All groups · Back to Work"
-  to filter again. Tasks typed on Today or Plan during such a
-  Focus go into its first group, so they stay in view.
+  brings everything back (on the widgets too) until the Focus changes; it then reads "All
+  groups · Back to Work" to filter again. Tasks typed on Today, Plan or the Mac's menu bar
+  panel during such a Focus go into its first group, so they stay in view.
 - **The watch face keeps up with the iPhone**: what you change on the iPhone shows on Theo's
   complications within moments instead of waiting for iCloud (needs a Theo complication on
   the current face). Something just checked off on the watch never comes back from an older
@@ -104,8 +104,9 @@
 
 - **Lock Screen and Dynamic Island**: the running timer shows the time left, with Pause,
   +5 min and Done. On Apple Watch it shows in the Smart Stack.
-- **Start Focus** in Control Center, on the Lock Screen and the Action button (Control Center →
-  Edit → Add a Control → Theo).
+- **Focus Timer** in Control Center, on the Lock Screen and the Action button (Control Center →
+  Edit → Add a Control → Theo): it starts the timer, shows when one is running and, pressed
+  again, stops it.
 - **Siri**: "Start focus in Theo" and "Stop focus in Theo" ("Fokus in Theo starten" /
   "Fokus in Theo beenden").
 - The banners at the end of a stretch or a break have buttons (Skip Break or Start Focus, End
@@ -117,6 +118,7 @@
   that group; "Open Plan in Theo" or "Show History in Theo" opens a page.
 - Siri answers in German on a German iPhone or Mac (the app itself stays as it is), and What's
   Left Today and Add Task show a small card with the ring and the next tasks, or the new task.
+  The next tasks on What's Left Today's card have check circles: tap one to check it off.
 - **Handoff**: the task or page open on the Mac shows up in the iPhone's and iPad's App
   Switcher, and the other way round in the Mac's Dock.
 - Spotlight finds groups too, and a task's deadline and #tags.

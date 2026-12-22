@@ -72,4 +72,11 @@ enum IntentText {
     static func joined(_ parts: [String]) -> String {
         parts.joined(separator: " · ")
     }
+
+    /// A phrase made for the middle of a sentence, standing on its own (a chip on a card):
+    /// "tomorrow 17:00" → "Tomorrow 17:00", "every Monday" → "Every Monday".
+    static func capitalizedFirst(_ text: String) -> String {
+        guard let initial = text.first else { return text }
+        return initial.uppercased() + String(text.dropFirst())
+    }
 }

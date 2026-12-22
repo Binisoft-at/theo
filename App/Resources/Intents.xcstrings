@@ -41,6 +41,16 @@
         }
       }
     },
+    "Added to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinzugefügt zu %@"
+          }
+        }
+      }
+    },
     "Added “%@” to %@" : {
       "localizations" : {
         "de" : {
@@ -61,12 +71,92 @@
         }
       }
     },
+    "Already focusing on “%@” until %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus auf „%@“ läuft schon bis %@."
+          }
+        }
+      }
+    },
+    "Already focusing until %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus läuft schon bis %@."
+          }
+        }
+      }
+    },
     "Checked off “%@”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "„%@“ abgehakt."
+          }
+        }
+      }
+    },
+    "Every group" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Gruppen"
+          }
+        }
+      }
+    },
+    "Focus stopped. Today: %@ focused." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus beendet. Heute: %@ fokussiert."
+          }
+        }
+      }
+    },
+    "Focusing on “%@” until %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus auf „%@“ bis %@."
+          }
+        }
+      }
+    },
+    "Focusing until %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus bis %@."
+          }
+        }
+      }
+    },
+    "For which day?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für welchen Tag?"
+          }
+        }
+      }
+    },
+    "Group in Theo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppe in Theo"
           }
         }
       }
@@ -91,12 +181,52 @@
         }
       }
     },
+    "Ongoing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufend"
+          }
+        }
+      }
+    },
+    "Only their reminders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur ihre Erinnerungen"
+          }
+        }
+      }
+    },
     "Open Theo once, then try again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffne Theo einmal und versuch es dann noch mal."
+          }
+        }
+      }
+    },
+    "Plan: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplant: %@"
+          }
+        }
+      }
+    },
+    "Stopped focusing on “%@”. Today: %@ focused." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus auf „%@“ beendet. Heute: %@ fokussiert."
           }
         }
       }
@@ -131,6 +261,16 @@
         }
       }
     },
+    "The focus timer isn't running." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Fokus-Timer läuft gerade nicht."
+          }
+        }
+      }
+    },
     "Theo couldn't open your tasks, so nothing would be kept. Open Theo to see what's wrong." : {
       "localizations" : {
         "de" : {
@@ -147,6 +287,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Da ist keine Aufgabe zum Hinzufügen. Sag oder tippe sie, zum Beispiel „Anna morgen um 17 Uhr anrufen“."
+          }
+        }
+      }
+    },
+    "Today's plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute geplant"
+          }
+        }
+      }
+    },
+    "What's the task?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist die Aufgabe?"
+          }
+        }
+      }
+    },
+    "Which group?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Gruppe?"
+          }
+        }
+      }
+    },
+    "Which page?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Seite?"
+          }
+        }
+      }
+    },
+    "Which task?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Aufgabe?"
           }
         }
       }

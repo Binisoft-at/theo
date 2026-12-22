@@ -27,12 +27,13 @@ struct TheoFocusFilter: SetFocusFilterIntent {
     /// Kept quick: it only reads the chosen groups' names.
     var displayRepresentation: DisplayRepresentation {
         let names = (groups ?? []).map { $0.name }
+        // The words in the answers' language (App/Resources/Intents.xcstrings), as Settings is.
         guard !names.isEmpty else {
-            return DisplayRepresentation(title: "Every group")
+            return DisplayRepresentation(title: LocalizedStringResource("Every group", table: "Intents"))
         }
         let title = names.joined(separator: ", ")
         if filterReminders {
-            return DisplayRepresentation(title: "\(title)", subtitle: "Only their reminders")
+            return DisplayRepresentation(title: "\(title)", subtitle: LocalizedStringResource("Only their reminders", table: "Intents"))
         }
         return DisplayRepresentation(title: "\(title)")
     }

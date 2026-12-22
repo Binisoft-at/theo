@@ -224,8 +224,9 @@ final class AppModel {
     func liftFocusFilter(_ lifted: Bool = true) {
         guard focusFilterLifted != lifted else { return }
         Motion.animate(Motion.list) { focusFilterLifted = lifted }
-        // The app icon's badge counts what Today shows.
+        // The app icon's badge counts what Today shows, and the widgets list it.
         reminders?.scheduleSoon()
+        NotificationCenter.default.post(name: WidgetSnapshotWriter.refreshRequest, object: nil)
     }
 
     /// The Focus's groups as Today, Plan, the menu bar panel and "What's Left Today" apply them
