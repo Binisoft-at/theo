@@ -71,7 +71,7 @@ final class TaskSpotlight {
     private func update() async {
         let store = TaskStore(context: container.mainContext)
         let groups = store.liveGroups()
-        let open = store.liveTasks().filter { !$0.isDone && $0.loggedFor == nil }
+        let open = store.openTasks().filter { $0.loggedFor == nil }
         var current: [UUID: String] = [:]
         var changed: [TaskEntity] = []
         for task in open {

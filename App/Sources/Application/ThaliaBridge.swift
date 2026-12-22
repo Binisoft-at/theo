@@ -453,7 +453,7 @@ final class ThaliaExchange {
             }
         }
         if needsQuickEntry {
-            sections[nil] = store.liveTasks().filter { $0.groupID == nil }
+            sections[nil] = store.sectionTasks(nil)
         }
         let all = sections.values.joined().map { task in
             TheoExchange.TaskRecord(id: task.uuid.uuidString, title: task.title, groupID: task.group?.uuid.uuidString,
