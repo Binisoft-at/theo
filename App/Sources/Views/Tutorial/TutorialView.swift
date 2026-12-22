@@ -385,7 +385,7 @@ struct TutorialCoach: View {
                     .id(titleKey)
                     .transition(.blurReplace)
                 // A single tip from More Tips isn't a step of anything.
-                Text(count == 1 ? "Tip" : "Step \(index + 1) of \(count)")
+                (count == 1 ? Text("Tip") : Text("Step \(index + 1) of \(count)"))
                     .theoFont(.caption)
                     .foregroundStyle(.secondary)
                     .rollingNumber(index)
