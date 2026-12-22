@@ -299,7 +299,7 @@ struct TodayTomorrowColumn: View {
                             Text(page == nil ? "Open Theo to see it" : "Nothing planned yet")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Color.primary)
-                            Text("Plan it in Theo.")
+                            Text(page == nil ? "Tomorrow's plan shows here." : "Plan it in Theo.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
