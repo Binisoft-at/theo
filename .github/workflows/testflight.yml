@@ -15,9 +15,9 @@ on:
         options: [both, ios, macos]
         default: both
       runner:
-        description: GitHub Mac image (macos-15 when macos-26 has no free Mac; it uses the newest Xcode 26 there)
+        description: GitHub Mac image (macos-26-intel or macos-15 when Apple-silicon macos-26 has no free Mac)
         type: choice
-        options: [macos-26, macos-15]
+        options: [macos-26, macos-26-intel, macos-15]
         default: macos-26
   push:
     branches: [main]
@@ -42,7 +42,8 @@ jobs:
     # Public repository: always GitHub's own Macs, never a self-hosted runner (even if an
     # organisation-wide MAC_RUNNER variable exists for the private Binisoft apps).
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 60
+    # An Intel Mac (macos-26-intel) needs longer than Apple silicon.
+    timeout-minutes: 90
     # Repository secrets (org secrets don't reach private repos on GitHub Free).
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
