@@ -27,6 +27,9 @@ struct QuickEntryBar: View {
     var defaultTags: [String] = []
 
     @Environment(AppModel.self) private var app
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
     @AppStorage(Prefs.newTaskPlacement) private var placementRaw = NewTaskPlacement.bottom.rawValue
@@ -329,6 +332,10 @@ struct QuickEntryBar: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         #if os(iOS)
+        // iPad at regular width: as wide as the list's lines above it, centred (see
+        // `ReadableWidth`); the frosted fade below still spans the page.
+        .frame(maxWidth: sizeClass == .regular ? ReadableWidth.pad : .infinity)
+        .frame(maxWidth: .infinity)
         // While typing, the lines behind the chips and the field soften into a frosted fade, so
         // what floats above the keyboard reads on its own instead of on top of the list's words.
         .background(alignment: .bottom) {

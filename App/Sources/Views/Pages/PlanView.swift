@@ -45,6 +45,9 @@ struct PlanView: View {
     @State private var rightClick = RightClickMonitor()
     /// Where each line is in the window, for the right-click (kept outside SwiftUI state).
     @State private var frames = RowFrames()
+    /// The page's main list (the one list, or the left pane) has the keyboard: ↑ ↓ and Space work
+    /// in it at once after a page picked from the Go menu (`AppModel.wantsListFocus`).
+    @FocusState private var listFocused: Bool
     #endif
 
     /// The pane a drag started in. A plain box: setting it as a drag starts redraws nothing.
@@ -135,6 +138,10 @@ struct PlanView: View {
             .background(ListWindowReader(monitor: rightClick))
             .onAppear(perform: startRightClick)
             .onDisappear { rightClick.stop() }
+            .onAppear(perform: takeListFocusIfAsked)
+            .onChange(of: app.wantsListFocus) { _, wants in
+                if wants { takeListFocusIfAsked() }
+            }
             #endif
     }
 
@@ -318,11 +325,17 @@ struct PlanView: View {
     /// click selects one, ⇧ or ⌘ add more, ↑ ↓ move; Space plans them for `day` (or takes them
     /// off), Return shows them in the details column, ⌫ deletes them (with Undo), a double-click
     /// plans them, and Control-click opens the same menu as everywhere else.
+    /// `main`: the list that takes the keyboard when it's asked for (the plan's own pane doesn't).
     @ViewBuilder
-    private func planList<Content: View>(day: Date, @ViewBuilder content: () -> Content) -> some View {
+    private func planList<Content: View>(day: Date, main: Bool = true, @ViewBuilder content: () -> Content) -> some View {
         let rows = content()
         #if os(macOS)
-        macListKeys(List(selection: selectionBinding) { rows }, day: day)
+        if main {
+            macListKeys(List(selection: selectionBinding) { rows }, day: day)
+                .focused($listFocused)
+        } else {
+            macListKeys(List(selection: selectionBinding) { rows }, day: day)
+        }
         #else
         List {
             rows
@@ -393,6 +406,17 @@ struct PlanView: View {
                 }
                 return .handled
             }
+    }
+
+    /// Takes the keyboard for the main list when it was asked for (a page picked from the Go menu,
+    /// see `AppModel.wantsListFocus`), after this update, once the list is in its window.
+    private func takeListFocusIfAsked() {
+        guard app.wantsListFocus else { return }
+        app.wantsListFocus = false
+        Task { @MainActor in
+            guard !Self.isEditingText else { return }
+            listFocused = true
+        }
     }
 
     /// Control-click (or a right-click outside the lines' quick actions): the menu every list has.
@@ -512,7 +536,7 @@ struct PlanView: View {
         let usual = lists.usual
         // Power Hours on the day: what's planned, and (today) what's already done.
         let hours = lists.dayHours
-        return planList(day: lists.day) {
+        return planList(day: lists.day, main: false) {
             Section {
                 summary(planned: lists.planned, estimate: lists.plannedHours, lines: lists.plannedBlocks.count, day: lists.day)
                 if usual > 0 {

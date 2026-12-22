@@ -47,8 +47,15 @@ struct TaskListView<Header: View>: View {
     @State private var token = UUID()
     /// The task whose quick-action panel is open (right-click on the Mac, Quick Edit on iPhone).
     @State private var actionTaskID: UUID?
+    /// The rows' IDs as of the last change of the rows (see `followSelection`).
+    @State private var listedIDs = ListedRowIDs()
+    /// The check circle's side as Dynamic Type sizes the rows' text (see `TaskRowView`): where
+    /// the insert line starts follows it.
+    @ScaledMetric(relativeTo: .body) private var scaledCheck: CGFloat = 22
     #if os(macOS)
     @State private var rightClick = RightClickMonitor()
+    /// The list has the keyboard: ↑ ↓, Space, Return, ⌫ and ← → act on its selection.
+    @FocusState private var listFocused: Bool
     #endif
 
     private var placement: NewTaskPlacement { NewTaskPlacement(rawValue: placementRaw) ?? .bottom }
@@ -91,13 +98,25 @@ struct TaskListView<Header: View>: View {
             header()
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
-            ForEach(rows) { row in
-                decoratedRow(row)
+            // Each row with its place in `rows`, so a row finds its neighbours without a search
+            // (the swipe actions ask for the line above while the list draws). The ID stays the
+            // row's own, so lines keep their identity and animations when the rows change.
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                decoratedRow(row, index: index)
             }
             .onMove(perform: allowsReorder ? move : nil)
+            #if os(macOS)
+            // Text dragged in from another app (Mail, Notes, Safari) becomes lines where it's
+            // dropped. Pages that compute their lines take none.
+            .onInsert(of: droppableTypes) { index, providers in
+                receiveDrop(at: index, providers)
+            }
+            #endif
         }
         #if os(iOS)
         .listStyle(.plain)
+        // iPad: lines keep a readable width instead of running across the whole page.
+        .modifier(ReadableListMargins())
         // Rows as tall as their content: their edges are where the dividers are.
         .environment(\.defaultMinListRowHeight, 1)
         .environment(\.editMode, .constant(app.isSelecting ? .active : .inactive))
@@ -126,8 +145,11 @@ struct TaskListView<Header: View>: View {
         #else
         .listStyle(.inset)
         .environment(\.defaultMinListRowHeight, 1)
+        // Esc in a line, a page picked from the Go menu or a search sent hands the keyboard back
+        // here (`AppModel.wantsListFocus`).
+        .focused($listFocused)
         // A readable width on a big screen: lines don't stretch across the whole window.
-        .frame(maxWidth: 920)
+        .frame(maxWidth: ReadableWidth.mac)
         .frame(maxWidth: .infinity)
         // The window the list is in: its right-click watcher only takes clicks there.
         .background(ListWindowReader(monitor: rightClick))
@@ -164,9 +186,11 @@ struct TaskListView<Header: View>: View {
 
     private var list: some View {
         platformList
-        .modifier(ListClipboard(copyText: selectionText, paste: paste))
-        .onChange(of: rows.map(\.id)) { oldIDs, newIDs in
-            followSelection(from: oldIDs, to: newIDs)
+        .modifier(ListClipboard(copyText: selectionText, cut: cutSelection, paste: { pasteFromClipboard($0) }))
+        .onChange(of: rowsSignature) {
+            let newIDs = rows.map(\.id)
+            followSelection(from: listedIDs.ids, to: newIDs)
+            listedIDs.ids = newIDs
         }
         .onChange(of: focusedID) { oldValue, newValue in
             if let newValue, newValue == pendingEditID { pendingEditID = nil }
@@ -205,12 +229,19 @@ struct TaskListView<Header: View>: View {
         }
         .onAppear {
             isVisible = true
+            listedIDs.ids = rows.map(\.id)
             registerInsertHandler()
             #if os(macOS)
             startRightClick()
+            takeListFocusIfAsked(appearing: true)
             #endif
             runInsertDemoIfAsked()
         }
+        #if os(macOS)
+        .onChange(of: app.wantsListFocus) { _, wants in
+            if wants { takeListFocusIfAsked() }
+        }
+        #endif
         .onDisappear {
             #if os(macOS)
             rightClick.stop()
@@ -221,20 +252,9 @@ struct TaskListView<Header: View>: View {
                 app.insertHandlerOwner = nil
             }
         }
-        .onChange(of: app.insertDragLocation) { _, location in
-            // The line glides from gap to gap under the finger instead of blinking.
-            guard isVisible, let location, let point = insertionPoint(at: location) else {
-                Motion.animate(Motion.hover) {
-                    insertAfterID = nil
-                    insertBeforeFirst = false
-                }
-                return
-            }
-            Motion.animate(Motion.hover) {
-                insertAfterID = point.above?.id
-                insertBeforeFirst = point.above == nil
-            }
-        }
+        // The line glides from gap to gap under the finger instead of blinking.
+        .modifier(InsertDragTracker(isVisible: isVisible, target: insertionPoint(at:),
+                                    afterID: $insertAfterID, beforeFirst: $insertBeforeFirst))
         // A light tick for every gap the dragged + passes, like a picker's detents.
         .sensoryFeedback(.selection, trigger: insertAfterID) { (_: String?, new: String?) -> Bool in new != nil }
         .onChange(of: app.moveRequest) { _, request in
@@ -283,15 +303,17 @@ struct TaskListView<Header: View>: View {
     // MARK: - Rows
 
     /// One row with its frame tracking, drop lines, what it carries when dragged out of the list
-    /// and (on the Mac) the hover insert zone.
+    /// and (on the Mac) the hover insert zone. `index` is its place in `rows`.
     /// A function of its own, with small typed steps, so the type checker stays fast.
-    private func decoratedRow(_ row: ListRow) -> some View {
-        let leading: CGFloat = Self.lineLeading(row)
-        let isFirst: Bool = rows.first?.id == row.id
+    private func decoratedRow(_ row: ListRow, index: Int) -> some View {
+        let leading: CGFloat = lineLeading(row)
+        let isFirst: Bool = index == 0
         let linesBelow: Bool = insertAfterID == row.id
         let linesAbove: Bool = insertBeforeFirst && isFirst
         let provider: (() -> NSItemProvider?)? = dragProvider(for: row)
-        let tracked = rowView(row)
+        let insets: EdgeInsets? = rowInsets(row)
+        let hiddenSeparators: VerticalEdge.Set = hiddenSeparatorEdges(row, index: index)
+        let tracked = rowView(row, index: index)
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
             } action: { frame in
@@ -319,10 +341,37 @@ struct TaskListView<Header: View>: View {
                 insertTask(between: (above: row, below: rowAfter(row)), entry: nil)
             }
         })
-        return zoned.itemProvider(provider)
+        let carried = zoned.itemProvider(provider)
         #else
-        return lined.itemProvider(provider)
+        let carried = lined.itemProvider(provider)
         #endif
+        // The row's place in the list last, on the outside of everything above, where the list
+        // reads them: no margins above or below (its edges are its dividers) and which of its
+        // dividers show.
+        return carried
+            .listRowInsets(insets)
+            .listRowSeparator(.hidden, edges: hiddenSeparators)
+    }
+
+    /// A row's margins in the list: none above or below (a task's own padding sets its height,
+    /// so its edges are where the dividers are), the same at the sides for tasks and headings.
+    /// Placeholders keep the list's own.
+    private func rowInsets(_ row: ListRow) -> EdgeInsets? {
+        if case .placeholder = row { return nil }
+        return EdgeInsets(top: 0, leading: Self.rowInset, bottom: 0, trailing: Self.rowInset)
+    }
+
+    /// The dividers a row hides: headings and placeholders all of theirs, and the first task
+    /// under a heading the one above it, so a section reads heading, then its tasks.
+    private func hiddenSeparatorEdges(_ row: ListRow, index: Int) -> VerticalEdge.Set {
+        switch row {
+        case .header, .placeholder:
+            return .all
+        case .task:
+            guard index > 0 else { return .top }
+            if case .header = rows[index - 1] { return .top }
+            return []
+        }
     }
 
     /// A task line dragged onto the sidebar (Mac and iPad) carries its task, or every selected
@@ -361,18 +410,87 @@ struct TaskListView<Header: View>: View {
         })
     }
 
-    /// ⌘V on the list (no line being edited): the clipboard's lines, read as the bottom bar reads
-    /// a pasted list, go below the last selected line, or to the end of the list when none is.
-    /// Indented lines become subtasks; marks, tags and dates typed in a line count; ticked-off
-    /// lines are left out. The toast offers Undo.
-    private func paste(_ text: String) {
+    /// Where pasted or dropped lines go (see `paste`).
+    private enum PasteTarget {
+        /// ⌘V: below the last selected line, or at the end of the list when none is.
+        case selection
+        /// Text dropped on the list: right below this row (a line, or a section's heading), or
+        /// at the top of the list (nil).
+        case below(ListRow?)
+    }
+
+    /// ⌘V on the list (no line being edited).
+    private func pasteFromClipboard(_ text: String) {
+        paste(text, below: .selection)
+    }
+
+    /// ⌘X on the list (no line being edited): the selected lines as text for the clipboard,
+    /// each with every line nested under it (folded ones too: they're deleted with it), then
+    /// they're deleted. The toast offers Undo, as for ⌫.
+    private func cutSelection() -> String {
+        let selected = app.selectedRowIDs
+        guard focusedID == nil, !selected.isEmpty else { return "" }
+        let store = app.store
+        var layouts: [UUID?: SectionLayout] = [:]
+        var seen = Set<ObjectIdentifier>()
+        var lines: [(task: TaskItem, depth: Int)] = []
+        for row in rows {
+            guard case .task(let task, let depth, _) = row, selected.contains(task.rowID),
+                  !seen.contains(ObjectIdentifier(task)) else { continue }
+            let layout = layouts[task.groupID] ?? store.layout(for: task.groupID)
+            layouts[task.groupID] = layout
+            // Depths as listed, the nested lines below at their depth under it.
+            let base = layout.depth(of: task)
+            for item in layout.block(of: task) where !seen.contains(ObjectIdentifier(item)) {
+                seen.insert(ObjectIdentifier(item))
+                lines.append((item, depth + max(0, layout.depth(of: item) - base)))
+            }
+        }
+        guard !lines.isEmpty else { return "" }
+        let text = TaskDrag.text(lines)
+        let tasks = lines.map(\.task)
+        let model = app
+        // Once the clipboard has the text.
+        Task { @MainActor in
+            Motion.animate(Motion.list) { model.delete(tasks) }
+        }
+        return text
+    }
+
+    /// Lines pasted (⌘V) or dropped on the list, read as the bottom bar reads a pasted list: they
+    /// go where `target` says. Indented lines become subtasks; marks, tags and dates typed in a
+    /// line count; ticked-off lines are left out. The toast offers Undo.
+    private func paste(_ text: String, below target: PasteTarget) {
         let lines = QuickEntryBar.openLines(Composer.lines(text))
         guard !lines.isEmpty else { return }
-        let selected = app.selectedRowIDs
-        var anchor: TaskItem? = rows.last(where: { row in
-            guard let listed = row.task else { return false }
-            return selected.contains(listed.rowID)
-        })?.task
+        var anchor: TaskItem?
+        // Dropped under a heading or above the first line: the first line goes to the top of
+        // that section (`topGroupID`), the others follow it.
+        var startsAtTop = false
+        var topGroupID: UUID?
+        switch target {
+        case .selection:
+            let selected = app.selectedRowIDs
+            anchor = rows.last(where: { row in
+                guard let listed = row.task else { return false }
+                return selected.contains(listed.rowID)
+            })?.task
+        case .below(let row):
+            switch row {
+            case .task(let task, _, _)?:
+                anchor = task
+            case .header(let info)?:
+                if info.kind.acceptsTasks {
+                    startsAtTop = true
+                    topGroupID = info.kind.groupID
+                }
+            case .placeholder?:
+                break
+            case nil:
+                startsAtTop = true
+                topGroupID = rows.first(where: { $0.task != nil })?.task?.groupID ?? defaultGroupID
+            }
+        }
         let refs = GroupTree.ordered(app.store.liveGroups()).map { item in
             QuickParser.GroupRef(id: item.group.uuid, name: item.group.displayName, parentID: item.group.parentUUID)
         }
@@ -388,6 +506,10 @@ struct TaskListView<Header: View>: View {
                 } else if let above = anchor, entry.groupID == nil || entry.groupID == above.groupID {
                     new = app.store.insertSibling(after: above, title: entry.title)
                     applyTyped(entry, to: new)
+                    anchor = new
+                } else if startsAtTop, entry.groupID == nil || entry.groupID == topGroupID {
+                    entry.groupID = topGroupID
+                    new = app.store.addTask(entry, defaultGroupID: topGroupID, placement: .top)
                     anchor = new
                 } else {
                     if entry.groupID == nil { entry.groupID = defaultGroupID }
@@ -419,7 +541,7 @@ struct TaskListView<Header: View>: View {
     }
 
     @ViewBuilder
-    private func rowView(_ row: ListRow) -> some View {
+    private func rowView(_ row: ListRow, index: Int) -> some View {
         switch row {
         case .header(let info):
             SectionHeaderRow(
@@ -428,7 +550,6 @@ struct TaskListView<Header: View>: View {
                 onToggleCollapse: { toggleCollapse(info) },
                 onAdd: addAction(for: info)
             )
-            .listRowSeparator(.hidden)
             .selectionDisabled()
             .moveDisabled(!(allowsReorder && isGroup(info)))
             .contextMenu { headerMenu(info) }
@@ -481,14 +602,13 @@ struct TaskListView<Header: View>: View {
             )
             // On a ranked list a subtask snaps back under its parent anyway.
             .moveDisabled(!allowsReorder || task.isDone || isEditing(task) || (rankOnly && depth > 0))
-            // Swipe right: tuck under the line above (or take a subtask back out).
-            .listRowInsets(EdgeInsets(top: 0, leading: Self.rowInset, bottom: 0, trailing: Self.rowInset))
             .popover(isPresented: Binding(get: { actionTaskID == task.uuid }, set: { if !$0 { actionTaskID = nil } }), arrowEdge: .top) {
                 TaskActionPanel(tasks: actionTargets(for: task)) { actionTaskID = nil }
                     .presentationCompactAdaptation(.popover)
             }
+            // Swipe right: tuck under the line above (or take a subtask back out).
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                if let parent = lineAbove(task) {
+                if let parent = lineAbove(task, at: index) {
                     Button {
                         Motion.animate(Motion.list) { app.store.makeSubtask(task, of: parent) }
                     } label: {
@@ -580,7 +700,6 @@ struct TaskListView<Header: View>: View {
                 .theoFont(.callout)
                 .foregroundStyle(.tertiary)
                 .padding(.leading, 30)
-                .listRowSeparator(.hidden)
                 .selectionDisabled()
                 .moveDisabled(true)
         }
@@ -1195,7 +1314,13 @@ struct TaskListView<Header: View>: View {
     }
 
     private func lineAbove(_ task: TaskItem) -> TaskItem? {
-        guard let index = rowIndex(of: task), case .task(_, let depth, _) = rows[index] else { return nil }
+        guard let index = rowIndex(of: task) else { return nil }
+        return lineAbove(task, at: index)
+    }
+
+    /// The line a swipe right tucks `task` under, for a row that knows its place in `rows`.
+    private func lineAbove(_ task: TaskItem, at index: Int) -> TaskItem? {
+        guard rows.indices.contains(index), case .task(let listed, let depth, _) = rows[index], listed === task else { return nil }
         var j = index - 1
         while j >= 0 {
             switch rows[j] {
@@ -1268,6 +1393,84 @@ struct TaskListView<Header: View>: View {
     /// Matrix list) take no new lines between rows: a line added there would fall off the page
     /// at once, having nothing that puts it there. Today and group pages do.
     private var acceptsInserts: Bool { (allowsReorder || plansFor != nil) && newLines != .due }
+
+    /// What can be dropped between the lines from another app (the Mac): text, on pages that
+    /// take new lines; nothing on the others.
+    private var droppableTypes: [UTType] {
+        acceptsInserts ? [UTType.utf8PlainText, UTType.plainText] : []
+    }
+
+    #if os(macOS)
+    /// Text dropped on the list from another app (Mail, Notes, Safari): its lines go where it
+    /// was dropped, read as ⌘V reads them (see `paste`). Theo's own lines dragged within the
+    /// list carry their tasks and only move (`move`), never add copies.
+    private func receiveDrop(at index: Int, _ providers: [NSItemProvider]) {
+        guard !providers.contains(where: { $0.hasItemConformingToTypeIdentifier(UTType.theoTasks.identifier) }),
+              let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return }
+        // The row just above the drop (the ForEach counts `rows`; the page's header isn't one).
+        // An empty section's note stands for its heading.
+        var aboveIndex = min(index, rows.count) - 1
+        while aboveIndex >= 0, case .placeholder = rows[aboveIndex] { aboveIndex -= 1 }
+        let above: ListRow? = aboveIndex >= 0 ? rows[aboveIndex] : nil
+        let receive: @MainActor (String) -> Void = { text in
+            paste(text, below: .below(above))
+        }
+        _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+            guard let dropped = object as? NSString else { return }
+            let text = dropped as String
+            Task { @MainActor in receive(text) }
+        }
+    }
+
+    /// Takes the keyboard when it was asked for (`AppModel.wantsListFocus`: Esc in a line, a page
+    /// picked from the Go menu, a search sent), so ↑ ↓, Space and Return work at once. With no
+    /// line of the list selected, the first one is. A request this list can't take (a line here
+    /// is being typed in) is dropped, never kept for later: the keyboard is never taken from
+    /// a field the cursor went to since. `appearing`: the list has just come on screen, and the
+    /// request may be older than it (asked for on a page without a list): it never takes the
+    /// keyboard from a field being typed in then (the search field, the bar at the bottom).
+    private func takeListFocusIfAsked(appearing: Bool = false) {
+        guard app.wantsListFocus, isVisible else { return }
+        app.wantsListFocus = false
+        let model = app
+        // After this update: Esc's cursor has left its line by then, the page that was picked
+        // has cleared the old selection, and a list that has just appeared is in its window.
+        Task { @MainActor in
+            guard isVisible, focusedID == nil, !(appearing && Self.isEditingText) else { return }
+            let listed = Set(rows.map(\.id))
+            if model.selectedRowIDs.isDisjoint(with: listed), let first = rows.first(where: { $0.task != nil }) {
+                model.selectedRowIDs = [first.id]
+            }
+            listFocused = true
+        }
+    }
+
+    /// Text is being typed somewhere in the key window (a field's editor has the keyboard).
+    private static var isEditingText: Bool {
+        NSApp.keyWindow?.firstResponder is NSTextView
+    }
+    #endif
+
+    /// Which rows are listed, in order, as one number: the list compares this on every pass
+    /// instead of an array of every row's ID (see `followSelection`).
+    private var rowsSignature: Int {
+        var hasher = Hasher()
+        hasher.combine(rows.count)
+        for row in rows {
+            switch row {
+            case .task(let task, _, _):
+                hasher.combine(0)
+                hasher.combine(task.uuid)
+            case .header(let info):
+                hasher.combine(1)
+                hasher.combine(info.id)
+            case .placeholder(let id, _):
+                hasher.combine(2)
+                hasher.combine(id)
+            }
+        }
+        return hasher.finalize()
+    }
 
     private func registerInsertHandler() {
         let owner = token
@@ -1446,9 +1649,11 @@ struct TaskListView<Header: View>: View {
         return rows[index - 1]
     }
 
-    /// Where a row's divider (and so the insert line) starts.
-    private static func lineLeading(_ row: ListRow) -> CGFloat {
-        if case .task(_, let depth, _) = row { return TaskRowView.textLeading(depth: depth) }
+    /// Where a row's divider (and so the insert line) starts, as the row places its text.
+    private func lineLeading(_ row: ListRow) -> CGFloat {
+        if case .task(_, let depth, _) = row {
+            return TaskRowView.textLeading(depth: depth, checkSide: TaskRowView.cappedCheckSide(scaledCheck))
+        }
         return 30
     }
 
@@ -1624,6 +1829,77 @@ extension TaskListView where Header == EmptyView {
 /// Row frames, kept outside SwiftUI state so scrolling doesn't re-render the list.
 final class RowFrames {
     var byID: [String: CGRect] = [:]
+}
+
+/// The IDs of a list's rows as of the last time they changed, kept outside SwiftUI state (a
+/// change here redraws nothing). The list compares a cheap fingerprint on every pass and builds
+/// this array only when the rows really changed.
+final class ListedRowIDs {
+    var ids: [String] = []
+}
+
+/// How wide a page's lines get on a big screen, so the eye doesn't travel across the whole
+/// window from a title to its date. The Mac caps the list and the entry bar at `mac`; an iPad
+/// at regular width at `pad`.
+enum ReadableWidth {
+    static let mac: CGFloat = 920
+    static let pad: CGFloat = 760
+}
+
+#if os(iOS)
+/// iPad at regular width: the list's lines keep a readable width (`ReadableWidth.pad`), centred
+/// on the page, instead of running across it; the scroll bar stays at the page's edge. iPhone
+/// lists are left as they are.
+private struct ReadableListMargins: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var width: CGFloat = 0
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if sizeClass == .regular {
+            content
+                .contentMargins(.horizontal, max(0, (width - ReadableWidth.pad) / 2), for: .scrollContent)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { newWidth in
+                    width = newWidth
+                }
+        } else {
+            content
+        }
+    }
+}
+#endif
+
+/// Follows the composer's + while it's dragged over the list (`AppModel.insertDragLocation`)
+/// and lights the gap under it. A modifier of its own: each move of the finger re-runs only
+/// this, not the list with all its rows, and the list redraws only when the lit gap changes.
+private struct InsertDragTracker: ViewModifier {
+    let isVisible: Bool
+    /// The rows a drop at a point (global) would go between (`TaskListView.insertionPoint`).
+    let target: (CGPoint) -> (above: ListRow?, below: ListRow?)?
+    @Binding var afterID: String?
+    @Binding var beforeFirst: Bool
+
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: app.insertDragLocation) { _, location in
+                var newAfterID: String?
+                var newBeforeFirst = false
+                if isVisible, let location, let point = target(location) {
+                    newAfterID = point.above?.id
+                    newBeforeFirst = point.above == nil
+                }
+                guard newAfterID != afterID || newBeforeFirst != beforeFirst else { return }
+                // The line glides from gap to gap under the finger instead of blinking.
+                Motion.animate(Motion.hover) {
+                    afterID = newAfterID
+                    beforeFirst = newBeforeFirst
+                }
+            }
+    }
 }
 
 #if os(macOS)
@@ -1920,12 +2196,14 @@ struct SelectionBar: View {
 }
 #endif
 
-/// ⌘C / ⌘V on a Mac list while no line is being edited (inside a line the text field takes
-/// them): Copy puts the selected lines on the clipboard as text, Paste adds the clipboard's
-/// lines to the list. On iPhone and iPad, Copy is in a line's menu and a list pasted into a
-/// line or the bottom bar becomes lines.
+/// ⌘C / ⌘X / ⌘V on a Mac list while no line is being edited (inside a line the text field takes
+/// them): Copy puts the selected lines on the clipboard as text, Cut does that and deletes
+/// them (with Undo in the toast), Paste adds the clipboard's lines to the list. On iPhone and
+/// iPad, Copy is in a line's menu and a list pasted into a line or the bottom bar becomes lines.
 private struct ListClipboard: ViewModifier {
     let copyText: () -> String
+    /// The text for the clipboard; the lines go once it's handed over ("" = nothing to cut).
+    let cut: () -> String
     let paste: (String) -> Void
 
     func body(content: Content) -> some View {
@@ -1933,6 +2211,10 @@ private struct ListClipboard: ViewModifier {
         content
             .onCopyCommand {
                 let text = copyText()
+                return text.isEmpty ? [] : [NSItemProvider(object: text as NSString)]
+            }
+            .onCutCommand {
+                let text = cut()
                 return text.isEmpty ? [] : [NSItemProvider(object: text as NSString)]
             }
             .onPasteCommand(of: [.plainText, .utf8PlainText]) { _ in

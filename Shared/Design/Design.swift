@@ -210,7 +210,8 @@ extension View {
 
 /// The little burst when a task is checked off: a ring that swells and fades around the check,
 /// and eight sparks that fly out in its colour. Runs once each time `trigger` changes; nothing
-/// with Reduce Motion.
+/// with Reduce Motion. At rest it draws nothing at all: every task line carries one, so the
+/// ring and sparks exist only while they play.
 struct CompletionBurst: View {
     let trigger: Int
     /// nil: the tint (the accent chosen in Settings).
@@ -229,8 +230,11 @@ struct CompletionBurst: View {
     private var sparks: some View {
         Color.clear
             .phaseAnimator(Phase.allCases, trigger: trigger) { _, phase in
-                burst(progress: phase == .fade ? 1 : 0)
-                    .opacity(phase == .rest ? 0 : 1)
+                // Rest → spark puts the burst in at once, spark → fade plays it, fade → rest
+                // takes it away again.
+                if phase != .rest {
+                    burst(progress: phase == .fade ? 1 : 0)
+                }
             } animation: { phase in
                 phase == .fade ? .easeOut(duration: 0.55) : nil
             }

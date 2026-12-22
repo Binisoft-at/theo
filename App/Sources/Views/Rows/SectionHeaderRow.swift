@@ -48,6 +48,9 @@ struct SectionHeaderRow: View {
     private var doneCount: Int { info.progress?.done ?? info.doneCount }
     private var total: Int { info.progress?.total ?? (info.openCount + info.doneCount) }
 
+    /// Around the + : 28 + 2 × 8 = 44 points to tap.
+    private static let addTouchMargin: CGFloat = 8
+
     #if os(macOS)
     @Environment(\.textScale) private var textScale
     private var ringSize: CGFloat { 12 * textScale }
@@ -102,9 +105,14 @@ struct SectionHeaderRow: View {
                             .theoFont(.subheadline, weight: .semibold)
                             .foregroundStyle(.tint)
                             .frame(width: 28, height: 28)
+                            // A 44-point touch area that takes no more room than the 28 points
+                            // it always had (it overlaps the heading's margins).
+                            .padding(Self.addTouchMargin)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
+                    .padding(-Self.addTouchMargin)
+                    .help("Add a task to \(title)")
                     .accessibilityLabel("Add task to \(title)")
                 }
                 if info.collapsible {
@@ -117,8 +125,10 @@ struct SectionHeaderRow: View {
             }
         }
         .padding(.leading, CGFloat(info.level) * 18)
-        .padding(.top, info.level == 0 ? 14 : 8)
-        .padding(.bottom, 2)
+        // The list gives a heading no margins of its own (see `TaskListView`): the room above
+        // sets sections apart, the little below keeps the heading with its tasks.
+        .padding(.top, info.level == 0 ? 18 : 10)
+        .padding(.bottom, 6)
         .contentShape(Rectangle())
         .onTapGesture {
             if info.collapsible { onToggleCollapse() }
