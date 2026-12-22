@@ -192,6 +192,7 @@ struct TaskRowView: View {
     /// title shows, in its order.
     private var spokenFacts: String {
         var parts: [String] = [displayDone ? "Done" : "Open"]
+        if showNotesPreview, let preview = task.notesPreview { parts.append(preview) }
         parts += TaskMetaLine(task: task, style: style, today: today, showAge: showAge).spokenParts
         if task.hasStand && !task.isDone { parts.append("Stand noted") }
         if style.subtaskCount > 0 {

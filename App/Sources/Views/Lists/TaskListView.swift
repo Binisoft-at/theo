@@ -424,27 +424,26 @@ struct TaskListView<Header: View>: View {
         paste(text, below: .selection)
     }
 
-    /// ⌘X on the list (no line being edited): the selected lines (with what's nested under them,
-    /// which goes with them) as text for the clipboard, then they're deleted. The toast offers
-    /// Undo, as for ⌫.
+    /// ⌘X on the list (no line being edited): the selected lines as text for the clipboard,
+    /// each with every line nested under it (folded ones too: they're deleted with it), then
+    /// they're deleted. The toast offers Undo, as for ⌫.
     private func cutSelection() -> String {
         let selected = app.selectedRowIDs
         guard focusedID == nil, !selected.isEmpty else { return "" }
+        let store = app.store
+        var layouts: [UUID?: SectionLayout] = [:]
+        var seen = Set<ObjectIdentifier>()
         var lines: [(task: TaskItem, depth: Int)] = []
-        var blockDepth: Int?
         for row in rows {
-            guard case .task(let task, let depth, _) = row else {
-                blockDepth = nil
-                continue
-            }
-            if let parentDepth = blockDepth, depth > parentDepth {
-                lines.append((task, depth))
-                continue
-            }
-            blockDepth = nil
-            if selected.contains(task.rowID) {
-                lines.append((task, depth))
-                blockDepth = depth
+            guard case .task(let task, let depth, _) = row, selected.contains(task.rowID),
+                  !seen.contains(ObjectIdentifier(task)) else { continue }
+            let layout = layouts[task.groupID] ?? store.layout(for: task.groupID)
+            layouts[task.groupID] = layout
+            // Depths as listed, the nested lines below at their depth under it.
+            let base = layout.depth(of: task)
+            for item in layout.block(of: task) where !seen.contains(ObjectIdentifier(item)) {
+                seen.insert(ObjectIdentifier(item))
+                lines.append((item, depth + max(0, layout.depth(of: item) - base)))
             }
         }
         guard !lines.isEmpty else { return "" }
