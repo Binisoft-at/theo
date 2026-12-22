@@ -467,8 +467,16 @@ struct TaskDropTarget: ViewModifier {
         var texts: [String] = []
         for item in items {
             switch item {
-            case .tasks(let drag): payloads.append(drag.payload)
-            case .text(let text): texts.append(text)
+            case .tasks(let drag):
+                payloads.append(drag.payload)
+            case .text(let text):
+                // The Matrix's tray chips carry their task's id as plain text: that's one of
+                // Theo's own tasks, never a new one titled with an id.
+                if let id = UUID(uuidString: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    payloads.append(TaskDrag.payload([id]))
+                } else {
+                    texts.append(text)
+                }
             }
         }
         if !payloads.isEmpty { return onDrop(payloads) }

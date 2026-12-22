@@ -159,9 +159,10 @@ struct TheoCommands: Commands {
     private func stepDay(_ delta: Int) {
         #if os(macOS)
         if isEditingText {
+            // What ⌘← and ⌘→ do in any Mac text field.
             let move = delta < 0
-                ? #selector(NSStandardKeyBindingResponding.moveToBeginningOfLine(_:))
-                : #selector(NSStandardKeyBindingResponding.moveToEndOfLine(_:))
+                ? #selector(NSStandardKeyBindingResponding.moveToLeftEndOfLine(_:))
+                : #selector(NSStandardKeyBindingResponding.moveToRightEndOfLine(_:))
             _ = NSApp.sendAction(move, to: nil, from: nil)
             return
         }

@@ -81,8 +81,13 @@ final class QuickAddPanel {
         // its top edge where it is.
         hosting.sizingOptions = []
         place(panel, height: height)
-        // The glass lays its content out itself, edge to edge (replacing the last one).
-        (panel.contentView as? NSGlassEffectView)?.contentView = hosting
+        // Edge to edge inside the glass (replacing the last one), also should the glass leave
+        // its content's frame alone.
+        if let glass = panel.contentView as? NSGlassEffectView {
+            hosting.frame = glass.bounds
+            hosting.autoresizingMask = [.width, .height]
+            glass.contentView = hosting
+        }
         host = hosting
         // Key without activating Theo: the app in front stays in front.
         panel.orderFrontRegardless()
