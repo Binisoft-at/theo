@@ -77,7 +77,8 @@ struct AddedTaskSnippet: View {
                 .background(color.opacity(0.16), in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Added to \(place)")
+                // Looked up here, in Theo, as the answer above it is: German beside German.
+                Text(String(localized: "Added to \(place)", table: "Intents"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

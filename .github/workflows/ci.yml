@@ -160,6 +160,7 @@ jobs:
           shoot tour-firstrun-light -TheoTourFirstRun
           shoot sidebar-sync-light -TheoScreen sidebar -TheoSyncDemo offline
           shoot snippets-light -TheoSnippetGallery
+          shoot snippets-de-light -TheoSnippetGallery -AppleLanguages "(de)"
           shoot widgets-evening-light -TheoWidgetGallery -TheoWidgetEvening
           shoot widgets-timed-light -TheoWidgetGallery -TheoWidgetTimed
           shoot widgets-focus-light -TheoWidgetGallery -TheoFocusActivity

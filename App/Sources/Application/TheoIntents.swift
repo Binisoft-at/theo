@@ -193,7 +193,7 @@ struct GroupEntity: AppEntity, IndexedEntity {
         let attributes = CSSearchableItemAttributeSet()
         attributes.title = name
         attributes.displayName = name
-        attributes.contentDescription = path == name ? "Group in Theo" : path
+        attributes.contentDescription = path == name ? String(localized: "Group in Theo", table: "Intents") : path
         attributes.keywords = path == name ? [name] : [name, path]
         return attributes
     }
@@ -310,7 +310,7 @@ struct CompleteTaskIntent: AppIntent {
     static let description = IntentDescription("Checks off a task in Theo. An ongoing task is logged and stays on your list.")
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog("Which task?"))
+    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
     var task: TaskEntity
 
     static var parameterSummary: some ParameterSummary {
@@ -346,7 +346,7 @@ struct PlanTaskForTodayIntent: AppIntent {
     static let description = IntentDescription("Puts a task on today's plan in Theo.")
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog("Which task?"))
+    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
     var task: TaskEntity
 
     static var parameterSummary: some ParameterSummary {
@@ -369,10 +369,10 @@ struct PlanTaskIntent: AppIntent {
     static let description = IntentDescription("Puts a task on the plan of a day in Theo: today or a later day.")
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog("Which task?"))
+    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
     var task: TaskEntity
 
-    @Parameter(title: "Day", requestValueDialog: IntentDialog("For which day?"))
+    @Parameter(title: "Day", requestValueDialog: IntentDialog(LocalizedStringResource("For which day?", table: "Intents")))
     var day: Date
 
     static var parameterSummary: some ParameterSummary {
@@ -420,7 +420,7 @@ struct OpenTaskIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Task"
     static let description = IntentDescription("Opens a task in Theo and shows its details.")
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog("Which task?"))
+    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
     var target: TaskEntity
 
     @MainActor
@@ -449,7 +449,7 @@ struct OpenPageIntent: AppIntent {
     static let description = IntentDescription("Opens Theo on a page: Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History.")
     static let openAppWhenRun: Bool = true
 
-    @Parameter(title: "Page", requestValueDialog: IntentDialog("Which page?"))
+    @Parameter(title: "Page", requestValueDialog: IntentDialog(LocalizedStringResource("Which page?", table: "Intents")))
     var page: TheoPage
 
     static var parameterSummary: some ParameterSummary {
@@ -471,7 +471,7 @@ struct OpenGroupIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Group"
     static let description = IntentDescription("Opens a group's page in Theo.")
 
-    @Parameter(title: "Group", requestValueDialog: IntentDialog("Which group?"))
+    @Parameter(title: "Group", requestValueDialog: IntentDialog(LocalizedStringResource("Which group?", table: "Intents")))
     var target: GroupEntity
 
     @MainActor
@@ -491,7 +491,7 @@ struct AddTaskIntent: AppIntent {
     static let description = IntentDescription("Adds a task to Theo. Understands !!, dates, #tags, @groups, PH and repeats.")
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog("What's the task?"))
+    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("What's the task?", table: "Intents")))
     var text: String
 
     /// Where it goes unless the words name a group ("@Work"); none: Quick Entry.
@@ -596,22 +596,26 @@ struct AddTaskIntent: AppIntent {
     @MainActor
     static func snippet(for task: TaskItem, groups: [TaskGroup], today: Date) -> AddedTaskSnippet {
         let group = task.group.flatMap { $0.deletedAt == nil ? $0 : nil }
+        // In the answers' language (`IntentText`): German beside a German answer.
         var chips: [SnippetChip] = []
         if let due = task.dueLocal {
-            chips.append(SnippetChip(text: DateText.due(due, hasTime: task.dueHasTime, today: today),
+            let day = IntentText.day(due, hasTime: task.dueHasTime, today: today)
+            chips.append(SnippetChip(text: IntentText.capitalizedFirst(day),
                                      symbol: "calendar", tint: WidgetStyle.dueColor(due, day: today)))
         }
         if task.isPlanned(for: today) {
-            chips.append(SnippetChip(text: "Today's plan", symbol: "sun.max.fill", tint: WidgetTint.today))
+            chips.append(SnippetChip(text: String(localized: "Today's plan", table: "Intents"), symbol: "sun.max.fill", tint: WidgetTint.today))
         } else if let planned = task.plannedDayLocal, planned > today {
-            chips.append(SnippetChip(text: "Plan: " + DateText.pageName(planned, today: today),
+            let day = IntentText.day(planned, hasTime: false, today: today)
+            chips.append(SnippetChip(text: String(localized: "Plan: \(day)", table: "Intents"),
                                      symbol: "calendar.badge.checkmark", tint: WidgetTint.planned))
         }
         if let recurrence = task.recurrence {
-            chips.append(SnippetChip(text: recurrence.title(firstDue: task.dueLocal), symbol: "repeat", tint: WidgetTint.planned))
+            let rule = IntentText.repeats(recurrence, firstDue: task.dueLocal)
+            chips.append(SnippetChip(text: IntentText.capitalizedFirst(rule), symbol: "repeat", tint: WidgetTint.planned))
         }
         if task.isOngoing {
-            chips.append(SnippetChip(text: "Ongoing", symbol: "infinity", tint: WidgetTint.ongoing))
+            chips.append(SnippetChip(text: String(localized: "Ongoing", table: "Intents"), symbol: "infinity", tint: WidgetTint.ongoing))
         }
         if task.estimate > 0 {
             chips.append(SnippetChip(text: PowerHours.format(task.estimate, witl: task.isWITL),
@@ -635,10 +639,10 @@ struct AddTaskToGroupIntent: AppIntent {
     static let description = IntentDescription("Adds a task to a group in Theo. Understands !!, dates, #tags, PH and repeats.")
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Group", requestValueDialog: IntentDialog("Which group?"))
+    @Parameter(title: "Group", requestValueDialog: IntentDialog(LocalizedStringResource("Which group?", table: "Intents")))
     var group: GroupEntity
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog("What's the task?"))
+    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("What's the task?", table: "Intents")))
     var text: String
 
     /// Also when it's due on a later day (otherwise it goes on today's plan unless it is).
