@@ -62,7 +62,14 @@ struct GroupPageView: View {
         TaskListView(rows: rows, allowsReorder: true, defaultGroupID: groupID) {
             GroupPageHeader(group: group, open: open, done: mine.count - open, today: app.dayStart, groups: groups,
                             stats: TaskStats(mine, today: app.dayStart, fullSections: full))
+            // Nothing open and no subgroups: the page says so, with Theo, instead of staying blank.
+            if rows.isEmpty {
+                EmptyHint(symbol: "checklist", title: "No Open Tasks",
+                          message: "What would you like to note down next? Add one below.", buddy: .neutral)
+                    .transition(.opacity)
+            }
         }
+        .theoPageBackground()
         .navigationTitle(name)
         .toolbar {
             if let group {
@@ -316,11 +323,13 @@ struct UpcomingView: View {
         Group {
             if rows.isEmpty {
                 PageEmptyState(title: "Nothing Scheduled", symbol: "calendar", color: Tint.deadline,
-                               message: "Tasks with a deadline appear here. Try typing “Pay rent friday” below.")
+                               message: "Tasks with a deadline appear here. Try typing “Pay rent friday” below.",
+                               buddy: .neutral)
             } else {
                 TaskListView(rows: rows, allowsReorder: false)
             }
         }
+        .theoPageBackground()
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("Upcoming")
         .safeAreaInset(edge: .bottom) {
@@ -343,11 +352,13 @@ struct PriorityView: View {
         Group {
             if rows.isEmpty {
                 PageEmptyState(title: "No Priorities Set", symbol: "exclamationmark", color: Tint.priority,
-                               message: "Add !, !! or !!! when typing a task, or long-press a task → Priority.")
+                               message: "Add !, !! or !!! when typing a task, or long-press a task → Priority.",
+                               buddy: .neutral)
             } else {
                 TaskListView(rows: rows, allowsReorder: false)
             }
         }
+        .theoPageBackground()
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("Priority")
         .safeAreaInset(edge: .bottom) {
@@ -391,11 +402,13 @@ struct TagView: View {
         Group {
             if rows.isEmpty {
                 PageEmptyState(title: "No Tasks", symbol: "number", color: TheoColor.forTag(tag).color,
-                               message: "No open tasks tagged #\(tag). Type one below and it gets the tag.")
+                               message: "No open tasks tagged #\(tag). Type one below and it gets the tag.",
+                               buddy: .neutral)
             } else {
                 TaskListView(rows: rows, allowsReorder: false)
             }
         }
+        .theoPageBackground()
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("#" + tag)
         // Typed here, a task gets the tag and shows up on this page.
@@ -543,14 +556,23 @@ struct SubgroupSwitches: View {
     }
 }
 
-/// A page with nothing to show: a symbol in the colour of what the page is about, a title and
-/// one calm line, at Theo's text size. It fades in and out as the page empties or fills.
+/// A page with nothing to show: a symbol in the colour of what the page is about (or Theo the
+/// buddy, while he's shown), a title and one calm line, at Theo's text size. It fades in and out
+/// as the page empties or fills.
 struct PageEmptyState: View {
     let title: String
     let symbol: String
     /// The page's colour (deadlines blue, priority purple …); nil = the accent.
     var color: Color?
     let message: String
+    /// Theo in the symbol's place, with this face, while the figure is shown (Settings). The
+    /// title and the line say what the page means; he's decoration.
+    var buddy: TheoBuddy.Mood? = nil
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
+
+    private var presence: BuddyPresence { BuddyPresence(rawValue: presenceRaw) ?? .standard }
 
     var body: some View {
         ContentUnavailableView {
@@ -558,15 +580,25 @@ struct PageEmptyState: View {
                 Text(title)
                     .theoFont(.title3, weight: .semibold)
             } icon: {
-                Image(systemName: symbol)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint))
+                if let buddy, presence.showsFigure {
+                    TheoBuddy(mood: buddy, detail: .full)
+                        .frame(width: buddySide, height: buddySide)
+                } else {
+                    Image(systemName: symbol)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint))
+                }
             }
         } description: {
             Text(message)
                 .theoFont(.subheadline)
         }
         .transition(.opacity)
+    }
+
+    /// The figure's size: smaller at the largest text sizes, so the words keep their room.
+    private var buddySide: CGFloat {
+        typeSize.isAccessibilitySize ? 64 : presence.emptyPageSize
     }
 }
 

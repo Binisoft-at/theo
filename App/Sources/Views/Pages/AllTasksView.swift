@@ -49,6 +49,7 @@ struct AllTasksView: View {
         TaskListView(rows: result.rows, allowsReorder: false, defaultGroupID: query.quickEntryOnly ? nil : query.groupIDs.first) {
             header(query: query, rows: result.rows, matched: result.matched)
         }
+        .theoPageBackground()
         .navigationTitle(savedView?.displayName ?? "All Tasks")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -266,7 +267,8 @@ struct AllTasksView: View {
         if filtered {
             EmptyHint(symbol: "line.3.horizontal.decrease.circle", title: "No Matches", message: "Nothing matches these filters.")
         } else {
-            EmptyHint(symbol: "checklist", title: "No Tasks Yet", message: "Add one below.")
+            EmptyHint(symbol: "checklist", title: "No Tasks Yet",
+                      message: "What would you like to note down next? Add one below.", buddy: .neutral)
         }
     }
 

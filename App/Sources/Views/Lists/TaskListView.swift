@@ -60,10 +60,21 @@ struct TaskListView<Header: View>: View {
     @State private var rightClick = RightClickMonitor()
     /// The list has the keyboard: ↑ ↓, Space, Return, ⌫ and ← → act on its selection.
     @FocusState private var listFocused: Bool
+    #else
+    /// The page lies on Theo's canvas (`theoPageBackground`).
+    @Environment(\.onTheoCanvas) private var onCanvas
     #endif
 
     private var placement: NewTaskPlacement { NewTaskPlacement(rawValue: placementRaw) ?? .bottom }
     private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .standard }
+
+    #if os(iOS)
+    /// On Theo's canvas the rows show it too, never a plain white or black of the system's own;
+    /// while selecting, the system's (with its shading for the picked lines). nil: the list's own.
+    private var rowFill: Color? {
+        onCanvas && !app.isSelecting ? Palette.canvas : nil
+    }
+    #endif
 
     /// A row to bring into view (a new line, a revealed task).
     @State private var scrollTarget: String?
@@ -105,6 +116,8 @@ struct TaskListView<Header: View>: View {
                 // The accent itself inside the list (rings, check circles); only the selection
                 // takes the deeper shade (see below).
                 .tint(accentChoice.color)
+                #else
+                .listRowBackground(rowFill)
                 #endif
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
@@ -115,6 +128,8 @@ struct TaskListView<Header: View>: View {
                 decoratedRow(row, index: index)
                     #if os(macOS)
                     .tint(accentChoice.color)
+                    #else
+                    .listRowBackground(rowFill)
                     #endif
             }
             .onMove(perform: allowsReorder ? move : nil)

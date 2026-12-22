@@ -209,6 +209,7 @@ struct TodayView: View {
                 )
             }
         }
+        .theoPageBackground()
         .onChange(of: signature, initial: true) {
             if weekCache?.signature != week.signature { weekCache = week }
         }
@@ -464,13 +465,15 @@ struct TodayHeader: View {
     @AppStorage("today.carryDismissedDay") private var carryDismissedDay: Double = 0
     /// The tour's practice page hides it without touching the real setting.
     @State private var carryHiddenHere = false
-    /// Goes up each time the last task planned for the day gets done: the ring bounces once.
+    /// Goes up each time the last task planned for the day gets done: Theo raises his check
+    /// once (the ring bounces once while he's hidden).
     @State private var dayCompletions = 0
     /// The pointer is over the ring (Mac, iPad): a faint disc shows it's a button.
     @State private var hoversRing = false
     /// The calendar to jump to any day is open.
     @State private var picksDay = false
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
     #if os(macOS)
     @Environment(\.textScale) private var textScale
     private var ringSide: CGFloat { 58 * textScale }
@@ -498,6 +501,12 @@ struct TodayHeader: View {
     /// Everything planned for the day is done.
     private var dayComplete: Bool { total > 0 && open == 0 }
 
+    /// The plan is all done and Theo is shown (Settings): he holds up his check in the ring's
+    /// place. Quiet keeps the ring with its check.
+    private var showsBuddy: Bool {
+        dayComplete && (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure
+    }
+
     /// The small words beside (or under) the big figures, which say how many are left; the ring
     /// says how many of the plan are done, so it isn't said again. nil: nothing more to say.
     private var summary: String? {
@@ -513,7 +522,7 @@ struct TodayHeader: View {
             // Never "all done" while earlier days left something open or something is due.
             if !carry.leftOver.isEmpty { return "All planned done · \(carry.leftOver.count) left from earlier" }
             if !carry.dueUnplanned.isEmpty { return "All planned done · \(carry.dueUnplanned.count) due by today" }
-            return "Enjoy your day ✨" + extra
+            return "Enjoy your day" + extra
         }
         return extraDone > 0 ? "+\(extraDone) done beyond the plan" : nil
     }
@@ -586,7 +595,6 @@ struct TodayHeader: View {
 
     /// The day at a glance, on a card washed in the accent: the date, how much is left in big
     /// rounded figures, the ring, and the day's Power Hours as one bar against a usual day.
-    /// Confetti when the last planned task gets done.
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             topRow
@@ -601,7 +609,6 @@ struct TodayHeader: View {
         }
         .padding(cardPadding)
         .theoCard(padding: 0, tint: accent)
-        .overlay { ConfettiBurst(trigger: dayCompletions) }
         .animation(Motion.resolved(Motion.layout), value: app.focus != nil)
         // A sideways swipe on the card steps a day, as the arrows do.
         .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { value in
@@ -815,28 +822,37 @@ struct TodayHeader: View {
     private var ink: Color { accentChoice.ink }
 
     /// The day's progress, done over planned, with "done/planned" in the middle (a check once
-    /// it's all done); a tap opens the day review. When the last planned task gets done, the
-    /// ring closes and bounces once.
+    /// it's all done); a tap opens the day review. When the last planned task gets done, Theo
+    /// takes the ring's place and raises his check once; with Theo hidden (Quiet), the ring
+    /// closes and bounces once.
     private var ring: some View {
-        let lift: CGFloat = reduceMotion ? 1 : 1.1
+        let lift: CGFloat = reduceMotion || showsBuddy ? 1 : 1.1
         let figures = "\(done)/\(total)"
         return Button {
             app.reviewDay = DayRef(start: date)
         } label: {
             ZStack {
-                ProgressRing(progress: progress, lineWidth: ringLine)
-                if dayComplete {
-                    Image(systemName: "checkmark")
-                        .theoFont(ringCheckStyle, weight: .bold, design: .rounded)
-                        .foregroundStyle(.tint)
-                        .transition(.scale(scale: 0.5).combined(with: .opacity))
+                if showsBuddy {
+                    // A little larger than the ring, in the ring's place (the card's padding
+                    // takes the rest), so the card doesn't change height.
+                    TheoBuddy(mood: .happy, detail: .avatar, cheer: dayCompletions)
+                        .frame(width: ringSide * 1.15, height: ringSide * 1.15)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
                 } else {
-                    Text(figures)
-                        .theoFont(ringFigureStyle, weight: .bold, design: .rounded)
-                        .modifier(RollingFigures(text: figures))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .padding(.horizontal, ringLine + 1)
+                    ProgressRing(progress: progress, lineWidth: ringLine)
+                    if dayComplete {
+                        Image(systemName: "checkmark")
+                            .theoFont(ringCheckStyle, weight: .bold, design: .rounded)
+                            .foregroundStyle(.tint)
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    } else {
+                        Text(figures)
+                            .theoFont(ringFigureStyle, weight: .bold, design: .rounded)
+                            .modifier(RollingFigures(text: figures))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .padding(.horizontal, ringLine + 1)
+                    }
                 }
             }
             .frame(width: ringSide, height: ringSide)
@@ -1246,6 +1262,8 @@ struct PlanPrompt: View {
     var storeIsEmpty = false
 
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
     /// The wait for the first delivery ran out (a delivery that never comes doesn't keep the
     /// page waiting; the sync line still says what's going on).
     @State private var firstSyncExpired = false
@@ -1282,19 +1300,7 @@ struct PlanPrompt: View {
         let leftOver = carry.leftOver
         let due = carry.dueUnplanned
         return VStack(spacing: 12) {
-            ZStack {
-                Circle().fill(.tint.opacity(0.1))
-                Circle()
-                    .strokeBorder(.tint.opacity(0.16), lineWidth: 1)
-                    .padding(-10)
-                Image(systemName: "sun.horizon.fill")
-                    .font(.system(size: 34, weight: .medium))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.tint)
-            }
-            .frame(width: 84, height: 84)
-            .padding(.vertical, Space.s)
-            .accessibilityHidden(true)
+            figure
             Text(title)
                 .theoFont(.title3, weight: .bold, design: .rounded)
                 .multilineTextAlignment(.center)
@@ -1314,6 +1320,34 @@ struct PlanPrompt: View {
                 .buttonStyle(.borderless)
                 .padding(.top, 4)
             }
+        }
+    }
+
+    /// Theo above the words, on today and the days to come while he's shown (Settings); a
+    /// day gone by, and Quiet, keep the sun.
+    @ViewBuilder
+    private var figure: some View {
+        let presence = BuddyPresence(rawValue: presenceRaw) ?? .standard
+        if kind != .past && presence.showsFigure {
+            // Smaller at the largest text sizes, so Plan stays in view.
+            let side: CGFloat = typeSize.isAccessibilitySize ? 56 : presence.emptyPageSize
+            TheoBuddy(mood: .neutral, detail: .full)
+                .frame(width: side, height: side)
+                .padding(.vertical, Space.xs)
+        } else {
+            ZStack {
+                Circle().fill(.tint.opacity(0.1))
+                Circle()
+                    .strokeBorder(.tint.opacity(0.16), lineWidth: 1)
+                    .padding(-10)
+                Image(systemName: "sun.horizon.fill")
+                    .font(.system(size: 34, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.tint)
+            }
+            .frame(width: 84, height: 84)
+            .padding(.vertical, Space.s)
+            .accessibilityHidden(true)
         }
     }
 

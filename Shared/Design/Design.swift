@@ -216,6 +216,40 @@ extension View {
     func theoCard(radius: CGFloat = Radius.card, padding: CGFloat = Space.l, tint: Color? = nil) -> some View {
         modifier(CardSurface(radius: radius, padding: padding, tint: tint))
     }
+
+    /// iPhone and iPad: the page's list lies on Theo's canvas (warm paper, deep navy in dark
+    /// mode) instead of the system's plain white or black, up behind the title and the bars.
+    /// Its rows show the canvas too (`onTheoCanvas`). The Mac keeps its own window background.
+    /// `isOn` false: the view as it is.
+    @ViewBuilder
+    func theoPageBackground(_ isOn: Bool = true) -> some View {
+        #if os(iOS)
+        if isOn {
+            self
+                .scrollContentBackground(.hidden)
+                .background {
+                    Palette.canvas.ignoresSafeArea()
+                }
+                .environment(\.onTheoCanvas, true)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+private struct OnTheoCanvasKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The page lies on Theo's canvas (`theoPageBackground`): a list's rows show it as well.
+    var onTheoCanvas: Bool {
+        get { self[OnTheoCanvasKey.self] }
+        set { self[OnTheoCanvasKey.self] = newValue }
+    }
 }
 
 // MARK: - Moments
@@ -273,67 +307,6 @@ struct CompletionBurst: View {
                     .rotationEffect(.degrees(Double(index) * 45 + 22.5))
                     .opacity(1 - progress)
                     .scaleEffect(1 - progress * 0.4)
-            }
-        }
-    }
-}
-
-/// Confetti for a day whose plan is all done: a short, light shower from the top of the view,
-/// in Theo's colours. Drawn on a canvas (cheap), gone after two seconds; nothing with Reduce
-/// Motion.
-struct ConfettiBurst: View {
-    let trigger: Int
-    var colors: [Color] = [.orange, .pink, .teal, .indigo, .yellow, .green, .purple]
-
-    @State private var started: Date?
-
-    private struct Piece {
-        let x: Double, speed: Double, angle: Double, spin: Double, size: Double, color: Int, delay: Double
-    }
-
-    /// The same 70 pieces every time (a fixed pseudo-random sequence), so it never stutters.
-    private static let pieces: [Piece] = {
-        var seed: UInt64 = 0x9E37_79B9_7F4A_7C15
-        func next() -> Double {
-            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return Double(seed >> 11) / Double(UInt64(1) << 53)
-        }
-        return (0..<70).map { index in
-            Piece(x: next(), speed: 320 + next() * 380, angle: -.pi / 2 + (next() - 0.5) * 1.6,
-                  spin: (next() - 0.5) * 14, size: 5 + next() * 5, color: index, delay: next() * 0.12)
-        }
-    }()
-
-    var body: some View {
-        TimelineView(.animation(paused: started == nil)) { context in
-            Canvas { canvas, size in
-                guard let started else { return }
-                let elapsed = context.date.timeIntervalSince(started)
-                for piece in Self.pieces {
-                    let t = elapsed - piece.delay
-                    guard t > 0 else { continue }
-                    let origin = CGPoint(x: size.width * (0.2 + piece.x * 0.6), y: size.height * 0.35)
-                    let x = origin.x + cos(piece.angle) * piece.speed * t * 0.55
-                    let y = origin.y + sin(piece.angle) * piece.speed * t + 520 * t * t
-                    let fade = max(0, min(1, (2.0 - elapsed) / 0.6))
-                    guard fade > 0 else { continue }
-                    var piecePath = canvas
-                    piecePath.translateBy(x: x, y: y)
-                    piecePath.rotate(by: .radians(piece.spin * t))
-                    piecePath.opacity = fade
-                    let rect = CGRect(x: -piece.size / 2, y: -piece.size / 4, width: piece.size, height: piece.size / 2)
-                    piecePath.fill(Path(roundedRect: rect, cornerRadius: 1.2), with: .color(colors[piece.color % colors.count]))
-                }
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onChange(of: trigger) {
-            guard !Motion.reduceMotion else { return }
-            started = .now
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2.1))
-                started = nil
             }
         }
     }

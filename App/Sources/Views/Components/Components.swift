@@ -383,17 +383,50 @@ struct ToastView: View {
     }
 }
 
-/// Empty-state block used inside lists.
+/// Empty-state block used inside lists: a symbol (or Theo the buddy), a title and one line.
 struct EmptyHint: View {
     let symbol: String
     let title: String
     let message: String
+    /// Theo in the symbol's place, with this face, while the figure is shown (Settings). The
+    /// title and the line say what the page means; he's decoration.
+    var buddy: TheoBuddy.Mood? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
     @State private var appeared = false
 
     var body: some View {
         VStack(spacing: Space.m) {
+            figure
+                .padding(.bottom, Space.s)
+            Text(title)
+                .theoFont(.title3, weight: .bold, design: .rounded)
+                .multilineTextAlignment(.center)
+            Text(message)
+                .theoFont(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 44)
+        .onAppear {
+            guard !appeared else { return }
+            if reduceMotion { appeared = true } else { Motion.animate(Motion.layout) { appeared = true } }
+        }
+    }
+
+    /// Theo (smaller at the largest text sizes), or the symbol on its disc.
+    @ViewBuilder
+    private var figure: some View {
+        let presence = BuddyPresence(rawValue: presenceRaw) ?? .standard
+        if let buddy, presence.showsFigure {
+            let side: CGFloat = typeSize.isAccessibilitySize ? 64 : presence.emptyPageSize
+            TheoBuddy(mood: buddy, detail: .full)
+                .frame(width: side, height: side)
+        } else {
             ZStack {
                 Circle()
                     .fill(.tint.opacity(0.1))
@@ -409,21 +442,6 @@ struct EmptyHint: View {
                     .symbolEffect(.bounce, value: appeared)
             }
             .frame(width: 84, height: 84)
-            .padding(.bottom, Space.s)
-            Text(title)
-                .theoFont(.title3, weight: .bold, design: .rounded)
-                .multilineTextAlignment(.center)
-            Text(message)
-                .theoFont(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 320)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 44)
-        .onAppear {
-            guard !appeared else { return }
-            if reduceMotion { appeared = true } else { Motion.animate(Motion.layout) { appeared = true } }
         }
     }
 }

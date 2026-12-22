@@ -43,6 +43,7 @@ struct MenuBarView: View {
     /// The line ↓ ↑ picked while the field is empty: Return ticks it off, ⇧Return shows it in
     /// Theo. The panel then works without the mouse.
     @State private var highlightID: String?
+    @AppStorage(Prefs.buddyPresence) private var presenceRaw = BuddyPresence.standard.rawValue
 
     /// Top-level tasks listed before "+N more".
     private static let shownBlocks = 10
@@ -213,13 +214,19 @@ struct MenuBarView: View {
         }
     }
 
-    /// Nothing left on today's page: Today's sun and a quiet line.
+    /// Nothing left on today's page: Theo with his check (Today's sun when he's hidden) and a
+    /// quiet line.
     private var emptyToday: some View {
         VStack(spacing: 6) {
-            Image(systemName: "sun.max.fill")
-                .theoFont(.title2)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(Tint.today)
+            if (BuddyPresence(rawValue: presenceRaw) ?? .standard).showsFigure {
+                TheoBuddy(mood: .happy, detail: .avatar)
+                    .frame(width: 28, height: 28)
+            } else {
+                Image(systemName: "sun.max.fill")
+                    .theoFont(.title2)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Tint.today)
+            }
             Text("Nothing open today")
                 .theoFont(.subheadline)
                 .foregroundStyle(.secondary)
