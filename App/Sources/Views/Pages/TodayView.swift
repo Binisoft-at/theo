@@ -689,6 +689,9 @@ struct TodayHeader: View {
         .buttonStyle(.plain)
         .padding(.vertical, -11)
         .padding(.leading, 4)
+        // Above the › beside it, whose wider touch area reaches into the pill: a tap on the
+        // pill itself always leads back to today.
+        .zIndex(2)
         .transition(.scale(scale: 0.8).combined(with: .opacity))
         .help("Back to today")
     }
