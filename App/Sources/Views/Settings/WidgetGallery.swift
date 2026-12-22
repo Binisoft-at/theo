@@ -115,10 +115,13 @@ struct WidgetGallery: View {
         return result
     }
 
-    /// `-TheoWidgetTimed`: half an hour before the first task due at a set time on the page
-    /// (now when there's none).
+    /// `-TheoWidgetTimed`: half an hour before the first task due at a set time during the
+    /// page's day (now when there's none).
     private static func beforeFirstTimedTask(_ page: WidgetSnapshot.Page) -> Date {
-        let times = page.lines.compactMap { line in line.dueHasTime ? line.due : nil }
+        let times = page.lines.compactMap { line -> Date? in
+            guard line.dueHasTime, let due = line.due, due >= page.dayStart, due < page.dayEnd else { return nil }
+            return due
+        }
         guard let first = times.min() else { return Date() }
         return first.addingTimeInterval(-1800)
     }

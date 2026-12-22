@@ -17,16 +17,19 @@ struct TheoWidgetsBundle: WidgetBundle {
 /// "Today": small, medium and large on the Home Screen and the Mac desktop, and on iPhone and
 /// iPad also circular, rectangular and inline on the Lock Screen.
 struct TodayWidget: Widget {
+    // One body per platform, each a single expression (no #if inside the body).
+    #if os(iOS)
     var body: some WidgetConfiguration {
-        #if os(iOS)
         // A Mac with Theo has its own "Today" widget: the iPhone's isn't offered there as well
         // (two alike, and the copy's button would run on the phone).
         configuration
             .disfavoredLocations([.iPhoneWidgetsOnMac], for: [.systemSmall, .systemMedium, .systemLarge])
-        #else
-        configuration
-        #endif
     }
+    #else
+    var body: some WidgetConfiguration {
+        configuration
+    }
+    #endif
 
     private var configuration: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetLinks.todayKind, provider: TodayWidgetProvider()) { entry in
