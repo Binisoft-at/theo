@@ -59,8 +59,8 @@
 - **Things waiting fold into one line**: tasks left from earlier, tasks due and appointments
   to name become "8 things waiting". Tap it to open them; it stays open for the rest of the
   day. Their buttons and the "All" filter are quieter, so colour shows where it means
-  something. Yellow text (date, arrows, links) is a deeper amber in light mode, easy to read
-  outdoors.
+  something. Yellow text (date, arrows, links, the iPad sidebar's selected page, Done) is a
+  deeper amber in light mode, easy to read outdoors.
 - **Details at a glance**: deadline, Power Hours, priority and group are pills right under the
   title, each one tap to change. Ongoing, Ranking and the dates are folded under More. Beside
   the list (iPad, Mac) the priority is just its pill, and the Plan and Deadline chips go on in
@@ -149,7 +149,8 @@
 - The menu bar panel pauses, resumes, skips a break or stops the focus timer; Settings → Quick
   Add → Menu Bar shows today's count beside the icon or hides it.
 - Quick Add is Liquid Glass. Focus, the tour and the Day Review fit a 13-inch MacBook, and a
-  selected line stays readable (white circle and details on the highlight).
+  selected line stays readable (white circle and details on the highlight, a deeper amber in
+  light mode).
 
 ### Sync
 

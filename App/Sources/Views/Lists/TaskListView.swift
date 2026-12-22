@@ -28,6 +28,10 @@ struct TaskListView<Header: View>: View {
     @Environment(AppModel.self) private var app
     @AppStorage(Prefs.newTaskPlacement) private var placementRaw = NewTaskPlacement.bottom.rawValue
     @AppStorage(Prefs.quickEntryCollapsed) private var quickCollapsed = false
+    /// The Mac's selected line is drawn in the accent's deeper shade in light mode, so its white
+    /// words read; the lines themselves keep the accent. The app's own defaults, also inside
+    /// the tour (its practice page has a store of its own).
+    @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.notes.rawValue
     @FocusState private var focusedID: String?
     @State private var pendingEditID: String?
     /// A line left for a sheet about it (Details, Choose Date…, Tags…): it isn't thrown away
@@ -59,6 +63,7 @@ struct TaskListView<Header: View>: View {
     #endif
 
     private var placement: NewTaskPlacement { NewTaskPlacement(rawValue: placementRaw) ?? .bottom }
+    private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .notes }
 
     /// A row to bring into view (a new line, a revealed task).
     @State private var scrollTarget: String?
@@ -96,6 +101,11 @@ struct TaskListView<Header: View>: View {
     private var platformList: some View {
         return List(selection: listSelection) {
             header()
+                #if os(macOS)
+                // The accent itself inside the list (rings, check circles); only the selection
+                // takes the deeper shade (see below).
+                .tint(accentChoice.color)
+                #endif
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
             // Each row with its place in `rows`, so a row finds its neighbours without a search
@@ -103,6 +113,9 @@ struct TaskListView<Header: View>: View {
             // row's own, so lines keep their identity and animations when the rows change.
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 decoratedRow(row, index: index)
+                    #if os(macOS)
+                    .tint(accentChoice.color)
+                    #endif
             }
             .onMove(perform: allowsReorder ? move : nil)
             #if os(macOS)
@@ -144,6 +157,9 @@ struct TaskListView<Header: View>: View {
         }
         #else
         .listStyle(.inset)
+        // The selected line's highlight: the accent's deeper shade in light mode (white words
+        // on Notes Yellow are hard to read); the same accent in dark mode.
+        .tint(accentChoice.ink)
         .environment(\.defaultMinListRowHeight, 1)
         // Esc in a line, a page picked from the Go menu or a search sent hands the keyboard back
         // here (`AppModel.wantsListFocus`).
