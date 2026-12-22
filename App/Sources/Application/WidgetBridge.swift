@@ -45,6 +45,7 @@ enum WidgetBridge {
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 WidgetBridge.writer?.writeNow()
+                PhoneWatchLink.sendBeforeSuspension()
                 BackgroundRefresh.schedule()
             }
         })

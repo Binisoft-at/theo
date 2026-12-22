@@ -66,9 +66,25 @@ enum PhoneWatchLink {
         }
         scheduled = Task { @MainActor in
             try? await Task.sleep(for: .seconds(wait))
+            // Sent early instead (`sendBeforeSuspension`): a newer booking isn't touched.
+            guard !Task.isCancelled else { return }
             PhoneWatchLink.scheduled = nil
             PhoneWatchLink.sendWhenAllowed()
         }
+    }
+
+    /// Theo is leaving the screen and iOS suspends it in a moment: a transfer booked for later
+    /// would only go at the next launch, and the last of a burst of changes (the one that
+    /// matters) would never reach the face. While plenty of the day's allowance is left, it
+    /// goes now (`WidgetBridge` calls this after its last write).
+    static func sendBeforeSuspension() {
+        guard waiting != nil, let booked = scheduled else { return }
+        let session = WCSession.default
+        guard canReachFace(session),
+              session.remainingComplicationUserInfoTransfers >= WatchFacePush.plentyLeft else { return }
+        booked.cancel()
+        scheduled = nil
+        transfer(on: session)
     }
 
     /// The session is up, a watch is paired, Theo is on it, and one of its complications is on

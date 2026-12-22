@@ -73,7 +73,8 @@ enum WatchPhoneLink {
         let session = WCSession.default
         session.delegate = sessionDelegate
         // Everything waiting has arrived: watchOS's background task can finish.
-        contentObservation = session.observe(\.hasContentPending) { _, _ in
+        // Called on the session's own queue: hands over to the main actor.
+        contentObservation = session.observe(\.hasContentPending) { @Sendable (_, _) in
             Task { @MainActor in WatchPhoneLink.finishBackgroundTasksIfDone() }
         }
         session.activate()
@@ -183,6 +184,9 @@ enum WatchPhoneLink {
         if deadline == nil {
             deadline = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(10))
+                // Finished in time (`finishBackgroundTasks` cancels this): a task that came
+                // since has a deadline of its own.
+                guard !Task.isCancelled else { return }
                 WatchPhoneLink.deadline = nil
                 WatchPhoneLink.finishBackgroundTasks()
             }

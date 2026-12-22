@@ -63,7 +63,8 @@ struct HandoffActivities: ViewModifier {
 
     /// Opens the task handed over. One made on the other device a moment ago (on the watch,
     /// often) may still be on its way through iCloud: then it opens as soon as it has arrived
-    /// (ten seconds at most), or Today if it still isn't there.
+    /// (ten seconds at most). If it still isn't there, Theo stays where it is: by then the user
+    /// may be doing something else, and a jump to Today would only get in the way.
     @MainActor
     private func continueTask(_ id: UUID, url: URL) {
         guard app.store.task(id: id) == nil else {
@@ -72,12 +73,13 @@ struct HandoffActivities: ViewModifier {
         }
         let model = app
         Task { @MainActor in
-            var waited = 0
-            while model.store.task(id: id) == nil, waited < 20 {
+            for _ in 0..<20 {
                 try? await Task.sleep(for: .milliseconds(500))
-                waited += 1
+                if model.store.task(id: id) != nil {
+                    model.openLink(url)
+                    return
+                }
             }
-            model.openLink(url)
         }
     }
 
