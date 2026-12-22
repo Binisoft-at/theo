@@ -409,10 +409,11 @@ private struct WatchTaskHandoff: ViewModifier {
         // Plain values only: the closure runs often, and never holds on to the task itself.
         let id = taskID.uuidString
         let name = title
+        let key = Self.taskKey
         return content.userActivity(AppIdentifiers.taskActivity) { activity in
             activity.title = name
-            activity.userInfo = [WatchTaskHandoff.taskKey: id]
-            activity.requiredUserInfoKeys = [WatchTaskHandoff.taskKey]
+            activity.userInfo = [key: id]
+            activity.requiredUserInfoKeys = [key]
             activity.isEligibleForHandoff = true
         }
     }

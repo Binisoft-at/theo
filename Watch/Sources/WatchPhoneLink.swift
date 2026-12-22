@@ -172,7 +172,7 @@ enum WatchPhoneLink {
     // MARK: watchOS's background tasks
 
     /// watchOS woke Theo for a transfer from the iPhone: the task stays open until everything
-    /// waiting has arrived and been written (at most 15 seconds).
+    /// waiting has arrived and been written (at most 10 seconds).
     static func handle(_ task: WKWatchConnectivityRefreshBackgroundTask) {
         guard delegate != nil else {
             // The demo data or a store in memory: nothing is taken.
@@ -182,7 +182,7 @@ enum WatchPhoneLink {
         backgroundTasks.append(task)
         if deadline == nil {
             deadline = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(for: .seconds(10))
                 WatchPhoneLink.deadline = nil
                 WatchPhoneLink.finishBackgroundTasks()
             }
