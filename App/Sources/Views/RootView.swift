@@ -20,6 +20,11 @@ struct RootView: View {
     /// The search field (at the top of the Mac's sidebar, in the iPad's toolbar), focused by
     /// Find… (⌘F).
     @FocusState private var searchFocused: Bool
+    #if os(macOS)
+    /// The sidebar is hidden (`sidebarVisibility`): Find… shows it again before the search field
+    /// takes the cursor.
+    @SceneStorage("mac.sidebarHidden") private var sidebarHidden = false
+    #endif
 
     private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
@@ -112,62 +117,14 @@ struct RootView: View {
 
     private var splitView: some View {
         @Bindable var app = app
-        return NavigationSplitView(preferredCompactColumn: $app.compactColumn) {
-            SidebarView(usesSelection: true)
-                #if os(macOS)
-                .shrinkableColumn("sidebar")
-                // A little slimmer on the Mac, so a 13-inch MacBook's window leaves the page
-                // room next to the details column.
-                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
-                #else
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
-                #endif
-        } detail: {
-            NavigationStack(path: $app.detailPath) {
-                DetailRouter(selection: app.selection, dayStart: app.dayStart, search: app.searchText)
-                    .navigationDestination(for: DayRef.self) { day in
-                        DayPageView(day: day)
-                    }
-                    #if os(macOS)
-                    .shrinkableColumn("page")
-                    #endif
-            }
-            #if os(iOS)
-            // One search over every task, from any page (Find…, ⌘F). Esc or a page change clears it.
-            .searchable(text: $app.searchText, placement: .toolbar, prompt: "Search all tasks")
-            .searchFocused($searchFocused)
-            #endif
-            #if os(macOS)
-            // The space a wide window has to spare goes to the selected task's details.
-            .inspector(isPresented: $app.showInspector) {
-                TaskInspector()
-                    .shrinkableColumn("details")
-                    .inspectorColumnWidth(min: 260, ideal: 300, max: 440)
-            }
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        // The column slides in and out instead of appearing at once.
-                        Motion.animate(Motion.layout) { app.showInspector.toggle() }
-                    } label: {
-                        Label(app.showInspector ? "Hide Details" : "Show Details", systemImage: "sidebar.trailing")
-                    }
-                    .help("Details of the selected task (⌥⌘I)")
-                }
-            }
-            .onChange(of: app.showInspector) { _, shown in
-                UserDefaults.standard.set(shown, forKey: "inspector.shown")
-            }
-            #else
-            // iPad: a task's details in a column beside the list, as on the Mac, so the list
-            // stays in view. (A narrow window shows the sheet instead: see `AppChrome`.)
-            .inspector(isPresented: padDetailsShown) {
-                PadDetailsColumn()
-                    .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
-            }
-            #endif
-        }
         #if os(macOS)
+        // The sidebar's visibility is bound, so Find… (⌘F) can bring a hidden sidebar back: its
+        // search field sits at the top of it.
+        return NavigationSplitView(columnVisibility: sidebarVisibility, preferredCompactColumn: $app.compactColumn) {
+            splitSidebar
+        } detail: {
+            splitDetail
+        }
         // One search over every task, from any page, always in sight at the top of the sidebar
         // as in Reminders (Find…, ⌘F, puts the cursor there). Esc or a page change clears it.
         .searchable(text: $app.searchText, placement: .sidebar, prompt: "Search all tasks")
@@ -176,8 +133,100 @@ struct RootView: View {
         .onSubmit(of: .search) {
             app.wantsListFocus = true
         }
+        #else
+        return NavigationSplitView(preferredCompactColumn: $app.compactColumn) {
+            splitSidebar
+        } detail: {
+            splitDetail
+        }
         #endif
     }
+
+    /// The split view's sidebar: every page and group.
+    private var splitSidebar: some View {
+        SidebarView(usesSelection: true)
+            #if os(macOS)
+            .shrinkableColumn("sidebar")
+            // A little slimmer on the Mac, so a 13-inch MacBook's window leaves the page
+            // room next to the details column.
+            .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
+            #else
+            .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+            #endif
+    }
+
+    /// The split view's page, with the selected task's details beside it.
+    private var splitDetail: some View {
+        @Bindable var app = app
+        return NavigationStack(path: $app.detailPath) {
+            DetailRouter(selection: app.selection, dayStart: app.dayStart, search: app.searchText)
+                .navigationDestination(for: DayRef.self) { day in
+                    DayPageView(day: day)
+                }
+                #if os(macOS)
+                .shrinkableColumn("page")
+                #endif
+        }
+        #if os(iOS)
+        // One search over every task, from any page (Find…, ⌘F). Esc or a page change clears it.
+        .searchable(text: $app.searchText, placement: .toolbar, prompt: "Search all tasks")
+        .searchFocused($searchFocused)
+        #endif
+        #if os(macOS)
+        // The space a wide window has to spare goes to the selected task's details.
+        .inspector(isPresented: $app.showInspector) {
+            TaskInspector()
+                .shrinkableColumn("details")
+                .inspectorColumnWidth(min: 260, ideal: 300, max: 440)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    // The column slides in and out instead of appearing at once.
+                    Motion.animate(Motion.layout) { app.showInspector.toggle() }
+                } label: {
+                    Label(app.showInspector ? "Hide Details" : "Show Details", systemImage: "sidebar.trailing")
+                }
+                .help("Details of the selected task (⌥⌘I)")
+            }
+        }
+        .onChange(of: app.showInspector) { _, shown in
+            UserDefaults.standard.set(shown, forKey: "inspector.shown")
+        }
+        #else
+        // iPad: a task's details in a column beside the list, as on the Mac, so the list
+        // stays in view. (A narrow window shows the sheet instead: see `AppChrome`.)
+        .inspector(isPresented: padDetailsShown) {
+            PadDetailsColumn()
+                .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    /// The sidebar shown, or hidden (View → Hide Sidebar, its toolbar button, or dragged shut),
+    /// remembered with the window.
+    private var sidebarVisibility: Binding<NavigationSplitViewVisibility> {
+        Binding(
+            get: { sidebarHidden ? .detailOnly : .all },
+            set: { sidebarHidden = $0 == .detailOnly }
+        )
+    }
+
+    /// Find… (⌘F): the cursor goes to the search field at the top of the sidebar. A hidden
+    /// sidebar slides in first, and the field takes the cursor once it's on screen.
+    private func focusSearch() {
+        guard sidebarHidden else {
+            searchFocused = true
+            return
+        }
+        Motion.animate(Motion.layout) { sidebarHidden = false }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            searchFocused = true
+        }
+    }
+    #endif
 
     #if os(iOS)
     /// The iPad's details column is open while a task's details are asked for.
@@ -299,8 +348,10 @@ struct RootView: View {
                 app.phoneTab = .search
                 return
             }
-            #endif
             searchFocused = true
+            #else
+            focusSearch()
+            #endif
         }
         // Links from the widgets, Control Center and Shortcuts (theo://today, theo://plan,
         // theo://task/<id>, theo://quick-entry, see `TheoLink`). This window takes them instead
