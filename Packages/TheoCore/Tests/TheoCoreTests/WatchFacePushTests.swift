@@ -16,19 +16,25 @@ struct WatchFacePushSpacingTests {
         #expect(WatchFacePush.wait(remaining: -1, lastSent: now.addingTimeInterval(-3600), now: now) == nil)
     }
 
+    /// Date arithmetic can be off by a hair (Linux): equal to within a millisecond.
+    private func waits(_ wait: Double?, _ seconds: Double) -> Bool {
+        guard let wait else { return false }
+        return abs(wait - seconds) < 0.001
+    }
+
     @Test func aBurstSendsOneAMinuteWhilePlentyIsLeft() {
-        #expect(WatchFacePush.wait(remaining: 40, lastSent: now.addingTimeInterval(-20), now: now) == 40)
+        #expect(waits(WatchFacePush.wait(remaining: 40, lastSent: now.addingTimeInterval(-20), now: now), 40))
         #expect(WatchFacePush.wait(remaining: 20, lastSent: now.addingTimeInterval(-60), now: now) == 0)
         #expect(WatchFacePush.wait(remaining: 20, lastSent: now.addingTimeInterval(-600), now: now) == 0)
     }
 
     @Test func halfAnHourApartOnceFewAreLeft() {
-        #expect(WatchFacePush.wait(remaining: 19, lastSent: now.addingTimeInterval(-60), now: now) == 29 * 60)
+        #expect(waits(WatchFacePush.wait(remaining: 19, lastSent: now.addingTimeInterval(-60), now: now), 29 * 60))
         #expect(WatchFacePush.wait(remaining: 1, lastSent: now.addingTimeInterval(-31 * 60), now: now) == 0)
     }
 
     @Test func aClockSetBackCountsAsJustSent() {
-        #expect(WatchFacePush.wait(remaining: 40, lastSent: now.addingTimeInterval(300), now: now) == 60)
+        #expect(waits(WatchFacePush.wait(remaining: 40, lastSent: now.addingTimeInterval(300), now: now), 60))
     }
 }
 
