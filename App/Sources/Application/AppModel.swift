@@ -209,6 +209,8 @@ final class AppModel {
     /// screen takes it and resets it. Set it on `commandTarget`, so the tour's practice list
     /// takes it while the tour is open.
     var wantsListFocus = false
+    /// The day Plan should open on (set by `openPlan(on:)`); Plan takes it and resets it.
+    var planDayRequest: Date?
     /// Mac and iPad: the toolbar search over every task. While it holds text, the results
     /// replace the page; a page change clears it.
     var searchText = ""
@@ -406,6 +408,13 @@ final class AppModel {
             phoneTab = .lists
             phonePath = NavigationPath([item])
         }
+    }
+
+    /// Plan, opened on `day` (the day a page or a line is about) instead of the one picked
+    /// there last. A day that's over opens on today.
+    func openPlan(on day: Date) {
+        planDayRequest = day
+        go(.plan)
     }
 
     /// The logical day as stored in `plannedDay` (midnight of that calendar day).

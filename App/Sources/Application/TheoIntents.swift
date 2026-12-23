@@ -688,6 +688,8 @@ struct OpenQuickEntryIntent: AppIntent {
             QuickActions.pendingQuickEntry = true
         }
         #endif
+        // A new task from outside Theo is for today, not a day Today was stepped to earlier.
+        app.commandTarget.stepToday(by: 0)
         app.commandTarget.requestQuickEntry()
         return .result()
     }

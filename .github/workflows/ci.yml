@@ -113,6 +113,15 @@ jobs:
             xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
             sleep 9
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            # Every real page is over 200 KB; a frame far smaller is blank (Theo wasn't drawn
+            # yet), so it's taken once more instead of passing as a page.
+            local size
+            size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
+            if [ "$size" -lt 150000 ]; then
+              echo "retaking $name (looked blank: $size bytes)"
+              sleep 8
+              xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            fi
           }
           xcrun simctl ui "$UDID" appearance light
           shoot today-light -TheoScreen today

@@ -4,8 +4,9 @@ import WidgetKit
 #if os(iOS) || os(macOS)
 /// "This Week" on the Home Screen or the Mac desktop: today and the six days after it, each a
 /// bar of the Power Hours planned for it, against a dashed line at a usual day (Plan's "A usual
-/// day"). A day that's clearly more than usual is orange, as on Plan. A tap opens Plan. The
-/// background comes from the widget (`containerBackground`), so it's left out here.
+/// day"). A day that's clearly more than usual is orange, as on Plan. A tap on a day's column
+/// opens that day on Today, anywhere else Plan. The background comes from the widget
+/// (`containerBackground`), so it's left out here.
 struct WeekWidgetView: View {
     /// Days the widget shows.
     static let dayCount = 7
@@ -110,6 +111,22 @@ struct WeekWidgetChart: View {
                 ForEach(Array(days.enumerated()), id: \.offset) { index, day in
                     label(day, isToday: index == 0)
                         .frame(maxWidth: .infinity)
+                }
+            }
+            // The columns' links over them say the same.
+            .accessibilityHidden(true)
+        }
+        // Each column opens its day on Today, so an orange day is one tap away.
+        .overlay {
+            HStack(spacing: 0) {
+                ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+                    Link(destination: WidgetLinks.day(day.dayStart)) {
+                        Color.clear
+                            .contentShape(Rectangle())
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel(index == 0 ? "Today" : day.dayStart.formatted(.dateTime.weekday(.wide)))
+                    .accessibilityValue(spoken(day))
                 }
             }
         }

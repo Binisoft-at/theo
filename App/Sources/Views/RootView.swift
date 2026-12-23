@@ -370,6 +370,8 @@ struct RootView: View {
                 Task { await TheoFocusFilter.reconcile(app) }
                 if QuickActions.pendingQuickEntry {
                     QuickActions.pendingQuickEntry = false
+                    // Only outside entry points ask for it: a new task for today.
+                    app.stepToday(by: 0)
                     app.requestQuickEntry()
                 }
             }

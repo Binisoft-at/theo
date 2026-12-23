@@ -46,6 +46,8 @@ final class TheoSceneDelegate: NSObject, UIWindowSceneDelegate {
     ) {
         if shortcutItem.type.hasSuffix("quickentry") {
             if let app = AppModel.shared {
+                // For today, not a day Today was stepped to earlier.
+                app.stepToday(by: 0)
                 app.requestQuickEntry()
             } else {
                 QuickActions.pendingQuickEntry = true

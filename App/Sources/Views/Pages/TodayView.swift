@@ -533,12 +533,21 @@ struct TodayHeader: View {
         kind != .past && DayReview.isOverplanned(planned: openEstimate + doneEstimate, average: usual)
     }
 
-    /// "3,5 PH left · 0,75 done"; tutoring hours in brackets: "1,5 done (0,5 WITL)".
+    /// "3,5 PH left · 0,75 done"; tutoring hours in brackets: "1,5 done (0,5 WITL)". A day ahead
+    /// says what's planned ("1,25 PH planned"), and "done" only once something is.
     private var estimateText: String {
-        var text = "\(PowerHours.number(openEstimate)) PH " + (kind == .past ? "open" : "left")
+        let word: String
+        switch kind {
+        case .past: word = "open"
+        case .today: word = "left"
+        case .future: word = "planned"
+        }
+        var text = "\(PowerHours.number(openEstimate)) PH " + word
         if openWITL > 0.0001 { text += " (" + PowerHours.formatWITL(openWITL) + ")" }
-        text += " · \(PowerHours.number(doneEstimate)) done"
-        if doneWITL > 0.0001 { text += " (" + PowerHours.formatWITL(doneWITL) + ")" }
+        if kind != .future || doneEstimate > 0.0001 {
+            text += " · \(PowerHours.number(doneEstimate)) done"
+            if doneWITL > 0.0001 { text += " (" + PowerHours.formatWITL(doneWITL) + ")" }
+        }
         return text
     }
 
@@ -930,9 +939,11 @@ struct TodayHeader: View {
         }
         .theoFont(.caption, weight: .medium)
         .accessibilityElement(children: .combine)
+        // "Power Hours", not "P H" spelled out.
+        .accessibilityLabel(PowerHours.spoken([estimateText, usualText].compactMap { $0 }.joined(separator: ", ")))
         if isOverplanned {
             Button {
-                app.go(.plan)
+                app.openPlan(on: date)
             } label: {
                 line.foregroundStyle(Tint.todayInk)
             }
@@ -1037,7 +1048,7 @@ struct TodayInbox: View {
             result.append(Item(
                 id: "left", symbol: "arrow.uturn.forward", color: Tint.today, ink: Tint.todayInk, count: leftOver.count,
                 text: "\(leftOver.count) unfinished from earlier", action: "Bring Over", hint: "Opens Plan", isCarry: true,
-                open: { app.go(.plan) }, perform: { app.plan(leftOver, for: date) }
+                open: { app.openPlan(on: date) }, perform: { app.plan(leftOver, for: date) }
             ))
         }
         let due = carry.dueUnplanned
@@ -1045,7 +1056,7 @@ struct TodayInbox: View {
             result.append(Item(
                 id: "due", symbol: "calendar.badge.exclamationmark", color: Tint.overdue, ink: Tint.todayInk, count: due.count,
                 text: "\(due.count) due by today", action: "Add", hint: "Opens Plan", isCarry: true,
-                open: { app.go(.plan) }, perform: { app.plan(due, for: date) }
+                open: { app.openPlan(on: date) }, perform: { app.plan(due, for: date) }
             ))
         }
         if appointments > 0 {
@@ -1094,10 +1105,30 @@ struct TodayInbox: View {
     }
 
     /// "8 things waiting", the rows' icons in their colours with how many each holds, and a
-    /// chevron that opens them.
+    /// chevron that opens them. At the largest text sizes the counts go under the words, so
+    /// neither the words wrap nor the counts lose their digits.
     private func foldRow(_ items: [Item], open: Bool) -> some View {
         let count = items.reduce(0) { $0 + $1.count }
         let text = count == 1 ? "1 thing waiting" : "\(count) things waiting"
+        let title = Text(text)
+            .theoFont(.subheadline, weight: .medium)
+            .foregroundStyle(Color.primary)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .modifier(RollingFigures(text: text))
+        let counts = HStack(spacing: 6) {
+            ForEach(items) { item in
+                HStack(spacing: 2) {
+                    Image(systemName: item.symbol)
+                        .symbolRenderingMode(.hierarchical)
+                    Text("\(item.count)")
+                        .monospacedDigit()
+                }
+                .foregroundStyle(item.color)
+            }
+        }
+        .theoFont(.caption, weight: .semibold)
+        .fixedSize()
+        .accessibilityHidden(true)
         return Button {
             Motion.animate(Motion.layout) {
                 openedDay = open ? 0 : date.timeIntervalSince1970
@@ -1109,25 +1140,17 @@ struct TodayInbox: View {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.secondary)
                     .frame(width: iconColumn)
-                Text(text)
-                    .theoFont(.subheadline, weight: .medium)
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                    .modifier(RollingFigures(text: text))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 6) {
-                    ForEach(items) { item in
-                        HStack(spacing: 2) {
-                            Image(systemName: item.symbol)
-                                .symbolRenderingMode(.hierarchical)
-                            Text("\(item.count)")
-                                .monospacedDigit()
-                        }
-                        .foregroundStyle(item.color)
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        title
+                        counts
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    title
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    counts
                 }
-                .theoFont(.caption, weight: .semibold)
-                .accessibilityHidden(true)
                 Image(systemName: "chevron.down")
                     .theoFont(.caption, weight: .bold)
                     .foregroundStyle(.secondary)
@@ -1307,6 +1330,13 @@ struct PlanPrompt: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if kind != .past {
+                // Heading, one sentence, the action: the bar below is the quickest way in.
+                Text("Type a task below, or pick some in Plan.")
+                    .theoFont(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 320)
+                    .fixedSize(horizontal: false, vertical: true)
                 actions(leftOver: leftOver, due: due)
             }
             if !doneYesterday.isEmpty {
@@ -1389,7 +1419,8 @@ struct PlanPrompt: View {
     private func actions(leftOver: [TaskItem], due: [TaskItem]) -> some View {
         VStack(spacing: 8) {
             Button {
-                app.go(.plan)
+                // Plan opens on the day on screen, not on today.
+                app.openPlan(on: dayStart)
             } label: {
                 Label(kind == .today ? "Plan Today" : "Open Plan", systemImage: "calendar.badge.plus")
                     .theoFont(.body, weight: .semibold)

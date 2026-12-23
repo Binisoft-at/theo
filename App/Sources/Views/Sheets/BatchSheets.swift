@@ -175,6 +175,7 @@ struct DateSheet: View {
                     .scrollClipDisabled()
                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                 }
+                .theoRows()
                 Section {
                     DatePicker("Date", selection: $date, displayedComponents: withTime ? [.date, .hourAndMinute] : [.date])
                         .datePickerStyle(.graphical)
@@ -194,6 +195,7 @@ struct DateSheet: View {
                         }
                     }
                 }
+                .theoRows()
                 if batch.tasks.contains(where: { $0.dueLocal != nil }) {
                     Section {
                         Button(role: .destructive) {
@@ -204,9 +206,11 @@ struct DateSheet: View {
                             Label("Remove Deadline", systemImage: "calendar.badge.minus")
                         }
                     }
+                    .theoRows()
                 }
             }
             .formStyle(.grouped)
+            .theoGroupedBackground()
             .navigationTitle("Deadline")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

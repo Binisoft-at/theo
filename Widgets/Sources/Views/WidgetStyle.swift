@@ -18,6 +18,13 @@ enum WidgetLinks {
     static let quickEntry = URL(string: "theo://quick-entry")!
     /// The Mac's floating Quick Add panel (elsewhere the same as `quickEntry`).
     static let quickAdd = URL(string: "theo://quick-add")!
+    /// A day's page on Today, `theo://today?day=2026-12-24` (the This Week widget's columns); a
+    /// day that's no longer ahead opens today.
+    static func day(_ start: Date) -> URL {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: start)
+        guard let year = parts.year, let month = parts.month, let day = parts.day else { return today }
+        return URL(string: "theo://today?day=\(year)-\(month)-\(day)") ?? today
+    }
 
     static func task(_ id: UUID) -> URL {
         URL(string: "theo://task/" + id.uuidString) ?? today

@@ -27,9 +27,11 @@ struct MoreTipsView: View {
                 } header: {
                     Label(part.chapter.title, systemImage: part.chapter.symbol)
                 }
+                .theoRows()
             }
         }
         .formStyle(.grouped)
+        .theoGroupedBackground()
         .navigationTitle("More Tips")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

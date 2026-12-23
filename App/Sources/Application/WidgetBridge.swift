@@ -144,6 +144,15 @@ extension AppModel {
         }
         NSApp.activate()
         #endif
+        // From outside Theo (widgets, Control Center, Siri, Handoff), Today and a new task mean
+        // today, as Go → Today does on the Mac, not a day stepped to earlier. A This Week
+        // widget column names a day ahead (`?day=`): that day's page.
+        if link == .page(.today) || link == .quickEntry || link == .quickAdd {
+            stepToday(by: 0)
+            if link == .page(.today), let day = TheoLink.day(in: url), DateText.dayDelta(day, today: dayStart) > 0 {
+                showOnToday(day)
+            }
+        }
         switch link {
         case .task(let id):
             if let task = store.task(id: id), task.deletedAt == nil {

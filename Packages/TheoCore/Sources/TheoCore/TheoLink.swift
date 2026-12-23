@@ -97,6 +97,17 @@ public enum TheoLink: Equatable, Sendable {
         URL(string: Self.scheme + "://" + path)
     }
 
+    /// The day a link names after `?day=` (`theo://today?day=2026-12-24`, the This Week widget's
+    /// columns), at noon, so a day that starts in the early morning still reads it as that day.
+    /// nil without one, or with something that isn't a date. The link itself ignores it.
+    public static func day(in url: URL, calendar: Calendar = .current) -> Date? {
+        guard let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "day" })?.value else { return nil }
+        let parts = value.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+
     /// A tag as one path part: everything but ASCII letters, digits and "-._~" percent-encoded.
     private static func escaped(_ text: String) -> String {
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")

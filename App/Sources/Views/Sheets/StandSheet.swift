@@ -104,6 +104,28 @@ struct StandSheet: View {
             }
             .formStyle(.grouped)
             .theoGroupedBackground()
+            #if os(iOS)
+            // Right above the keyboard: on to the next field, or save without reaching up. An
+            // inset rather than the keyboard's own bar, so the form keeps the field being typed
+            // in clear of it.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if field != nil {
+                    HStack {
+                        if field == .worked {
+                            Button("Still Open") { field = .open }
+                                .buttonStyle(.glass)
+                        }
+                        Spacer()
+                        Button("Save", action: save)
+                            .fontWeight(.semibold)
+                            .buttonStyle(.glassProminent)
+                            .disabled(!canSave)
+                    }
+                    .padding(.horizontal, Space.l)
+                    .padding(.vertical, Space.s)
+                }
+            }
+            #endif
             .navigationTitle("Stand")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -117,18 +139,6 @@ struct StandSheet: View {
                         .keyboardShortcut(.return, modifiers: .command)
                         .disabled(!canSave)
                 }
-                #if os(iOS)
-                // Right above the keyboard: on to the next field, or save without reaching up.
-                ToolbarItemGroup(placement: .keyboard) {
-                    if field == .worked {
-                        Button("Still Open") { field = .open }
-                    }
-                    Spacer()
-                    Button("Save", action: save)
-                        .fontWeight(.semibold)
-                        .disabled(!canSave)
-                }
-                #endif
             }
             .onAppear(perform: load)
             .task {
@@ -339,7 +349,8 @@ struct StandEntryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text(entry.at.formatted(date: .abbreviated, time: .shortened))
+                // "Today 10:27 PM", "Yesterday …", "Dec 15 …": the year only for another year.
+                Text(DateText.due(entry.at, hasTime: true, today: Date()))
                 if entry.powerHoursDone > 0 {
                     Text("· " + PowerHours.format(entry.powerHoursDone) + " done")
                         .foregroundStyle(Tint.powerHours)
