@@ -56,10 +56,11 @@ extension TaskStore {
 
     /// Two devices that assigned the same appointment before they synced made two tasks: the
     /// one with the lowest ID stays (both devices pick the same), the other goes to the trash.
-    /// `saving: false`: the caller saves (and gets told whether anything changed).
+    /// `saving: false`: the caller saves (and gets told whether anything changed). `given`: the
+    /// live tasks, when the caller has them already (any it trashed meanwhile are left out).
     @discardableResult
-    func removeDuplicateCalendarWork(saving: Bool = true) -> Bool {
-        let tasks = liveTasks().filter { $0.calendarEventKey != nil }
+    func removeDuplicateCalendarWork(in given: [TaskItem]? = nil, saving: Bool = true) -> Bool {
+        let tasks = (given ?? liveTasks()).filter { $0.deletedAt == nil && $0.calendarEventKey != nil }
         var changed = false
         for (_, copies) in Dictionary(grouping: tasks, by: { $0.calendarEventKey ?? "" }) where copies.count > 1 {
             let keep = copies.min { $0.uuid.uuidString < $1.uuid.uuidString }

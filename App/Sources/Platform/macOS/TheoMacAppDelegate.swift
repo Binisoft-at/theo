@@ -161,23 +161,51 @@ struct MenuBarLabel: View {
             }
     }
 
-    /// One Text with the symbol in it: the menu bar shows a label's single Text or Image whole.
+    /// One Image: the menu bar shows a label's single Image whole, but drops a symbol placed
+    /// inside a Text. So the symbol and its text are drawn into one picture (`barImage`).
     @ViewBuilder
     private var icon: some View {
         if let session = app.focus {
             let symbol: String = session.isPaused ? "pause.circle" : (session.phase == .rest ? "cup.and.saucer.fill" : "timer")
-            Text("\(Image(systemName: symbol)) \(FocusView.clockText(session.remaining(at: now)))")
-                .monospacedDigit()
+            let clock = FocusView.clockText(session.remaining(at: now))
+            Image(nsImage: Self.barImage(symbol: symbol, text: clock))
+                .accessibilityLabel("Focus, \(clock) left")
         } else {
             // Counted only when it's shown; nothing left open shows the check alone.
             let count = styleRaw == MenuBarStyle.count.rawValue ? todayCount : 0
             if count > 0 {
-                Text("\(Image(systemName: "checkmark.circle")) \(count)")
-                    .monospacedDigit()
+                Image(nsImage: Self.barImage(symbol: "checkmark.circle", text: "\(count)"))
+                    .accessibilityLabel("\(count) open today")
             } else {
                 Image(systemName: "checkmark.circle")
             }
         }
+    }
+
+    /// A symbol and a short text side by side, as one template picture: the menu bar tints it
+    /// for its light or dark look, as it does its own symbols.
+    @MainActor
+    private static func barImage(symbol: String, text: String) -> NSImage {
+        let content = HStack(spacing: 3) {
+            Image(systemName: symbol)
+            Text(text)
+                .monospacedDigit()
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(Color.black)
+        let renderer = ImageRenderer(content: content)
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        renderer.scale = scale
+        guard let drawn = renderer.cgImage else {
+            let fallback = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage()
+            fallback.isTemplate = true
+            return fallback
+        }
+        // Sized in points, so it's as tall as the menu bar's text, not twice as tall.
+        let image = NSImage(cgImage: drawn, size: NSSize(width: CGFloat(drawn.width) / scale,
+                                                         height: CGFloat(drawn.height) / scale))
+        image.isTemplate = true
+        return image
     }
 
     /// Open tasks on today's page, counted as the sidebar counts Today.

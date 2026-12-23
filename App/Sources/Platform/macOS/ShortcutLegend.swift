@@ -24,8 +24,8 @@ struct ShortcutLegend: View {
     }
 
     /// The sections in two columns side by side: getting around and working in a list on the
-    /// left, planning, editing and the key that works from any app on the right. One long column
-    /// ran past a 13-inch MacBook's screen at the larger text sizes.
+    /// left, planning, editing, the window and the key that works from any app on the right. One
+    /// long column ran past a 13-inch MacBook's screen at the larger text sizes.
     private var columns: (left: [LegendSection], right: [LegendSection]) {
         let left = [
             LegendSection(title: "Go", items: [
@@ -59,6 +59,7 @@ struct ShortcutLegend: View {
                 LegendItem(action: "Raise priority", keys: "⌥⌘P"),
                 LegendItem(action: "Place in Matrix", keys: "⌥⌘M"),
                 LegendItem(action: "Today / tomorrow", keys: "⌥⌘J  ⌥⌘L"),
+                LegendItem(action: "Due today / tomorrow", keys: "⌥⌘T  ⇧⌥⌘T"),
                 LegendItem(action: "Plan for…", keys: "⌥⌘K"),
                 LegendItem(action: "Move to…", keys: "⇧⌘M"),
                 LegendItem(action: "Focus on it", keys: "⌥⌘F"),
@@ -67,7 +68,11 @@ struct ShortcutLegend: View {
             ]),
             LegendSection(title: "Editing", items: [
                 LegendItem(action: "Copy / cut / paste lines", keys: "⌘C  ⌘X  ⌘V"),
-                LegendItem(action: "Undo", keys: "⌘Z"),
+                LegendItem(action: "Undo / redo", keys: "⌘Z  ⇧⌘Z"),
+            ]),
+            LegendSection(title: "Window", items: [
+                LegendItem(action: "Sidebar", keys: "⌃⌘S"),
+                LegendItem(action: "Text size", keys: "⌘+  ⌘−  ⌘0"),
             ]),
         ]
         // The Quick Add shortcut, as chosen in Settings, and only when it really works (another

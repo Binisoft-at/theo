@@ -330,7 +330,7 @@ struct FocusView: View {
 
     /// Not running: what a round is, today's top tasks to focus on (the time is booked on the one
     /// picked), and a start on nothing in particular. On the Mac that start stays in view at the
-    /// foot of the sheet, on a bar of its own, instead of scrolling under its edge.
+    /// foot of the sheet, on a frosted fade, instead of scrolling under its edge.
     private var idle: some View {
         ScrollView {
             VStack(spacing: Space.l) {
@@ -359,15 +359,31 @@ struct FocusView: View {
                 FocusTotals(session: nil, task: nil)
             }
             .frame(maxWidth: .infinity)
+            #if os(macOS)
+            // Clear of the scroll bar, which a mouse (or "Show scroll bars: Always") keeps shown.
+            .padding(.horizontal, 16)
+            #endif
         }
         .scrollBounceBehavior(.basedOnSize)
         #if os(macOS)
-        // On its own background, so the task rows never read through it.
+        // On a frosted fade, out to the sheet's edges, so the task rows never read through it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             startButton
                 .padding(.vertical, Space.s)
                 .frame(maxWidth: .infinity)
-                .background(.bar)
+                .background(alignment: .bottom) {
+                    Rectangle()
+                        .fill(.regularMaterial)
+                        .mask {
+                            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.35)],
+                                           startPoint: .top, endPoint: .bottom)
+                        }
+                        // Past the sheet's 24-point margin (`body`), to its edges.
+                        .padding(.horizontal, -24)
+                        .padding(.top, -16)
+                        .padding(.bottom, -24)
+                        .allowsHitTesting(false)
+                }
         }
         #endif
     }
@@ -501,7 +517,7 @@ private struct FocusDialClock: View {
 
     /// When the figure shown changes: the stretch's start, plus its fraction of a second (a
     /// stretch after Resume needn't be whole seconds), plus a hair.
-    private static func secondStart(of session: FocusSession) -> Date {
+    static func secondStart(of session: FocusSession) -> Date {
         let fraction = session.duration.truncatingRemainder(dividingBy: 1)
         return session.startedAt.addingTimeInterval(fraction + 0.02)
     }
@@ -644,7 +660,8 @@ struct FocusPill: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        // On the dial's seconds (in the Focus toolbar both show), and still while paused.
+        TimelineView(.periodic(from: FocusDialClock.secondStart(of: session), by: session.isPaused ? 3600 : 1)) { context in
             pill(remaining: session.remaining(at: context.date))
                 // With the sheet closed the pill is the only timer on screen: it ends a phase
                 // that ran out, so it never sits at 0:00 and the break starts on time.

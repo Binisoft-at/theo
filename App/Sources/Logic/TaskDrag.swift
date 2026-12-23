@@ -252,5 +252,30 @@ enum TaskClipboardBridge {
         #endif
         app.show(tasks.count == 1 ? "Copied" : "Copied \(tasks.count) lines", symbol: "doc.on.doc")
     }
+
+    /// Puts the task's link (`theo://task/<id>`) on the clipboard: pasted in Notes, Mail or a
+    /// calendar entry, a click on it opens the task in Theo. Rich-text places get the task's
+    /// title as the link, plain-text ones the address.
+    @MainActor
+    static func copyLink(_ task: TaskItem, app: AppModel) {
+        guard let url = TheoLink.task(task.uuid).url else { return }
+        #if os(iOS)
+        UIPasteboard.general.items = [[
+            UTType.url.identifier: url,
+            UTType.utf8PlainText.identifier: url.absoluteString,
+        ]]
+        #else
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        let title = task.trimmedTitle.isEmpty ? "Task" : task.trimmedTitle
+        let linked = NSAttributedString(string: title, attributes: [.link: url])
+        if let rtf = try? linked.data(from: NSRange(location: 0, length: linked.length),
+                                      documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]) {
+            pasteboard.setData(rtf, forType: .rtf)
+        }
+        pasteboard.setString(url.absoluteString, forType: .string)
+        #endif
+        app.show("Link copied", symbol: "link")
+    }
 }
 
