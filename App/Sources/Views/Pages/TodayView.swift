@@ -242,7 +242,7 @@ struct TodayView: View {
                 pageMenu(rows: rows, visible: visible)
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .composerBar {
             // A day gone by takes no new plans.
             if !app.isSelecting && kind != .past {
                 QuickEntryBar(defaultGroupID: focusHome, placeholder: entryPlaceholder, plansFor: dayStart)
@@ -541,9 +541,10 @@ struct TodayHeader: View {
         return extraDone > 0 ? "+\(extraDone) done beyond the plan" : nil
     }
 
-    /// A day gone by can't be planned anew, so it doesn't warn.
+    /// A day gone by, or one whose plan is done, doesn't warn: a day gone beyond usual and
+    /// finished is an achievement, not a plan to trim.
     private var isOverplanned: Bool {
-        kind != .past && DayReview.isOverplanned(planned: openEstimate + doneEstimate, average: usual)
+        kind != .past && !dayComplete && DayReview.isOverplanned(planned: openEstimate + doneEstimate, average: usual)
     }
 
     /// "3,5 PH left · 0,75 done"; tutoring hours in brackets: "1,5 done (0,5 WITL)". A day ahead

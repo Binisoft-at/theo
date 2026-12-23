@@ -1784,4 +1784,16 @@ extension View {
     func stepsAsideWhileEditing() -> some View {
         modifier(ComposerStepsAside())
     }
+
+    /// A page's entry bar. On iPhone and iPad a bar of the page, so the lines passing under it
+    /// soften as they do under the tab bar instead of reading through the glass; the Mac keeps
+    /// its inset and the bar's own frosted fade. The inset is the same size either way.
+    func composerBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        let content: Bar = bar()
+        #if os(iOS)
+        return safeAreaBar(edge: .bottom) { content }
+        #else
+        return safeAreaInset(edge: .bottom) { content }
+        #endif
+    }
 }

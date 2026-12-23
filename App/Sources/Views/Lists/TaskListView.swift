@@ -70,10 +70,13 @@ struct TaskListView<Header: View>: View {
     private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .standard }
 
     #if os(iOS)
-    /// On Theo's canvas the rows show it too, never a plain white or black of the system's own;
-    /// while selecting, the system's (with its shading for the picked lines). nil: the list's own.
-    private var rowFill: Color? {
-        onCanvas && !app.isSelecting ? Palette.canvas : nil
+    /// On Theo's canvas the rows show it too, never a plain white or black of the system's own.
+    /// While selecting, a picked line (`id`) gets a wash of the accent on the same paper, with
+    /// its selection circle, instead of the system's cold grey. nil: the list's own.
+    private func rowFill(_ id: String?) -> Color? {
+        guard onCanvas else { return nil }
+        if app.isSelecting, let id, app.selectedRowIDs.contains(id) { return accentChoice.color.opacity(0.16) }
+        return Palette.canvas
     }
     #endif
 
@@ -118,7 +121,7 @@ struct TaskListView<Header: View>: View {
                 // takes the deeper shade (see below).
                 .tint(accentChoice.color)
                 #else
-                .listRowBackground(rowFill)
+                .listRowBackground(rowFill(nil))
                 #endif
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
@@ -130,7 +133,7 @@ struct TaskListView<Header: View>: View {
                     #if os(macOS)
                     .tint(accentChoice.color)
                     #else
-                    .listRowBackground(rowFill)
+                    .listRowBackground(rowFill(row.id))
                     #endif
             }
             .onMove(perform: allowsReorder ? move : nil)

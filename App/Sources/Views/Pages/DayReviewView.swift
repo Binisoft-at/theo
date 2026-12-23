@@ -12,6 +12,8 @@ struct DayReviewView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    /// The largest text sizes stack the figures and the split instead of squeezing them.
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil })
     private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
@@ -266,14 +268,20 @@ struct DayReviewView: View {
         .padding(.vertical, 4)
     }
 
-    /// The day's Power Hours and tasks done, and how much of the plan got done.
+    /// The day's Power Hours and tasks done, and how much of the plan got done. At the largest
+    /// text sizes one under the other, so the big figure stays whole on its line.
     private func figuresRow(powerHours: Double, done: Int, open: Int) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+        return layout {
             if showPowerHours {
                 powerHoursFigure(powerHours)
             }
             tasksFigure(done)
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+            }
             if showShare, done + open > 0 {
                 shareRing(DayReview.share(done: done, open: open))
             }
@@ -287,6 +295,9 @@ struct DayReviewView: View {
                 Text(PowerHours.number(powerHours))
                     .theoFont(.largeTitle, weight: .bold, design: .rounded)
                     .rollingNumber(powerHours)
+                    // One number on one line ("1,25", never "1,2" over "5").
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Text("PH")
                     .theoFont(.title2, weight: .semibold, design: .rounded)
                     .foregroundStyle(.secondary)
@@ -302,7 +313,11 @@ struct DayReviewView: View {
     /// The day's Power Hours told apart: focus hours, and the ones done during tutoring (WITL).
     /// Only the icons carry their colours, so the comparison below stays the one coloured line.
     private func splitLine(_ split: PowerHours.Split) -> some View {
-        HStack(spacing: 14) {
+        // At the largest text sizes one under the other, each phrase whole.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
             Label {
                 Text(PowerHours.number(split.focus) + " PH focus")
             } icon: {
@@ -370,6 +385,7 @@ struct DayReviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(text)
                     .modifier(RollingFigures(text: text))
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(PowerHours.spoken(text))
                 // Plain grey, not a paler shade of the line's green.
                 Text(usual)
@@ -381,7 +397,7 @@ struct DayReviewView: View {
             }
         }
         .theoFont(.subheadline, weight: .medium)
-        .foregroundStyle(ahead ? Tint.done : Color.secondary)
+        .foregroundStyle(ahead ? Tint.doneInk : Color.secondary)
         .accessibilityElement(children: .combine)
     }
 
@@ -454,7 +470,10 @@ struct DayReviewView: View {
             }
         }
         .chartYAxisLabel(showPowerHours ? "PH" : "tasks")
-        .frame(height: 140)
+        // The axis labels stop growing where they would run into each other (VoiceOver still
+        // reads every bar); at the largest sizes the chart gets taller instead.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(height: typeSize.isAccessibilitySize ? 220 : 140)
         .padding(.vertical, 6)
         .animation(Motion.resolved(Motion.layout), value: compareDays)
         .animation(Motion.resolved(Motion.layout), value: showPowerHours)

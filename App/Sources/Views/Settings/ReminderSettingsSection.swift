@@ -100,7 +100,7 @@ struct NotificationsOffNote: View {
             } icon: {
                 Image(systemName: "bell.slash.fill")
             }
-            .foregroundStyle(.orange)
+            .foregroundStyle(Tint.todayInk)
             .theoFont(.footnote)
             Button("Open Settings") {
                 NotificationAccess.openSystemSettings()

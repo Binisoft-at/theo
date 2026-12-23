@@ -89,6 +89,8 @@ struct TaskDetailView: View {
         } else {
             NavigationStack {
                 form
+                    // Theo's warm paper under white cards, like Plan For over the same page.
+                    .theoGroupedBackground()
                     .navigationTitle("Details")
                     #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
@@ -142,22 +144,33 @@ struct TaskDetailView: View {
         }
     }
 
+    #if os(iOS)
+    /// The sheet's rows on Theo's white cards (`theoRows`); beside the task (the iPad's column)
+    /// they stay as they are.
+    private var rowCard: Color? { embedded ? nil : Palette.card }
+    #endif
+
     private var formContent: some View {
         Form {
-            titleSection
-            planSection
-            proposalSection
-            subtaskSection
-            standSection
-            // Beside the task (the Mac's inspector, the iPad's column) the priority pill under
-            // the title is enough; the sheets keep the full row.
-            if !embedded { prioritySection }
-            deadlineSection
-            // Repeat & reminders, estimate and focus.
-            TaskPlanningSections(task: task, embedded: embedded)
-            organizeSection
-            moreSection
-            deleteSection
+            Group {
+                titleSection
+                planSection
+                proposalSection
+                subtaskSection
+                standSection
+                // Beside the task (the Mac's inspector, the iPad's column) the priority pill under
+                // the title is enough; the sheets keep the full row.
+                if !embedded { prioritySection }
+                deadlineSection
+                // Repeat & reminders, estimate and focus.
+                TaskPlanningSections(task: task, embedded: embedded)
+                organizeSection
+                moreSection
+                deleteSection
+            }
+            #if os(iOS)
+            .listRowBackground(rowCard)
+            #endif
         }
         .formStyle(.grouped)
         // The Mac's rows follow Theo's text size (the inspector and the sheet).
@@ -826,7 +839,7 @@ struct TaskDetailView: View {
                 }
             }
         } label: {
-            GlancePill(title: title, symbol: witl ? "graduationcap.fill" : "bolt.fill",
+            GlancePill(title: title, symbol: witl ? "graduationcap.fill" : "timer",
                        color: witl ? Tint.witl : Tint.powerHours, isSet: value > 0)
         }
         .glanceMenu()
@@ -855,7 +868,11 @@ struct TaskDetailView: View {
             }
         } label: {
             // Once set, the marks say it; the symbol is only there while nothing is.
-            GlancePill(title: title, symbol: level == .normal ? "exclamationmark" : nil, color: Tint.priority, isSet: level != .normal)
+            // Once set, in the level's own colour, as on its line and the Priority page; purple
+            // ("priority" in general) only while nothing is.
+            GlancePill(title: title, symbol: level == .normal ? "exclamationmark" : nil,
+                       color: level == .normal ? Tint.priority : level.color, isSet: level != .normal,
+                       ink: level == .normal ? nil : level.ink)
         }
         .glanceMenu()
         .accessibilityLabel("Priority")
@@ -898,6 +915,8 @@ private struct GlancePill: View {
     let symbol: String?
     let color: Color
     let isSet: Bool
+    /// The title's colour once set, when `color` is too pale for words (priority's levels).
+    var ink: Color? = nil
 
     var body: some View {
         HStack(spacing: 4) {
@@ -908,7 +927,7 @@ private struct GlancePill: View {
             }
             Text(title)
                 .lineLimit(1)
-                .foregroundStyle(isSet ? AnyShapeStyle(color) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+                .foregroundStyle(isSet ? AnyShapeStyle(ink ?? color) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
                 .contentTransition(.numericText())
             Image(systemName: "chevron.down")
                 .imageScale(.small)

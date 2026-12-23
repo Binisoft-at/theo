@@ -10,6 +10,17 @@ extension Priority {
         case .high: .red
         }
     }
+
+    /// The level's words on its own pale wash (the Details pill): the same hue as `color`, deep
+    /// enough to read in light mode. The colour itself in dark mode.
+    var ink: Color {
+        switch self {
+        case .normal: .secondary
+        case .low: Tint.deadlineInk
+        case .medium: Tint.pillInk
+        case .high: Color(light: Color(red: 0.74, green: 0.10, blue: 0.10), dark: .red)
+        }
+    }
 }
 
 enum TheoColor: String, CaseIterable, Identifiable {
@@ -108,6 +119,10 @@ extension Tint {
     /// Today's orange (also a passed deadline's) for words on a light page, as on a pale orange
     /// capsule: the same deeper shade as the orange accent's ink. Orange itself in dark mode.
     static let todayInk: Color = AccentChoice.orange.ink
+    /// Done's green for words on a light page ("Done later", "+0.33 PH vs. a usual day"): the
+    /// green accent's deeper shade, 4.5:1 or better where system green is about 2:1. Green in
+    /// dark mode.
+    static let doneInk: Color = AccentChoice.green.ink
     /// The words on a Today or overdue pill (`MetaPill`): deep enough to read at 4.5:1 on the
     /// pill's own pale orange wash, where system orange is under 2:1. Orange in dark mode.
     static let pillInk = Color(light: Color(red: 0.64, green: 0.28, blue: 0), dark: .orange)

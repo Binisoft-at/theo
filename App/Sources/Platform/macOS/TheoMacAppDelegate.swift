@@ -167,7 +167,7 @@ struct MenuBarLabel: View {
     @ViewBuilder
     private var icon: some View {
         if let session = app.focus {
-            let symbol: String = session.isPaused ? "pause.circle" : (session.phase == .rest ? "cup.and.saucer.fill" : "timer")
+            let symbol: String = session.isPaused ? "pause.circle" : (session.phase == .rest ? "cup.and.saucer.fill" : "scope")
             let clock = FocusView.clockText(session.remaining(at: now))
             Image(nsImage: Self.barImage(symbol: symbol, text: clock))
                 .accessibilityLabel("Focus, \(clock) left")

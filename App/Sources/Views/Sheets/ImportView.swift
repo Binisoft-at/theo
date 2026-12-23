@@ -70,7 +70,7 @@ struct ImportView: View {
                     if let readError {
                         Label(readError, systemImage: "exclamationmark.triangle.fill")
                             .theoFont(.footnote)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Tint.todayInk)
                     }
                 } header: {
                     Text("Paste your note")

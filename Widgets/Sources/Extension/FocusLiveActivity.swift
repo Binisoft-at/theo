@@ -105,7 +105,7 @@ struct StartFocusControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "TheoStartFocus", provider: FocusControlProvider()) { isOn in
             ControlWidgetToggle("Focus Timer", isOn: isOn, action: SetFocusRunningIntent()) { on in
-                Label(on ? "Focusing" : "Start Focus", systemImage: "timer")
+                Label(on ? "Focusing" : "Start Focus", systemImage: "scope")
             }
         }
         .displayName("Focus Timer")

@@ -44,7 +44,7 @@ struct CalendarSettingsSection: View {
             if export.isEnabled, let problem = export.problem {
                 Text("The calendar didn't take a change: \(problem)")
                     .theoFont(.footnote)
-                    .foregroundStyle(Tint.overdue)
+                    .foregroundStyle(Tint.todayInk)
             }
             if export.isEnabled && export.isDenied {
                 allowAccessButton
@@ -58,7 +58,7 @@ struct CalendarSettingsSection: View {
                 Text(CalendarSetupView.googleHint)
                 if export.isEnabled && export.isDenied {
                     Text(CalendarSetupView.deniedHint)
-                        .foregroundStyle(Tint.overdue)
+                        .foregroundStyle(Tint.todayInk)
                 }
             }
             .theoFont(.footnote)
@@ -122,7 +122,7 @@ struct CalendarSettingsSection: View {
                 Text("Theo asks what your finished appointments were. Work becomes a finished task in its group on its day, counted in lessons: 50 minutes are 1 PH, a double lesson of 100 minutes 2 PH.")
                 if bridge.isEnabled && bridge.access == .denied {
                     Text(CalendarSetupView.deniedHint)
-                        .foregroundStyle(Tint.overdue)
+                        .foregroundStyle(Tint.todayInk)
                 }
             }
             .theoFont(.footnote)
