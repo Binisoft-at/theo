@@ -199,7 +199,7 @@ struct RootView: View {
     /// The split view's page, with the selected task's details beside it.
     private var splitDetail: some View {
         @Bindable var app = app
-        return NavigationStack(path: $app.detailPath) {
+        let page = NavigationStack(path: $app.detailPath) {
             // An emptied field shows the page at once, without waiting for the query to follow.
             DetailRouter(selection: app.selection, dayStart: app.dayStart, search: app.searchText.isEmpty ? "" : searchQuery)
                 .navigationDestination(for: DayRef.self) { day in
@@ -208,42 +208,53 @@ struct RootView: View {
                 #if os(macOS)
                 .shrinkableColumn("page")
                 #else
-                // Both on the stack's page rather than around the stack, where Apple places a
-                // toolbar search field and an inspector column (around it, neither showed up in
-                // the iPad screenshots).
+                // On the stack's page rather than around the stack, where Apple places no
+                // toolbar search field on the iPad.
                 // One search over every task, from any page (Find…, ⌘F). Esc or a page change
                 // clears it.
                 .searchable(text: $app.searchText, placement: .toolbar, prompt: "Search all tasks")
                 .searchFocused($searchFocused)
-                // iPad: a task's details in a column beside the list, as on the Mac, so the
-                // list stays in view. (A narrow window shows the sheet instead: see `AppChrome`.)
-                .inspector(isPresented: padDetailsShown) {
-                    PadDetailsColumn()
-                        .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
-                }
                 #endif
         }
         #if os(macOS)
-        // The space a wide window has to spare goes to the selected task's details.
-        .inspector(isPresented: $app.showInspector) {
-            TaskInspector()
-                .shrinkableColumn("details")
-                .inspectorColumnWidth(min: 260, ideal: 300, max: 440)
-        }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    // The column slides in and out instead of appearing at once.
-                    Motion.animate(Motion.layout) { app.showInspector.toggle() }
-                } label: {
-                    Label(app.showInspector ? "Hide Details" : "Show Details", systemImage: "sidebar.trailing")
+        return page
+            // The space a wide window has to spare goes to the selected task's details.
+            .inspector(isPresented: $app.showInspector) {
+                TaskInspector()
+                    .shrinkableColumn("details")
+                    .inspectorColumnWidth(min: 260, ideal: 300, max: 440)
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        // The column slides in and out instead of appearing at once.
+                        Motion.animate(Motion.layout) { app.showInspector.toggle() }
+                    } label: {
+                        Label(app.showInspector ? "Hide Details" : "Show Details", systemImage: "sidebar.trailing")
+                    }
+                    .help("Details of the selected task (⌥⌘I)")
                 }
-                .help("Details of the selected task (⌥⌘I)")
+            }
+            .onChange(of: app.showInspector) { _, shown in
+                UserDefaults.standard.set(shown, forKey: "inspector.shown")
+            }
+        #else
+        // iPad: a task's details in a column beside the list, as on the Mac, so the list stays
+        // in view. (A narrow window shows the sheet instead: see `AppChrome`.) A column of its
+        // own next to the page's stack, each with its own bar: as an inspector on the stack's
+        // page it hid the page's whole bar (title, Focus, Select, ⋯, search), and around the
+        // stack it never showed.
+        return HStack(spacing: 0) {
+            page
+            if padDetailsInColumn {
+                Divider()
+                    .ignoresSafeArea()
+                PadDetailsColumn()
+                    .frame(width: 380)
+                    .transition(.move(edge: .trailing))
             }
         }
-        .onChange(of: app.showInspector) { _, shown in
-            UserDefaults.standard.set(shown, forKey: "inspector.shown")
-        }
+        .animation(Motion.resolved(Motion.layout), value: padDetailsInColumn)
         #endif
     }
 
@@ -276,15 +287,11 @@ struct RootView: View {
     #endif
 
     #if os(iOS)
-    /// The iPad's details column is open while a task's details are asked for.
-    private var padDetailsShown: Binding<Bool> {
-        Binding(
-            get: { app.detailTask != nil },
-            set: { shown in
-                ShotLog.note("iPad details column \(shown ? "shown" : "closed")")
-                if !shown { app.detailTask = nil }
-            }
-        )
+    /// The iPad's details column is open while a task's details are asked for, in a window
+    /// wide enough for it and on the stack's first page: the same test as `AppChrome`'s, which
+    /// shows the sheet otherwise.
+    private var padDetailsInColumn: Bool {
+        app.detailTask != nil && sizeClass != .compact && !app.isSandbox && app.detailPath.isEmpty
     }
     #endif
 
