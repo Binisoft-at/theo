@@ -42,8 +42,9 @@ jobs:
     # organisation-wide MAC_RUNNER variable exists for the private Binisoft apps).
     runs-on: ${{ inputs.runner || 'macos-26' }}
     # Screenshots of iPhone, iPad, watch and Mac take about 50 minutes on their own.
-    # Intel Macs take about twice as long; with screenshots that's past 80 minutes.
-    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 150 || 80 }}
+    # Intel Macs take about three times as long: builds 25 minutes, then iPhone, iPad and
+    # watch screenshots about 35 minutes each, so with screenshots it's past two and a half hours.
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 240 || 80 }}
     env:
       SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.screenshots) || contains(github.event.head_commit.message, '[screenshots]') }}
     steps:
