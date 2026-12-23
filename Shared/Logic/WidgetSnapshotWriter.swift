@@ -124,7 +124,8 @@ extension WidgetSnapshot {
         // Open steps folded away on Today: the widgets offer no ring that would close them
         // unseen, neither on the line they're folded under nor on the lines that one sits under
         // (checking a task off closes its whole block). An ongoing task's ring only logs it and
-        // leaves its steps open, so it keeps its ring.
+        // leaves its steps open, so it keeps its ring. The carry-over lines below get the same
+        // treatment, as they're listed without their steps.
         for index in lines.indices where ranked.foldedParents.contains(lines[index].id) {
             var depth = lines[index].depth + 1
             for above in stride(from: index, through: 0, by: -1) where lines[above].depth < depth {
@@ -134,8 +135,19 @@ extension WidgetSnapshot {
         }
         // Today's carry-over strip: left open on an earlier day's plan, or due without a plan.
         let carry = CarryOver.compute(open: openActive, dayStart: day, sections: sections)
+        var layouts: [UUID?: SectionLayout] = [:]
         for task in carry.leftOver + carry.dueUnplanned where lines.count < lineLimit {
-            lines.append(line(for: task, depth: 0, planned: false))
+            var entry = line(for: task, depth: 0, planned: false)
+            // Listed without its steps: no ring that would close open ones unseen (an ongoing
+            // task's ring only logs it).
+            if !task.isOngoing {
+                let layout = layouts[task.groupID] ?? SectionLayout(sections[task.groupID] ?? [task])
+                layouts[task.groupID] = layout
+                if layout.block(of: task).dropFirst().contains(where: { !$0.isDone && $0.loggedFor == nil }) {
+                    entry.hidesSteps = true
+                }
+            }
+            lines.append(entry)
         }
         return Page(
             dayStart: day,

@@ -433,8 +433,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "quick-moves", since: 19, symbol: "hand.draw",
             title: "Quicker moves",
-            body: "In Plan, swipe a planned task right to move it to the next day, or left to take it off the plan; swipe a suggestion right to put it on the day. At the end of the day, Today's ⋯ menu → Move Open to Tomorrow moves what's left in one go. Tap a finished task to see its details, and Undo after adding puts your words back in the bar.",
-            macBody: "At the end of the day, Today's ⋯ menu → Move Open to Tomorrow moves what's left in one go. Undo after adding puts your words back in the bar, and removing the deadline of a repeating task offers Undo.",
+            body: "In Plan, swipe a planned task right to move it to the next day, or left to take it off the plan; swipe a suggestion right to put it on the day. At the end of the day, Today's ⋯ menu → Move Open Tasks to Tomorrow moves what's left in one go. Tap a finished task to see its details, and Undo after adding puts your words back in the bar.",
+            macBody: "At the end of the day, Today's ⋯ menu → Move Open Tasks to Tomorrow moves what's left in one go. Undo after adding puts your words back in the bar, and removing the deadline of a repeating task offers Undo.",
             goal: .none
         ),
         TutorialStep(
@@ -628,14 +628,14 @@ public enum TutorialCatalog {
             id: "details-line", since: 29, symbol: "info.circle",
             title: "Details in one tap",
             body: "Tap the small line under a task's title (its deadline, Power Hours, group) to open its details; tapping the title still edits it. Tap the Power Hours on that line to pick another amount. Touch and hold a task with a deadline, then Reminders: at the time, 15 minutes, an hour or a day before, or give the deadline a time.",
-            macBody: "Click a task's Power Hours on its line (\u{201C}0,25 PH\u{201D}) to pick another amount. Right-click a task with a deadline, then Reminders: at the time, 15 minutes, an hour or a day before, or give the deadline a time. In the sidebar, Tags and Views fold under their headings.",
+            macBody: "Click a task's Power Hours on its line (\u{201C}0,25 PH\u{201D}) to pick another amount. Control-click a task with a deadline (or right-click it → More), then Reminders: at the time, 15 minutes, an hour or a day before, or give the deadline a time. In the sidebar, Tags and Views fold under their headings.",
             goal: .none
         ),
         TutorialStep(
             id: "end-the-day", since: 29, symbol: "moon.zzz",
             title: "End the day in two taps",
-            body: "The Day Review (tap the ring on Today) ends with Move Open Tasks to Tomorrow (with Undo) and Plan Tomorrow. The bottom bar also understands \u{201C}end of the week\u{201D}, \u{201C}bis Ende der Woche\u{201D}, \u{201C}Ende nächster Woche\u{201D} and \u{201C}übernächste Woche\u{201D}.",
-            macBody: "The Day Review (⌘9, or click the ring on Today) ends with Move Open Tasks to Tomorrow (with Undo) and Plan Tomorrow. The bottom bar also understands \u{201C}end of the week\u{201D}, \u{201C}bis Ende der Woche\u{201D}, \u{201C}Ende nächster Woche\u{201D} and \u{201C}übernächste Woche\u{201D}.",
+            body: "Today's Day Review (tap the ring on Today) has Move Open Tasks to Tomorrow (with Undo) and Plan Tomorrow right under its summary. The bottom bar also understands \u{201C}end of the week\u{201D}, \u{201C}bis Ende der Woche\u{201D}, \u{201C}Ende nächster Woche\u{201D} and \u{201C}übernächste Woche\u{201D}.",
+            macBody: "Today's Day Review (⌘9, or click the ring on Today) has Move Open Tasks to Tomorrow (with Undo) and Plan Tomorrow right under its summary. The bottom bar also understands \u{201C}end of the week\u{201D}, \u{201C}bis Ende der Woche\u{201D}, \u{201C}Ende nächster Woche\u{201D} and \u{201C}übernächste Woche\u{201D}.",
             goal: .none
         ),
         TutorialStep(

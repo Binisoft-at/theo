@@ -186,8 +186,8 @@ struct DayReviewView: View {
 
     // MARK: - Data
 
-    /// What Today's ⋯ → Move Open to Tomorrow would move: planned for today and still open, in
-    /// the groups that are on (and, during a Focus, the groups it shows).
+    /// What Today's ⋯ → Move Open Tasks to Tomorrow would move: planned for today and still
+    /// open, in the groups that are on (and, during a Focus, the groups it shows).
     private func movableToTomorrow() -> [TaskItem] {
         let shown = FocusFilterState.shown(app.focusFilterShown, in: groups)
         return tasks.activeOnly(groups).focusFiltered(to: shown).filter { !$0.isDone && $0.isPlanned(for: day) }

@@ -8,6 +8,8 @@ struct TaskPlanningSections: View {
     /// Inside the Mac inspector rather than a sheet: there's nothing to dismiss before the
     /// focus timer opens.
     var embedded = false
+    /// The reminders group unfolded (kept by the details, which open it for "More Reminders…").
+    @Binding var showsReminders: Bool
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -15,8 +17,6 @@ struct TaskPlanningSections: View {
     /// A reminder of any length: an amount and its unit (minutes, hours, days, weeks).
     @State private var customAmount = 2
     @State private var customUnit: Reminders.Unit = .hours
-    /// The reminders start folded (open for the screenshot of a custom reminder).
-    @State private var showsReminders = ProcessInfo.processInfo.arguments.contains("-TheoRemindersOpen")
     /// Counts taps on the Power Hours chips, for the iPhone's selection tick.
     @State private var estimateTick = 0
 

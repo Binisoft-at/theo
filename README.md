@@ -21,12 +21,14 @@
   group) and its details open; tapping the title still edits it. Tap the Power Hours on that
   line ("0,25 PH") to pick another amount. Touch and hold a task with a deadline, then
   Reminders: at the time, 15 minutes, an hour or a day before, or "Add Time" for a deadline
-  without one. On the Mac: click the Power Hours, right-click for Reminders.
-- **End the day**: the Day Review (tap the ring on Today) ends with "Move N Open Tasks to
-  Tomorrow" (with Undo) and "Plan Tomorrow". The bottom bar understands "end of the week" /
-  "bis Ende der Woche" (Friday), "end of next week" / "Ende nächster Woche" and "übernächste
-  Woche" (the Monday after next). Next Week on an overdue task and on a late reminder means
-  next Monday, as everywhere else. Custom… on the send button's arc now adds the task too.
+  without one. On the Mac: click the Power Hours; Control-click a task (or right-click →
+  More) for Reminders.
+- **End the day**: today's Day Review (tap the ring on Today) has "Move N Open Tasks to
+  Tomorrow" (with Undo) and "Plan Tomorrow" right under its summary. The bottom bar
+  understands "end of the week" / "bis Ende der Woche" (Friday), "end of next week" / "Ende
+  nächster Woche" and "übernächste Woche" (the Monday after next). Next Week on an overdue
+  task and on a late reminder means next Monday, as everywhere else. Custom… on the send
+  button's arc now adds the task too.
 - **Reminders and focus**: banners say "Snooze 10 Min", "Snooze 1 Hour" and "Move to
   Tomorrow", and name the day as the lists do ("Tomorrow 16:00"). A snooze no longer rings
   after the task's deadline was moved. The morning summary counts what's left from earlier

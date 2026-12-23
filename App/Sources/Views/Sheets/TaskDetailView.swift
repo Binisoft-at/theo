@@ -33,6 +33,9 @@ struct TaskDetailView: View {
     @State private var showsMore: Bool
     /// A row the pills' "Date & Time…" or "Custom…" scroll to.
     @State private var scrollTarget: String? = nil
+    /// The reminders start folded (open for the screenshot of a custom reminder, or for "More
+    /// Reminders…").
+    @State private var showsReminders = ProcessInfo.processInfo.arguments.contains("-TheoRemindersOpen")
     /// The accent chosen in Settings: the subtask ring takes a colour rather than the tint. The
     /// app's own defaults, also inside the tour (its practice page has a store of its own).
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
@@ -140,6 +143,18 @@ struct TaskDetailView: View {
                     Motion.animate(Motion.layout) { proxy.scrollTo(target, anchor: .center) }
                     scrollTarget = nil
                 }
+                // "More Reminders…" in the task's menu: the reminders unfold and come into view.
+                // Read as the details appear (a sheet, a new inspector) and while they show (the
+                // Mac's inspector already on the task).
+                .onChange(of: app.wantsDetailsReminders, initial: true) { _, wants in
+                    guard wants else { return }
+                    app.wantsDetailsReminders = false
+                    showsReminders = true
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(450))
+                        scrollTarget = TaskPlanningSections.customReminderID
+                    }
+                }
         }
     }
 
@@ -162,7 +177,7 @@ struct TaskDetailView: View {
                 if !embedded { prioritySection }
                 deadlineSection
                 // Repeat & reminders, estimate and focus.
-                TaskPlanningSections(task: task, embedded: embedded)
+                TaskPlanningSections(task: task, embedded: embedded, showsReminders: $showsReminders)
                 organizeSection
                 moreSection
                 deleteSection

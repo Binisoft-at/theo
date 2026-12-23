@@ -37,9 +37,10 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         /// check while that was on the widget's day. nil for other tasks, and in older files.
         var loggedAt: Date? = nil
         /// Open steps under it aren't listed: it, or one of its steps, is folded on Today on this
-        /// device. The widgets show the steps mark in its ring's place, as checking it off would
-        /// close them unseen. nil for other lines (an ongoing task too: its ring only logs it),
-        /// and in older files.
+        /// device, or it is a carry-over line ("Not on today's plan"), which is listed without
+        /// its steps. The widgets show the steps mark in its ring's place, as checking it off
+        /// would close them unseen. nil for other lines (an ongoing task too: its ring only logs
+        /// it), and in older files.
         var hidesSteps: Bool? = nil
     }
 
