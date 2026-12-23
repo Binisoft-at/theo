@@ -856,13 +856,17 @@ struct TaskStore {
     }
 
     /// Hard-deletes items that have been in Recently Deleted for more than 30 days (and blank
-    /// lines that were thrown away), after clearing away stale empty lines. Those put away in
+    /// lines thrown away over ten minutes ago), after clearing away stale empty lines. Those put away in
     /// this same pass stay in the trash until the next one (a list may still show them), and a
     /// blank line deleted together with others (a subtask of a deleted task) stays with them, so
     /// putting the task back brings it back whole.
     func purgeExpired(now: Date = Date(), sparing: Set<UUID> = []) {
         let justDiscarded = discardStaleEmptyLines(now: now, sparing: sparing)
         let cutoff = now.addingTimeInterval(-30 * 86_400)
+        // This pass can come while Theo is in use (once iCloud has delivered, `AppModel`), not
+        // only at launch: a blank line thrown away in the last few minutes may still be taken
+        // back (the Undo toast, ⌘Z, a shake), so it goes at a later pass.
+        let recently = now.addingTimeInterval(-10 * 60)
         let tasks = (try? context.fetch(FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt != nil }))) ?? []
         let groups = (try? context.fetch(FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt != nil }))) ?? []
         var deletedTogether: [String: Int] = [:]
@@ -874,7 +878,8 @@ struct TaskStore {
         var changed = false
         for task in tasks {
             let expired = (task.deletedAt ?? now) < cutoff
-            let blank = Self.isBlankTrash(task) && !justDiscarded.contains(task.uuid) && deletedTogether[batchKey(task)] == nil
+            let blank = Self.isBlankTrash(task) && (task.deletedAt ?? now) < recently
+                && !justDiscarded.contains(task.uuid) && deletedTogether[batchKey(task)] == nil
             guard expired || blank else { continue }
             context.delete(task)
             changed = true
