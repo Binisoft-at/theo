@@ -21,6 +21,8 @@ struct PlanForSheet: View {
     /// A day typed on the Mac ("Friday", "2.1.", "in 3 days"): Return plans for it, no mouse needed.
     @State private var typedDay = ""
     @FocusState private var typing: Bool
+    /// The field took the cursor once: the row scrolled back into view doesn't take it again.
+    @State private var typingStarted = false
     #endif
 
     init(batch: TaskBatch) {
@@ -154,6 +156,8 @@ struct PlanForSheet: View {
             if Persistence.isDemo, typedDay.isEmpty, let index = args.firstIndex(of: "-TheoPlanForText"), index + 1 < args.count {
                 typedDay = args[index + 1]
             }
+            guard !typingStarted else { return }
+            typingStarted = true
             Task { @MainActor in typing = true }
         }
     }
