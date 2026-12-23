@@ -152,7 +152,15 @@ public enum RelativeDate {
             if let clock {
                 let resolved = clock.resolved(part: part ?? impliedPart)
                 guard let timed = calendar.date(bySettingHour: resolved.hour, minute: resolved.minute, second: 0, of: day.date),
-                      let date = calendar.date(byAdding: .day, value: resolved.days, to: timed) else { continue }
+                      var date = calendar.date(byAdding: .day, value: resolved.days, to: timed) else { continue }
+                // "heute Abend um 8" typed at 01:30, before the day starts: the coming evening,
+                // as without a time. "heute Nacht um 3" is still ahead and stays.
+                if let now, date <= now, !calendar.isDate(date, inSameDayAs: now),
+                   day.part != nil || tokens[index].word == "heute" || tokens[index].word == "today",
+                   calendar.isDate(day.date, inSameDayAs: base), calendar.startOfDay(for: now) > base,
+                   let next = calendar.date(byAdding: .day, value: 1, to: date) {
+                    date = next
+                }
                 return Match(date: date, hasTime: true, range: range)
             }
             if let hour = part?.defaultHour, var date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day.date) {
