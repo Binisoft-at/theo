@@ -182,6 +182,9 @@ struct MenuBarView: View {
                     }
                     if open.count > Self.shownBlocks {
                         Button {
+                            // The day listed here, not a day the window was stepped to.
+                            app.refreshDay()
+                            app.stepToday(by: 0)
                             MainWindow.reopen()
                             app.go(.today)
                         } label: {

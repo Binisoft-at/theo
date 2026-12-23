@@ -17,6 +17,11 @@ struct PlanForSheet: View {
 
     @State private var otherDay = Date()
     @State private var showsCalendar = false
+    #if os(macOS)
+    /// A day typed on the Mac ("Friday", "2.1.", "in 3 days"): Return plans for it, no mouse needed.
+    @State private var typedDay = ""
+    @FocusState private var typing: Bool
+    #endif
 
     init(batch: TaskBatch) {
         self.batch = batch
@@ -45,6 +50,12 @@ struct PlanForSheet: View {
                     header
                 }
                 .theoRows()
+                #if os(macOS)
+                Section {
+                    typedDayField
+                }
+                .theoRows()
+                #endif
                 Section {
                     quickRow
                         .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
@@ -113,6 +124,40 @@ struct PlanForSheet: View {
             }
         }
     }
+
+    #if os(macOS)
+    /// The day the typed text names, from today on (nil: none yet).
+    private var typedPick: Date? {
+        TypedDay.day(in: typedDay, today: app.dayStart)
+    }
+
+    /// Type a day, Return: the keyboard way through the sheet (Tab doesn't reach the tiles
+    /// without Full Keyboard Access). Under it, the day Return plans for.
+    private var typedDayField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TextField("Day", text: $typedDay, prompt: Text("Type a day: Friday, 2.1., in 3 days"))
+                .textFieldStyle(.plain)
+                .noteField()
+                .focused($typing)
+                .onSubmit {
+                    if let day = typedPick { pick(day) }
+                }
+            if let day = typedPick {
+                Text("Return plans for " + day.formatted(.dateTime.weekday(.wide).day().month()))
+                    .theoFont(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .onAppear {
+            // Screenshots: a day typed in already ("-TheoPlanForText fri").
+            let args = ProcessInfo.processInfo.arguments
+            if Persistence.isDemo, typedDay.isEmpty, let index = args.firstIndex(of: "-TheoPlanForText"), index + 1 < args.count {
+                typedDay = args[index + 1]
+            }
+            Task { @MainActor in typing = true }
+        }
+    }
+    #endif
 
     /// The tasks with every open line below them (what planning takes along).
     private var blockLines: [TaskItem] {

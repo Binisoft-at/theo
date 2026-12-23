@@ -386,7 +386,11 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
     @objc private func dockToday() {
         MainActor.assumeIsolated {
             MainWindow.reopen()
-            AppModel.shared?.go(.today)
+            guard let app = AppModel.shared else { return }
+            // Today itself (also after a night asleep), not a day stepped to earlier.
+            app.refreshDay()
+            app.stepToday(by: 0)
+            app.go(.today)
         }
     }
 

@@ -563,6 +563,7 @@ struct TheoCommands: Commands {
                     target.pauseFocus()
                 }
             }
+            .keyboardShortcut("f", modifiers: [.command, .option, .shift])
             .disabled(target.focus == nil)
             Button("Stop Focus") {
                 target.stopFocus()
@@ -591,6 +592,20 @@ struct TheoCommands: Commands {
                 Button("None") {
                     run { target in target.store.setEstimate(target.commandTasks, 0) }
                 }
+                Divider()
+                // One preset up or down, each task from its own estimate.
+                Button("More Power Hours") {
+                    run { target in
+                        for task in target.commandTasks { target.store.setEstimate([task], PowerHours.step(task.estimate, by: 1)) }
+                    }
+                }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .control])
+                Button("Fewer Power Hours") {
+                    run { target in
+                        for task in target.commandTasks { target.store.setEstimate([task], PowerHours.step(task.estimate, by: -1)) }
+                    }
+                }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .control])
             }
             .disabled(noSelection)
             Button("Ongoing / Not Ongoing") {

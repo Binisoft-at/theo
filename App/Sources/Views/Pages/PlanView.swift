@@ -464,6 +464,13 @@ struct PlanView: View {
             .onDeleteCommand {
                 app.delete(app.selectedTasks)
             }
+            // ⌘C copies the selected lines as text, as in every other list (in their manual
+            // order). Cut and paste mean nothing here: Plan only shows the lines.
+            .onCopyCommand {
+                guard !Self.isEditingText else { return [] }
+                let text = TaskDrag.text(app.selectedTasks.map { (task: $0, depth: 0) })
+                return text.isEmpty ? [] : [NSItemProvider(object: text as NSString)]
+            }
             .onKeyPress(.space) {
                 guard !Self.isEditingText else { return .ignored }
                 let tasks = app.selectedTasks.filter { !$0.isDone }

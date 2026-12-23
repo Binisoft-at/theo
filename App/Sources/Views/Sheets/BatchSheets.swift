@@ -12,6 +12,10 @@ struct MoveSheet: View {
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
     @State private var newGroupName = ""
+    #if os(macOS)
+    /// The Mac's keyboard way through the sheet: type a group's name, Return.
+    @FocusState private var nameFocused: Bool
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -35,7 +39,11 @@ struct MoveSheet: View {
                         HStack {
                             TextField("Group name", text: $newGroupName)
                                 .onSubmit(createAndMove)
-                            Button("Create", action: createAndMove)
+                                #if os(macOS)
+                                .focused($nameFocused)
+                                #endif
+                            // A name a group already has moves the tasks there.
+                            Button(existingGroup == nil ? "Create" : "Move", action: createAndMove)
                                 .disabled(newGroupName.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                     } icon: {
@@ -52,6 +60,10 @@ struct MoveSheet: View {
                     Button("Cancel") { dismiss() }
                 }
             }
+            #if os(macOS)
+            // Without Full Keyboard Access, Tab reaches only this field: it has the cursor.
+            .onAppear { Task { @MainActor in nameFocused = true } }
+            #endif
         }
         #if os(macOS)
         .frame(minWidth: 360, minHeight: 420)
@@ -113,11 +125,23 @@ struct MoveSheet: View {
         return result
     }
 
+    /// The group already called what's typed (any case or spacing): Return moves there instead
+    /// of making a second group of that name.
+    private var existingGroup: QuickParser.GroupRef? {
+        let refs = groups.map { QuickParser.GroupRef(id: $0.uuid, name: $0.displayName, parentID: $0.parentUUID) }
+        return GroupNames.existing(named: newGroupName, in: refs)
+    }
+
     private func createAndMove() {
         let name = newGroupName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
-        let group = app.store.addGroup(name: name, symbol: "list.bullet", color: TheoColor.forTag(name.lowercased()))
-        Motion.animate(Motion.list) { app.move(batch.tasks, toGroup: group.uuid) }
+        let target: UUID
+        if let existing = existingGroup {
+            target = existing.id
+        } else {
+            target = app.store.addGroup(name: name, symbol: "list.bullet", color: TheoColor.forTag(name.lowercased())).uuid
+        }
+        Motion.animate(Motion.list) { app.move(batch.tasks, toGroup: target) }
         #if os(iOS)
         app.endSelection()
         #endif

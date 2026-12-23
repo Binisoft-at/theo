@@ -15,6 +15,19 @@ public enum PowerHours {
     /// Quick picks wherever an estimate is set (also the steps of the hold-and-slide picker).
     public static let presets: [Double] = [0.1, 0.25, 0.5, 0.75, 1, 2, 3, 4]
 
+    /// One preset up (`delta` above 0) or down (below 0) from `value`, for the Mac's More / Fewer
+    /// Power Hours keys: 0,25 → 0,5, 1,5 → 2 or 1. Up from the largest stays there (more than
+    /// that stays as it is); down from the smallest is none (0).
+    public static func step(_ value: Double, by delta: Int) -> Double {
+        if delta > 0 {
+            return presets.first(where: { $0 > value + 0.001 }) ?? max(value, presets.last ?? value)
+        }
+        if delta < 0 {
+            return presets.last(where: { $0 < value - 0.001 }) ?? 0
+        }
+        return value
+    }
+
     /// "0,25" (in the user's locale) without the unit.
     public static func number(_ value: Double, locale: Locale = .current) -> String {
         value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
