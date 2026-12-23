@@ -214,11 +214,6 @@ struct RootView: View {
                 // clears it.
                 .searchable(text: $app.searchText, placement: .toolbar, prompt: "Search all tasks")
                 .searchFocused($searchFocused)
-                // While the field has the cursor, the Task menu's keys and Esc stay with it
-                // instead of reaching the open Details task.
-                .onChange(of: searchFocused) { _, isFocused in
-                    app.searchFieldFocused = isFocused
-                }
                 // iPad: a task's details in a column beside the list, as on the Mac, so the
                 // list stays in view. (A narrow window shows the sheet instead: see
                 // `AppChrome`.) Inside the stack, at the page's trailing edge, under the page's
@@ -410,6 +405,12 @@ struct RootView: View {
             // The results replace the page at the bottom of the stack: a day opened on top of it
             // (History) would hide them.
             if !text.isEmpty && !app.detailPath.isEmpty { app.detailPath = NavigationPath() }
+        }
+        // While the search field has the cursor, the iPad's Task-menu keys and Esc stay with it
+        // instead of reaching the open Details task. Watched here, where it's always on screen:
+        // a window narrowed to the tab bar takes the field away with the cursor still in it.
+        .onChange(of: searchFocused) { _, isFocused in
+            app.searchFieldFocused = isFocused
         }
         .onChange(of: app.wantsSearchFocus) { _, wants in
             guard wants else { return }
