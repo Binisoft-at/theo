@@ -267,7 +267,7 @@ struct AllTasksView: View {
     @ViewBuilder
     private func emptyState(filtered: Bool) -> some View {
         if filtered {
-            EmptyHint(symbol: "line.3.horizontal.decrease.circle", title: "No Matches", message: "Nothing matches these filters.")
+            EmptyHint(symbol: "line.3.horizontal.decrease.circle", title: "No Matches", message: "Nothing matches these filters. Filters → Reset shows all open tasks again.")
         } else {
             FirstSyncGate {
                 EmptyHint(symbol: "checklist", title: "No Tasks Yet",

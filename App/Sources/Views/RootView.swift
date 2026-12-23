@@ -828,7 +828,7 @@ struct SearchPage: View {
     var body: some View {
         Group {
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                ContentUnavailableView("Search Theo", systemImage: "magnifyingglass", description: Text("Titles, notes and tags, including finished tasks."))
+                ContentUnavailableView("Search Theo", systemImage: "magnifyingglass", description: Text("Titles, notes, tags and IDs like SL-3, finished tasks too."))
             } else if app.phoneTab != .search {
                 // Results behind another tab are neither fetched nor searched after every
                 // change; the field keeps its words, so they come back with the tab.

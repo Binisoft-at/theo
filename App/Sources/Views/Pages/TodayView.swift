@@ -288,7 +288,7 @@ struct TodayView: View {
                     Text(mode.title).tag(mode.rawValue)
                 }
             } label: {
-                Label("Completed Tasks", systemImage: "checkmark.circle")
+                Label("Finished Tasks", systemImage: "checkmark.circle")
             }
             .pickerStyle(.menu)
 
@@ -904,7 +904,7 @@ struct TodayHeader: View {
         .onHover { inside in
             hoversRing = inside
         }
-        .accessibilityLabel("Day review")
+        .accessibilityLabel("Day Review")
         .accessibilityValue("\(done) of \(total) done")
         .accessibilityHint("Shows what got done today")
         .help("Day Review")

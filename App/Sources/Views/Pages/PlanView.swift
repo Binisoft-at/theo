@@ -1774,7 +1774,7 @@ struct PlanRow: View {
             .buttonStyle(.plain)
             .padding(.top, 2)
             .help(isTreeOpen ? "Hide the subtasks" : "Show the subtasks")
-            .accessibilityLabel(isTreeOpen ? "Hide subtasks" : "Show \(treeCount) subtasks")
+            .accessibilityLabel(isTreeOpen ? "Hide subtasks" : "Show \(Counted.text(treeCount, "subtask"))")
         }
     }
 

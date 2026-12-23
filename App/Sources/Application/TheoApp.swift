@@ -367,7 +367,7 @@ struct TheoCommands: Commands {
         }
 
         #if os(macOS)
-        // Today's Group By and Completed Tasks, under Show / Hide Sidebar, where a Mac app keeps
+        // Today's Group By and Finished Tasks, under Show / Hide Sidebar, where a Mac app keeps
         // how its content is shown (still in Today's ⋯ menu too).
         CommandGroup(after: .sidebar) {
             TodayViewOptions()
@@ -625,12 +625,12 @@ struct TheoCommands: Commands {
             }
             .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
             .disabled(noSelection)
-            Button("Due Today") {
+            Button("Deadline Today") {
                 run { target in target.store.setDue(target.commandTasks, QuickDate.today.date(from: target.dayStart)) }
             }
             .keyboardShortcut("t", modifiers: [.command, .option])
             .disabled(noSelection)
-            Button("Due Tomorrow") {
+            Button("Deadline Tomorrow") {
                 run { target in target.store.setDue(target.commandTasks, QuickDate.tomorrow.date(from: target.dayStart)) }
             }
             .keyboardShortcut("t", modifiers: [.command, .option, .shift])
@@ -643,7 +643,7 @@ struct TheoCommands: Commands {
                 }
             }
             .disabled(noSelection)
-            Button("Do Today") {
+            Button("Plan for Today") {
                 run { target in target.plan(target.commandTasks, for: target.dayStart) }
             }
             // ⌥⌘J ("jetzt"): ⌥⌘D belongs to the Mac (it shows and hides the Dock).
@@ -701,7 +701,7 @@ struct TheoCommands: Commands {
 }
 
 #if os(macOS)
-/// View → Group Today By and Completed Tasks, each a submenu with the current choice ticked,
+/// View → Group Today By and Finished Tasks, each a submenu with the current choice ticked,
 /// the same settings as Today's ⋯ menu.
 private struct TodayViewOptions: View {
     @AppStorage(Prefs.todayGrouping) private var groupingRaw = TodayGrouping.ranked.rawValue
@@ -714,7 +714,7 @@ private struct TodayViewOptions: View {
             }
         }
         .pickerStyle(.menu)
-        Picker("Completed Tasks", selection: $completedRaw) {
+        Picker("Finished Tasks", selection: $completedRaw) {
             ForEach(CompletedMode.allCases) { mode in
                 Text(mode.title).tag(mode.rawValue)
             }

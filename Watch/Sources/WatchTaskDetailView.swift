@@ -205,7 +205,7 @@ struct WatchTaskDetailView: View {
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
-                .confirmationDialog("Delete it with its \(pendingSubtasks) subtasks?", isPresented: $confirmsDelete) {
+                .confirmationDialog("Delete it with its \(Counted.text(pendingSubtasks, "subtask"))?", isPresented: $confirmsDelete) {
                     Button("Delete All", role: .destructive) { deleteNow() }
                 }
             }

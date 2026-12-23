@@ -680,7 +680,7 @@ struct TaskListView<Header: View>: View {
                     Button {
                         Motion.animate(Motion.list) { app.store.makeSubtask(task, of: parent) }
                     } label: {
-                        Label("Subtask", systemImage: "arrow.turn.down.right")
+                        Label("Subtask", systemImage: "increase.indent")
                     }
                     .tint(.indigo)
                 }
@@ -971,7 +971,7 @@ struct TaskListView<Header: View>: View {
                 Button {
                     changeEditedLine(task) { app.plan([task], for: app.dayStart) }
                 } label: {
-                    Label("Do Today", systemImage: "sun.max.fill")
+                    Label("Plan for Today", systemImage: "sun.max.fill")
                 }
             }
             Button {

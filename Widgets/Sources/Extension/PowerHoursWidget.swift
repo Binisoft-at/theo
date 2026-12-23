@@ -15,7 +15,7 @@ struct PowerHoursWidget: Widget {
                 }
         }
         .configurationDisplayName("Power Hours")
-        .description("How much of today's Power Hours is done.")
+        .description("How many of today's Power Hours are done.")
         .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

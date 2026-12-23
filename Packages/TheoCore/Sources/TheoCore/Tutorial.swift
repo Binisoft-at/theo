@@ -208,7 +208,7 @@ public enum TutorialCatalog {
             id: "subtask", since: 1, symbol: "arrow.turn.down.right",
             title: "Break it down",
             body: "Touch and hold \u{201C}Call grandma\u{201D} → Add Subtask. While editing a line, ⇥ above the keyboard indents it, and in the bottom bar \u{201C}- \u{201D} files a line under the task you just added.",
-            macBody: "Right-click \u{201C}Call grandma\u{201D} and click Subtask (or select it and press ⌥⌘N). While editing a line, Tab indents and Shift-Tab outdents. In the bottom bar, start with \u{201C}- \u{201D} to add a subtask to the task you just added.",
+            macBody: "Right-click \u{201C}Call grandma\u{201D} and click Add Subtask (or select it and press ⌥⌘N). While editing a line, Tab indents and Shift-Tab outdents. In the bottom bar, start with \u{201C}- \u{201D} to add a subtask to the task you just added.",
             goal: .addSubtask
         ),
         TutorialStep(
@@ -529,8 +529,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "day-close", since: 12, symbol: "checklist.checked",
             title: "Close the day",
-            body: "The day review (tap the ring on Today) lists what you finished by group, each with its Power Hours, so you see at once how much got done and where. A finished subtask sits under its task, also when the task itself is still open.",
-            macBody: "The day review (⌘9, or click the ring on Today) lists what you finished by group, each with its Power Hours, so you see at once how much got done and where. A finished subtask sits under its task, also when the task itself is still open.",
+            body: "The Day Review (tap the ring on Today) lists what you finished by group, each with its Power Hours, so you see at once how much got done and where. A finished subtask sits under its task, also when the task itself is still open.",
+            macBody: "The Day Review (⌘9, or click the ring on Today) lists what you finished by group, each with its Power Hours, so you see at once how much got done and where. A finished subtask sits under its task, also when the task itself is still open.",
             goal: .none
         ),
         TutorialStep(

@@ -16,7 +16,7 @@ struct GroupPageView: View {
         let group = groups.first { $0.uuid == groupID }
         if groupID != nil && group == nil {
             PageEmptyState(title: "Group Not Found", symbol: "folder", color: Color.secondary,
-                           message: "It may have been deleted on another device.")
+                           message: "It may have been deleted on another device. If so, Recently Deleted keeps it for 30 days.")
         } else {
             let inside = insideIDs
             // A group reads only its own lines (all of them, finished ones of any age: the page
@@ -98,7 +98,7 @@ struct GroupPageView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Toggle(isOn: $showAllCompleted.animation(Motion.resolved(Motion.list))) {
-                        Label("Show All Completed", systemImage: "clock.arrow.circlepath")
+                        Label("Show All Finished", systemImage: "clock.arrow.circlepath")
                     }
                     Button {
                         app.complete(toComplete)
@@ -330,10 +330,19 @@ struct GroupPageHeader: View {
             if let stats {
                 TaskStatsBar(stats: stats)
             }
-            Text("Everything you threw in quickly. Drag tasks onto a group, or swipe left → Move.")
+            Text(quickEntryHint)
                 .theoFont(.callout)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    /// How tasks leave Quick Entry, in the platform's own gestures and keys.
+    private var quickEntryHint: String {
+        #if os(macOS)
+        return "Everything you threw in quickly. Drag tasks onto a group in the sidebar, or press ⇧⌘M (Move to…)."
+        #else
+        return "Everything you threw in quickly. Drag tasks onto a group, or touch and hold one → Move to."
+        #endif
     }
 }
 
@@ -351,7 +360,7 @@ struct UpcomingView: View {
         Group {
             if rows.isEmpty {
                 FirstSyncGate {
-                    PageEmptyState(title: "Nothing Scheduled", symbol: "calendar", color: Tint.deadline,
+                    PageEmptyState(title: "No Deadlines Ahead", symbol: "calendar", color: Tint.deadline,
                                    message: "Tasks with a deadline appear here. Try typing “Pay rent friday” below.",
                                    buddy: .neutral)
                 }
@@ -386,7 +395,7 @@ struct PriorityView: View {
             if rows.isEmpty {
                 FirstSyncGate {
                     PageEmptyState(title: "No Priorities Set", symbol: "exclamationmark", color: Tint.priority,
-                                   message: "Add !, !! or !!! when typing a task, or long-press a task → Priority.",
+                                   message: emptyHint,
                                    buddy: .neutral)
                 }
                 // The whole page, so its canvas does too while iCloud's note shows.
@@ -402,6 +411,15 @@ struct PriorityView: View {
             QuickEntryBar(defaultGroupID: nil, placeholder: "Add an important task !!")
                 .stepsAsideWhileEditing()
         }
+    }
+
+    /// How to give a task a priority, in the platform's own gestures and keys.
+    private var emptyHint: String {
+        #if os(macOS)
+        return "Add !, !! or !!! when typing a task, or select one and press ⌥⌘1, 2 or 3."
+        #else
+        return "Add !, !! or !!! when typing a task, or touch and hold a task → Priority."
+        #endif
     }
 }
 

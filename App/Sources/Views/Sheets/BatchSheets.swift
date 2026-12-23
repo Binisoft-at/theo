@@ -309,7 +309,7 @@ struct TagSheet: View {
                 }
                 if known.isEmpty {
                     Section {
-                        EmptyHint(symbol: "number", title: "No tags yet",
+                        EmptyHint(symbol: "number", title: "No Tags Yet",
                                   message: "Add one above. The tags on your open tasks show up here, one tap to add or remove.")
                             .listRowBackground(Color.clear)
                     }

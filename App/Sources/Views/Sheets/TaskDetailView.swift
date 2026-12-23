@@ -314,7 +314,7 @@ struct TaskDetailView: View {
             LabeledContent {
                 Text(completed.formatted(date: .abbreviated, time: .shortened))
             } label: {
-                SheetRowLabel("Completed")
+                SheetRowLabel("Finished")
             }
             .theoFont(.subheadline)
             .foregroundStyle(.secondary)

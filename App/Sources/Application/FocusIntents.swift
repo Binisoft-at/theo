@@ -100,7 +100,7 @@ enum FocusIntentSupport {
         let name: String? = session.taskID == nil ? nil : session.title
         app.stopFocus()
         let hours = FocusLog.seconds(on: Date()) / (PowerHours.minutesPerPH * 60)
-        let total = PowerHours.format(hours)
+        let total = PowerHours.spokenAmount(hours)
         guard let name else { return String(localized: "Focus stopped. Today: \(total) focused.", table: "Intents") }
         return String(localized: "Stopped focusing on “\(name)”. Today: \(total) focused.", table: "Intents")
     }

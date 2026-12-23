@@ -145,7 +145,7 @@ struct ImportView: View {
                 SheetRowLabel("Lines without a checkbox are groups", symbol: "folder")
             }
             Toggle(isOn: $skipDone) {
-                SheetRowLabel("Skip completed items", symbol: "checkmark.circle", color: Tint.done)
+                SheetRowLabel("Skip ticked lines", symbol: "checkmark.circle", color: Tint.done)
             }
             Toggle(isOn: $replaceAll) {
                 Label {
@@ -238,7 +238,7 @@ struct ImportView: View {
             // The groups stay, as the question promises, even those nothing was imported into.
             let imported = store.liveTasks().filter { $0.createdAt >= start }
             let newGroups = store.liveGroups().filter { $0.createdAt >= start }
-            app.show("Replaced open tasks · \(count) tasks imported", symbol: "square.and.arrow.down.fill") {
+            app.show("Replaced open tasks · \(Counted.text(count, "task")) imported", symbol: "square.and.arrow.down.fill") {
                 // Undo: the import goes, what was there before comes back.
                 for task in imported { task.deletedAt = Date(); task.touch() }
                 for group in newGroups { group.deletedAt = Date(); group.touch() }
@@ -247,7 +247,7 @@ struct ImportView: View {
         } else {
             let imported = store.liveTasks().filter { $0.createdAt >= start }
             let newGroups = store.liveGroups().filter { $0.createdAt >= start }
-            app.show("Imported \(count) tasks", symbol: "square.and.arrow.down.fill") {
+            app.show("Imported \(Counted.text(count, "task"))", symbol: "square.and.arrow.down.fill") {
                 // Undo: what the import added goes again.
                 for task in imported { task.deletedAt = Date(); task.touch() }
                 for group in newGroups { group.deletedAt = Date(); group.touch() }

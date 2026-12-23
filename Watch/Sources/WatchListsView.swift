@@ -112,7 +112,7 @@ struct WatchUpcomingView: View {
     var body: some View {
         WatchSectionList(
             sections: Sections.upcoming(openTasks.activeOnly(groups), groups: groups, today: model.dayStart).filter { !$0.tasks.isEmpty },
-            emptyTitle: "Nothing Scheduled",
+            emptyTitle: "No Deadlines Ahead",
             emptyText: "Tasks with a deadline show up here.",
             emptySymbol: "calendar",
             emptyColor: .red,
@@ -133,7 +133,7 @@ struct WatchPriorityView: View {
         WatchSectionList(
             sections: Sections.byPriority(openTasks.activeOnly(groups), groups: groups, includeNone: false).filter { !$0.tasks.isEmpty },
             emptyTitle: "No Priorities",
-            emptyText: "Say \"!!\" when adding a task, or set a priority in its details.",
+            emptyText: "Add “!!” to a new task, or set a priority in its details.",
             emptySymbol: "exclamationmark.3",
             emptyColor: .pink
         )
