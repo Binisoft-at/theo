@@ -580,7 +580,16 @@ final class WidgetSnapshotWriter {
         #if os(iOS) || os(macOS)
         writeLists(tasks: tasks, groups: groups)
         #endif
-        if let written, written.hasSameContent(as: snapshot) { return }
+        if let written, written.hasSameContent(as: snapshot) {
+            #if os(iOS)
+            // The widgets' day can stay the same during a Focus while another group changed: the
+            // watch, which shows every group, still hears of it (`PhoneWatchLink.send` drops repeats).
+            if focus != nil, let didWrite = Self.didWrite {
+                didWrite(WidgetSnapshot.build(tasks: tasks, groups: groups, focus: nil))
+            }
+            #endif
+            return
+        }
         if let shouldYield = Self.shouldYield, shouldYield(snapshot) { return }
         let dayStartMoved = written.map { $0.today.dayStart != snapshot.today.dayStart } ?? false
         do {

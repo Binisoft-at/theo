@@ -39,6 +39,14 @@ final class TaskNumbering {
     private var groupsToRecord = Set<UUID?>()
     /// When the last pass ran (nil: not yet since launch).
     private var lastRunAt: Date?
+    /// Tasks first saved on this device since launch: numbered right away. A task that came from
+    /// elsewhere (the watch, another device) waits until it has been quiet for two minutes, so the
+    /// iPhone, iPad and Mac don't all number it at once, each writing its whole extras from its
+    /// own copy over an edit made meanwhile.
+    private var madeHere = Set<UUID>()
+    /// The last pass left such a task for later: another pass once it's quiet.
+    private var numbersWait = false
+    private static let othersQuietFor: TimeInterval = 120
     /// Where a line sits, as far as its task goes: only a change of group, order, indent or
     /// deletion can give a subtask another task.
     private struct Place: Equatable {
@@ -71,6 +79,9 @@ final class TaskNumbering {
         observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] note in
             MainActor.assumeIsolated {
                 guard let self, let saved = note.object as? ModelContext, saved.container === self.container else { return }
+                for id in Self.savedIdentifiers(note, [.insertedIdentifiers]) {
+                    if let task = saved.model(for: id) as? TaskItem { self.madeHere.insert(task.uuid) }
+                }
                 if !self.repairing { self.recordParents(after: note, in: saved) }
                 // A title typed or a box ticked changes no number: only new tasks, new groups and
                 // tasks moved to another group need the pass (or an import, which sets its flag).
@@ -193,6 +204,11 @@ final class TaskNumbering {
         lastRunAt = Date()
         // The repairs moved lines without recording where (their saves skip that).
         places = [:]
+        // A task from elsewhere waits to be numbered: once it has been quiet long enough.
+        if numbersWait {
+            numbersWait = false
+            scheduleSoon(after: Self.othersQuietFor + 5)
+        }
     }
 
     private func upkeep(_ context: ModelContext) -> Bool {
@@ -242,14 +258,33 @@ final class TaskNumbering {
             taken.insert(prefix)
             changed = true
         }
+        // Two live groups with the same prefix (typed, or made on two devices while apart) or one
+        // with the Theo-wide "T": the older keeps it, the newer gets a fresh one, alike everywhere.
+        let liveGroups = groups.filter { $0.deletedAt == nil }
+        let holders = liveGroups.map { group in
+            TaskNumbers.PrefixHolder(id: group.uuid.uuidString, createdAt: group.createdAt,
+                                     name: group.displayName, prefix: group.idPrefix)
+        }
+        let settled = TaskNumbers.settlePrefixes(holders, alsoTaken: Set(groups.filter { $0.deletedAt != nil }.compactMap(\.idPrefix)))
+        for group in liveGroups {
+            guard let prefix = settled[group.uuid.uuidString], prefix != group.idPrefix else { continue }
+            group.idPrefix = prefix
+            changed = true
+        }
 
         // Numbers for tasks (the finished copies of ongoing tasks and the finished parts split off
         // with a stand take their task's, below).
         var counted: [(task: TaskItem, record: TaskNumbers.Record)] = []
         var copies: [(task: TaskItem, of: UUID)] = []
+        let quietSince = Date().addingTimeInterval(-Self.othersQuietFor)
         for task in tasks {
             if let original = task.loggedFor ?? task.partOf {
                 copies.append((task, original))
+                continue
+            }
+            // Made elsewhere and still changing: numbered in a later pass (see `madeHere`).
+            if task.number == nil, !madeHere.contains(task.uuid), task.modifiedAt > quietSince {
+                numbersWait = true
                 continue
             }
             counted.append((task, TaskNumbers.Record(

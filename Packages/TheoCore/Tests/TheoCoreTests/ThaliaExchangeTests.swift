@@ -535,6 +535,48 @@ struct ThaliaExchangeTests {
         #expect(TheoExchange.doneContext(groupID: "91AB", groups: groups).path == "Arbeit/Kunden")
     }
 
+    @Test func oldFinishedLinesWithoutIDsGiveTheSameDays() throws {
+        // A group's whole history goes along for nesting; Theo leaves out the ID and the kept
+        // place of lines finished before the window, and Thalia's days stay exactly the same.
+        let context = TheoExchange.DoneContext(groupID: "91AB", path: "Arbeit/Kunden", category: "3.2", categoryTitle: "Kunden")
+        let full = [
+            TheoExchange.TaskRecord(id: "P", title: "Angebot", groupID: "91AB", isDone: false, completedAt: nil,
+                                    estimate: 1, sortOrder: 1, indent: 0, idLabel: nil,
+                                    modifiedAt: date("2026-11-20T09:00:00+01:00")),
+            TheoExchange.TaskRecord(id: "O1", title: "Entwurf", groupID: "91AB", isDone: true,
+                                    completedAt: date("2026-05-04T10:00:00+02:00"), estimate: 0.5, sortOrder: 2, indent: 1,
+                                    idLabel: "KU-3", modifiedAt: date("2026-05-04T10:00:00+02:00"), doneContext: context),
+            TheoExchange.TaskRecord(id: "R1", title: "Preise prüfen", groupID: "91AB", isDone: true,
+                                    completedAt: date("2026-11-21T15:00:00+01:00"), estimate: 0.5, sortOrder: 3, indent: 1,
+                                    idLabel: "KU-9", modifiedAt: date("2026-11-21T15:00:00+01:00"), doneContext: context),
+            TheoExchange.TaskRecord(id: "O2", title: "Ablage", groupID: "91AB", isDone: true,
+                                    completedAt: date("2026-04-10T08:00:00+02:00"), estimate: 0.25, sortOrder: 4, indent: 0,
+                                    idLabel: "KU-1", modifiedAt: date("2026-04-10T08:00:00+02:00"), doneContext: context),
+            TheoExchange.TaskRecord(id: "R2", title: "Belege sortieren", groupID: "91AB", isDone: true,
+                                    completedAt: date("2026-11-22T11:00:00+01:00"), estimate: 1, sortOrder: 5, indent: 1,
+                                    idLabel: "KU-12", modifiedAt: date("2026-11-22T11:00:00+01:00"), doneContext: context),
+        ]
+        // 64 days before the 22nd, as Theo's window.
+        let cutoff = date("2026-09-19T00:00:00+02:00")
+        let trimmed = full.map { task -> TheoExchange.TaskRecord in
+            guard task.isDone, let completed = task.completedAt, completed < cutoff else { return task }
+            var bare = task
+            bare.idLabel = nil
+            bare.doneContext = nil
+            return bare
+        }
+        #expect(trimmed[1].idLabel == nil && trimmed[3].doneContext == nil)
+        #expect(trimmed[2].idLabel == "KU-9")
+        let before = TheoExchange.facts(tasks: full, groups: groups, today: "2026-11-22", timeZone: vienna, dayStartHour: 4)
+        let after = TheoExchange.facts(tasks: trimmed, groups: groups, today: "2026-11-22", timeZone: vienna, dayStartHour: 4)
+        #expect(!before.isEmpty)
+        #expect(before == after)
+        let titles = try #require(after["2026-11-22"]).compactMap(\.title)
+        #expect(titles.contains("Belege sortieren (Arbeit/Kunden · KU-12)"))
+        #expect(TheoExchange.dayStamps(tasks: full, groups: groups, today: "2026-11-22", timeZone: vienna)
+                == TheoExchange.dayStamps(tasks: trimmed, groups: groups, today: "2026-11-22", timeZone: vienna))
+    }
+
     @Test func switchedOffGroupsStillDeliverLikeTheDayReview() {
         let local = [
             TheoExchange.GroupRecord(id: "O", name: "Pausiert"),

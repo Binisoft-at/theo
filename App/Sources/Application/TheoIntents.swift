@@ -141,7 +141,8 @@ struct TaskEntityQuery: EntityStringQuery {
         guard let app = AppModel.shared else { return [] }
         let store = app.store
         let groups = store.liveGroups()
-        let open = store.liveTasks().filter { !$0.isDone && $0.loggedFor == nil }
+        // Only the open lines, not the whole history.
+        let open = store.openTasks().filter { $0.loggedFor == nil }
         // An ID first ("SL-3", "t-57"), then titles that contain the text.
         let byID = open.filter { task in
             task.idLabels.contains { $0.caseInsensitiveCompare(text) == .orderedSame }
@@ -159,7 +160,7 @@ struct TaskEntityQuery: EntityStringQuery {
         let today = DayBoundary.current.start(of: Date())
         let store = app.store
         let groups = store.liveGroups()
-        let open = store.liveTasks().filter { !$0.isDone && $0.loggedFor == nil }.activeOnly(groups)
+        let open = store.openTasks().filter { $0.loggedFor == nil }.activeOnly(groups)
         let planned = open.filter { $0.isPlanned(for: today) }.sorted(by: Sections.pageOrder(groups))
         let dated = open
             .filter { $0.dueLocal != nil && !$0.isPlanned(for: today) }
@@ -547,9 +548,15 @@ struct AddTaskIntent: AppIntent {
             entry.notes = entry.notes.isEmpty ? more : entry.notes + "\n" + more
         }
         let placement = NewTaskPlacement(rawValue: UserDefaults.standard.string(forKey: Prefs.newTaskPlacement) ?? "") ?? .bottom
+        // During a system Focus that shows only some groups, a task without a group goes to its
+        // first group, as on Today, Plan and the menu bar panel: in Quick Entry it would be hidden
+        // at once. "@Group" in the words still wins.
+        let focusHome: UUID? = groupID != nil || FocusFilterState.shown(app.focusFilterShown, in: groups) == nil
+            ? nil
+            : FocusFilterState.chosenGroups(app.focusFilterIDs, in: groups.activeOnly).first?.uuid
         // The store gives a repeat without a date its first date (today), as everywhere else,
         // and files the task in the group the words name before `defaultGroupID`.
-        let task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
+        let task = store.addTask(entry, defaultGroupID: groupID ?? focusHome, placement: placement)
         // As everywhere else: on today's plan unless it's due on a later day.
         // "plan Monday" in the words put it on Monday's plan already.
         if entry.plannedDay == nil, planForToday || CaptureSummary.plansToday(due: task.dueLocal, today: today) {
@@ -718,7 +725,8 @@ struct TodaySummaryIntent: AppIntent {
         let today = app.dayStart
         let store = app.store
         let groups = store.liveGroups()
-        let tasks = store.liveTasks()
+        // Only open tasks count here (today's plan and what's left over), not the history.
+        let tasks = store.openTasks()
         // What Today shows: tasks planned for today, outside switched-off groups and, during a
         // system Focus, in the groups it shows.
         let focus = app.focusFilterShown

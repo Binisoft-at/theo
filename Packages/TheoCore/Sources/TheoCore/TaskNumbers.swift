@@ -144,6 +144,48 @@ public enum TaskNumbers {
         return base + String(suffix)
     }
 
+    /// A group as prefix settling needs it.
+    public struct PrefixHolder: Equatable, Sendable {
+        public var id: String
+        public var createdAt: Date
+        public var name: String
+        public var prefix: String?
+
+        public init(id: String, createdAt: Date, name: String, prefix: String?) {
+            self.id = id
+            self.createdAt = createdAt
+            self.name = name
+            self.prefix = prefix
+        }
+    }
+
+    /// New prefixes for groups whose prefix clashes, by group id: two groups with the same
+    /// prefix (typed twice, or made on two devices while apart) or a group with the Theo-wide
+    /// "T". As with numbers, the older group keeps it and the newer one gets a fresh one from its
+    /// name, different from every prefix kept and from `alsoTaken` (deleted groups'). Groups
+    /// without a clash are not in the result. Deterministic, so every device settles alike.
+    public static func settlePrefixes(_ groups: [PrefixHolder], alsoTaken: Set<String> = []) -> [String: String] {
+        let ordered = groups.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+        var kept: Set<String> = []
+        var clashing: [PrefixHolder] = []
+        for group in ordered {
+            guard let prefix = group.prefix, !prefix.isEmpty else { continue }
+            if prefix == mainPrefix || kept.contains(prefix) {
+                clashing.append(group)
+            } else {
+                kept.insert(prefix)
+            }
+        }
+        var taken = kept.union(alsoTaken)
+        var result: [String: String] = [:]
+        for group in clashing {
+            let fresh = defaultPrefix(for: group.name, taken: taken)
+            taken.insert(fresh)
+            result[group.id] = fresh
+        }
+        return result
+    }
+
     /// Whether `text` looks like an ID ("sl-12", "T-57"), for search.
     public static func parseLabel(_ text: String) -> (prefix: String, number: Int)? {
         let trimmed = text.trimmingCharacters(in: .whitespaces).uppercased()

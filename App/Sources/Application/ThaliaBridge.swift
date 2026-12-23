@@ -483,12 +483,15 @@ final class ThaliaExchange {
         if needsQuickEntry {
             sections[nil] = store.sectionTasks(nil)
         }
-        let all = sections.values.joined().map { task in
-            TheoExchange.TaskRecord(id: task.uuid.uuidString, title: task.title, groupID: task.group?.uuid.uuidString,
-                                    isDone: task.isDone, completedAt: task.completedAt, estimate: task.estimate,
-                                    sortOrder: task.sortOrder, indent: task.indent,
-                                    idLabel: task.isDone ? task.idLabel : nil, modifiedAt: task.modifiedAt,
-                                    doneContext: task.isDone ? task.doneContext : nil)
+        // The ID and the place kept at check-off only go into facts, so only lines finished in the
+        // window need them: the rest of a group's history is there for nesting, not read twice.
+        let all = sections.values.joined().map { task -> TheoExchange.TaskRecord in
+            let inWindow = task.isDone && (task.completedAt ?? past) >= since
+            return TheoExchange.TaskRecord(id: task.uuid.uuidString, title: task.title, groupID: task.group?.uuid.uuidString,
+                                           isDone: task.isDone, completedAt: task.completedAt, estimate: task.estimate,
+                                           sortOrder: task.sortOrder, indent: task.indent,
+                                           idLabel: inWindow ? task.idLabel : nil, modifiedAt: task.modifiedAt,
+                                           doneContext: inWindow ? task.doneContext : nil)
         }
         let recent = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.modifiedAt >= since })
         var changed: [String: Date] = [:]

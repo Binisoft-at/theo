@@ -317,14 +317,15 @@ struct WidgetLists: Codable, Equatable, Sendable {
     }
 
     /// The lists right after a task was checked off in a widget, until Theo has written the
-    /// real ones: its line and the subtasks listed under it leave its group. nil when no list
-    /// shows the task.
+    /// real ones: its line and the subtasks listed under it leave its group (an ongoing task
+    /// stays, as in Theo). nil when no list shows the task, or only as ongoing.
     func checkingOff(_ id: UUID) -> WidgetLists? {
         var changed = false
         var copy = self
         for index in copy.lists.indices {
             let lines = copy.lists[index].lines
-            guard let start = lines.firstIndex(where: { $0.id == id }) else { continue }
+            // An ongoing task never finishes: Theo logs a finished copy and it stays in its group.
+            guard let start = lines.firstIndex(where: { $0.id == id }), !lines[start].isOngoing else { continue }
             var end = start + 1
             while end < lines.count, lines[end].depth > lines[start].depth { end += 1 }
             copy.lists[index].lines.removeSubrange(start..<end)
