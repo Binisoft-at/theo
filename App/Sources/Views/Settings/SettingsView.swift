@@ -90,6 +90,8 @@ struct SettingsView: View {
     @AppStorage(MenuBarStyle.preferenceKey) private var menuBarStyleRaw = MenuBarStyle.icon.rawValue
     #endif
     @State private var restoreCandidate: URL? = nil
+    /// What the backup about to be restored holds ("312 tasks in 9 groups, from 23 Dec 2026 at 09:41").
+    @State private var restoreSummary: String? = nil
     @State private var pickBackupFile = false
     /// The badge is on but notifications (and so badges) are off for Theo in the system settings.
     @State private var badgeBlocked = false
@@ -953,8 +955,8 @@ struct SettingsView: View {
             if !app.backups.files.isEmpty {
                 Menu {
                     ForEach(app.backups.files.prefix(14), id: \.self) { url in
-                        Button(url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "Theo Backup ", with: "")) {
-                            restoreCandidate = url
+                        Button(Self.backupLabel(url)) {
+                            askToRestore(url)
                         }
                     }
                 } label: {
@@ -982,12 +984,13 @@ struct SettingsView: View {
             Text("Backups")
         } footer: {
             #if os(iOS)
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
             SettingsFootnote(
-                "Besides iCloud, Theo writes a full copy of all tasks and groups every day and keeps the last \(BackupManager.keep).",
-                more: "They're in Files → On My iPhone → Theo → Backups, and in your iPhone's own backup. Restoring replaces everything, after one more copy of what's there now."
+                "Besides iCloud, Theo writes a full copy of all tasks and groups every day: one for each of the last 30 days, then one a week for half a year and one a month for two years.",
+                more: "They're in Files → On My \(device) → Theo → Backups, and in your \(device)'s own backup. Restoring replaces everything, after one more copy of what's there now."
             )
             #else
-            Text("Besides iCloud, Theo writes a full copy of all tasks and groups every day and keeps the last \(BackupManager.keep). Restoring replaces everything, after one more copy of what's there now.")
+            Text("Besides iCloud, Theo writes a full copy of all tasks and groups every day: one for each of the last 30 days, then one a week for half a year and one a month for two years. Restoring replaces everything, after one more copy of what's there now.")
                 .theoFont(.footnote)
             #endif
         }
@@ -1000,10 +1003,11 @@ struct SettingsView: View {
             Button("Replace Everything with It", role: .destructive) { restore(url) }
             Button("Cancel", role: .cancel) {}
         } message: { url in
-            Text("All tasks, groups and views are replaced with “\(url.deletingPathExtension().lastPathComponent)” on all your devices (through iCloud). What's there now is backed up first, and Recently Deleted stays as it is.")
+            let summary = restoreSummary ?? "“\(url.deletingPathExtension().lastPathComponent)”"
+            Text("\(summary). All tasks, groups and views are replaced with this backup on all your devices (through iCloud). What's there now is backed up first, and Recently Deleted stays as it is.")
         }
         .fileImporter(isPresented: $pickBackupFile, allowedContentTypes: [.json]) { result in
-            if case .success(let url) = result { restoreCandidate = url }
+            if case .success(let url) = result { askToRestore(url) }
         }
     }
 
@@ -1123,6 +1127,41 @@ struct SettingsView: View {
         await UNUserNotificationCenter.current().notificationSettings().badgeSetting != .enabled
     }
     #endif
+
+    /// A backup's name in the Restore menu: when it was made, as this device writes dates
+    /// ("23 Dec 2026 at 09:41"), with "(2)" for a second one from the same minute.
+    private static func backupLabel(_ url: URL) -> String {
+        let name = url.lastPathComponent
+        guard let made = Backup.date(ofFileName: name) else { return url.deletingPathExtension().lastPathComponent }
+        let label = made.formatted(date: .abbreviated, time: .shortened)
+        // "Theo Backup 2026-12-23 0941 2.json": the copy number after the time.
+        let parts = url.deletingPathExtension().lastPathComponent.split(separator: " ")
+        if parts.count > 4, let copy = parts.last { return "\(label) (\(copy))" }
+        return label
+    }
+
+    /// Reads the backup before the question, so it can say what's in it; a file that isn't a
+    /// backup is turned down right away, in plain words. The restore reads it again.
+    private func askToRestore(_ url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            note("Couldn't read “\(url.lastPathComponent)”: \(error.localizedDescription)", failed: true)
+            return
+        }
+        guard let backup = try? Backup.decode(data) else {
+            note("“\(url.lastPathComponent)” isn't a Theo backup. Pick a file named “Theo Backup …”.", failed: true)
+            return
+        }
+        let tasks = backup.tasks.count == 1 ? "1 task" : "\(backup.tasks.count.formatted()) tasks"
+        let groups = backup.groups.count == 1 ? "1 group" : "\(backup.groups.count.formatted()) groups"
+        let contents = backup.groups.isEmpty ? tasks : "\(tasks) in \(groups)"
+        restoreSummary = "\(contents), from \(backup.createdAt.formatted(date: .abbreviated, time: .shortened))"
+        restoreCandidate = url
+    }
 
     private func restore(_ url: URL) {
         do {

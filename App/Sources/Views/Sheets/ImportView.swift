@@ -13,6 +13,8 @@ struct ImportView: View {
     @State private var replaceAll = false
     @State private var confirmReplace = false
     @State private var showFilePicker = false
+    /// The file picked couldn't be read as text (said under the button).
+    @State private var readError: String?
 
     /// The preview shows this many lines; the import takes them all.
     private static let previewLimit = 60
@@ -60,9 +62,15 @@ struct ImportView: View {
                         .textInputAutocapitalization(.never)
                         #endif
                     Button {
+                        readError = nil
                         showFilePicker = true
                     } label: {
                         Label("Choose a Text or Markdown File…", systemImage: "doc.text")
+                    }
+                    if let readError {
+                        Label(readError, systemImage: "exclamationmark.triangle.fill")
+                            .theoFont(.footnote)
+                            .foregroundStyle(.orange)
                     }
                 } header: {
                     Text("Paste your note")
@@ -85,7 +93,12 @@ struct ImportView: View {
                 guard case .success(let url) = result else { return }
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
-                if let content = try? String(contentsOf: url, encoding: .utf8) { text = content }
+                if let content = Self.readText(url) {
+                    text = content
+                    readError = nil
+                } else {
+                    readError = "Couldn't read “\(url.lastPathComponent)” as text."
+                }
             }
             .confirmationDialog("Replace your open tasks?", isPresented: $confirmReplace, titleVisibility: .visible) {
                 Button("Replace with \(tasks) Tasks", role: .destructive) { runImport(parsed, replacing: true) }
@@ -165,6 +178,15 @@ struct ImportView: View {
                 Text("Showing the first \(Self.previewLimit) of \(parsed.count) lines. All of them are imported.")
             }
         }
+    }
+
+    /// A text file's content: UTF-8 (most files), the encoding the file says it has (UTF-16 with
+    /// its mark, say), or Windows Latin 1 for an older file from Windows.
+    private static func readText(_ url: URL) -> String? {
+        if let text = try? String(contentsOf: url, encoding: .utf8) { return text }
+        var used = String.Encoding.utf8
+        if let text = try? String(contentsOf: url, usedEncoding: &used) { return text }
+        return try? String(contentsOf: url, encoding: .windowsCP1252)
     }
 
     /// "1 task", "3 tasks".

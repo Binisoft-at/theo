@@ -128,6 +128,10 @@ jobs:
           xcrun simctl ui "$UDID" appearance light
           shoot today-light -TheoScreen today
           shoot today-firstsync-light -TheoScreen today -TheoFirstSync
+          # Other empty pages: before iCloud's first delivery (upcoming-empty, alltasks-empty
+          # below) they say the tasks are coming; with nothing to wait for they show Theo.
+          shoot upcoming-notasks-light -TheoScreen upcoming -TheoNoTasks
+          shoot alltasks-notasks-light -TheoScreen alltasks -TheoNoTasks
           shoot today-focus-filter-light -TheoScreen today -TheoFocusFilter
           shoot plan-focus-filter-light -TheoScreen plan -TheoFocusFilter
           shoot today-focus-showall-light -TheoScreen today -TheoFocusFilter -TheoFocusShowAll

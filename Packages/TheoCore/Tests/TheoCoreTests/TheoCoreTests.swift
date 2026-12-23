@@ -225,6 +225,18 @@ struct NotesImportTests {
         #expect(kept.map(\.id) == [lines[0].id, lines[1].id, lines[5].id, lines[6].id])
         #expect(NotesImport.kept(lines, skipDone: false).map(\.title) == lines.map(\.title))
     }
+
+    /// The emoji ticks the iPhone keyboard types ("✔️", "☑️"), "* [X]", "+" bullets and a bullet
+    /// followed by a tab lose their marker; a line starting with a number keeps it ("3. Mai" is
+    /// a date in German, not a list number).
+    @Test func notesImportReadsEveryCommonListMarker() {
+        let text = "✔\u{FE0F} Call the bank\n☑\u{FE0F} Pay the rent\n* [X] Book flights\n+ Post office\n•\tFix the bike\n3. Mai Zahnarzt\n2026 budget review"
+        let lines = NotesImport.parse(text, plainLinesAreHeadings: false)
+        #expect(lines.map(\.title) == ["Call the bank", "Pay the rent", "Book flights", "Post office", "Fix the bike",
+                                       "3. Mai Zahnarzt", "2026 budget review"])
+        #expect(lines.map(\.done) == [true, true, true, false, false, false, false])
+        #expect(lines.allSatisfy { !$0.isHeading && $0.indent == 0 })
+    }
 }
 
 // MARK: - Tags

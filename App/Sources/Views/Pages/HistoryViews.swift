@@ -68,11 +68,13 @@ struct HistoryView: View {
             }
             .theoRows()
             if buckets.isEmpty {
-                EmptyHint(symbol: "clock.arrow.circlepath", title: "No History Yet",
-                          message: "Completed tasks are kept here day by day, like your old daily notes.",
-                          buddy: .neutral)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                FirstSyncGate(kind: .past) {
+                    EmptyHint(symbol: "clock.arrow.circlepath", title: "No History Yet",
+                              message: "Completed tasks are kept here day by day, like your old daily notes.",
+                              buddy: .neutral)
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             ForEach(buckets) { bucket in
                 Section {
@@ -546,7 +548,8 @@ struct TrashView: View {
                             }
                             .tint(.green)
                         }
-                        .swipeActions(edge: .trailing) {
+                        // No full swipe: deleting here is for good, without Undo.
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
                                 app.store.purge([group])
                             } label: {
@@ -591,13 +594,14 @@ struct TrashView: View {
                     .padding(.leading, CGFloat(row.depth) * 18)
                     .swipeActions(edge: .leading) {
                         Button {
-                            app.store.restoreWithBlock([task])
+                            restore(task)
                         } label: {
                             Label("Restore", systemImage: "arrow.uturn.backward")
                         }
                         .tint(.green)
                     }
-                    .swipeActions(edge: .trailing) {
+                    // No full swipe: deleting here is for good, without Undo.
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
                             app.store.purge(row.block)
                         } label: {
@@ -605,7 +609,7 @@ struct TrashView: View {
                         }
                     }
                     .contextMenu {
-                        Button("Restore") { app.store.restoreWithBlock([task]) }
+                        Button("Restore") { restore(task) }
                         Button("Delete Permanently", role: .destructive) { app.store.purge(row.block) }
                     }
                 }
@@ -622,6 +626,10 @@ struct TrashView: View {
         .navigationTitle("Recently Deleted")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                Button("Restore All") { restoreAll(items) }
+                    .disabled(items.isEmpty && groups.isEmpty)
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button("Empty", role: .destructive) { confirmEmpty = true }
                     .disabled(items.isEmpty && groups.isEmpty)
             }
@@ -634,6 +642,32 @@ struct TrashView: View {
                 app.store.purge(Array(groups))
             }
         }
+    }
+
+    /// One task back (with the lines deleted along with it), and where it went: its group, or
+    /// Quick Entry when that group is still deleted.
+    private func restore(_ task: TaskItem) {
+        app.store.restoreWithBlock([task])
+        guard task.deletedAt == nil else { return }
+        app.show(task.group.map { "Restored to \($0.displayName)" } ?? "Restored to Quick Entry", symbol: "arrow.uturn.backward")
+    }
+
+    /// Everything back at once (after a regretted "Replace open tasks", say): the groups first,
+    /// so their tasks return into them, then every task with the lines deleted along with it.
+    /// The newest delete is undone first, so a subgroup deleted after its parent nests in it again.
+    private func restoreAll(_ rows: [TrashRow]) {
+        let deletedGroups = groups.sorted { ($0.deletedAt ?? .distantPast) > ($1.deletedAt ?? .distantPast) }
+        for group in deletedGroups { app.store.restoreGroup(group) }
+        // What came back with its group is already live and isn't restored twice.
+        let tops = rows.filter { $0.depth == 0 }.map(\.task).filter { $0.deletedAt != nil }
+        if !tops.isEmpty { app.store.restoreWithBlock(tops) }
+        let message: String
+        if !rows.isEmpty {
+            message = rows.count == 1 ? "Restored 1 task" : "Restored \(rows.count) tasks"
+        } else {
+            message = deletedGroups.count == 1 ? "Restored 1 group" : "Restored \(deletedGroups.count) groups"
+        }
+        app.show(message, symbol: "arrow.uturn.backward")
     }
 
     /// "Work · with 3 subtasks" under a top line.

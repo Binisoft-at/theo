@@ -11,10 +11,15 @@ struct StorageWarningBanner: View {
     @State private var hidden = false
     /// The upload problem put away (until another one comes).
     @State private var hiddenUploadError: String?
+    /// "Not signed in to iCloud" put away: remembered on this device until iCloud is signed in
+    /// again, so a device kept off iCloud on purpose doesn't show it on every launch.
+    @AppStorage("banner.signedOutHidden") private var signedOutHidden = false
 
     private enum Warning {
         case notKept, notSyncing
-        /// iCloud keeps turning down this device's changes (storage full, signed out …).
+        /// No iCloud account on this device: nothing failed, the tasks just stay here.
+        case signedOut
+        /// iCloud keeps turning down this device's changes (storage full, account needs attention …).
         case uploadsFailing(String)
     }
 
@@ -25,7 +30,7 @@ struct StorageWarningBanner: View {
             // The account as CloudKit sees it (not iCloud Drive's), and only upload trouble that
             // lasts: a clash with an edit from another device or a busy iCloud passes by itself.
             switch app.sync.account {
-            case .noAccount: return .uploadsFailing("Not signed in to iCloud on this device.")
+            case .noAccount: return .signedOut
             case .needsAttention: return .uploadsFailing(SyncMonitor.accountAttentionMessage)
             case .available, .unknown: break
             }
@@ -43,6 +48,18 @@ struct StorageWarningBanner: View {
     #endif
 
     var body: some View {
+        // A stack even while it's empty, so a sign-in is always noticed.
+        VStack(spacing: 0) {
+            content
+        }
+        // Signed in again: a later sign-out shows its banner again.
+        .onChange(of: app.sync.account) { _, account in
+            if account == .available { signedOutHidden = false }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if let warning {
             switch warning {
             case .notKept:
@@ -67,6 +84,18 @@ struct StorageWarningBanner: View {
                     )
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
+            case .signedOut:
+                if !signedOutHidden {
+                    banner(
+                        symbol: "icloud.slash",
+                        title: "Not signed in to iCloud",
+                        message: Self.signedOutMessage,
+                        detail: nil,
+                        color: .orange,
+                        canHide: true
+                    )
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
             case .uploadsFailing(let reason):
                 if hiddenUploadError != reason {
                     banner(
@@ -81,6 +110,16 @@ struct StorageWarningBanner: View {
                 }
             }
         }
+    }
+
+    /// Signed out, the tasks stay here; what to do to have them on every device.
+    private static var signedOutMessage: String {
+        #if os(macOS)
+        return "Your tasks are kept on this Mac. Sign in to iCloud in System Settings to have them on your other devices too."
+        #else
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        return "Your tasks are kept on this \(device). Sign in to iCloud in the Settings app to have them on your other devices too."
+        #endif
     }
 
     private func banner(symbol: String, title: String, message: String, detail: String?, color: Color, canHide: Bool) -> some View {
@@ -129,11 +168,17 @@ struct StorageWarningBanner: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Puts the orange banner away until Theo restarts.
+    /// Puts the orange banner away until Theo restarts ("Not signed in" until iCloud is back).
     private var hideButton: some View {
         Button {
             Motion.animate(Motion.layout) {
-                if case .uploadsFailing(let reason)? = warning { hiddenUploadError = reason } else { hidden = true }
+                if case .uploadsFailing(let reason)? = warning {
+                    hiddenUploadError = reason
+                } else if case .signedOut? = warning {
+                    signedOutHidden = true
+                } else {
+                    hidden = true
+                }
             }
         } label: {
             Image(systemName: "xmark.circle.fill")
@@ -146,7 +191,13 @@ struct StorageWarningBanner: View {
         .buttonStyle(.borderless)
         // As small as the glyph in the layout, so the banner keeps its height and margins.
         .padding((28 - Self.hideTarget) / 2)
-        .accessibilityLabel("Hide until Theo restarts")
-        .help("Hide until Theo restarts")
+        .accessibilityLabel(hideHelp)
+        .help(hideHelp)
+    }
+
+    /// The sign-in note stays away once hidden; the others come back when Theo restarts.
+    private var hideHelp: String {
+        if case .signedOut? = warning { return "Hide" }
+        return "Hide until Theo restarts"
     }
 }
