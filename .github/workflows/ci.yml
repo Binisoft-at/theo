@@ -482,6 +482,11 @@ jobs:
           sleep 14
           screencapture -x shots/mac-quickadd.png || true
           quit_theo
+          # Plan for… (⌥⌘K) with a day typed in: the field and the day Return plans for.
+          open "$APP" --args -TheoDemo -TheoScreen planfor -TheoPlanForText fri
+          sleep 14
+          screencapture -x shots/mac-planfor.png || true
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusPicker
           sleep 12
           screencapture -x shots/mac-focus-picker.png || true

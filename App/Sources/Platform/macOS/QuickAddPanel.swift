@@ -316,6 +316,12 @@ final class QuickAddPanel {
         default:
             // ⌘← ⌘→ ⌘↑ ⌘↓ (function keys) move the cursor in the field.
             if let scalar = key.unicodeScalars.first, (0xF700...0xF8FF).contains(scalar.value) { return false }
+            // ⌃⌘Space: Emoji & Symbols for the field, opened here (Theo's menu may not get the key
+            // while another app is in front).
+            if key == " " && event.modifierFlags.contains(.control) {
+                NSApp.orderFrontCharacterPalette(nil)
+                return true
+            }
             return true
         }
     }

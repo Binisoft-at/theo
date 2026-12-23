@@ -70,6 +70,12 @@ struct QuickEntryBar: View {
     @State private var liftID = UUID()
     @State private var liftHeight: CGFloat = 0
     @FocusState private var focused: Bool
+    #if os(macOS)
+    /// The line the bar added last, selected when Esc hands the keys to the list (so ⌥⌘L or
+    /// Space act on it, not on the line selected before). Gone once the bar loses the cursor
+    /// another way or the next task is being typed.
+    @State private var lastAddedRowID: String?
+    #endif
 
     enum DueChoice: Equatable {
         case fromText
@@ -418,6 +424,9 @@ struct QuickEntryBar: View {
         .onChange(of: focused) { _, isFocused in
             app.composerFocused = isFocused
             if !isFocused && text.isEmpty { groupChoice = .fromText }
+            #if os(macOS)
+            if !isFocused { lastAddedRowID = nil }
+            #endif
         }
         .alert("Estimate", isPresented: $showCustomEstimate) {
             TextField("Power Hours, e.g. 1,5", text: $customEstimateText)
@@ -434,6 +443,9 @@ struct QuickEntryBar: View {
         }
         .onChange(of: text) { oldValue, newValue in
             app.composerDrafts[draftKey] = newValue.isEmpty ? nil : newValue
+            #if os(macOS)
+            if oldValue.isEmpty && !newValue.isEmpty { lastAddedRowID = nil }
+            #endif
             if newValue.isEmpty {
                 disabled = []
                 subtaskOff = false
@@ -638,6 +650,10 @@ struct QuickEntryBar: View {
         // Nothing to hide: Esc leaves the bar, as everywhere on the Mac.
         guard !suggestions.isEmpty else {
             guard focused else { return .ignored }
+            // The task just added is what the next key acts on, as Esc in a line selects that
+            // line. One not on this page (typed @Other) leaves the list to pick its first line.
+            if let added = lastAddedRowID { app.selectedRowIDs = [added] }
+            lastAddedRowID = nil
             focused = false
             // The keys go back to the list (as Esc in a line does): ↑ ↓, Space and Return work
             // at once, without a click on the list first.
@@ -1477,6 +1493,9 @@ struct QuickEntryBar: View {
         show(confirmation)
         addedCount += 1
         text = ""
+        #if os(macOS)
+        lastAddedRowID = created.last?.rowID
+        #endif
         resetChoices()
         // The group stays picked while adding several tasks; keep the keyboard up for rapid entry.
         focused = true

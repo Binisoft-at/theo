@@ -38,6 +38,10 @@ extension AppModel {
         } else {
             page = .quickEntry
         }
+        // A task planned for today is shown on today, also when Today was stepped to another
+        // day (a reminder or a menu bar line clicked while browsing tomorrow).
+        let backToToday = page == .today && todayOffset != 0
+        if backToToday { stepToday(by: 0) }
         if selection != page {
             // RootView clears the old page's selection on the change, then applies this.
             pendingRevealRowID = task.rowID
@@ -46,7 +50,15 @@ extension AppModel {
             // go() clears a running search on a page change; do the same here, so the results
             // don't hide the revealed row.
             searchText = ""
-            selectedRowIDs = [task.rowID]
+            if backToToday {
+                // Today's rows replace the other day's in this update: select the row once
+                // they're listed, so the list also brings it into view.
+                selectedRowIDs = []
+                let rowID = task.rowID
+                Task { @MainActor in self.selectedRowIDs = [rowID] }
+            } else {
+                selectedRowIDs = [task.rowID]
+            }
         }
         #else
         detailTask = task

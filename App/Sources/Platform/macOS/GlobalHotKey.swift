@@ -181,7 +181,11 @@ final class GlobalHotKey {
         Task { @MainActor in
             // Let the window become key (or appear) first, so the field can take the focus.
             try? await Task.sleep(for: .milliseconds(wasVisible ? 50 : 500))
-            AppModel.shared?.commandTarget.requestQuickEntry()
+            guard let app = AppModel.shared else { return }
+            // From outside Theo, a new task means today, not a day stepped to earlier.
+            app.refreshDay()
+            app.commandTarget.stepToday(by: 0)
+            app.commandTarget.requestQuickEntry()
         }
     }
 }
