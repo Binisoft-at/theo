@@ -240,8 +240,9 @@ jobs:
             xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
             xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
             # The iPad simulator takes about 10 s before Theo is up; details and Settings
-            # open 1.5 to 2 s after that.
-            sleep 18
+            # open 1.5 to 2 s after that. The details column once took 18 s in dark mode,
+            # so those shots wait longer (WAIT=…).
+            sleep "${WAIT:-18}"
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
             # Each launch's own notes (TheoShot lines and the system's), so a shot that shows
             # the wrong thing can be told apart from the others.
@@ -249,7 +250,7 @@ jobs:
           }
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-light -TheoScreen today
-          pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
+          WAIT=26 pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
           pshoot ipad-search-light -TheoScreen today -TheoSearch re
           pshoot ipad-plan-light -TheoScreen plan
           pshoot ipad-settings-light -TheoScreen settings
@@ -257,7 +258,7 @@ jobs:
           # split view at a large accessibility text size.
           xcrun simctl ui "$UDID" appearance dark
           pshoot ipad-today-dark -TheoScreen today
-          pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
+          WAIT=26 pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process == "Theo"' --style compact > shots/ipad-log.txt 2>&1 || true

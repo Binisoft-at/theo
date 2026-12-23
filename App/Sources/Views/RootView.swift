@@ -8,6 +8,8 @@ struct RootView: View {
     @Environment(\.undoManager) private var undoManager
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// At the accessibility text sizes the iPad's sidebar gets wider, so names keep whole words.
+    @Environment(\.dynamicTypeSize) private var typeSize
     #else
     @Environment(\.openSettings) private var openSettings
     /// Handed to `MainWindow`, so "Open Theo", the Dock and the Keyboard Shortcuts window work
@@ -182,7 +184,11 @@ struct RootView: View {
             // room next to the details column.
             .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
             #else
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+            // At the accessibility text sizes "Upcoming" and "Priority" would otherwise break
+            // in the middle of the word.
+            .navigationSplitViewColumnWidth(min: 220,
+                                            ideal: typeSize.isAccessibilitySize ? 360 : 260,
+                                            max: typeSize.isAccessibilitySize ? 420 : 340)
             // Words and glyphs in the accent (the selected page, New Group, the header's
             // buttons) in its deeper shade in light mode: Notes Yellow on the grey selection
             // is hard to read. The coloured tiles keep their own colours.

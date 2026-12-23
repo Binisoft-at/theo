@@ -105,10 +105,10 @@ struct StandSheet: View {
             .formStyle(.grouped)
             .theoGroupedBackground()
             #if os(iOS)
-            // Right above the keyboard: on to the next field, or save without reaching up. An
-            // inset rather than the keyboard's own bar, so the form keeps the field being typed
-            // in clear of it.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Right above the keyboard: on to the next field, or save without reaching up. A bar
+            // rather than the keyboard's own, so the form keeps the field being typed in clear of
+            // it, and the rows that pass beneath fade out instead of running into the buttons.
+            .safeAreaBar(edge: .bottom, spacing: 0) {
                 if field != nil {
                     HStack {
                         if field == .worked {
