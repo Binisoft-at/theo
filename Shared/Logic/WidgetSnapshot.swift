@@ -33,6 +33,9 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         var isPlanned: Bool
         /// Nesting on the page: 0 = top level, 1 = subtask, ...
         var depth: Int
+        /// When an ongoing task was last checked off (logged; it stays open): its ring shows a
+        /// check while that was on the widget's day. nil for other tasks, and in older files.
+        var loggedAt: Date? = nil
     }
 
     /// One logical day's page.
@@ -317,15 +320,20 @@ struct WidgetLists: Codable, Equatable, Sendable {
     }
 
     /// The lists right after a task was checked off in a widget, until Theo has written the
-    /// real ones: its line and the subtasks listed under it leave its group (an ongoing task
-    /// stays, as in Theo). nil when no list shows the task, or only as ongoing.
-    func checkingOff(_ id: UUID) -> WidgetLists? {
+    /// real ones: its line and the subtasks listed under it leave its group. An ongoing task
+    /// stays, as in Theo, and shows as logged now. nil when no list shows the task.
+    func checkingOff(_ id: UUID, at date: Date = Date()) -> WidgetLists? {
         var changed = false
         var copy = self
         for index in copy.lists.indices {
             let lines = copy.lists[index].lines
+            guard let start = lines.firstIndex(where: { $0.id == id }) else { continue }
             // An ongoing task never finishes: Theo logs a finished copy and it stays in its group.
-            guard let start = lines.firstIndex(where: { $0.id == id }), !lines[start].isOngoing else { continue }
+            if lines[start].isOngoing {
+                copy.lists[index].lines[start].loggedAt = date
+                changed = true
+                continue
+            }
             var end = start + 1
             while end < lines.count, lines[end].depth > lines[start].depth { end += 1 }
             copy.lists[index].lines.removeSubrange(start..<end)
@@ -382,6 +390,10 @@ enum WidgetCheckOffs {
         /// When it was checked off (an ongoing task logged since isn't logged twice).
         var at: Date
     }
+
+    /// An ongoing task stays in the widget after a tap (logged, not finished): a second tap this
+    /// soon after it was logged is taken for the same one, not as another log.
+    static let repeatTapWindow: TimeInterval = 15
 
     static let fileName = "widget-checkoffs.json"
 

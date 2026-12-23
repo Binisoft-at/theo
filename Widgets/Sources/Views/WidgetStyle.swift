@@ -328,6 +328,29 @@ enum WidgetStyle {
         page.lines.first { $0.isPlanned }
     }
 
+    /// The first open step under `line` as `lines` list it (its first subtask, that one's first,
+    /// and so on), or `line` itself when nothing is listed under it: what a widget that names
+    /// one task checks off. Checking off a task closes every open step under it, steps the
+    /// widget never showed included. The same rule as the watch's Double Tap
+    /// (`DoubleTapTarget`, which the extensions don't link).
+    static func firstOpenStep(of line: WidgetSnapshot.Line, in lines: [WidgetSnapshot.Line]) -> WidgetSnapshot.Line {
+        guard var index = lines.firstIndex(where: { $0.id == line.id }) else { return line }
+        while index + 1 < lines.count, lines[index + 1].depth > lines[index].depth,
+              lines[index + 1].isPlanned == line.isPlanned {
+            index += 1
+        }
+        return lines[index]
+    }
+
+    /// The lines with steps listed right under them (the next line is deeper).
+    static func withSteps(_ lines: [WidgetSnapshot.Line]) -> Set<UUID> {
+        var ids = Set<UUID>()
+        for index in lines.indices.dropLast() where lines[index + 1].depth > lines[index].depth {
+            ids.insert(lines[index].id)
+        }
+        return ids
+    }
+
     /// What's next at `date`: a task due at a set time that's coming up (`timedNext`), wherever
     /// it's ranked, otherwise the one Today ranks first.
     static func next(_ page: WidgetSnapshot.Page, at date: Date) -> WidgetSnapshot.Line? {

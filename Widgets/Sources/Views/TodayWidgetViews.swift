@@ -61,16 +61,21 @@ struct TodayWidgetView: View {
         }
     }
 
-    /// Where a tap outside the rows leads: Plan when there's nothing planned to see on Today.
+    /// Where a tap outside the rows leads: Plan when there's nothing planned to see on Today;
+    /// on the small widget, in the hour before a task due at a set time, that task (as on the
+    /// watch).
     private var link: URL {
-        guard let page, WidgetStyle.needsPlanning(page) else { return WidgetLinks.today }
-        return WidgetLinks.plan
+        guard let page else { return WidgetLinks.today }
+        if WidgetStyle.needsPlanning(page) { return WidgetLinks.plan }
+        if size == .small, let line = WidgetStyle.timedNext(page, at: now) { return WidgetLinks.task(line.id) }
+        return WidgetLinks.today
     }
 }
 
 /// Small: the count still to do in a ring that fills as the day gets done, the next task and
 /// the Power Hours left. Once nothing is open or waiting, Theo stands in the sun's place, as
-/// tall as the ring: happy when the plan is all done, neutral with nothing planned.
+/// tall as the ring: happy when the plan is all done, neutral with nothing planned. While a
+/// deadline has passed, the overdue count stands there instead ("⚠ 1").
 struct TodaySmallView: View {
     let page: WidgetSnapshot.Page
     var now: Date = Date()
@@ -85,6 +90,17 @@ struct TodaySmallView: View {
                     WidgetBuddy(mood: mood, side: 44) {
                         sun
                     }
+                } else if page.overdue > 0 {
+                    // A passed deadline in the sun's place, as medium and large say "1 overdue".
+                    Label("\(page.overdue)", systemImage: "exclamationmark.circle.fill")
+                        .labelStyle(.titleAndIcon)
+                        .font(.subheadline.weight(.semibold))
+                        .fontDesign(.rounded)
+                        .monospacedDigit()
+                        .foregroundStyle(WidgetTint.overdue)
+                        .widgetAccentable()
+                        .invalidatableContent()
+                        .accessibilityLabel("\(page.overdue) overdue")
                 } else {
                     sun
                 }
@@ -102,25 +118,33 @@ struct TodaySmallView: View {
     }
 
     /// "Next" and the task Today ranks first, or, in the hour before a task due at a set time,
-    /// that time and that task.
+    /// that time and that task. A task with open steps listed under it names its first step
+    /// instead, under the task's title: the ring checks off only that step, not the steps the
+    /// widget doesn't show (`WidgetStyle.firstOpenStep`).
     @ViewBuilder
     private var nextTask: some View {
         let timed = WidgetStyle.timedNext(page, at: now)
-        if let line = timed ?? WidgetStyle.next(page) {
+        if let shown = timed ?? WidgetStyle.next(page) {
+            let line = WidgetStyle.firstOpenStep(of: shown, in: page.lines)
             if let due = timed?.due {
-                Label(WidgetStyle.time(due), systemImage: "clock")
+                Label(TodaySmallView.timeCaption(due, task: shown, step: line), systemImage: "clock")
                     .font(.caption2.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(WidgetTint.today)
                     .lineLimit(1)
-                    .accessibilityLabel("At \(WidgetStyle.time(due))")
-            } else {
+                    .accessibilityLabel(TodaySmallView.spokenTimeCaption(due, task: shown, step: line))
+            } else if line.id == shown.id {
                 Text("Next")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
+            } else {
+                Text(shown.title)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             HStack(alignment: .top, spacing: 0) {
-                TodayCheckButton(line: line)
+                TodayCheckButton(line: line, day: page.dayStart)
                 TodayTitleText(line: line, font: .subheadline.weight(.semibold), maxLines: 2)
             }
         } else {
@@ -128,6 +152,19 @@ struct TodaySmallView: View {
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(2)
         }
+    }
+
+    /// "16:00", or "16:00 · Call the dentist" when the line under it is one of that task's
+    /// steps (the task's title would be gone otherwise).
+    static func timeCaption(_ due: Date, task: WidgetSnapshot.Line, step: WidgetSnapshot.Line) -> String {
+        let time = WidgetStyle.time(due)
+        return step.id == task.id ? time : time + " · " + task.title
+    }
+
+    /// The caption as VoiceOver says it: "At 16:00", "At 16:00, Call the dentist".
+    static func spokenTimeCaption(_ due: Date, task: WidgetSnapshot.Line, step: WidgetSnapshot.Line) -> String {
+        let spoken = "At " + WidgetStyle.time(due)
+        return step.id == task.id ? spoken : spoken + ", " + task.title
     }
 }
 
@@ -387,6 +424,7 @@ struct TodayTomorrowHeader: View {
 /// Rows with a check-off button in front; the rest of each row opens its task
 /// (`theo://task/<id>`). A row checked off slides away to the left as the widget redraws.
 struct TodayLineList: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let lines: [WidgetSnapshot.Line]
     let day: Date
     /// The deadline or Power Hours at the end of each row; off where the widget is narrow.
@@ -394,12 +432,28 @@ struct TodayLineList: View {
     /// Today, when `day` is another day (the lines under "Tomorrow"): deadlines are worded from
     /// today then (`WidgetStyle.dueText(_:hasTime:day:today:)`).
     var today: Date? = nil
+    /// Lines whose steps the widget leaves out (the small List widget): a steps mark instead of
+    /// the check-off button, as checking one off would close steps nobody saw. A tap there opens
+    /// the group, where the steps are listed.
+    var withHiddenSteps: Set<UUID> = []
 
     var body: some View {
         ForEach(lines) { line in
             // No spacing: the button's own target reaches up to the title (`TodayCheckButton`).
             HStack(spacing: 0) {
-                TodayCheckButton(line: line)
+                if withHiddenSteps.contains(line.id) {
+                    Image(systemName: "list.bullet.circle")
+                        .font(.subheadline.weight(.medium))
+                        // Bright on one-colour surfaces, as the rings are (`TodayCheckButton`).
+                        .foregroundStyle(renderingMode == .vibrant ? Color.primary : WidgetStyle.groupColor(line.groupColor))
+                        .widgetAccentable()
+                        .frame(width: 16, height: 16)
+                        .padding(.trailing, 6)
+                        .padding(.vertical, 2)
+                        .accessibilityLabel("Has steps")
+                } else {
+                    TodayCheckButton(line: line, day: today ?? day)
+                }
                 Link(destination: WidgetLinks.task(line.id)) {
                     TodayLineRow(line: line, day: day, showsDetail: showsDetail, today: today)
                 }
@@ -412,19 +466,23 @@ struct TodayLineList: View {
 
 /// The round button that checks a task off right in the widget: a ring in the group's colour
 /// (the grey dashed one of Off Plan when it isn't on the plan). Theo checks it off in its store
-/// (`CheckOffTaskFromWidgetIntent`) and the widget redraws without it.
+/// (`CheckOffTaskFromWidgetIntent`) and the widget redraws without it. An ongoing task stays:
+/// once it's logged on the widget's day, its ring is a green check (a tap logs it again).
 ///
 /// The circle is 16 points; the target around it is 22 wide and as tall as a row, so a tap
 /// just beside the circle checks the task off instead of opening it. The 6 points on its right
 /// are the gap to the title: put it in a row with no spacing of its own.
 struct TodayCheckButton: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let line: WidgetSnapshot.Line
+    /// The start of the day the widget shows, for an ongoing task's log (`Line.loggedAt`).
+    var day: Date? = nil
 
     var body: some View {
         Button(intent: CheckOffTaskFromWidgetIntent(taskID: line.id.uuidString)) {
-            Image(systemName: line.isPlanned ? "circle" : "circle.dashed")
+            Image(systemName: symbol)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(line.isPlanned ? WidgetStyle.groupColor(line.groupColor) : WidgetTint.offPlan)
+                .foregroundStyle(ringColor)
                 .widgetAccentable()
                 .frame(width: 16, height: 16)
                 .padding(.trailing, 6)
@@ -432,7 +490,27 @@ struct TodayCheckButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Check off \(line.title)")
+        .accessibilityLabel(loggedToday ? Text("Logged today. Log \(line.title) again") : Text("Check off \(line.title)"))
+    }
+
+    /// An ongoing task already logged during the widget's day.
+    private var loggedToday: Bool {
+        guard line.isOngoing, let logged = line.loggedAt, let day else { return false }
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86_400)
+        return logged >= day && logged < end
+    }
+
+    private var symbol: String {
+        if loggedToday { return "checkmark.circle.fill" }
+        return line.isPlanned ? "circle" : "circle.dashed"
+    }
+
+    /// One-colour surfaces (the Lock Screen, StandBy at night, the Mac desktop behind windows)
+    /// draw colours by their brightness: a blue or indigo ring would fade there.
+    private var ringColor: Color {
+        if renderingMode == .vibrant { return line.isPlanned || loggedToday ? .primary : .secondary }
+        if loggedToday { return WidgetTint.done }
+        return line.isPlanned ? WidgetStyle.groupColor(line.groupColor) : WidgetTint.offPlan
     }
 }
 
@@ -478,6 +556,7 @@ struct TodayLineRow: View {
 
 /// A task's title with its priority marks in front and ∞ after an ongoing one.
 struct TodayTitleText: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let line: WidgetSnapshot.Line
     let font: Font
     let maxLines: Int
@@ -487,7 +566,8 @@ struct TodayTitleText: View {
             if line.priority > 0 {
                 Text(WidgetStyle.marks(line.priority))
                     .font(font.weight(.heavy))
-                    .foregroundStyle(WidgetStyle.priorityColor(line.priority))
+                    // Bright on one-colour surfaces, where red and blue would come out dim.
+                    .foregroundStyle(renderingMode == .vibrant ? Color.primary : WidgetStyle.priorityColor(line.priority))
                     .widgetAccentable()
                     // VoiceOver skips "!!!" at its usual punctuation level.
                     .accessibilityLabel(WidgetStyle.spokenPriority(line.priority))

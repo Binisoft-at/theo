@@ -42,11 +42,11 @@ struct TodayCircularView: View {
 /// set time, that one), with its time when it has one today. On the iPhone's Lock Screen the
 /// round button in front checks it off; the watch lists the next two, one line each, and hides
 /// their titles when the watch hides complication data (locked, or wrist down). In the evening,
-/// once today's plan is done, the watch names tomorrow's plan and its first task, as the iPhone's
-/// widgets list tomorrow then.
+/// once today's plan is done, both name tomorrow's plan and its first task, as the iPhone's
+/// other widgets list tomorrow then.
 struct TodayRectangularView: View {
     let page: WidgetSnapshot.Page?
-    /// Tomorrow's page while `page` is today's (`TodayWidgetEntry.tomorrow`; the watch only).
+    /// Tomorrow's page while `page` is today's (`TodayWidgetEntry.tomorrow`).
     var tomorrow: WidgetSnapshot.Page? = nil
     /// The moment shown (the timeline entry's date).
     var now: Date = Date()
@@ -68,12 +68,7 @@ struct TodayRectangularView: View {
     private var tasks: some View {
         if let page, let line = WidgetStyle.next(page, at: now) {
             #if os(iOS)
-            HStack(alignment: .top, spacing: 0) {
-                TodayCheckButton(line: line)
-                Text(TodayRectangularView.text(line, day: page.dayStart))
-                    .font(.body)
-                    .lineLimit(2)
-            }
+            checkLine(line, page: page)
             #else
             VStack(alignment: .leading, spacing: 0) {
                 TodayWatchTaskLine(line: line, day: page.dayStart)
@@ -84,24 +79,41 @@ struct TodayRectangularView: View {
             .font(.body)
             #endif
         } else {
-            #if os(watchOS)
             // Three lines in all: the headline ("All planned done"), tomorrow's count, its first task.
             if let page, let later = WidgetStyle.tomorrowToShow(page, tomorrow: tomorrow), let first = WidgetStyle.next(later) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(Image(systemName: "moon.zzz.fill")) Tomorrow · \(later.open) planned")
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                    #if os(watchOS)
                     TodayWatchTaskLine(line: first, day: later.dayStart)
+                    #else
+                    Text(TodayRectangularView.text(first, day: later.dayStart))
+                        .lineLimit(1)
+                    #endif
                 }
                 .font(.body)
             } else {
                 emptyText
             }
-            #else
-            emptyText
-            #endif
         }
     }
+
+    #if os(iOS)
+    /// The next task with the round button in front. A task with open steps listed under it
+    /// names its first step after it ("!!! Finish the report › Write the summary"), and the
+    /// button checks off only that step, not the steps the Lock Screen doesn't show
+    /// (`WidgetStyle.firstOpenStep`).
+    private func checkLine(_ line: WidgetSnapshot.Line, page: WidgetSnapshot.Page) -> some View {
+        let step = WidgetStyle.firstOpenStep(of: line, in: page.lines)
+        return HStack(alignment: .top, spacing: 0) {
+            TodayCheckButton(line: step, day: page.dayStart)
+            Text(TodayRectangularView.text(line, step: step, day: page.dayStart))
+                .font(.body)
+                .lineLimit(2)
+        }
+    }
+    #endif
 
     /// Nothing planned is open: what's done or waiting, or how to start.
     private var emptyText: some View {
@@ -114,6 +126,15 @@ struct TodayRectangularView: View {
     /// "!! Call the plumber · 16:00".
     static func text(_ line: WidgetSnapshot.Line, day: Date) -> String {
         let title = WidgetStyle.titleWithMarks(line)
+        guard let time = WidgetStyle.timeOnDay(line, day: day) else { return title }
+        return title + " · " + time
+    }
+
+    /// "!!! Finish the report › Write the summary · 16:00": a task and the step under it that its
+    /// button checks off (just the task when that's the task itself).
+    static func text(_ line: WidgetSnapshot.Line, step: WidgetSnapshot.Line, day: Date) -> String {
+        guard step.id != line.id else { return text(line, day: day) }
+        let title = WidgetStyle.titleWithMarks(line) + " › " + step.title
         guard let time = WidgetStyle.timeOnDay(line, day: day) else { return title }
         return title + " · " + time
     }

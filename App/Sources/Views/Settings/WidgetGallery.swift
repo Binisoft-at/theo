@@ -10,7 +10,8 @@ import WidgetKit
 /// widgets list tomorrow's tasks; the open ones stand in for them) and `-TheoWidgetTimed` (half
 /// an hour before the first task due at a set time today, which then comes up as "next").
 /// `-TheoWidgetKinds` shows the other widgets instead of Today's sizes: Power Hours on the Lock
-/// Screen, "This Week" and "List" (iPhone), Today's extra-large size and "List" small (Mac).
+/// Screen, "This Week" and "List" (iPhone; the large one as right after its ongoing task was
+/// logged there), Today's extra-large size and "List" small (Mac).
 /// On the Mac, "List" and "This Week" are on the first page too.
 struct WidgetGallery: View {
     @Environment(AppModel.self) private var app
@@ -89,7 +90,7 @@ struct WidgetGallery: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 small(page, tomorrow: tomorrow, now: now)
-                WidgetGalleryLockScreen(page: page, now: now)
+                WidgetGalleryLockScreen(page: page, tomorrow: tomorrow, now: now)
             }
             medium(page, tomorrow: tomorrow, now: now)
             large(page, tomorrow: tomorrow, now: now)
@@ -120,10 +121,12 @@ struct WidgetGallery: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 WidgetGalleryPowerHours(page: snapshot.today)
-                listTile(list, size: .small, now: now)
+                // The day Theo's day starts, as the widget reads its deadlines and logs.
+                listTile(list, size: .small, now: snapshot.today.dayStart)
             }
             weekTile(snapshot)
-            listTile(list, size: .large, now: now)
+            // As right after its ongoing task's ring was tapped: logged, a green check.
+            listTile(WidgetGallery.loggedOngoing(list), size: .large, now: snapshot.today.dayStart)
         }
         #else
         HStack(alignment: .top, spacing: 14) {
@@ -153,6 +156,14 @@ struct WidgetGallery: View {
         WidgetGalleryTile(width: 354, height: 170) {
             WeekWidgetView(days: snapshot.week.map { Array($0.prefix(WeekWidgetView.dayCount)) }, usual: snapshot.usualPowerHours ?? 0)
         }
+    }
+
+    /// The list as the widget shows it right after the ring of its first ongoing task was tapped
+    /// (`WidgetLists.checkingOff`: it stays, logged now); as it is without one.
+    private static func loggedOngoing(_ state: ListWidgetState) -> ListWidgetState {
+        guard case .list(let item) = state, let line = item.lines.first(where: { $0.isOngoing }),
+              let logged = WidgetLists(generatedAt: Date(), lists: [item]).checkingOff(line.id)?.lists.first else { return state }
+        return .list(logged)
     }
 
     /// The group the gallery's "List" widget shows: the first with a few open tasks (Work in
@@ -242,6 +253,8 @@ private struct WidgetGalleryTile<Content: View>: View {
 /// The Lock Screen families, white on a dark wallpaper like the real thing.
 private struct WidgetGalleryLockScreen: View {
     let page: WidgetSnapshot.Page
+    /// Tomorrow's page: the rectangular one names it in the evening.
+    var tomorrow: WidgetSnapshot.Page? = nil
     let now: Date
 
     // Fits the small widget's 170 points: the rectangular one needs its full height for the
@@ -260,7 +273,7 @@ private struct WidgetGalleryLockScreen: View {
                 TodayCircularView(page: nil)
                     .frame(width: 50, height: 50)
             }
-            TodayRectangularView(page: page, now: now)
+            TodayRectangularView(page: page, tomorrow: tomorrow, now: now)
                 .frame(height: 72)
         }
         .padding(10)

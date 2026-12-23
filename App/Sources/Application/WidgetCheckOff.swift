@@ -32,8 +32,14 @@ struct CheckOffTaskFromWidgetIntent: AppIntent {
         }
         let store = app.store
         if let task = store.task(id: id), task.deletedAt == nil, !task.isDone {
-            store.setDone([task], true)
-            app.reminders?.cancelSnooze(taskID: id)
+            // An ongoing task stays in the widget (logged, not finished): a second tap right
+            // after the first isn't another log.
+            let justLogged = task.isOngoing
+                && (task.lastDoneAt.map { Date().timeIntervalSince($0) < WidgetCheckOffs.repeatTapWindow } ?? false)
+            if !justLogged {
+                store.setDone([task], true)
+                app.reminders?.cancelSnooze(taskID: id)
+            }
         }
         // The widget reloads as soon as this returns: the snapshot is written now, not after
         // the usual pause.
