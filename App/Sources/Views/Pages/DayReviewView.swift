@@ -65,6 +65,7 @@ struct DayReviewView: View {
                 } header: {
                     sectionTitle("Compared with the \(compareDays) days before")
                 }
+                .theoRows()
             }
             if showBreakdown && !done.isEmpty {
                 Section {
@@ -72,6 +73,7 @@ struct DayReviewView: View {
                 } header: {
                     sectionTitle("Worked On")
                 }
+                .theoRows()
             }
             if showTasks {
                 Section {
@@ -90,6 +92,7 @@ struct DayReviewView: View {
                 } header: {
                     sectionTitle("Finished · \(done.count)")
                 }
+                .theoRows()
                 let stands = standsOfTheDay()
                 if !stands.isEmpty {
                     Section {
@@ -111,9 +114,11 @@ struct DayReviewView: View {
                     } header: {
                         sectionTitle("Stands · \(stands.count)")
                     }
+                    .theoRows()
                 }
             }
         }
+        .theoGroupedBackground()
         .navigationTitle(isToday ? "Today So Far" : DateText.pageTitle(day))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

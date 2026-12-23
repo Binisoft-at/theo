@@ -64,6 +64,7 @@ struct HistoryView: View {
                     trailing: StatTile(value: "\(weekDone)", label: "done in 7 days", symbol: "checkmark", color: Tint.done)
                 )
             }
+            .theoRows()
             if buckets.isEmpty {
                 EmptyHint(symbol: "clock.arrow.circlepath", title: "No History Yet",
                           message: "Completed tasks are kept here day by day, like your old daily notes.",
@@ -84,8 +85,10 @@ struct HistoryView: View {
                         .foregroundStyle(.primary)
                         .textCase(nil)
                 }
+                .theoRows()
             }
         }
+        .theoGroupedBackground()
         .navigationTitle("History")
     }
 
@@ -253,10 +256,12 @@ struct DayPageView: View {
                     trailing: StatTile(value: "\(open.count)", label: "still open", symbol: "circle.dashed", color: Tint.today)
                 )
             }
+            .theoRows()
             if doneSections.isEmpty {
                 Text("Nothing was checked off that day.")
                     .theoFont(.subheadline)
                     .foregroundStyle(.secondary)
+                    .theoRows()
             }
             ForEach(doneSections, id: \.key) { section in
                 Section {
@@ -266,6 +271,7 @@ struct DayPageView: View {
                 } header: {
                     sectionHeader(section, full: full)
                 }
+                .theoRows()
             }
             if !open.isEmpty {
                 Section {
@@ -280,8 +286,10 @@ struct DayPageView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .theoRows()
             }
         }
+        .theoGroupedBackground()
         .navigationTitle(DateText.pageTitle(start))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -547,6 +555,7 @@ struct TrashView: View {
                         }
                     }
                 }
+                .theoRows()
             }
             Section(groups.isEmpty ? "" : "Tasks") {
                 ForEach(items) { row in
@@ -597,7 +606,9 @@ struct TrashView: View {
                     }
                 }
             }
+            .theoRows()
         }
+        .theoGroupedBackground()
         .overlay {
             if items.isEmpty && groups.isEmpty {
                 PageEmptyState(title: "No Recently Deleted Items", symbol: "trash", color: Color.secondary,

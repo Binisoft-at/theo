@@ -55,6 +55,7 @@ struct StandOverviewView: View {
                     Text("No stands yet. When you stop working on a task before it's done, touch and hold it → Record Stand… to note what you worked on and what's still open.")
                         .theoFont(.subheadline)
                         .foregroundStyle(.secondary)
+                        .theoRows()
                 }
                 ForEach(blocks) { block in
                     Section {
@@ -83,8 +84,10 @@ struct StandOverviewView: View {
                         .theoFont(.subheadline, weight: .semibold)
                         .textCase(nil)
                     }
+                    .theoRows()
                 }
             }
+            .theoGroupedBackground()
             .navigationTitle(groupTitle)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

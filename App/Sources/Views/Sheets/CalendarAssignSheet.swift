@@ -102,6 +102,7 @@ struct CalendarAssignSheet: View {
                     .theoFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            .theoRows()
             if picked == nil && !series.isEmpty {
                 Section {
                     ForEach(series, id: \.key) { item in
@@ -110,6 +111,7 @@ struct CalendarAssignSheet: View {
                 } header: {
                     SectionHeading("Several Times", symbol: "square.stack.3d.up", color: Tint.planned)
                 }
+                .theoRows()
             }
             ForEach(days.keys.sorted(by: >), id: \.self) { day in
                 let items = days[day, default: []].sorted { $0.start < $1.start }
@@ -124,11 +126,13 @@ struct CalendarAssignSheet: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .theoRows()
             }
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
         #endif
+        .theoGroupedBackground()
         .animation(Motion.resolved(Motion.list), value: events.map(\.key))
     }
 

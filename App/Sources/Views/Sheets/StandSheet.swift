@@ -52,12 +52,14 @@ struct StandSheet: View {
                 Section {
                     taskHeader
                 }
+                .theoRows()
                 if let latest = entries.last {
                     Section {
                         StandEntryView(entry: latest, prominent: true)
                     } header: {
                         Text("Where you left off")
                     }
+                    .theoRows()
                 }
                 Section {
                     // The one-tap "Did: …" first, above the field being typed in, where the
@@ -74,6 +76,7 @@ struct StandSheet: View {
                 } header: {
                     Text("New Stand")
                 }
+                .theoRows()
                 Section {
                     hoursRow("Done", value: doneHours, choices: doneChoices, focus: focusHours) { value in
                         doneHours = value
@@ -87,6 +90,7 @@ struct StandSheet: View {
                 } footer: {
                     Text(footer)
                 }
+                .theoRows()
                 if entries.count > 1 {
                     Section {
                         ForEach(entries.dropLast().reversed()) { entry in
@@ -95,9 +99,11 @@ struct StandSheet: View {
                     } header: {
                         Text("Earlier · \(entries.count - 1)")
                     }
+                    .theoRows()
                 }
             }
             .formStyle(.grouped)
+            .theoGroupedBackground()
             .navigationTitle("Stand")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

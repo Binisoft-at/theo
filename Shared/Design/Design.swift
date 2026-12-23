@@ -240,6 +240,37 @@ extension View {
     }
 }
 
+extension View {
+    /// iPhone and iPad: a grouped list or form (History, a past day, Today So Far, Stand,
+    /// Appointments) on Theo's canvas like the other pages, instead of the system's cool grey
+    /// (or plain black in dark mode). Its sections lie on cards with `theoRows()`. The Mac keeps
+    /// its own window background.
+    @ViewBuilder
+    func theoGroupedBackground() -> some View {
+        #if os(iOS)
+        self
+            .scrollContentBackground(.hidden)
+            .background {
+                Palette.canvas.ignoresSafeArea()
+            }
+        #else
+        self
+        #endif
+    }
+
+    /// A grouped section's rows on Theo's card (white, or the deep blue-grey in dark mode) on the
+    /// canvas of `theoGroupedBackground()`. Put it on a `Section` whose rows have no background
+    /// of their own. The Mac: as it is.
+    @ViewBuilder
+    func theoRows() -> some View {
+        #if os(iOS)
+        listRowBackground(Palette.card)
+        #else
+        self
+        #endif
+    }
+}
+
 private struct OnTheoCanvasKey: EnvironmentKey {
     static let defaultValue = false
 }

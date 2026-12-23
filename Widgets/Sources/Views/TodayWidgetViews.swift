@@ -606,11 +606,15 @@ struct TodayLargeHeader: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
-                Text(page.dayStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                // "Tue, Dec 22" where it fits, else "Dec 22": never cut to "Tue, Dec…" by the
+                // Power Hours beside it.
+                ViewThatFits(in: .horizontal) {
+                    Text(page.dayStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                    Text(page.dayStart.formatted(.dateTime.day().month(.abbreviated)))
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
             Spacer(minLength: 4)
             TodayLargeNumbers(page: page)

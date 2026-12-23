@@ -379,6 +379,8 @@ struct MatrixPageView: View {
                 allowsReorder: false
             )
         }
+        // On Theo's canvas like the other pages (the list's rows too).
+        .theoPageBackground()
         #if os(macOS)
         .onChange(of: app.selectedRowIDs) { _, ids in
             // Another row picked in the list below lets go of the picked dot, so a click on
