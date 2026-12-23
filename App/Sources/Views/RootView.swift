@@ -215,24 +215,11 @@ struct RootView: View {
                 // clears it.
                 .searchable(text: $app.searchText, placement: .toolbar, prompt: "Search all tasks")
                 .searchFocused($searchFocused)
-                // iPad: a task's details in a column beside the list, as on the Mac, so the
-                // list stays in view. (A narrow window shows the sheet instead: see
-                // `AppChrome`.) Inside the stack, at the page's trailing edge, under the page's
-                // bar: the split view takes the stack as its column whatever is put around it
-                // (a column beside the stack stayed out of sight, and its Done landed in the
-                // page's bar), and an inspector here hid the page's whole bar.
-                .safeAreaInset(edge: .trailing, spacing: 0) {
-                    if padDetailsInColumn {
-                        HStack(spacing: 0) {
-                            Divider()
-                                .ignoresSafeArea(edges: .bottom)
-                            PadDetailsColumn()
-                                .frame(width: 380)
-                        }
-                        .transition(.move(edge: .trailing))
-                    }
-                }
-                .animation(Motion.resolved(Motion.layout), value: padDetailsInColumn)
+                // iPad: a task's details open as a sheet, as on the iPhone (`AppChrome`). A
+                // column beside the list didn't work out in the split view: the system's
+                // inspector took the page's whole bar away (title, buttons, search), and a
+                // column of Theo's own at the page's trailing edge was laid out past the
+                // screen's edge.
                 #endif
         }
         #if os(macOS)
@@ -290,15 +277,6 @@ struct RootView: View {
     }
     #endif
 
-    #if os(iOS)
-    /// The iPad's details column is open while a task's details are asked for, in a window
-    /// wide enough for it and on the stack's first page: the same test as `AppChrome`'s, which
-    /// shows the sheet otherwise.
-    private var padDetailsInColumn: Bool {
-        app.detailTask != nil && sizeClass != .compact && !app.isSandbox && app.detailPath.isEmpty
-    }
-    #endif
-
     var body: some View {
         @Bindable var app = app
         navigation
@@ -322,10 +300,6 @@ struct RootView: View {
         }
         .onChange(of: app.showSettings) { _, shown in
             ShotLog.note("settings \(shown ? "up" : "closed")")
-        }
-        // The tour's wait: the iPad's details column is no sheet in its way.
-        .onChange(of: padDetailsInColumn, initial: true) { _, inColumn in
-            app.detailsInColumn = inColumn
         }
         .fullScreenCover(item: $app.tour) { request in
             TutorialView(steps: request.steps) { app.finishTour() }
@@ -505,30 +479,12 @@ struct AppChrome: ViewModifier {
     let accent: Color
 
     @Namespace private var detailZoom
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
 
-    /// The task whose details show as a sheet: on iPhone, in a narrow iPad window and on the
-    /// tour's practice page. A wide iPad window shows them in a column beside the list instead
-    /// (`PadDetailsColumn`), so the sheet stays away there.
+    /// The task whose details show as a sheet: on iPhone, iPad and the tour's practice page
+    /// (the Mac shows them in its inspector column instead).
     @MainActor
     private var detailSheetTask: Binding<TaskItem?> {
-        #if os(iOS)
-        // The column is on the page stack's first page: on a day opened on top of it (History)
-        // the sheet shows the details.
-        let inColumn = sizeClass != .compact && !app.isSandbox && app.detailPath.isEmpty
-        let model = app
-        return Binding(
-            get: { inColumn ? nil : model.detailTask },
-            set: { task in
-                // A sheet closing as the window widens hands its task to the column.
-                if task != nil || !inColumn { model.detailTask = task }
-            }
-        )
-        #else
-        return $app.detailTask
-        #endif
+        $app.detailTask
     }
 
     func body(content: Content) -> some View {
@@ -539,6 +495,7 @@ struct AppChrome: ViewModifier {
             }
             .sheet(item: detailSheetTask) { task in
                 TaskDetailView(task: task)
+                    .onAppear { ShotLog.note("details on screen") }
                     .tint(accent)
                     .theoStoredTextSize()
                     .detailZoomTransition(task.rowID, in: detailZoom)

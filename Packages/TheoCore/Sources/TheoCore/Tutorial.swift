@@ -290,7 +290,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "details-glance", since: 21, symbol: "capsule",
             title: "Details at a glance",
-            body: "Under a task's title, pills show its deadline, Power Hours, priority and group: tap one to change it right there. Ongoing, Ranking and the dates wait under More. On an iPad in a wide window, Details opens beside the list, so the list stays in view.",
+            body: "Under a task's title, pills show its deadline, Power Hours, priority and group: tap one to change it right there. Ongoing, Ranking and the dates wait under More.",
             macBody: "Under a task's title, pills show its deadline, Power Hours, priority and group: click one to change it right there. Ongoing, Ranking and the dates wait under More. Above the details, one slim row of buttons holds the task's actions; hover over one to see its shortcut.",
             goal: .none
         ),

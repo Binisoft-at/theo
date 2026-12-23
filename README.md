@@ -19,8 +19,8 @@
 
 - **Widgets**: when the next task on the small widget or the Lock Screen has steps, the widget
   names the first step and its ring checks off just that step, not steps you can't see. An
-  ongoing task shows a green check once it's logged today, so you can see the tap counted (another
-  tap logs one more). In the evening the iPhone Lock Screen shows tomorrow's plan like the other
+  ongoing task shows a green check once it's logged today, and a quick second tap doesn't log it
+  twice. In the evening the iPhone Lock Screen shows tomorrow's plan like the other
   widgets, the small widget counts what's overdue, and in the hour before a task's time a tap on
   "At 16:00" opens that task. Rings and colours stay readable in tinted and one-colour modes.
 - **Mac**: Plan for… (⌥⌘K) takes a typed day, like "fri", "2.1." or "in 3 days", and Return.
@@ -130,7 +130,8 @@
   empty day says what to do. Settings, the group editor, Plan For, Import, More Tips, History,
   the Matrix, Stand and Today So Far lie on Theo's warm paper too. At the largest text sizes,
   "things waiting" keeps its numbers.
-- **iPad**: the Details column and the search field show on the page. With a keyboard, the Task
+- **iPad**: Details open as a sheet over the page again (a column beside the list hid the page's
+  bar), and the search field shows on the page. With a keyboard, the Task
   menu works on the line you're typing in, Esc leaves a line or closes a sheet, and ⌘, opens
   Settings. Theo keeps to one window, so a second one no longer mirrors the first.
 - **Easier to read and to hear**: the coloured words in task lines (deadlines, ongoing tasks,
@@ -264,8 +265,7 @@
   title, each one tap to change. Ongoing, Ranking and the dates are folded under More. Beside
   the list (iPad, Mac) the priority is just its pill. The Plan and Deadline chips go on in a
   second line instead of being cut off at the edge (on iPhone too).
-- **iPad**: in a wide window Details opens in a column beside the list, and lists and the
-  bottom bar keep a comfortable reading width. Drag text from another app onto a group,
+- **iPad**: lists and the bottom bar keep a comfortable reading width. Drag text from another app onto a group,
   Today or Plan in the sidebar and each line becomes a task there.
 - **Settings in four groups** (General, Reminders & Focus, Connections, Backups & Help), each
   with a one-line summary. New users get a short first tour; every other tip is in
