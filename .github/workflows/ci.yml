@@ -114,22 +114,37 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
+          # Theo's notes for the waits below are streamed to a file during each launch:
+          # grepping it is instant, where each `log show` over the simulator's whole log took
+          # up to a minute on an Intel Mac (a "60-second" wait once took 20 minutes). The
+          # deadlines count real seconds ($SECONDS), not sleeps.
+          STREAMS="${RUNNER_TEMP:-/tmp}/theo-streams"
+          mkdir -p "$STREAMS"
+          stopstream() {
+            kill "${STREAMER:-0}" 2>/dev/null || true
+            pkill -f "log stream --style compact" 2>/dev/null || true
+          }
           shoot() {
             local name=$1; shift
+            local stream="$STREAMS/$name.txt"
             xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
-            SHOT_START=$(date "+%Y-%m-%d %H:%M:%S")
+            if [ -n "${UNTIL:-}" ]; then
+              xcrun simctl spawn "$UDID" log stream --style compact --predicate 'process == "Theo"' > "$stream" 2>/dev/null &
+              STREAMER=$!
+              sleep 1
+            fi
             xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
             # A sheet, the tour, a toast or a line being typed in comes up a few seconds after
             # Theo; on an Intel Mac late enough to miss a fixed wait. With UNTIL=… the shot waits
             # for Theo's own note that it's on screen (at most 60 s), then 2 s for it to settle.
             if [ -n "${UNTIL:-}" ]; then
-              local waited=0
+              local deadline=$((SECONDS + 60))
               sleep 5
-              until xcrun simctl spawn "$UDID" log show --start "$SHOT_START" --predicate 'process == "Theo"' --style compact 2>/dev/null | grep -q "TheoShot: $UNTIL"; do
-                waited=$((waited + 3))
-                if [ "$waited" -ge 60 ]; then echo "::warning::$name: no '$UNTIL' after 60 s"; break; fi
-                sleep 3
+              until grep -q "TheoShot: $UNTIL" "$stream"; do
+                if [ "$SECONDS" -ge "$deadline" ]; then echo "::warning::$name: no '$UNTIL' after 60 s"; break; fi
+                sleep 2
               done
+              stopstream
               sleep 2
             else
               sleep "${WAIT:-9}"
@@ -286,11 +301,17 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 || true
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
+          # Each launch's notes are streamed to a file (see the iPhone step): instant to grep,
+          # and the shot's own log afterwards.
+          STREAMS="${RUNNER_TEMP:-/tmp}/theo-streams"
+          mkdir -p "$STREAMS"
           pshoot() {
             local name=$1; shift
+            local stream="$STREAMS/$name.txt"
             xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
-            local started
-            started=$(date '+%Y-%m-%d %H:%M:%S')
+            xcrun simctl spawn "$UDID" log stream --style compact --predicate 'process == "Theo"' > "$stream" 2>/dev/null &
+            local streamer=$!
+            sleep 1
             xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
             # The iPad simulator takes about 10 s before Theo is up; details and Settings
             # open 1.5 to 2 s after that. On an Intel Mac the details column came up 35 s
@@ -299,12 +320,11 @@ jobs:
             # AFTER seconds (3 by default) for a sheet to finish coming up (the details sheet
             # zooms out of its row, slowly on an Intel Mac); the others wait a fixed time.
             if [ -n "${UNTIL:-}" ]; then
-              local waited=0
+              local deadline=$((SECONDS + 90))
               sleep 8
-              until xcrun simctl spawn "$UDID" log show --start "$started" --predicate 'process == "Theo"' --style compact 2>/dev/null | grep -q "$UNTIL"; do
-                waited=$((waited + 4))
-                if [ "$waited" -ge 90 ]; then echo "::warning::$name: no '$UNTIL' after 90 s"; break; fi
-                sleep 4
+              until grep -q "$UNTIL" "$stream"; do
+                if [ "$SECONDS" -ge "$deadline" ]; then echo "::warning::$name: no '$UNTIL' after 90 s"; break; fi
+                sleep 2
               done
               sleep "${AFTER:-3}"
             else
@@ -325,7 +345,9 @@ jobs:
             done
             # Each launch's own notes (TheoShot lines and the system's), so a shot that shows
             # the wrong thing can be told apart from the others.
-            xcrun simctl spawn "$UDID" log show --start "$started" --predicate 'process == "Theo"' --style compact > "shots/$name-log.txt" 2>&1 || true
+            kill "$streamer" 2>/dev/null || true
+            pkill -f "log stream --style compact" 2>/dev/null || true
+            cp "$stream" "shots/$name-log.txt" 2>/dev/null || true
           }
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-light -TheoScreen today
