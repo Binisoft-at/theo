@@ -276,14 +276,18 @@ final class TaskNumbering {
         // with a stand take their task's, below).
         var counted: [(task: TaskItem, record: TaskNumbers.Record)] = []
         var copies: [(task: TaskItem, of: UUID)] = []
-        let quietSince = Date().addingTimeInterval(-Self.othersQuietFor)
+        let now = Date()
+        let quietSince = now.addingTimeInterval(-Self.othersQuietFor)
+        // A change stamped further ahead than that (a device whose clock runs fast) doesn't hold
+        // the task back, or a pass would come every two minutes until that time.
+        let stampedAhead = now.addingTimeInterval(Self.othersQuietFor)
         for task in tasks {
             if let original = task.loggedFor ?? task.partOf {
                 copies.append((task, original))
                 continue
             }
             // Made elsewhere and still changing: numbered in a later pass (see `madeHere`).
-            if task.number == nil, !madeHere.contains(task.uuid), task.modifiedAt > quietSince {
+            if task.number == nil, !madeHere.contains(task.uuid), task.modifiedAt > quietSince, task.modifiedAt < stampedAhead {
                 numbersWait = true
                 continue
             }

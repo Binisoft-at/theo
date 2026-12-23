@@ -148,8 +148,8 @@ struct GroupPageView: View {
 
 /// The live tasks a group's page reads: with `ownGroup`, that group's own lines (every one,
 /// finished ones of any age), not every task ever made; without it, every live line (Quick
-/// Entry, which also holds what a deleted group left behind, and a group shown with its
-/// subgroups). A query of its own, so the page's choice can change it.
+/// Entry, which also holds what a deleted group left behind). A group shown with its subgroups
+/// reads through `GroupLinesChain`. A query of its own, so the page's choice can change it.
 private struct GroupPageTasks<Content: View>: View {
     @Query private var tasks: [TaskItem]
     private let content: ([TaskItem]) -> Content
