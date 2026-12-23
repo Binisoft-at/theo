@@ -417,7 +417,9 @@ struct WatchTaskDetailView: View {
 /// back), nested as on the group's page, each a task row (tap checks it off, swipe for more).
 /// While the task is open, Add Subtask follows (dictate, scribble or type; "!!", "#tag" and a
 /// deadline work as for any new task). Its own query of the group, so a subtask added or checked
-/// off here shows at once.
+/// off here shows at once: open tasks and those finished in the last two weeks, as on the
+/// group's page (the nesting needs no older history, and a group's whole past would be read
+/// again on every check-off).
 private struct WatchSubtaskList: View {
     let task: TaskItem
 
@@ -427,16 +429,25 @@ private struct WatchSubtaskList: View {
     /// Quick Entry also holds the lines a deleted group left behind (as `TaskStore.sectionTasks`).
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt != nil })
     private var goneGroups: [TaskGroup]
+    /// The start of the two weeks the list reaches back.
+    private let since: Date
 
     init(task: TaskItem) {
         self.task = task
+        let since = DayBoundary.current.dayStart(byAdding: -14, to: DayBoundary.current.start(of: Date()))
+        let past = Date.distantPast
+        self.since = since
         // A task whose group was deleted counts as Quick Entry's (`groupID` is nil).
         if let groupID = task.groupID {
-            _tasks = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group?.uuid == groupID },
-                           sort: \TaskItem.sortOrder)
+            _tasks = Query(filter: #Predicate<TaskItem> { item in
+                item.deletedAt == nil && item.group?.uuid == groupID
+                    && (item.isDone == false || (item.completedAt ?? past) >= since)
+            }, sort: \TaskItem.sortOrder)
         } else {
-            _tasks = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group == nil },
-                           sort: \TaskItem.sortOrder)
+            _tasks = Query(filter: #Predicate<TaskItem> { item in
+                item.deletedAt == nil && item.group == nil
+                    && (item.isDone == false || (item.completedAt ?? past) >= since)
+            }, sort: \TaskItem.sortOrder)
         }
     }
 
@@ -462,20 +473,29 @@ private struct WatchSubtaskList: View {
                 }
             }
         } else {
-            Section("Subtasks") {
+            Section {
                 ForEach(lines, id: \.uuid) { line in
                     WatchTaskRow(task: line, depth: max(0, layout.depth(of: line) - base - 1))
                 }
                 if !task.isDone {
                     addLink
                 }
+            } header: {
+                // Centred, between the bottom bar's Done and Tomorrow buttons, which covered
+                // it in the left corner.
+                Text("Subtasks")
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
         }
     }
 
     private var sectionTasks: [TaskItem] {
         guard task.groupID == nil else { return tasks }
-        let leftBehind = goneGroups.flatMap { ($0.tasks ?? []).filter { $0.deletedAt == nil } }
+        let leftBehind = goneGroups.flatMap { group in
+            (group.tasks ?? []).filter { line in
+                line.deletedAt == nil && (!line.isDone || (line.completedAt ?? .distantPast) >= since)
+            }
+        }
         return tasks + leftBehind
     }
 

@@ -7,8 +7,6 @@ import TheoCore
 /// right to do it today after all. + in the corner adds a task to tomorrow's plan.
 struct WatchTomorrowView: View {
     @Environment(WatchModel.self) private var model
-    /// Always On (wrist down): the glow steps back, as on Today.
-    @Environment(\.isLuminanceReduced) private var dimmed
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
     private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
@@ -65,15 +63,9 @@ struct WatchTomorrowView: View {
                 WatchAddButton(groupID: nil, plansFor: day)
             }
         }
-        // Tomorrow's indigo from the top, the way Today glows in the accent.
-        .containerBackground(
-            LinearGradient(
-                colors: [Tint.tomorrow.opacity(dimmed ? 0.1 : 0.35), .clear],
-                startPoint: .top,
-                endPoint: .center
-            ),
-            for: .navigation
-        )
+        // Tomorrow's indigo from the top, the way Today glows in the accent; it steps back in
+        // Always On (read there, so the wrist doesn't rank the page again).
+        .modifier(WatchPageGlow(color: Tint.tomorrow, strength: 0.35, dimmedStrength: 0.1))
         .overlay {
             if page.isEmpty && added == nil && !offersUndo {
                 ContentUnavailableView {

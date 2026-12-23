@@ -52,9 +52,12 @@ struct WatchTodayProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayWidgetEntry>) -> Void) {
         let now = Date()
-        let day = TodayWidgetProvider.entries(for: WidgetSnapshot.load(), now: now)
+        let snapshot = WidgetSnapshot.load()
+        let day = TodayWidgetProvider.entries(for: snapshot, now: now)
         let entries = WatchTodayProvider.overlay(day, focus: FocusOnFace.load(), now: now)
-        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(3600))))
+        // Theo reloads this kind for every change and every timer change: the day's own
+        // safety net (six hours here) is enough.
+        completion(Timeline(entries: entries, policy: .after(TodayWidgetProvider.reloadDate(for: snapshot, now: now))))
     }
 
     /// `entries` (in time order, the first at `now`) with the timer laid over them.
