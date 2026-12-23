@@ -406,6 +406,12 @@ struct RootView: View {
             // (History) would hide them.
             if !text.isEmpty && !app.detailPath.isEmpty { app.detailPath = NavigationPath() }
         }
+        // While the search field has the cursor, the iPad's Task-menu keys and Esc stay with it
+        // instead of reaching the open Details task. Watched here, where it's always on screen:
+        // a window narrowed to the tab bar takes the field away with the cursor still in it.
+        .onChange(of: searchFocused) { _, isFocused in
+            app.searchFieldFocused = isFocused
+        }
         .onChange(of: app.wantsSearchFocus) { _, wants in
             guard wants else { return }
             app.wantsSearchFocus = false
@@ -712,6 +718,9 @@ private struct ToastLift: ViewModifier {
     private var lift: CGFloat {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .phone {
+            // A line is typed in: the bar is folded away (`ComposerStepsAside`) but still
+            // reports its height, which doesn't count then.
+            if app.editingTaskID != nil && !app.wantsQuickEntryFocus { return 84 }
             return 84 + (app.composerHeights.values.max() ?? 0)
         }
         #endif

@@ -107,6 +107,21 @@ struct BareHourTests {
         #expect(CaptureFixture.stamp(night.due, hasTime: night.dueHasTime) == "2026-11-11 02:00")
     }
 
+    /// The same with a time: at 01:30 "heute Abend um 8" and "tonight at 8" are the coming
+    /// evening, not the one just over; "heute Nacht um 3" is still ahead and stays.
+    @Test func tonightWithATimeAfterMidnightIsTheComingEvening() {
+        let logicalDay = CaptureFixture.date(2026, 11, 10, 4)
+        let lateNight = CaptureFixture.date(2026, 11, 11, 1, 30)
+        let german = CaptureFixture.parse("Mama anrufen heute Abend um 8", now: logicalDay, clock: lateNight)
+        #expect(german.title == "Mama anrufen")
+        #expect(CaptureFixture.stamp(german.due, hasTime: german.dueHasTime) == "2026-11-11 20:00")
+        let english = CaptureFixture.parse("Call the garage tonight at 8", now: logicalDay, clock: lateNight)
+        #expect(english.title == "Call the garage")
+        #expect(CaptureFixture.stamp(english.due, hasTime: english.dueHasTime) == "2026-11-11 20:00")
+        let night = CaptureFixture.parse("Backup heute Nacht um 3", now: logicalDay, clock: lateNight)
+        #expect(CaptureFixture.stamp(night.due, hasTime: night.dueHasTime) == "2026-11-11 03:00")
+    }
+
     /// The repeat takes "every morning", the time still belongs to the morning.
     @Test func everyMorningAtSixIsSixInTheMorning() {
         let entry = CaptureFixture.parse("Run every morning at 6")

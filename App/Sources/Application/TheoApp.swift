@@ -148,7 +148,7 @@ extension AppModel {
            task.deletedAt == nil, !task.trimmedTitle.isEmpty {
             return [task]
         }
-        if selected.isEmpty, editingTaskID == nil, let task = detailTask,
+        if selected.isEmpty, detailTaskTakesCommands, let task = detailTask,
            task.deletedAt == nil, !task.trimmedTitle.isEmpty {
             return [task]
         }
@@ -160,10 +160,19 @@ extension AppModel {
     /// fetching anything.
     var hasCommandTasks: Bool {
         #if os(iOS)
-        if editingTaskID != nil || detailTask != nil { return true }
+        if editingTaskID != nil || (detailTask != nil && detailTaskTakesCommands) { return true }
         #endif
         return hasSelectedTasks
     }
+
+    #if os(iOS)
+    /// Whether the open Details task may take the Task menu's keys: not while the bottom bar,
+    /// the search field or a line has the cursor (⌘Return there would check off the task
+    /// beside it), and not while a stand is open, whose Save is ⌘Return too.
+    private var detailTaskTakesCommands: Bool {
+        editingTaskID == nil && !composerFocused && !searchFieldFocused && standTask == nil
+    }
+    #endif
 }
 
 /// Menu bar and iPad keyboard shortcuts.

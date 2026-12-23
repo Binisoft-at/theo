@@ -348,7 +348,12 @@ struct QuickEntryBar: View {
         .onAppear {
             if liftHeight > 0, UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = liftHeight }
         }
-        .onDisappear { app.composerHeights[liftID] = nil }
+        .onDisappear {
+            app.composerHeights[liftID] = nil
+            // Whatever the field reads by now: a view on its way out may not report losing
+            // the cursor, and a stuck flag would keep the Task menu dimmed.
+            app.composerFocused = false
+        }
         // iPad at regular width: as wide as the list's lines above it, centred (see
         // `ReadableWidth`); the frosted fade below still spans the page.
         .frame(maxWidth: sizeClass == .regular ? ReadableWidth.pad : .infinity)
@@ -411,6 +416,7 @@ struct QuickEntryBar: View {
             if app.wantsQuickEntryFocus { focusNow() }
         }
         .onChange(of: focused) { _, isFocused in
+            app.composerFocused = isFocused
             if !isFocused && text.isEmpty { groupChoice = .fromText }
         }
         .alert("Estimate", isPresented: $showCustomEstimate) {
@@ -1743,15 +1749,23 @@ private struct ComposerHoverFill<S: Shape>: ViewModifier {
 
 /// iPhone: while a line of the page's list is typed in, the page's bottom bar steps aside, so
 /// the keyboard's own bar is the only one above the keyboard and a stray tap can't jump into the
-/// bar. What was typed in it stays (`composerDrafts`). iPad and Mac keep the bar.
+/// bar. iPad and Mac keep the bar.
 struct ComposerStepsAside: ViewModifier {
     @Environment(AppModel.self) private var app
 
-    @ViewBuilder
+    /// Folded away rather than removed: the bar keeps what was typed in it and the chips picked
+    /// for it (priority, date, estimate, group), its confirmation of the last task added, and
+    /// where its "- step" lines go. Removed, all of that went with it and only the text came
+    /// back. Folded to no height, it takes no taps and VoiceOver skips it. Not clipped: the bar's
+    /// frosted fade reaches above it (and on iPad and the Mac down to the window's edge), and a
+    /// clip would cut that off all the time; folded, it's invisible anyway.
     func body(content: Content) -> some View {
-        if !hides {
-            content
-        }
+        let hidden = hides
+        return content
+            .frame(height: hidden ? 0 : nil, alignment: .top)
+            .opacity(hidden ? 0 : 1)
+            .allowsHitTesting(!hidden)
+            .accessibilityHidden(hidden)
     }
 
     /// ⌘N or New Task while a line is typed in brings the bar back for the cursor.

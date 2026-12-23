@@ -81,8 +81,8 @@ struct RadialLayout: Equatable {
 /// Hold, then slide to pick. After a short hold the options fan out on an arc above the control;
 /// the finger points at one (a tick per step), and letting go picks it. Letting go next to the
 /// control picks nothing; a plain tap still runs `onTap`, and so does a short press that opened
-/// the arc but never pointed at an option. The arc is drawn above everything and kept inside the
-/// visible area, so the keyboard never covers it.
+/// the arc but never pointed at an option nor left the spot it pressed. The arc is drawn above
+/// everything and kept inside the visible area, so the keyboard never covers it.
 struct HoldSlidePicker<Label: View>: View {
     /// In order around the arc, from the left end to the right end.
     let options: [String]
@@ -121,13 +121,20 @@ struct HoldSlidePicker<Label: View>: View {
                         let selection = ours ? app.radialPick?.selection : nil
                         let quick = openedAt.map { Date().timeIntervalSince($0) < 0.3 } ?? false
                         let wandered = pointed
+                        // How far the finger went after the arc opened: a quick slide away (to
+                        // cancel, or let go short of an option) is no tap.
+                        var travel: CGFloat = 0
+                        if case .second(true, let drag?) = value {
+                            travel = (drag.translation.width * drag.translation.width
+                                + drag.translation.height * drag.translation.height).squareRoot()
+                        }
                         if ours { app.radialPick = nil }
                         pickID = nil
                         openedAt = nil
                         pointed = false
                         if case .second(true, _) = value, let selection {
                             onPick(selection)
-                        } else if ours, quick, !wandered {
+                        } else if ours, quick, !wandered, travel < 10 {
                             onTap()
                         }
                     }

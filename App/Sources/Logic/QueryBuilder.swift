@@ -289,6 +289,8 @@ struct TaskStatsBar: View {
         }
         .fixedSize()
         .accessibilityElement(children: .combine)
+        // "4.5 Power Hours left", not "P H".
+        .accessibilityLabel(PowerHours.spoken("\(value) \(label)"))
     }
 }
 
