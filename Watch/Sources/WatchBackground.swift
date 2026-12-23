@@ -16,6 +16,8 @@ enum WatchBackground {
     /// The complications' writer (nil for the demo and a store that couldn't be opened).
     static var writer: WidgetSnapshotWriter?
     static let lastSyncKey = "watch.lastSync"
+    /// When that delivery began (`PhoneSnapshot` counts one only from its beginning).
+    static let lastSyncStartedKey = "watch.lastSyncStarted"
     private static var observer: NSObjectProtocol?
 
     static func start(writer: WidgetSnapshotWriter?) {
@@ -27,6 +29,7 @@ enum WatchBackground {
                     as? NSPersistentCloudKitContainer.Event else { return }
             // Read here, so only plain values cross into the main actor.
             let type = event.type
+            let began = event.startDate
             let end = event.endDate
             let succeeded = event.succeeded
             let diagnosis = event.error.map { SyncDiagnosis.diagnose($0) }
@@ -35,6 +38,7 @@ enum WatchBackground {
                 if type == .import {
                     sync.importChanged(running: end == nil)
                     if let end, succeeded {
+                        UserDefaults.standard.set(began, forKey: lastSyncStartedKey)
                         UserDefaults.standard.set(end, forKey: lastSyncKey)
                         sync.lastSync = end
                     }
@@ -47,6 +51,8 @@ enum WatchBackground {
 
     /// When iCloud last brought this watch up to date.
     static var lastSync: Date? { UserDefaults.standard.object(forKey: lastSyncKey) as? Date }
+    /// When that delivery began.
+    static var lastSyncStarted: Date? { UserDefaults.standard.object(forKey: lastSyncStartedKey) as? Date }
 
     /// The next background refresh, in about half an hour (watchOS decides exactly when).
     static func scheduleNext() {
@@ -267,6 +273,7 @@ final class WatchSyncState {
     private func accountSwitched() {
         lastSync = nil
         UserDefaults.standard.removeObject(forKey: WatchBackground.lastSyncKey)
+        UserDefaults.standard.removeObject(forKey: WatchBackground.lastSyncStartedKey)
         // What the iPhone sent belonged to the old account: the widgets don't keep it.
         WatchPhoneLink.forgetPhoneSnapshot()
         uploads = SyncTrouble()

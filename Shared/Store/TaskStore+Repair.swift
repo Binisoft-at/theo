@@ -13,6 +13,9 @@ extension TaskStore {
 
     /// On a step a repeat's next occurrence brought along: the occurrence it belongs to.
     static let stepOfKey = "stepOf"
+    /// This device records each subtask's task (set by `TaskNumbering`'s first pass; never on
+    /// the watch).
+    static let parentsRecordedKey = "upkeep.parentsRecorded"
 
     /// Two devices that checked off the same repeating task before syncing each filed the next
     /// occurrence: the extra copies (of the same finished task, still open, unchanged) go with
@@ -75,6 +78,24 @@ extension TaskStore {
             }
         }
         return changed
+    }
+
+    /// A move made here (indent, outdent, a drag, a swipe under another line, another group):
+    /// each line that moved (not its subtasks, which keep their task) records the task it sits
+    /// under now, in the same save, so a repair after an iCloud import never takes the move
+    /// back. The rest of its group records later, as before (`TaskNumbering`). Only on devices
+    /// that record subtasks' tasks.
+    func recordMovedParents(_ heads: [TaskItem]) {
+        let heads = heads.filter { $0.deletedAt == nil }
+        guard !heads.isEmpty, UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) else { return }
+        for (groupID, moved) in Dictionary(grouping: heads, by: \.groupID) {
+            let layout = self.layout(for: groupID)
+            let parents = Checklist.parents(depths: layout.depths)
+            for task in moved {
+                guard let index = layout.index(of: task) else { continue }
+                task.setExtra(Self.parentKey, parents[index].map { layout.items[$0].uuid.uuidString })
+            }
+        }
     }
 
     /// After iCloud brought another device's changes: a subtask that no longer sits under the

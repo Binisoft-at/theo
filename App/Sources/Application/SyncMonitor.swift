@@ -26,6 +26,10 @@ final class SyncMonitor {
     /// Remembered across launches, so a new launch doesn't start at "Waiting for iCloud".
     private(set) var lastImport: Date?
     private(set) var lastExport: Date?
+    /// When the last import that worked began (this launch only), for the watch face
+    /// (`PhoneWatchLink`): only an iPhone import that began after a change from the wrist
+    /// reached iCloud surely brought it.
+    @ObservationIgnored private(set) var lastImportStarted: Date?
     /// The iCloud account, as CloudKit reports it for Theo's container.
     private(set) var account: SyncSignals.Account = .unknown
     private(set) var isOnline = true
@@ -428,6 +432,7 @@ final class SyncMonitor {
         firstImportDone = false
         firstSyncWaitStart = Date()
         lastImport = nil
+        lastImportStarted = nil
         lastExport = nil
         defaults.removeObject(forKey: Self.lastImportKey)
         defaults.removeObject(forKey: Self.lastExportKey)
@@ -506,6 +511,7 @@ final class SyncMonitor {
         case .import:
             if event.succeeded {
                 setLastImport(end)
+                lastImportStarted = event.start
                 if let cleared = Self.cleared(downloads) { downloads = cleared }
                 if !firstImportDone {
                     firstImportDone = true

@@ -55,8 +55,10 @@ enum PhoneWatchLink {
         if let lastHanded, lastHanded.hasSameContent(as: forWatch) { return }
         lastHanded = forWatch
         // Read now: by the time a booked transfer goes, iCloud may have delivered more than
-        // this snapshot shows.
-        waiting = Waiting(snapshot: forWatch, phoneImport: AppModel.shared?.sync.lastImport)
+        // this snapshot shows. When the last delivery began (its end only when that isn't
+        // known): one that began before a change from the wrist reached iCloud hasn't brought it.
+        let sync = AppModel.shared?.sync
+        waiting = Waiting(snapshot: forWatch, phoneImport: sync?.lastImportStarted ?? sync?.lastImport)
         sendWhenAllowed()
     }
 

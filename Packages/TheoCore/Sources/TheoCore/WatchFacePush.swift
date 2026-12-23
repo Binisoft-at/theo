@@ -51,11 +51,16 @@ public enum PhoneSnapshot {
         /// When that save had reached iCloud (the end of the upload that took it); nil while
         /// it hasn't.
         public var lastSaveUploaded: Date?
+        /// When that last delivery began (nil: not known, as from before this was kept). Only
+        /// a delivery that began after the iPhone's change could be in iCloud has brought it.
+        public var lastImportStarted: Date?
 
-        public init(lastImport: Date? = nil, lastSave: Date? = nil, lastSaveUploaded: Date? = nil) {
+        public init(lastImport: Date? = nil, lastSave: Date? = nil, lastSaveUploaded: Date? = nil,
+                    lastImportStarted: Date? = nil) {
             self.lastImport = lastImport
             self.lastSave = lastSave
             self.lastSaveUploaded = lastSaveUploaded
+            self.lastImportStarted = lastImportStarted
         }
 
         /// Something saved on the watch hasn't reached iCloud yet (Today's sync line says so).
@@ -65,12 +70,14 @@ public enum PhoneSnapshot {
     /// The longest the face keeps the iPhone's snapshot without iCloud catching up on the watch.
     public static let keepLimit: TimeInterval = 2 * 60 * 60
 
-    /// A delivery that ended this soon after the iPhone made its snapshot may have started
-    /// before the iPhone's change reached iCloud, so it doesn't count as having brought it.
+    /// A delivery that began this soon after the iPhone made its snapshot may have begun before
+    /// the iPhone's change reached iCloud, so it doesn't count as having brought it (nor one that
+    /// ended this soon, when its beginning isn't known).
     public static let deliveryMargin: TimeInterval = 10
 
     /// Whether the face takes a snapshot the iPhone made at `made` (its day ends at `dayEnd`).
-    /// `phoneImport`: when iCloud had last delivered to the iPhone as it made it.
+    /// `phoneImport`: when iCloud had last delivered to the iPhone as it made it (when that
+    /// delivery began; older iPhone builds send its end).
     /// `lastTaken`: when the iPhone made the last snapshot the face took (an older one that
     /// arrives late is left alone).
     public static func accepts(made: Date, dayEnd: Date, phoneImport: Date?, watch: WatchState,
@@ -97,9 +104,15 @@ public enum PhoneSnapshot {
         return true
     }
 
-    /// iCloud finished a delivery to the watch clearly after the iPhone made its snapshot.
+    /// iCloud delivered to the watch clearly after the iPhone made its snapshot: a delivery
+    /// that began then (a watch import takes a while, and one that began before the iPhone's
+    /// upload landed can end well after it without bringing it). Without a known beginning, one
+    /// that ended then.
     private static func deliveredSince(_ made: Date, watch: WatchState) -> Bool {
         guard let lastImport = watch.lastImport else { return false }
+        if let started = watch.lastImportStarted {
+            return started.timeIntervalSince(made) >= deliveryMargin
+        }
         return lastImport.timeIntervalSince(made) >= deliveryMargin
     }
 }

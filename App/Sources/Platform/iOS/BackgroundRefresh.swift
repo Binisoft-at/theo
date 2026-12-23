@@ -39,6 +39,9 @@ enum BackgroundRefresh {
     static func run() async {
         schedule()
         guard let app = AppModel.shared, !app.isSandbox, !Persistence.isDemo, Persistence.storeKind != .memory else { return }
+        // Theo may have slept in the background for days: expired trash is emptied only after
+        // an import of this refresh (or a later one), not from what an earlier one brought.
+        app.awaitFreshDelivery()
         // iCloud's changes, when they're on their way: a refresh usually brings none (the pushes
         // did), so it doesn't wait ten seconds for an import that never comes. One that starts
         // later still updates the widgets (`CloudImports`).

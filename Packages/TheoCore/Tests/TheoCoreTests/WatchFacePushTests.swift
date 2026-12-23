@@ -63,6 +63,19 @@ struct PhoneSnapshotRuleTests {
         #expect(PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: watch, now: now))
     }
 
+    @Test func anImportThatBeganBeforeTheChangeWasInICloudDoesNotCount() {
+        // Began two seconds after the snapshot (before the iPhone's upload landed), ended late.
+        let early = PhoneSnapshot.WatchState(lastImport: made.addingTimeInterval(15),
+                                             lastImportStarted: made.addingTimeInterval(2))
+        #expect(PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil, watch: early, lastTaken: nil, now: now))
+        #expect(PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: early, now: now))
+        // Began well after it: the watch's own copy has the change.
+        let late = PhoneSnapshot.WatchState(lastImport: made.addingTimeInterval(30),
+                                            lastImportStarted: made.addingTimeInterval(20))
+        #expect(!PhoneSnapshot.accepts(made: made, dayEnd: dayEnd, phoneImport: nil, watch: late, lastTaken: nil, now: now))
+        #expect(!PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: late, now: now))
+    }
+
     @Test func aChangeOnTheWristThatTheIPhoneHasNotSeenWins() {
         let saved = made.addingTimeInterval(-120)
         // Not uploaded yet.

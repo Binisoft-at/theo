@@ -856,13 +856,17 @@ struct TaskStore {
     }
 
     /// Hard-deletes items that have been in Recently Deleted for more than 30 days (and blank
-    /// lines that were thrown away), after clearing away stale empty lines. Those put away in
+    /// lines thrown away over ten minutes ago), after clearing away stale empty lines. Those put away in
     /// this same pass stay in the trash until the next one (a list may still show them), and a
     /// blank line deleted together with others (a subtask of a deleted task) stays with them, so
     /// putting the task back brings it back whole.
     func purgeExpired(now: Date = Date(), sparing: Set<UUID> = []) {
         let justDiscarded = discardStaleEmptyLines(now: now, sparing: sparing)
         let cutoff = now.addingTimeInterval(-30 * 86_400)
+        // This pass can come while Theo is in use (once iCloud has delivered, `AppModel`), not
+        // only at launch: a blank line thrown away in the last few minutes may still be taken
+        // back (the Undo toast, ⌘Z, a shake), so it goes at a later pass.
+        let recently = now.addingTimeInterval(-10 * 60)
         let tasks = (try? context.fetch(FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt != nil }))) ?? []
         let groups = (try? context.fetch(FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt != nil }))) ?? []
         var deletedTogether: [String: Int] = [:]
@@ -874,7 +878,8 @@ struct TaskStore {
         var changed = false
         for task in tasks {
             let expired = (task.deletedAt ?? now) < cutoff
-            let blank = Self.isBlankTrash(task) && !justDiscarded.contains(task.uuid) && deletedTogether[batchKey(task)] == nil
+            let blank = Self.isBlankTrash(task) && (task.deletedAt ?? now) < recently
+                && !justDiscarded.contains(task.uuid) && deletedTogether[batchKey(task)] == nil
             guard expired || blank else { continue }
             context.delete(task)
             changed = true
@@ -1372,7 +1377,10 @@ struct TaskStore {
         guard !tasks.isEmpty else { return }
         var next = (sectionTasks(target?.uuid).map(\.sortOrder).max() ?? 0) + 1
         var seen = Set<ObjectIdentifier>()
+        // The lines that start a moved block: they're tasks of their own there now.
+        var heads: [TaskItem] = []
         for task in tasks.inManualOrder() where !seen.contains(ObjectIdentifier(task)) {
+            heads.append(task)
             let source = layout(for: task.groupID)
             let rootDepth = source.depth(of: task)
             for item in source.block(of: task) where !seen.contains(ObjectIdentifier(item)) {
@@ -1392,6 +1400,11 @@ struct TaskStore {
                 item.touch()
                 next += 1
             }
+        }
+        // They're tasks of their own there now (`recordMovedParents`, without reading the group
+        // again): a repair after an iCloud import doesn't take them back to their old task.
+        if UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) {
+            for head in heads { head.setExtra(Self.parentKey, nil) }
         }
         save()
     }
@@ -1500,6 +1513,7 @@ struct TaskStore {
             parent.touch()
         }
         normalizeIfNeeded(groupID: task.groupID)
+        recordMovedParents([task])
         save()
     }
 
@@ -1555,6 +1569,7 @@ struct TaskStore {
             }
         }
         normalizeIfNeeded(groupID: task.groupID)
+        recordMovedParents([task])
         save()
     }
 
