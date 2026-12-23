@@ -581,6 +581,9 @@ struct SidebarRow: View {
     @Environment(\.sidebarShortcutHints) private var showsShortcutHints
     /// At accessibility sizes a long name may take a second line instead of ending in "…".
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// On the selected row's accent highlight (the Mac's sidebar in a key window), the alert
+    /// count turns white like the title: deep orange on blue would hardly read.
+    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         HStack {
@@ -629,7 +632,7 @@ struct SidebarRow: View {
             .theoFont(.body, weight: countIsAlert ? .semibold : .regular)
             .monospacedDigit()
             .rollingNumber(count)
-            .foregroundStyle(countIsAlert ? Tint.todayInk : Color.secondary)
+            .foregroundStyle(countIsAlert ? (prominence == .increased ? Color.primary : Tint.todayInk) : Color.secondary)
             .transition(.opacity)
     }
 }

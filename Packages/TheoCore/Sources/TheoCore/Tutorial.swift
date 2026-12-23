@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 24
+    public static let version = 25
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -618,6 +618,13 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "right-day", since: 25, symbol: "calendar.badge.checkmark",
+            title: "Straight to the right day",
+            body: "Open Plan on an empty day plans that very day, and a tap on a day of the This Week widget opens it. The List widget's + adds a task to its group. After Siri adds a task, Undo on the card takes it back, and the focus timer on the Lock Screen can stop without checking the task off. Touch and hold a task → Copy Link to open it from a note or a calendar entry. On the watch, All done leads to tomorrow's plan.",
+            macBody: "Open Plan on an empty day plans that very day, and a click on a day of the This Week widget opens it. The List widget's + adds a task to its group. Right-click a task → Copy Link to open it from Notes, Calendar or Mail. The menu bar shows the focus timer's symbol again, the details column follows your Focus filter, and Help → Keyboard Shortcuts lists every key.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "sync-glance", since: 21, symbol: "icloud",
             title: "Sync you can see",
             body: "The foot of the Lists page says when Theo last synced with iCloud, or what's in the way, and stays quiet while all is well. Settings → iCloud Sync shows when changes came in and went out, and Copy Sync Report gives a summary without any of your tasks.",
@@ -743,6 +750,8 @@ public enum TutorialCatalog {
         "anywhere-quicker": .connections, "watch-more": .devices,
         // Version 24.
         "meet-theo": .basics,
+        // Version 25.
+        "right-day": .connections,
     ]
 }
 

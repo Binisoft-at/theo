@@ -308,13 +308,25 @@ struct TutorialTests {
     /// Theo, the task buddy: where it shows up, Theo Blue, the new icon and the setting.
     @Test func whatsNewInVersion24() {
         let steps = TutorialCatalog.steps(newerThan: 23)
-        #expect(TutorialCatalog.version == 24)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["meet-theo"])
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("meet-theo"))
         #expect(TutorialCatalog.chapter(for: "meet-theo") == .basics)
         let meet = TutorialCatalog.steps.first { $0.id == "meet-theo" }
         #expect(meet?.body.contains("Quiet") == true)
+    }
+
+    /// 1.17: one step on the ways that now land on the right day, and the new links and undo.
+    @Test func whatsNewInVersion25() {
+        let steps = TutorialCatalog.steps(newerThan: 24)
+        #expect(TutorialCatalog.version == 25)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["right-day"])
+        #expect(TutorialCatalog.chapter(for: "right-day") == .connections)
+        let step = TutorialCatalog.steps.first { $0.id == "right-day" }
+        #expect(step?.body.contains("Copy Link") == true)
+        #expect(step?.macBody.contains("Right-click") == true)
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

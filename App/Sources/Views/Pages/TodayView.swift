@@ -1123,7 +1123,8 @@ struct TodayInbox: View {
                     Text("\(item.count)")
                         .monospacedDigit()
                 }
-                .foregroundStyle(item.color)
+                // The deeper ink: system orange, blue and teal are too faint on the warm canvas.
+                .foregroundStyle(item.ink)
             }
         }
         .theoFont(.caption, weight: .semibold)

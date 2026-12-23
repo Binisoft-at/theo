@@ -15,6 +15,44 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.17: straight to the right day
+
+- **The right day, every time**: Open Plan on an empty day plans that very day. Today from a
+  widget, Control Center or Siri always opens today, also after you stepped to another day, and
+  a tap on a day of the This Week widget opens that day.
+- **Widgets and Siri**: the List widget has a + that adds a task to its group. Siri's Add Task
+  card has Undo. The focus timer on the Lock Screen and in the Dynamic Island can stop without
+  checking the task off. In the evening the widgets say how many more of tomorrow's tasks
+  there are. On a German device, Theo's actions in Shortcuts, Spotlight and the Focus settings
+  are in German, and so is the whole "What's left" card.
+- **Copy Link**: touch and hold (on the Mac, right-click) a task → Copy Link. The link opens the
+  task in Theo, from a note, a mail or a calendar entry.
+- **iPhone**: while you record a stand, the field you type in stays above the keyboard, with
+  Still Open and Save right over the keys. A later day's card says "1.25 PH planned", and an
+  empty day says what to do. Settings, the group editor, Plan For, Import, More Tips, History,
+  the Matrix, Stand and Today So Far lie on Theo's warm paper too. At the largest text sizes,
+  "things waiting" keeps its numbers.
+- **iPad**: the Details column and the search field show on the page. With a keyboard, the Task
+  menu works on the line you're typing in, Esc leaves a line or closes a sheet, and ⌘, opens
+  Settings. Theo keeps to one window, so a second one no longer mirrors the first.
+- **Easier to read and to hear**: the coloured words in task lines (deadlines, ongoing tasks,
+  priorities, the inbox counts) are deeper, so they read on the warm paper. VoiceOver says what
+  the bottom bar's chips are set to and which lines are subtasks, reads "Power Hours" instead
+  of "P H", and can place a task in the Matrix. Smart Invert leaves Theo alone, and Increase
+  Contrast gives cards a clear edge.
+- **Apple Watch**: a task's details open faster. A focus timer that ran out taps your wrist
+  once, not again when you open Theo, and "Ends …" fits inside the ring. Subtasks are no longer
+  under the buttons, long group names show in full, and All done leads to tomorrow's plan. The
+  watch face gets the iPhone's last iCloud change even while the iPhone sleeps, and widgets and
+  complications ask for new data less often.
+- **Mac**: the menu bar shows the focus timer's symbol beside the time again. The details
+  column's At a Glance follows your Focus filter and shows a long title when you point at it.
+  The Focus sheet keeps its text clear of the scroll bar, and Help → Keyboard Shortcuts lists
+  every key.
+- **Lighter**: less work after each iCloud sync and each save, the calendar export reads only
+  tasks with a time, a paused focus timer no longer redraws every second, and background
+  refresh no longer waits for an iCloud import that isn't coming.
+
 ## New in 1.16: Theo, your task buddy
 
 - **Meet Theo**: a small blue notebook with three rings, a folded corner and a big mint check.
