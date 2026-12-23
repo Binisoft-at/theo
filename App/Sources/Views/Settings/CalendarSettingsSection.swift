@@ -46,6 +46,9 @@ struct CalendarSettingsSection: View {
                     .theoFont(.footnote)
                     .foregroundStyle(Tint.overdue)
             }
+            if export.isEnabled && export.isDenied {
+                allowAccessButton
+            }
         } header: {
             Text("Calendar")
         } footer: {
@@ -102,6 +105,9 @@ struct CalendarSettingsSection: View {
             Toggle(isOn: Binding(get: { bridge.isEnabled }, set: { turnOn($0) })) {
                 label("Ask About Appointments", symbol: "calendar.badge.clock", color: .red)
             }
+            if bridge.isEnabled && bridge.access == .denied {
+                allowAccessButton
+            }
             if bridge.isEnabled && bridge.access == .granted {
                 calendarsList
                 Stepper(value: Binding(get: { bridge.days }, set: { bridge.setDays($0) }), in: 1...31) {
@@ -128,6 +134,15 @@ struct CalendarSettingsSection: View {
         bridge.setEnabled(on)
         if on && bridge.access == .notAsked {
             Task { await bridge.requestAccess() }
+        }
+    }
+
+    /// Calendar access was refused: straight to the system's page where it's allowed.
+    private var allowAccessButton: some View {
+        Button {
+            CalendarBridge.openPrivacySettings()
+        } label: {
+            label("Allow Calendar Access…", symbol: "lock.open", color: .red)
         }
     }
 

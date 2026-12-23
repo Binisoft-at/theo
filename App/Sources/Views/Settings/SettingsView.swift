@@ -285,6 +285,7 @@ struct SettingsView: View {
             let sizeTitle = size == .system ? "System Text Size" : "\(size.title) Text"
             return "\(accentTitle) · \(sizeTitle)"
         case .remindersFocus:
+            if NotificationAccess.shared.isDenied { return "Notifications off · Focus \(focusMinutes) min" }
             return "Focus \(focusMinutes) min · Break \(breakMinutes) min"
         case .connections:
             if let storageStatus { return storageStatus }
@@ -635,6 +636,9 @@ struct SettingsView: View {
                 Text("Notifications are off for Theo, so the badge can't show. Turn them on in the Settings app → Notifications → Theo.")
                     .theoFont(.footnote)
                     .foregroundStyle(.orange)
+                Button("Open Settings") { NotificationAccess.openSystemSettings() }
+                    .buttonStyle(.borderless)
+                    .theoFont(.footnote, weight: .semibold)
             }
         } footer: {
             #if os(iOS)
@@ -867,7 +871,7 @@ struct SettingsView: View {
             Text("Help")
         } footer: {
             #if os(macOS)
-            Text("The tour shows every feature, hands-on, on a practice page. More Tips explains one at a time, What's New only the latest. Keyboard shortcuts are listed at the bottom of the sidebar.")
+            Text("The tour shows every feature, hands-on, on a practice page. More Tips explains one at a time, What's New only the latest. Help → Keyboard Shortcuts (⌘/) in the menu bar lists every key.")
                 .theoFont(.footnote)
             #else
             Text("The tour shows every feature, hands-on, on a practice page. More Tips explains one at a time, What's New only the latest.")

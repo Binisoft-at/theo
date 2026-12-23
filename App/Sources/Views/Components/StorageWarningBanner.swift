@@ -49,7 +49,7 @@ struct StorageWarningBanner: View {
                 banner(
                     symbol: "exclamationmark.octagon.fill",
                     title: "Theo couldn't open your tasks",
-                    message: "Nothing you add now will be kept. Quit and reopen Theo. Your iCloud data and your backups (Settings → Backups) are untouched.",
+                    message: "Nothing you add now will be kept. Quit and reopen Theo. Your iCloud data and your backups (Settings → Backups & Help) are untouched.",
                     detail: Persistence.localError,
                     color: .red,
                     canHide: false

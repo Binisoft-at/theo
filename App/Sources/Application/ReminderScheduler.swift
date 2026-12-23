@@ -51,6 +51,8 @@ final class NotificationAccess {
     private(set) var timeSensitiveAvailable = false
 
     var isDenied: Bool { status == .denied }
+    /// The question was just asked and answered "Don't Allow" (`reschedule` says so once).
+    @ObservationIgnored var refusedJustNow = false
 
     func refresh() async {
         apply(await UNUserNotificationCenter.current().notificationSettings())
@@ -64,6 +66,7 @@ final class NotificationAccess {
         if settings.authorizationStatus == .notDetermined && ask && !Persistence.isDemo {
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
             settings = await center.notificationSettings()
+            if settings.authorizationStatus == .denied { refusedJustNow = true }
         }
         apply(settings)
         let current = settings.authorizationStatus
@@ -410,7 +413,15 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         #endif
         var allowed = false
         if needsPermission {
+            // Settings shows its own note when asked there: only this ask's answer counts. The
+            // toast is one line (a longer one is cut short on iPhone); the crossed-out bells and
+            // Settings → Reminders & Focus say the rest.
+            NotificationAccess.shared.refusedJustNow = false
             allowed = await NotificationAccess.shared.isAllowed(asking: mayAsk)
+            if NotificationAccess.shared.refusedJustNow {
+                NotificationAccess.shared.refusedJustNow = false
+                AppModel.shared?.show("Notifications off: reminders won't ring", symbol: "bell.slash.fill")
+            }
         } else {
             await NotificationAccess.shared.refresh()
         }
@@ -1029,8 +1040,8 @@ extension AppModel {
     }
 
     #if os(iOS)
-    /// One of the sheets the window presents is up.
-    private var hasOpenSheet: Bool {
+    /// One of the sheets the window presents is up (the tour waits for it too).
+    var hasOpenSheet: Bool {
         detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil
             || dateBatch != nil || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil
             || showImport || showFocus || showSettings || showCalendar
