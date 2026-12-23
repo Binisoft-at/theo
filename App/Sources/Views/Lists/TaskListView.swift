@@ -2176,6 +2176,8 @@ struct SelectionBar: View {
     let rows: [ListRow]
 
     @Environment(AppModel.self) private var app
+    /// This bar's entry in `AppModel.composerHeights`, as the bottom bar's.
+    @State private var liftID = UUID()
 
     var body: some View {
         let selected = app.selectedRowIDs
@@ -2196,6 +2198,14 @@ struct SelectionBar: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
+        // iPhone: the Undo toast of Today, Tomorrow, Plan… and the rest rises above this bar,
+        // as above the bottom bar it stands in for, instead of covering the next button.
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            if UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = height }
+        }
+        .onDisappear { app.composerHeights[liftID] = nil }
     }
 
     @ViewBuilder

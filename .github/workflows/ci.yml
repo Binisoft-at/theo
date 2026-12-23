@@ -169,6 +169,7 @@ jobs:
           shoot edit-line-light -TheoScreen edit-line
           shoot select-light -TheoScreen select
           shoot toast-light -TheoScreen toast
+          shoot select-toast-light -TheoScreen select-toast
           shoot tour-light -TheoTour
           shoot tour-subtask-light -TheoTour -TheoTourStep subtask
           shoot tour-copy-light -TheoTour -TheoTourStep copy-lines

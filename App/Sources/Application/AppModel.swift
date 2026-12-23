@@ -878,6 +878,21 @@ final class AppModel {
                     try? await Task.sleep(for: .seconds(2))
                     self.toast = Toast(message: "Planned for Tomorrow", symbol: "moon.zzz.fill", undo: {})
                 }
+            case "select-toast":
+                // Select with three tasks picked and an action's Undo toast: it sits above the
+                // bar of bulk actions.
+                selection = .today
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.5))
+                    let day = self.dayStart
+                    let planned = self.store.liveTasks().activeOnly(self.store.liveGroups())
+                        .filter { !$0.isDone && $0.indent == 0 && $0.isPlanned(for: day) }
+                        .sorted { $0.matrixScore(today: day) > $1.matrixScore(today: day) }
+                    self.isSelecting = true
+                    self.selectedRowIDs = Set(planned.prefix(3).map(\.rowID))
+                    try? await Task.sleep(for: .seconds(0.5))
+                    self.toast = Toast(message: "3 planned for tomorrow", symbol: "calendar.badge.checkmark", undo: {})
+                }
             case "work-subgroups":
                 // Work with its switched-off subgroups switched on: the page reads their lines too.
                 if let work = store.liveGroups().first(where: { $0.name == "Work" }) {
