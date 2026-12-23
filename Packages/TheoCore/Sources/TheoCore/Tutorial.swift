@@ -655,7 +655,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "watch-new", since: 21, symbol: "applewatch.watchface",
             title: "New on Apple Watch",
-            body: "On the watch, the + at the top of Today adds a task. Double Tap checks off the top task, with Undo. Focus on a task starts a timer that books its time, Lists → Tomorrow shows tomorrow's plan, and \u{201C}Add to Theo\u{201D} works with Siri on the watch itself.",
+            body: "On the watch, the + at the top of Today adds a task. Double Tap checks off the first open step on Today, with Undo. Focus on a task starts a timer that books its time, Lists → Tomorrow shows tomorrow's plan, and \u{201C}Add to Theo\u{201D} works with Siri on the watch itself.",
             goal: .none
         ),
         TutorialStep(

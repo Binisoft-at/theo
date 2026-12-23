@@ -57,6 +57,9 @@ public enum PhoneSnapshot {
             self.lastSave = lastSave
             self.lastSaveUploaded = lastSaveUploaded
         }
+
+        /// Something saved on the watch hasn't reached iCloud yet (Today's sync line says so).
+        public var hasUnsentChanges: Bool { lastSave != nil && lastSaveUploaded == nil }
     }
 
     /// The longest the face keeps the iPhone's snapshot without iCloud catching up on the watch.

@@ -5,13 +5,14 @@ import TheoCore
 
 /// One task. Tap checks it off: the circle fills with a small bounce, then the line sinks away
 /// after a short beat, like Notes. Swipe right for Done / Today or Tomorrow, swipe left for
-/// Focus / Details / Delete. The first line on Today also answers Double Tap (`isUpNext`). A
+/// Focus / Details / Delete. Today's first open step also answers Double Tap (`isUpNext`). A
 /// check-off or a delete can be taken back for a few seconds (`WatchUndoRow`).
 struct WatchTaskRow: View {
     let task: TaskItem
     var depth: Int = 0
     var showGroup: Bool = false
-    /// The top line of Today: a Double Tap (finger and thumb, twice) checks it off.
+    /// Today's first open step (`DoubleTapTarget`): a Double Tap (finger and thumb, twice)
+    /// checks it off.
     var isUpNext = false
     /// On a page that is itself one day's plan (Tomorrow), the planned day would only repeat it.
     var hidesPlannedDay = false
@@ -48,7 +49,7 @@ struct WatchTaskRow: View {
             .padding(.leading, CGFloat(min(depth, 3)) * 12)
             .padding(.vertical, 2)
         }
-        // One Double Tap per screen: on Today it's the top task (the system highlights it).
+        // One Double Tap per screen: on Today it's the first open step (the system highlights it).
         .handGestureShortcut(.primaryAction, isEnabled: isUpNext && !task.isDone)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if task.isDone {
@@ -232,10 +233,13 @@ struct WatchTaskMeta: View {
     var hidesDueDay = false
 
     var body: some View {
+        // VoiceOver reads the line in words (`spoken`), not the names of its symbols. Whenever
+        // the line shows, `spoken` has its parts (the same conditions).
         if wraps {
             if let full = line(group: true, tags: true) {
                 styled(full)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(Text(spoken))
             }
         } else if let full = line(group: true, tags: true) {
             // A part that doesn't fit is left out whole (tags first, then the group) instead of
@@ -246,7 +250,43 @@ struct WatchTaskMeta: View {
                 if let bare = line(group: false, tags: false) { styled(bare).lineLimit(1) }
                 styled(full).lineLimit(1)
             }
+            .accessibilityLabel(Text(spoken))
         }
+    }
+
+    /// The whole line in words, in the order it shows its parts, as on the iPhone ("Due
+    /// tomorrow, Planned for Fri, 8 Jan, In Work"): symbols inside a text read as their names
+    /// ("Calendar, Tomorrow"), and a deadline would sound like a plan day.
+    private var spoken: String {
+        var parts: [String] = []
+        if showsLeftOver, task.isLeftOver(before: today), let planned = task.plannedDay {
+            parts.append("Left open on " + DateText.shortDay(planned))
+        }
+        if let due = task.dueLocal {
+            let delta = DateText.dayDelta(due, today: today)
+            if hidesDueDay && !task.isDone && (0...6).contains(delta) {
+                if task.dueHasTime {
+                    parts.append("Due at " + due.formatted(date: .omitted, time: .shortened))
+                }
+            } else if !task.isDone && delta < 0 {
+                parts.append("Was due " + DateText.dueInline(due, hasTime: false, today: today))
+            } else {
+                parts.append("Due " + DateText.due(due, hasTime: task.dueHasTime, today: today))
+            }
+        }
+        if !hidesPlannedDay, !task.isDone, let planned = task.plannedDay, planned > today {
+            parts.append("Planned for " + DateText.shortDay(planned))
+        }
+        if task.isOngoing, let logged = task.lastDoneAt, logged >= today, logged < DayBoundary.current.end(ofDayStarting: today) {
+            parts.append("Logged today")
+        }
+        if showGroup, let group = task.group, group.deletedAt == nil {
+            parts.append("In " + group.displayName)
+        }
+        if !task.tags.isEmpty {
+            parts.append("Tagged " + task.tags.joined(separator: ", "))
+        }
+        return parts.joined(separator: ", ")
     }
 
     private func styled(_ text: Text) -> some View {

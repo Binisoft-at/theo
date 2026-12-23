@@ -234,6 +234,15 @@ enum WidgetStyle {
         return hoursLeftAndDone(page)
     }
 
+    /// `powerHoursSummary` for a line with less room (a small face): "2,75 PH left" without
+    /// what's done, "No PH planned".
+    static func shortPowerHours(_ page: WidgetSnapshot.Page?) -> String {
+        guard let page else { return powerHoursSummary(page) }
+        if page.powerHoursLeft <= 0 && page.powerHoursDone <= 0 { return "No PH planned" }
+        guard page.powerHoursLeft > 0 else { return powerHoursSummary(page) }
+        return powerHours(page.powerHoursLeft) + " left"
+    }
+
     /// "16:00" or "4:00 PM".
     static func time(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)
@@ -297,6 +306,14 @@ enum WidgetStyle {
         guard page.open > 0 else { return emptyTitle(page) }
         guard page.powerHoursLeft > 0 else { return "\(page.open) to do" }
         return "\(page.open) to do · " + powerHours(page.powerHoursLeft) + " left"
+    }
+
+    /// `summary` for a line with less room (a small face): "12 to do" without the Power Hours,
+    /// and the corner's short words once nothing planned is open (`cornerEmpty`).
+    static func shortSummary(_ page: WidgetSnapshot.Page?) -> String {
+        guard let page else { return summary(page) }
+        guard page.open > 0 else { return cornerEmpty(page) }
+        return "\(page.open) to do"
     }
 
     /// How much of the day's plan is done (0...1); tasks finished without a plan don't fill it.
@@ -369,6 +386,14 @@ enum WidgetStyle {
         let waiting = page.waiting ?? 0
         guard (page.plannedDone ?? page.done) > 0 else { return waiting > 0 ? "\(waiting) waiting" : "Nothing planned" }
         return waiting > 0 ? "Planned done · \(waiting) waiting" : "All planned done"
+    }
+
+    /// `emptyTitle` for a watch face corner, whose curved label holds about a dozen characters:
+    /// "3 waiting", "All done" or "Nothing planned". Never "all done" while something waits.
+    static func cornerEmpty(_ page: WidgetSnapshot.Page) -> String {
+        let waiting = page.waiting ?? 0
+        if waiting > 0 { return "\(waiting) waiting" }
+        return (page.plannedDone ?? page.done) > 0 ? "All done" : "Nothing planned"
     }
 
     static func emptyDetail(_ page: WidgetSnapshot.Page) -> String {

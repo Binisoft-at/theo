@@ -116,4 +116,13 @@ struct PhoneSnapshotRuleTests {
         #expect(!PhoneSnapshot.keeps(made: made, dayEnd: dayEnd, watch: quiet,
                                      now: made.addingTimeInterval(PhoneSnapshot.keepLimit)))
     }
+
+    /// Today's sync line on the watch: "Waiting to sync" from a save until its upload is through.
+    @Test func watchStateUnsentUntilUploaded() {
+        let saved = made.addingTimeInterval(-60)
+        #expect(PhoneSnapshot.WatchState(lastSave: saved).hasUnsentChanges)
+        #expect(!PhoneSnapshot.WatchState(lastSave: saved, lastSaveUploaded: saved.addingTimeInterval(8)).hasUnsentChanges)
+        #expect(!PhoneSnapshot.WatchState().hasUnsentChanges)
+        #expect(!PhoneSnapshot.WatchState(lastImport: made).hasUnsentChanges)
+    }
 }

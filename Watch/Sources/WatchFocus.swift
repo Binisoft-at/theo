@@ -220,8 +220,8 @@ extension WatchModel {
 /// banner for the app in front, Always On with the wrist down included, so "Focus done" never
 /// tapped the wrist there. The timer's own "Focus done" only goes to the list while Theo is in
 /// use (the timer has tapped the wrist itself then); in Always On, and for everything else, it
-/// comes as usual. Tapping one still just opens Theo (no `didReceive`). Set at launch, never for
-/// the demo (`TheoWatchDelegate`).
+/// comes as usual. Tapping a task's reminder opens that task's details (`WatchOpenRequest`);
+/// its buttons stay the iPhone's. Set at launch, never for the demo (`TheoWatchDelegate`).
 final class WatchNotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = WatchNotificationPresenter()
     /// The local notification that says a focus stretch is over while Theo isn't on screen.
@@ -240,6 +240,52 @@ final class WatchNotificationPresenter: NSObject, UNUserNotificationCenterDelega
                 answer.call(options)
             }
         }
+    }
+
+    /// A tap on a reminder (the iPhone's carry the task's ID): Theo opens on that task. Any
+    /// other answer (a button, a dismissal) only completes.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let opens = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+        let taskID = (response.notification.request.content.userInfo["task"] as? String).flatMap { UUID(uuidString: $0) }
+        let done = WatchResponseAnswer(completionHandler)
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                if opens, let taskID { WatchOpenRequest.shared.taskID = taskID }
+                done.call()
+            }
+        }
+    }
+}
+
+/// A task a tapped reminder asked to open, until `WatchRootView` takes it: at once while Theo
+/// runs, or as it appears after a launch by the tap.
+@MainActor
+@Observable
+final class WatchOpenRequest {
+    static let shared = WatchOpenRequest()
+    var taskID: UUID?
+
+    private init() {}
+
+    /// The waiting task's ID, once.
+    func take() -> UUID? {
+        guard let id = taskID else { return nil }
+        taskID = nil
+        return id
+    }
+}
+
+/// The system's handler for a tapped notification, handed to the main thread and called there once.
+private final class WatchResponseAnswer: @unchecked Sendable {
+    private let handler: () -> Void
+
+    init(_ handler: @escaping () -> Void) {
+        self.handler = handler
+    }
+
+    func call() {
+        handler()
     }
 }
 
