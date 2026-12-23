@@ -1073,6 +1073,9 @@ struct QuickEntryBar: View {
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .accessibilityLabel("Deadline")
+        // What the chip shows ("bis Freitag, Fri 13 Nov"), so what the words were read as can be
+        // checked before adding.
+        .accessibilityValue(due == nil ? "None" : dueTitle.replacingOccurrences(of: "→", with: ","))
     }
 
     /// "Date", "Tomorrow", or for a date read from the text the words it took and the day they
@@ -1120,6 +1123,7 @@ struct QuickEntryBar: View {
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .accessibilityLabel("Group")
+        .accessibilityValue(groupName(id))
     }
 
     private var estimateChip: some View {
@@ -1160,6 +1164,7 @@ struct QuickEntryBar: View {
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .accessibilityLabel("Estimate in Power Hours")
+        .accessibilityValue(value > 0 ? PowerHours.format(value, witl: effectiveWITL).replacingOccurrences(of: "PH", with: "Power Hours") : "None")
     }
 
     private var repeatChip: some View {
@@ -1192,6 +1197,7 @@ struct QuickEntryBar: View {
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .accessibilityLabel("Repeat")
+        .accessibilityValue(recurrence.map { $0.title(firstDue: effectiveDue?.date) } ?? "Never")
     }
 
     /// Drag it onto the full-screen grid; tapping only explains it, so it never gets in the way.

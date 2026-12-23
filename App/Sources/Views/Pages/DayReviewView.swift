@@ -126,6 +126,10 @@ struct DayReviewView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Done") { dismiss() }
+                    #if os(iOS)
+                    // Esc on an iPad's keyboard closes the review.
+                    .keyboardShortcut(.cancelAction)
+                    #endif
             }
             ToolbarItem(placement: .primaryAction) {
                 exportMenu(byDay: byDay)

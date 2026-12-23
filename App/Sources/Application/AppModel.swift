@@ -856,6 +856,16 @@ final class AppModel {
                 }
             }
         }
+        // The search over every task with a few letters typed ("-TheoSearch re"): the iPad's
+        // toolbar field and its results.
+        if let index = args.firstIndex(of: "-TheoSearch"), index + 1 < args.count {
+            let text = args[index + 1]
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                ShotLog.note("search for \(text)")
+                self.searchText = text
+            }
+        }
         if args.contains("-TheoPeek") { seedDemoPeek() }
         // A Focus that shows only the demo's Work group: Today's note under its card, and Plan
         // and the menu bar panel without the other groups.

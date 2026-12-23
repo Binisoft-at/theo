@@ -341,6 +341,8 @@ struct SettingsView: View {
                         app.showSettings = false
                     }
                 }
+                // Esc on an iPad's keyboard closes Settings.
+                .keyboardShortcut(.cancelAction)
             }
         }
         #else

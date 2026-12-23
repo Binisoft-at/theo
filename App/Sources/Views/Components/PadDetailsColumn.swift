@@ -31,6 +31,8 @@ struct PadDetailsColumn: View {
             }
             // Another task: new details (and a new query for its group), not the old ones reused.
             .id(task.uuid)
+            // Screenshots: the log says whether the column really came up.
+            .onAppear { ShotLog.note("iPad details column on screen") }
             .onChange(of: task.deletedAt) { _, deleted in
                 // Deleted here or from the list beside it: the column closes with it.
                 if deleted != nil, app.detailTask === task {

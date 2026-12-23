@@ -116,7 +116,8 @@ struct SectionHeaderRow: View {
                     .buttonStyle(.borderless)
                     .padding(-Self.addTouchMargin)
                     .help("Add a task to \(title)")
-                    .accessibilityLabel("Add task to \(title)")
+                    // VoiceOver: one of the heading's actions (below), not a stop of its own.
+                    .accessibilityHidden(true)
                 }
                 if info.collapsible {
                     Image(systemName: "chevron.right")
@@ -124,6 +125,8 @@ struct SectionHeaderRow: View {
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(info.isCollapsed ? 0 : 90))
                         .animation(Motion.resolved(Motion.tap), value: info.isCollapsed)
+                        // Its state is the heading's value ("Collapsed", "Expanded").
+                        .accessibilityHidden(true)
                 }
             }
         }
@@ -136,6 +139,18 @@ struct SectionHeaderRow: View {
         .onTapGesture {
             if info.collapsible { onToggleCollapse() }
         }
-        .accessibilityAddTraits(.isHeader)
+        // VoiceOver: one heading (title, Power Hours, count) that says whether its section is
+        // folded and folds it when activated; adding a task is one of its actions.
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(info.collapsible ? [.isHeader, .isButton] : [.isHeader])
+        .accessibilityValue(info.collapsible ? (info.isCollapsed ? "Collapsed" : "Expanded") : "")
+        .accessibilityAction {
+            if info.collapsible { onToggleCollapse() }
+        }
+        .accessibilityActions {
+            if let onAdd {
+                Button("Add Task to \(title)", action: onAdd)
+            }
+        }
     }
 }

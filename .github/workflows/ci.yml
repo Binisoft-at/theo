@@ -243,13 +243,24 @@ jobs:
             # open 1.5 to 2 s after that.
             sleep 18
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            # Each launch's own notes (TheoShot lines and the system's), so a shot that shows
+            # the wrong thing can be told apart from the others.
+            xcrun simctl spawn "$UDID" log show --last 25s --predicate 'process == "Theo"' --style compact > "shots/$name-log.txt" 2>&1 || true
           }
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-light -TheoScreen today
           pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
+          pshoot ipad-search-light -TheoScreen today -TheoSearch re
           pshoot ipad-plan-light -TheoScreen plan
           pshoot ipad-settings-light -TheoScreen settings
-          xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "Theo"' --style compact > shots/ipad-log.txt 2>&1 || true
+          # The navy canvas, the glass sidebar and the details column in dark mode, and the
+          # split view at a large accessibility text size.
+          xcrun simctl ui "$UDID" appearance dark
+          pshoot ipad-today-dark -TheoScreen today
+          pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
+          xcrun simctl ui "$UDID" appearance light
+          pshoot ipad-today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process == "Theo"' --style compact > shots/ipad-log.txt 2>&1 || true
           grep "TheoShot" shots/ipad-log.txt > shots/ipad-steps.txt || true
           xcrun simctl shutdown "$UDID" || true
 

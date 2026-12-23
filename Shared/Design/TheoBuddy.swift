@@ -43,6 +43,10 @@ struct TheoBuddy: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
+        #if os(iOS)
+        // Smart Invert leaves him blue, as it does photos (inverted, the notebook turns orange).
+        .accessibilityIgnoresInvertColors()
+        #endif
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }

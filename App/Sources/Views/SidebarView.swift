@@ -579,13 +579,15 @@ struct SidebarRow: View {
     var isPaused = false
 
     @Environment(\.sidebarShortcutHints) private var showsShortcutHints
+    /// At accessibility sizes a long name may take a second line instead of ending in "…".
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack {
             Label {
                 Text(title)
                     .theoFont(.body)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             } icon: {
                 IconTile(symbol: symbol, color: color, kind: isOwn ? .circle : .square)
             }
@@ -627,7 +629,7 @@ struct SidebarRow: View {
             .theoFont(.body, weight: countIsAlert ? .semibold : .regular)
             .monospacedDigit()
             .rollingNumber(count)
-            .foregroundStyle(countIsAlert ? Tint.overdue : Color.secondary)
+            .foregroundStyle(countIsAlert ? Tint.todayInk : Color.secondary)
             .transition(.opacity)
     }
 }
@@ -652,7 +654,7 @@ struct SmartListCard: View {
                     Text("\(count)")
                         .theoFont(.title2, weight: .bold, design: .rounded)
                         .rollingNumber(count)
-                        .foregroundStyle(alert ? Tint.overdue : Color.primary)
+                        .foregroundStyle(alert ? Tint.todayInk : Color.primary)
                 } else {
                     Image(systemName: "chevron.right")
                         .theoFont(.footnote, weight: .semibold)

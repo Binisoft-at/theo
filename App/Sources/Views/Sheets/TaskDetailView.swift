@@ -92,6 +92,10 @@ struct TaskDetailView: View {
                                 app.store.save()
                                 dismiss()
                             }
+                            #if os(iOS)
+                            // Esc on an iPad's keyboard closes the details, as Done does.
+                            .keyboardShortcut(.cancelAction)
+                            #endif
                         }
                     }
                     // Swiped away (or the Mac window closed) with text still in a field.

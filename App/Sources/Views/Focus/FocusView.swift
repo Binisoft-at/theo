@@ -99,7 +99,9 @@ struct FocusView: View {
                 }
                 #else
                 ToolbarItem(placement: .confirmationAction) {
+                    // Esc on an iPad's keyboard closes it too.
                     Button("Close") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 #endif
             }
