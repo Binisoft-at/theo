@@ -370,9 +370,10 @@ struct RootView: View {
                 Task { await TheoFocusFilter.reconcile(app) }
                 if QuickActions.pendingQuickEntry {
                     QuickActions.pendingQuickEntry = false
-                    // Only outside entry points ask for it: a new task for today.
+                    // Only outside entry points ask for it: a new task for today, with a sheet
+                    // left open closed first.
                     app.stepToday(by: 0)
-                    app.requestQuickEntry()
+                    app.requestQuickEntryFromOutside()
                 }
                 // The icon's Focus Timer or Plan, chosen as Theo launched.
                 if let url = QuickActions.pendingLink {
@@ -393,6 +394,22 @@ struct RootView: View {
             // (History) would hide them.
             if !text.isEmpty && !app.detailPath.isEmpty { app.detailPath = NavigationPath() }
         }
+        #if os(iOS)
+        // The window narrowed to the tab bar or widened to the split view (an iPad in Split
+        // View or Stage Manager, a big iPhone turned): the page that was open stays in front,
+        // and what depends on the tab bar (Back on the Lists tab, the bar stepping aside while
+        // a line is typed) follows what's on screen. Pages only on a real change, so a launch
+        // keeps the page it was asked for.
+        .onChange(of: sizeClass, initial: true) { old, size in
+            app.tabsShown = size == .compact
+            guard old != nil, old != size else { return }
+            if size == .compact {
+                app.showInTabs(app.selection)
+            } else if app.selection == nil {
+                app.selection = .today
+            }
+        }
+        #endif
         // While the search field has the cursor, the iPad's Task-menu keys and Esc stay with it
         // instead of reaching the open Details task. Watched here, where it's always on screen:
         // a window narrowed to the tab bar takes the field away with the cursor still in it.
@@ -500,10 +517,8 @@ struct AppChrome: ViewModifier {
                     .theoStoredTextSize()
                     .detailZoomTransition(task.rowID, in: detailZoom)
                     // A new line opened in Details and closed without anything goes, as it
-                    // would when left in the list.
-                    // After the sheet's own last save of what was typed, not before it. Not
-                    // when the sheet only made way for the iPad's details column (the window
-                    // widened): the same task is still open there.
+                    // would when left in the list. After the sheet's own last save of what was
+                    // typed, not before it, and not while this same task is still the one open.
                     .onDisappear {
                         Task { @MainActor in
                             if app.detailTask !== task { app.store.discardIfEmpty(task) }
@@ -673,11 +688,15 @@ struct AppChrome: ViewModifier {
     }
 }
 
-/// How far above the bottom the toast sits: over the tab bar, and on iPhone also over the
-/// page's bottom bar, so Undo never covers the field the thumb goes to next. A modifier of its
-/// own, so only the toast follows the bar's height as it grows and shrinks.
+/// How far above the bottom the toast sits: over the tab bar, and on iPhone and iPad also over
+/// the page's bottom bar (with its chips, or Select's bar), so Undo never covers the field or
+/// the button the finger goes to next. A modifier of its own, so only the toast follows the
+/// bar's height as it grows and shrinks.
 private struct ToastLift: ViewModifier {
     let app: AppModel
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
 
     func body(content: Content) -> some View {
         // A toast that's up glides along as the bar grows or goes, instead of jumping.
@@ -689,14 +708,18 @@ private struct ToastLift: ViewModifier {
     @MainActor
     private var lift: CGFloat {
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            // A line is typed in: the bar is folded away (`ComposerStepsAside`) but still
-            // reports its height, which doesn't count then.
-            if app.editingTaskID != nil && !app.wantsQuickEntryFocus { return 84 }
-            return 84 + (app.composerHeights.values.max() ?? 0)
-        }
-        #endif
+        // A line is typed in: the bar is folded away (`ComposerStepsAside`) but still reports
+        // its height, which doesn't count then.
+        let folded = app.editingTaskID != nil && !app.wantsQuickEntryFocus
+            && (app.showsTabs || UIDevice.current.userInterfaceIdiom == .phone)
+        let bar = folded ? 0 : (app.composerHeights.values.max() ?? 0)
+        // With the tab bar (iPhone, a narrow iPad window): above it and the bar. At regular
+        // width there's no tab bar: just above the bar, and never lower than before.
+        if sizeClass == .compact { return 84 + bar }
+        return max(84, bar + 12)
+        #else
         return 84
+        #endif
     }
 }
 

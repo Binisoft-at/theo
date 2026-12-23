@@ -180,7 +180,8 @@ extension AppModel {
                 QuickActions.pendingQuickEntry = true
             }
             #endif
-            requestQuickEntry()
+            // A sheet left open (Details, Settings, the timer) closes first, as for a page.
+            requestQuickEntryFromOutside()
         case .focus:
             // Closes other sheets first on iPhone and iPad; reopens the window on the Mac.
             presentFocusFromOutside()

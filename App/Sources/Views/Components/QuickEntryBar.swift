@@ -7,8 +7,8 @@ import TheoCore
 /// - Typed shortcuts: `!!`, `#tag`, `@group` and natural dates ("morgen 9 Uhr", "bis Freitag"),
 ///   previewed as chips. A chip shows which words it took; × or "No Deadline" puts them back.
 /// - While an `@group` or `#tag` is typed, matching groups (with their path) or tags take the
-///   chips' place; a tap puts the full word in ("@Work/Admin "). On the Mac ↓ ↑ pick one, Tab or
-///   Return take it, Esc hides them.
+///   chips' place; a tap puts the full word in ("@Work/Admin "). On the Mac (and from an iPad's
+///   hardware keyboard) ↓ ↑ pick one, Tab or Return take it, Esc hides them.
 /// - Buttons above the field set priority, deadline and group without typing.
 /// - A leading "- " files the line as a subtask of the task added just before.
 /// - "Subtasks" (or a typed indented "  - ") starts a task's steps right below it: Return starts
@@ -63,12 +63,19 @@ struct QuickEntryBar: View {
     @State private var addedCount = 0
     /// Drops of the + between two tasks that added one: the + bounces back and taps lightly.
     @State private var insertDrops = 0
-    /// The `@group` / `#tag` pick Tab or Return takes on the Mac (a position in the strip).
+    /// The `@group` / `#tag` pick Tab or Return takes on the Mac and from an iPad's hardware
+    /// keyboard (a position in the strip).
     @State private var highlight = 0
+    #if os(iOS)
+    /// Keys come from a hardware keyboard (only it sends key presses): the picks show a
+    /// highlight, and Return takes it, as on the Mac. Typed on screen, Return adds the line as
+    /// typed. Until the field loses the cursor.
+    @State private var keyPicking = false
+    #endif
     /// Esc hid the picks for exactly this text; typing on brings them back.
     @State private var suggestionsHiddenFor: String?
-    /// This bar's entry in `AppModel.composerHeights` (iPhone), which lifts the toast above it,
-    /// and its height as last measured, put back when the page shows again.
+    /// This bar's entry in `AppModel.composerHeights` (iPhone and iPad), which lifts the toast
+    /// above it, and its height as last measured, put back when the page shows again.
     @State private var liftID = UUID()
     @State private var liftHeight: CGFloat = 0
     @FocusState private var focused: Bool
@@ -344,17 +351,17 @@ struct QuickEntryBar: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         #if os(iOS)
-        // iPhone: the toast rises above the bar instead of covering it.
+        // iPhone and iPad: the toast rises above the bar (and its chips) instead of covering it.
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
         } action: { height in
             liftHeight = height
-            if UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = height }
+            app.composerHeights[liftID] = height
         }
         // Back on this page (another tab, or a page closed on top of it): the same height isn't
         // measured anew, so the last one counts again.
         .onAppear {
-            if liftHeight > 0, UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = liftHeight }
+            if liftHeight > 0 { app.composerHeights[liftID] = liftHeight }
         }
         .onDisappear {
             app.composerHeights[liftID] = nil
@@ -428,6 +435,8 @@ struct QuickEntryBar: View {
             if !isFocused && text.isEmpty { groupChoice = .fromText }
             #if os(macOS)
             if !isFocused { lastAddedRowID = nil }
+            #elseif os(iOS)
+            if !isFocused { keyPicking = false }
             #endif
         }
         .alert("Estimate", isPresented: $showCustomEstimate) {
@@ -489,13 +498,21 @@ struct QuickEntryBar: View {
                 .onSubmit(returnPressed)
                 #if os(iOS)
                 .submitLabel(.done)
-                #elseif os(macOS)
-                // While the @group / #tag picks show: ↓ ↑ move, Tab or Return take one, Esc hides them.
+                #endif
+                // While the @group / #tag picks show: ↓ ↑ move, Tab or Return take one, Esc hides
+                // them (on iPad from a hardware keyboard; the on-screen one sends no key presses).
                 .onKeyPress(.downArrow) { moveHighlight(by: 1) }
                 .onKeyPress(.upArrow) { moveHighlight(by: -1) }
                 .onKeyPress(.tab, phases: .down) { press in acceptHighlighted(press, isReturn: false) }
                 .onKeyPress(.return, phases: .down) { press in acceptHighlighted(press, isReturn: true) }
                 .onKeyPress(.escape) { hideSuggestions() }
+                #if os(iOS)
+                // A key from a hardware keyboard: from now on the best pick is highlighted, so
+                // Return on "#bi" takes #bills instead of making a new tag "bi".
+                .onKeyPress(phases: .down) { _ in
+                    if !keyPicking { keyPicking = true }
+                    return .ignored
+                }
                 #endif
             matrixHandle
             if !text.isEmpty {
@@ -608,14 +625,14 @@ struct QuickEntryBar: View {
         }
     }
 
-    /// The pick Tab or Return takes; only the Mac has one.
+    /// The pick Tab or Return takes: on the Mac always one; on iPhone and iPad only while keys
+    /// come from a hardware keyboard (`keyPicking`).
     private func highlightedID(in items: [ComposerSuggestion]) -> String? {
-        #if os(macOS)
+        #if os(iOS)
+        guard keyPicking else { return nil }
+        #endif
         guard !items.isEmpty else { return nil }
         return items[min(max(highlight, 0), items.count - 1)].id
-        #else
-        return nil
-        #endif
     }
 
     /// Puts the pick in place of the word being typed ("@wo" → "@Work/Admin ") and keeps typing.
@@ -632,11 +649,18 @@ struct QuickEntryBar: View {
         focused = true
     }
 
-    #if os(macOS)
     /// ↓ / ↑ move the highlight through the picks (and round again).
     private func moveHighlight(by step: Int) -> KeyPress.Result {
         let count = suggestions.count
         guard count > 0 else { return .ignored }
+        #if os(iOS)
+        // The first arrow shows the highlight, on the best pick.
+        if !keyPicking {
+            keyPicking = true
+            highlight = 0
+            return .handled
+        }
+        #endif
         let current = min(max(highlight, 0), count - 1)
         highlight = (current + step + count) % count
         return .handled
@@ -648,6 +672,14 @@ struct QuickEntryBar: View {
     private func acceptHighlighted(_ press: KeyPress, isReturn: Bool) -> KeyPress.Result {
         guard press.modifiers.isDisjoint(with: [.shift, .option, .command, .control]) else { return .ignored }
         let items = suggestions
+        #if os(iOS)
+        // Tab takes the best pick even before anything showed the highlight, as on the Mac.
+        if !isReturn && !keyPicking, let first = items.first {
+            keyPicking = true
+            accept(first)
+            return .handled
+        }
+        #endif
         guard let id = highlightedID(in: items), let item = items.first(where: { $0.id == id }) else { return .ignored }
         if isReturn && TokenCompletion.isTyped(item.insertion, in: text) { return .ignored }
         accept(item)
@@ -656,23 +688,26 @@ struct QuickEntryBar: View {
 
     /// Esc hides the picks until the text changes.
     private func hideSuggestions() -> KeyPress.Result {
-        // Nothing to hide: Esc leaves the bar, as everywhere on the Mac.
+        // Nothing to hide: Esc leaves the bar, as everywhere on the Mac (and in a line on iPad).
         guard !suggestions.isEmpty else {
             guard focused else { return .ignored }
+            #if os(macOS)
             // The task just added is what the next key acts on, as Esc in a line selects that
             // line. One not on this page (typed @Other) leaves the list to pick its first line.
             if let added = lastAddedRowID { app.selectedRowIDs = [added] }
             lastAddedRowID = nil
+            #endif
             focused = false
+            #if os(macOS)
             // The keys go back to the list (as Esc in a line does): ↑ ↓, Space and Return work
             // at once, without a click on the list first.
             app.wantsListFocus = true
+            #endif
             return .handled
         }
         suggestionsHiddenFor = text
         return .handled
     }
-    #endif
 
     /// One-tap priority, deadline, group and subtask, plus what was understood from the text.
     /// As words are typed or picks made, the chips glide to their new state: new ones grow in,
@@ -1718,8 +1753,8 @@ private struct ComposerSuggestionStrip: View {
 }
 
 /// A capsule like the chips: a group's icon in its colour and its path in the text colour, or
-/// the tag in its colour and how many open tasks have it. The highlighted one (what the Mac's
-/// Tab or Return takes) wears an accent tint and ring.
+/// the tag in its colour and how many open tasks have it. The highlighted one (what Tab or
+/// Return takes on the Mac or from an iPad's keyboard) wears an accent tint and ring.
 private struct ComposerSuggestionLabel: View {
     let item: ComposerSuggestion
     let highlighted: Bool
@@ -1778,9 +1813,9 @@ private struct ComposerHoverFill<S: Shape>: ViewModifier {
     }
 }
 
-/// iPhone: while a line of the page's list is typed in, the page's bottom bar steps aside, so
-/// the keyboard's own bar is the only one above the keyboard and a stray tap can't jump into the
-/// bar. iPad and Mac keep the bar.
+/// iPhone (and an iPad window narrowed to the tab bar): while a line of the page's list is typed
+/// in, the page's bottom bar steps aside, so the keyboard's own bar is the only one above the
+/// keyboard and a stray tap can't jump into the bar. A wide iPad and the Mac keep the bar.
 struct ComposerStepsAside: ViewModifier {
     @Environment(AppModel.self) private var app
 
@@ -1803,7 +1838,8 @@ struct ComposerStepsAside: ViewModifier {
     @MainActor
     private var hides: Bool {
         #if os(iOS)
-        return app.editingTaskID != nil && !app.wantsQuickEntryFocus && UIDevice.current.userInterfaceIdiom == .phone
+        return app.editingTaskID != nil && !app.wantsQuickEntryFocus
+            && (app.showsTabs || UIDevice.current.userInterfaceIdiom == .phone)
         #else
         return false
         #endif

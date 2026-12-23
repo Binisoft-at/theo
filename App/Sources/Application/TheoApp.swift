@@ -139,8 +139,8 @@ extension AppModel {
     /// What the Task menu acts on: the selected lines. On iPhone and iPad a list selects only in
     /// Select mode, so with none selected it's the line being typed in: a hardware keyboard's
     /// ⌘Return, ⌘I or ⌥⌘T work on it. With no line typed in either, the task whose details are
-    /// open (the iPad's column, or the sheet). (The Mac keeps its selection, which its details
-    /// column shows, and refuses the commands while typing.)
+    /// open (the sheet). (The Mac keeps its selection, which its details column shows, and
+    /// refuses the commands while typing.)
     var commandTasks: [TaskItem] {
         let selected = selectedTasks
         #if os(iOS)
@@ -235,6 +235,40 @@ struct TheoCommands: Commands {
         action()
         #endif
     }
+
+    /// ⌘N. iPhone and iPad: open Details close first (they keep what was typed as they go), and
+    /// the bar takes the cursor once the sheet is gone, instead of the bar hidden behind it.
+    private func newTask() {
+        #if os(iOS)
+        let target = app.commandTarget
+        if target.detailTask != nil {
+            // A stand being written over the details would go with them: left alone.
+            guard !Self.sheetOverDetails else { return }
+            target.detailTask = nil
+            Task { @MainActor in
+                // Long enough for the sheet's closing animation.
+                try? await Task.sleep(for: .milliseconds(600))
+                target.requestQuickEntry()
+            }
+            return
+        }
+        target.requestQuickEntry()
+        #else
+        app.commandTarget.requestQuickEntry()
+        #endif
+    }
+
+    #if os(iOS)
+    /// Something is presented over a sheet in the window in front (the stand opened from
+    /// Details, an alert): a key must not close the sheet beneath it.
+    private static var sheetOverDetails: Bool {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.contains(where: { scene in
+            scene.activationState == .foregroundActive
+                && scene.keyWindow?.rootViewController?.presentedViewController?.presentedViewController != nil
+        })
+    }
+    #endif
 
     /// A page from the Go menu, in the main window (brought forward first on the Mac).
     private func goTo(_ item: SidebarItem) {
@@ -331,8 +365,13 @@ struct TheoCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Task") { inMainWindow { app.commandTarget.requestQuickEntry() } }
+            Button("New Task") { inMainWindow { newTask() } }
                 .keyboardShortcut("n")
+                #if os(iOS)
+                // Not over a sheet holding something half done (a stand, Move…, Settings): a key
+                // must never throw it away. Details close for it (see `newTask()`).
+                .disabled(app.commandTarget.hasOpenSheet && app.commandTarget.detailTask == nil)
+                #endif
             Button("New Group…") { inMainWindow { app.commandTarget.groupEditor = .new } }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
             Divider()

@@ -83,8 +83,8 @@ struct TaskPlanningSections: View {
     }
 
     #if os(iOS)
-    /// In the sheet, the rows lie on Theo's white cards like the rest of the details; beside
-    /// the task (the iPad's column) they stay as they are.
+    /// In the sheet, the rows lie on Theo's white cards like the rest of the details; in the
+    /// Mac's inspector they stay as they are.
     private var rowCard: Color? { embedded ? nil : Palette.card }
     #endif
 

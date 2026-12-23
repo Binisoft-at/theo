@@ -138,8 +138,9 @@ final class AppModel {
     /// Screenshots only ("-TheoComposerDemo 'Call mom Monday'"): the bottom bar starts with these
     /// words typed and the keyboard up.
     @ObservationIgnored var composerDemoText: String?
-    /// iPhone: how tall each bottom bar on screen is, so the toast rises above it instead of
-    /// landing on the field (the tallest one counts while Today and Plan are both alive).
+    /// iPhone and iPad: how tall each bottom bar on screen is, so the toast rises above it
+    /// instead of landing on the field (the tallest one counts while Today and Plan are both
+    /// alive).
     var composerHeights: [UUID: CGFloat] = [:]
     /// The overview of every task's stand, of one group (with its subgroups) or of all.
     var standOverview: StandScope?
@@ -453,26 +454,56 @@ final class AppModel {
         show("Couldn't save: \(message)", symbol: "exclamationmark.triangle.fill")
     }
 
+    #if os(iOS)
+    /// The tab bar is on screen (a compact width: the iPhone, an iPad window narrowed in Split
+    /// View or Stage Manager), not the split view. RootView sets `tabsShown` as the width
+    /// changes; until then (and on the tour's practice page) the device decides.
+    var showsTabs: Bool { tabsShown ?? (UIDevice.current.userInterfaceIdiom == .phone) }
+    /// See `showsTabs`.
+    var tabsShown: Bool?
+
+    /// The window narrowed from the split view to the tab bar: the page the split view showed
+    /// stays in front, in its tab (a list page on the Lists tab's stack), as `go(_:)` puts it.
+    func showInTabs(_ item: SidebarItem?) {
+        switch item {
+        case nil, .today?:
+            phoneTab = .today
+        case .plan?:
+            phoneTab = .plan
+        case .overview?:
+            phoneTab = .overview
+        case let page?:
+            // The stack first, so the tab's change finds a page on it and keeps the selection.
+            phonePath = NavigationPath([page])
+            phoneTab = .lists
+        }
+    }
+    #endif
+
     /// A deleted group's page leaves the screen the same way from everywhere (the editor, the
-    /// sidebar, a section header): on the iPhone the Lists tab goes back to its list (no "Group
-    /// Not Found" left behind), elsewhere Today opens.
+    /// sidebar, a section header): where the tab bar shows (the iPhone, a narrow iPad window)
+    /// the Lists tab goes back to its list (no "Group Not Found" left behind), elsewhere Today
+    /// opens.
     func leaveDeletedGroup(_ id: UUID) {
         let onIt = selection == .group(id)
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        // The Lists tab's stack also while the split view shows: a window narrowed later
+        // shows it.
+        phonePath = NavigationPath()
+        if showsTabs {
             if onIt { selection = nil }
-            phonePath = NavigationPath()
             return
         }
         #endif
         if onIt { go(.today) }
     }
 
-    /// A page opened from inside another (a subgroup, "Open as Page"): on the iPhone's Lists tab
-    /// it goes on top of the pages there, so Back returns to the page it came from.
+    /// A page opened from inside another (a subgroup, "Open as Page"): on the Lists tab (the
+    /// iPhone, a narrow iPad window) it goes on top of the pages there, so Back returns to the
+    /// page it came from.
     func open(_ item: SidebarItem) {
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .phone, phoneTab == .lists, !phonePath.isEmpty {
+        if showsTabs, phoneTab == .lists, !phonePath.isEmpty {
             selection = item
             phonePath.append(item)
             return
@@ -1014,7 +1045,7 @@ final class AppModel {
                     ShotLog.note("no task for the details")
                     return
                 }
-                ShotLog.note("details for \(task.title), \(detailFirst ? "sheet or iPad column" : "Mac column")")
+                ShotLog.note("details for \(task.title), \(detailFirst ? "sheet" : "Mac column")")
                 if detailFirst {
                     detailTask = task
                 } else {
@@ -1032,6 +1063,28 @@ final class AppModel {
                 self.searchText = text
             }
         }
+        #if os(iOS)
+        // The iPad turned to landscape ("-TheoLandscape"): the lines' readable width with the
+        // sidebar beside them. Asked for once the window is up (on a slow runner half a minute
+        // after launch).
+        if args.contains("-TheoLandscape") {
+            Task { @MainActor in
+                for _ in 0..<90 {
+                    let active = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive })
+                    if let scene = active as? UIWindowScene {
+                        try? await Task.sleep(for: .seconds(1))
+                        ShotLog.note("landscape asked")
+                        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { error in
+                            ShotLog.note("landscape refused: \(error.localizedDescription)")
+                        }
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                ShotLog.note("landscape: no window")
+            }
+        }
+        #endif
         if args.contains("-TheoPeek") { seedDemoPeek() }
         // A Focus that shows only the demo's Work group: Today's note under its card, and Plan
         // and the menu bar panel without the other groups.
