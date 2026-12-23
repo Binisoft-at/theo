@@ -878,6 +878,14 @@ final class AppModel {
                     try? await Task.sleep(for: .seconds(2))
                     self.toast = Toast(message: "Planned for Tomorrow", symbol: "moon.zzz.fill", undo: {})
                 }
+            case "work-subgroups":
+                // Work with its switched-off subgroups switched on: the page reads their lines too.
+                if let work = store.liveGroups().first(where: { $0.name == "Work" }) {
+                    for child in store.liveGroups() where child.parentUUID == work.uuid && !child.isActive {
+                        store.setActive(child, true)
+                    }
+                    selection = .group(work.uuid)
+                }
             default: selection = .today
             }
         }
