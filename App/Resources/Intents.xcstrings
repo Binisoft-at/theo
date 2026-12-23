@@ -46,7 +46,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ warten"
+            "value" : "%@ ausstehend"
           }
         }
       }
@@ -126,7 +126,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fügt Theo eine Aufgabe hinzu. Versteht !!, Daten, #Tags, @Gruppen, PH und Wiederholungen."
+            "value" : "Fügt Theo eine Aufgabe hinzu. Versteht !!, Datumsangaben, #Tags, @Gruppen, PH und Wiederholungen."
           }
         }
       }
@@ -136,7 +136,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fügt einer Gruppe in Theo eine Aufgabe hinzu. Versteht !!, Daten, #Tags, PH und Wiederholungen."
+            "value" : "Fügt einer Gruppe in Theo eine Aufgabe hinzu. Versteht !!, Datumsangaben, #Tags, PH und Wiederholungen."
           }
         }
       }
@@ -566,7 +566,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geplantes erledigt · %@ warten"
+            "value" : "Geplantes erledigt · %@ ausstehend"
           }
         }
       }
