@@ -81,19 +81,20 @@ extension TaskStore {
     /// task it was added to (that task was moved, reordered or filed in another group meanwhile)
     /// goes back under it, as its last subtask. One whose task was deleted becomes a task of its
     /// own after the group's block it ended up in, instead of hanging under a stranger. At most
-    /// `limit` repairs per pass. Returns whether something changed.
+    /// `limit` repairs per pass. Returns whether something changed. `given`: the live tasks, when
+    /// the caller has them already (the repairs only move lines, they add or delete none).
     @discardableResult
-    func repairParents(limit: Int = 40) -> Bool {
+    func repairParents(limit: Int = 40, in given: [TaskItem]? = nil) -> Bool {
         var changed = false
         for _ in 0..<limit {
-            guard repairOneParent() else { break }
+            guard repairOneParent(given) else { break }
             changed = true
         }
         return changed
     }
 
-    private func repairOneParent() -> Bool {
-        let live = liveTasks()
+    private func repairOneParent(_ given: [TaskItem]?) -> Bool {
+        let live = given ?? liveTasks()
         let byUUID = Dictionary(live.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
         for section in Dictionary(grouping: live, by: \.groupID).values {
             let layout = SectionLayout(section)

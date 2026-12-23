@@ -302,6 +302,14 @@ struct TaskMenuItems: View {
         } label: {
             Label(tasks.count > 1 ? "Copy \(tasks.count) Lines" : "Copy", systemImage: "doc.on.doc")
         }
+        // A link that opens the task in Theo, for a note, a mail or a calendar entry.
+        if let single {
+            Button {
+                TaskClipboardBridge.copyLink(single, app: app)
+            } label: {
+                Label("Copy Link", systemImage: "link")
+            }
+        }
 
         Divider()
         Button(role: .destructive) {

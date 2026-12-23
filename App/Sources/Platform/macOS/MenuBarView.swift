@@ -514,7 +514,8 @@ private struct MenuBarFocusLine: View {
                 MainWindow.reopen()
                 app.showFocus = true
             } label: {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
+                // Still while paused: the time left doesn't change then.
+                TimelineView(.periodic(from: .now, by: session.isPaused ? 3600 : 1)) { context in
                     summary(remaining: session.remaining(at: context.date))
                 }
             }

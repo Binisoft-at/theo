@@ -55,6 +55,8 @@ final class SyncMonitor {
     /// iCloud events started and not ended yet, by event, with their start. An event whose end
     /// never came (Theo was suspended in the middle) drops out after five minutes.
     @ObservationIgnored private var running: [UUID: Date] = [:]
+    /// Of those, the ones that bring changes in: iCloud's setup (an import follows it) and imports.
+    @ObservationIgnored private var runningFetches: Set<UUID> = []
     @ObservationIgnored private var activityWatch: Task<Void, Never>?
     /// The last iCloud events as short lines (no task text), for the sync report.
     @ObservationIgnored private(set) var recentEvents: [String] = []
@@ -170,6 +172,9 @@ final class SyncMonitor {
 
     /// The last time anything synced.
     var lastSuccess: Date? { [lastImport, lastExport].compactMap { $0 }.max() }
+
+    /// iCloud is bringing changes in right now (or setting up, which an import follows).
+    var isImporting: Bool { !runningFetches.isEmpty }
 
     /// Changes made here keep failing to reach iCloud (in plain words); passing trouble and a
     /// single failure that isn't definitive stay out.
@@ -486,6 +491,9 @@ final class SyncMonitor {
 
     private func handle(_ event: EventRecord) {
         eventCount += 1
+        if event.type == .import || event.type == .setup {
+            if event.end == nil { runningFetches.insert(event.id) } else { runningFetches.remove(event.id) }
+        }
         guard let end = event.end else {
             running[event.id] = event.start
             activityChanged()
@@ -586,6 +594,7 @@ final class SyncMonitor {
     private func dropStaleEvents() {
         let cutoff = Date().addingTimeInterval(-5 * 60)
         running = running.filter { $0.value > cutoff }
+        runningFetches = runningFetches.filter { running[$0] != nil }
     }
 
     private func log(_ event: EventRecord, end: Date) {

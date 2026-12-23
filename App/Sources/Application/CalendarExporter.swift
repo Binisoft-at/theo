@@ -53,6 +53,9 @@ final class CalendarExporter {
     @ObservationIgnored private var lastSyncAt: Date?
     /// A save since the last settled pass touched an appointment's task.
     @ObservationIgnored private var savedSinceSync = false
+    /// When Theo last wrote to the calendar: the calendar's own "changed" a moment later is
+    /// that write coming back, not something to bring in line.
+    @ObservationIgnored private var lastCommitAt: Date?
     /// Coming back to Theo syncs only after this long: saves, iCloud imports and calendar
     /// changes sync on their own.
     private static let activationInterval: TimeInterval = 5 * 60
@@ -91,7 +94,10 @@ final class CalendarExporter {
             self?.storeSettled(burst)
         })
         observers.append(center.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.syncSoon() }
+            MainActor.assumeIsolated {
+                if let last = self?.lastCommitAt, Date().timeIntervalSince(last) < 3 { return }
+                self?.syncSoon()
+            }
         })
         observers.append(center.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                             object: NSUbiquitousKeyValueStore.default, queue: .main) { [weak self] _ in
@@ -314,21 +320,20 @@ final class CalendarExporter {
         let context = app.container.mainContext
         let store = TaskStore(context: context)
         let off = GroupTree.inactiveIDs(store.liveGroups())
-        let tasks = (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []
-        // Finished copies (an ongoing task's log, a stand's finished part) are records, not plans.
-        let sources = tasks.filter { $0.loggedFor == nil && $0.partOf == nil }.map { task in
-            let quiet = task.groupID.map { off.contains($0) } ?? false
-            return CalendarExport.Source(taskID: task.uuid, title: task.title, description: task.notes,
-                                         due: task.dueLocal, dueHasTime: task.dueHasTime && !quiet,
-                                         estimate: task.estimate, isDone: task.isDone, isDeleted: task.deletedAt != nil)
-        }
-        let known = Set(sources.map(\.taskID))
+        // Only tasks with a time get appointments: those are read first, not years of history
+        // (deleted ones too). Every other task an appointment names is read below, once the
+        // calendar has been looked through. Everything, when the narrow read fails.
+        let timed = try? context.fetch(FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.dueHasTime == true }))
+        let readEverything = timed == nil
+        let tasks = timed ?? ((try? context.fetch(FetchDescriptor<TaskItem>())) ?? [])
+        var sources = tasks.compactMap { Self.source(of: $0, off: off) }
 
         // Theo's appointments: the linked ones wherever they are, and any with a task link in
         // the coming months (written by another device, or before a reinstall).
         var found: [CalendarExport.Found] = []
         var seen = Set<String>()
-        var elsewhere: [EKEvent] = []
+        // In another calendar than the picked one, still ahead: removed below if Theo knows its task.
+        var leftBehind: [(event: EKEvent, taskID: UUID)] = []
         for (taskID, link) in links {
             guard let event = eventStore.event(withIdentifier: link.eventID) else { continue }
             seen.insert(link.eventID)
@@ -347,11 +352,28 @@ final class CalendarExporter {
             seen.insert(eventID)
             if event.calendar?.calendarIdentifier == calendar.calendarIdentifier {
                 found.append(.init(eventID: eventID, taskID: taskID, title: event.title ?? "", start: event.startDate, end: event.endDate))
-            } else if known.contains(taskID), event.startDate >= now, event.calendar?.allowsContentModifications == true {
-                // Left in a calendar picked before (here or on another device): the picked one has it.
-                elsewhere.append(event)
+            } else if event.startDate >= now, event.calendar?.allowsContentModifications == true {
+                leftBehind.append((event, taskID))
             }
         }
+
+        // The tasks without a time that an appointment or a link names (one that lost its time,
+        // or was deleted): the plan removes their appointments, as before.
+        if !readEverything {
+            var named = Set(links.keys)
+            named.formUnion(found.map { $0.taskID })
+            named.formUnion(leftBehind.map { $0.taskID })
+            named.subtract(tasks.map { $0.uuid })
+            if !named.isEmpty {
+                let ids = Array(named)
+                let byID = try? context.fetch(FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { ids.contains($0.uuid) }))
+                let more = byID ?? ((try? context.fetch(FetchDescriptor<TaskItem>())) ?? []).filter { named.contains($0.uuid) }
+                sources += more.compactMap { Self.source(of: $0, off: off) }
+            }
+        }
+        let known = Set(sources.map(\.taskID))
+        // Left in a calendar picked before (here or on another device): the picked one has it.
+        let elsewhere = leftBehind.filter { known.contains($0.taskID) }.map { $0.event }
 
         let plan = CalendarExport.plan(sources, links: links, found: found, now: now)
         var newLinks = plan.links
@@ -381,11 +403,15 @@ final class CalendarExporter {
         for event in elsewhere {
             try? eventStore.remove(event, span: .thisEvent, commit: false)
         }
-        do {
-            try eventStore.commit()
-        } catch {
-            failure = error.localizedDescription
-            eventStore.reset()
+        // Nothing to write: no commit, so the calendar doesn't announce a change of its own.
+        if !plan.changes.isEmpty || !elsewhere.isEmpty {
+            do {
+                try eventStore.commit()
+                lastCommitAt = Date()
+            } catch {
+                failure = error.localizedDescription
+                eventStore.reset()
+            }
         }
         for item in added {
             guard let eventID = item.event.eventIdentifier else { continue }
@@ -398,6 +424,16 @@ final class CalendarExporter {
         }
         if problem != failure { problem = failure }
         lastSyncAt = failure == nil ? Date() : nil
+    }
+
+    /// A task as the export reads it; nil for a finished copy (an ongoing task's log, a stand's
+    /// finished part), which is a record, not a plan.
+    private static func source(of task: TaskItem, off: Set<UUID>) -> CalendarExport.Source? {
+        guard task.loggedFor == nil && task.partOf == nil else { return nil }
+        let quiet = task.groupID.map { off.contains($0) } ?? false
+        return CalendarExport.Source(taskID: task.uuid, title: task.title, description: task.notes,
+                                     due: task.dueLocal, dueHasTime: task.dueHasTime && !quiet,
+                                     estimate: task.estimate, isDone: task.isDone, isDeleted: task.deletedAt != nil)
     }
 
     private func fill(_ event: EKEvent, with entry: CalendarExport.Entry) {

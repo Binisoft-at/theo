@@ -39,6 +39,17 @@ final class TaskNumbering {
     private var groupsToRecord = Set<UUID?>()
     /// When the last pass ran (nil: not yet since launch).
     private var lastRunAt: Date?
+    /// Where a line sits, as far as its task goes: only a change of group, order, indent or
+    /// deletion can give a subtask another task.
+    private struct Place: Equatable {
+        let group: UUID?
+        let order: Double
+        let indent: Int
+        let live: Bool
+    }
+    /// Each line's place at its last save here, so a typed title or a check-off doesn't read the
+    /// group's whole history again. Forgotten when lines move otherwise (an import, the repairs).
+    private var places: [PersistentIdentifier: Place] = [:]
     /// Coming back to Theo starts a pass only after this long (or when one is owed): saves and
     /// iCloud imports start their own, and on a Mac every click into the window counts.
     private static let activationInterval: TimeInterval = 3600
@@ -67,7 +78,10 @@ final class TaskNumbering {
             }
         })
         // An import can bring numbers that clash (`CloudImports`).
-        observers.append(CloudImports.observe(in: container) { [weak self] in self?.importedSinceLastRun = true })
+        observers.append(CloudImports.observe(in: container) { [weak self] in
+            self?.importedSinceLastRun = true
+            self?.places = [:]
+        })
         // The pass itself runs once saves and imports have settled (`StoreSettled`), first of
         // all, so the widgets, Spotlight and reminders that follow see what it hands out.
         observers.append(StoreSettled.observe(.upkeep, in: container) { [weak self] _ in self?.storeSettled() })
@@ -132,14 +146,20 @@ final class TaskNumbering {
 
     /// A save made on this device: the subtasks of the groups it touched record their task,
     /// right away (a later iCloud import mustn't be mistaken for what was done here). Only those
-    /// groups are fetched, not the whole history.
+    /// groups are fetched, not the whole history, and only for lines whose place changed (a line
+    /// seen for the first time counts as changed; the group a line left is looked at too).
     private func recordParents(after note: Notification, in context: ModelContext) {
         guard UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) else { return }
         let ids = Self.savedIdentifiers(note, [.insertedIdentifiers, .updatedIdentifiers])
         guard !ids.isEmpty else { return }
         var groupIDs = Set<UUID?>()
         for id in ids {
-            if let task = context.model(for: id) as? TaskItem { groupIDs.insert(task.groupID) }
+            guard let task = context.model(for: id) as? TaskItem else { continue }
+            let place = Place(group: task.groupID, order: task.sortOrder, indent: task.indent, live: task.deletedAt == nil)
+            let before = places.updateValue(place, forKey: id)
+            guard before != place else { continue }
+            groupIDs.insert(task.groupID)
+            if let before, before.group != place.group { groupIDs.insert(before.group) }
         }
         guard !groupIDs.isEmpty else { return }
         if importedSinceLastRun {
@@ -171,25 +191,29 @@ final class TaskNumbering {
         // Only extras change, quietly: no `touch()`, so nothing looks edited.
         if changed { try? context.save() }
         lastRunAt = Date()
+        // The repairs moved lines without recording where (their saves skip that).
+        places = [:]
     }
 
     private func upkeep(_ context: ModelContext) -> Bool {
         let store = TaskStore(context: context)
         var changed = false
+        // After an import: the live tasks read once for the repairs below, not once each.
+        let live: [TaskItem] = importedSinceLastRun ? store.liveTasks() : []
         if !UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) {
             // The first time: what's there now is the starting point.
             changed = store.recordParents(in: store.liveTasks()) || changed
             UserDefaults.standard.set(true, forKey: Self.parentsRecordedKey)
         } else if importedSinceLastRun {
             repairing = true
-            changed = store.repairParents() || changed
+            changed = store.repairParents(in: live) || changed
             repairing = false
         }
         if importedSinceLastRun {
             repairing = true
-            changed = store.mergeDuplicateRepeats(in: store.liveTasks()) || changed
+            changed = store.mergeDuplicateRepeats(in: live) || changed
             // Two devices that assigned the same appointment: whichever synced last, keep one.
-            changed = store.removeDuplicateCalendarWork(saving: false) || changed
+            changed = store.removeDuplicateCalendarWork(in: live, saving: false) || changed
             repairing = false
         }
         importedSinceLastRun = false
