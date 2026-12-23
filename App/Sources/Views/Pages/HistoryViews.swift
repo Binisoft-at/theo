@@ -103,6 +103,7 @@ struct HistoryView: View {
             Text("\(Text(line.summary).foregroundStyle(.secondary))\(Text(line.titles).foregroundStyle(.tertiary))")
                 .theoFont(.subheadline)
                 .lineLimit(2)
+                .accessibilityLabel(PowerHours.spoken(line.summary + line.titles))
         }
         .padding(.vertical, 2)
     }
@@ -328,7 +329,7 @@ struct DayPageView: View {
                     .theoFont(.subheadline, weight: .semibold, design: .rounded)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel("\(PowerHours.format(hours)) done")
+                    .accessibilityLabel(PowerHours.spoken(PowerHours.format(hours) + " done"))
             }
         }
         .theoFont(.headline)

@@ -308,6 +308,7 @@ struct GroupPageHeader: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(PowerHours.spoken("New tasks get " + traits.summary.joined(separator: " · ")))
             .help("New and moved tasks take these unless they have their own")
             .accessibilityHint("Opens the group's settings")
         }

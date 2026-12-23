@@ -21,4 +21,9 @@ struct PowerHoursSpokenTests {
         #expect(PowerHours.spoken("1 WITL") == "1 Power Hour during tutoring")
         #expect(PowerHours.spoken("0,5 focus · 1 WITL") == "0,5 focus, 1 Power Hour during tutoring")
     }
+
+    /// A page's figures, as VoiceOver reads them on a group page, All Tasks and History.
+    @Test func pageFiguresReadInWords() {
+        #expect(PowerHours.spoken("done today · 0,75 PH") == "done today, 0,75 Power Hours")
+    }
 }
