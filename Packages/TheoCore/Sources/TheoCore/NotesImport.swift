@@ -93,3 +93,42 @@ public enum NotesImport {
     /// The deepest subtask level an import makes.
     static let maxIndent = 4
 }
+
+extension NotesImport {
+    /// What an import brings in; the preview, its count and the import itself all use this.
+    /// With `skipDone` a finished line is left out with its notes. Notes doesn't tick the
+    /// lines under a ticked one, so the open lines under it still come in, one level higher
+    /// for each finished line above them.
+    public static func kept(_ lines: [Line], skipDone: Bool) -> [Line] {
+        guard skipDone else { return lines }
+        var result: [Line] = []
+        // The indents of the finished lines above the current one.
+        var skipped: [Int] = []
+        var droppingNotes = false
+        for var line in lines {
+            if line.isHeading {
+                skipped = []
+                droppingNotes = false
+                result.append(line)
+                continue
+            }
+            if line.isNote {
+                if !droppingNotes {
+                    line.indent = max(0, line.indent - skipped.count)
+                    result.append(line)
+                }
+                continue
+            }
+            while let last = skipped.last, line.indent <= last { skipped.removeLast() }
+            if line.done {
+                skipped.append(line.indent)
+                droppingNotes = true
+                continue
+            }
+            droppingNotes = false
+            line.indent = max(0, line.indent - skipped.count)
+            result.append(line)
+        }
+        return result
+    }
+}

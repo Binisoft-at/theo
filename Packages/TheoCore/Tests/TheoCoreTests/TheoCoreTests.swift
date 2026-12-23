@@ -146,6 +146,12 @@ struct DayBoundaryTests {
         #expect(QuickDate.nextWeek.date(from: date(2026, 11, 2, 9), calendar: calendar) == date(2026, 11, 9, 0))
     }
 
+    /// On a Saturday or a Sunday, "This Weekend" is that day, not next week's Saturday.
+    @Test func weekendOnASundayIsThatDay() {
+        #expect(QuickDate.weekend.date(from: date(2026, 10, 31, 12), calendar: calendar) == date(2026, 10, 31, 0))
+        #expect(QuickDate.weekend.date(from: date(2026, 11, 1, 12), calendar: calendar) == date(2026, 11, 1, 0))
+    }
+
     @Test func dayDelta() {
         #expect(DateText.dayDelta(date(2026, 10, 31, 9), today: date(2026, 10, 30, 23), calendar: calendar) == 1)
         #expect(DateText.dayDelta(date(2026, 10, 29, 9), today: date(2026, 10, 30, 1), calendar: calendar) == -1)
@@ -189,6 +195,35 @@ struct NotesImportTests {
         #expect(lines.map(\.title) == ["Projekt", "Angebot schreiben", "Rückfragen:", "Termin"])
         #expect(lines.map(\.isHeading) == [true, false, false, false])
         #expect(lines.map(\.indent) == [0, 0, 1, 0])
+    }
+
+    /// Notes doesn't tick the lines under a ticked one: skipping finished items keeps them,
+    /// one level higher.
+    @Test func openLinesUnderAFinishedOneStay() {
+        let lines = NotesImport.parse("- [x] Paint the fence\n  - [ ] Buy brushes\n- [ ] Water plants", plainLinesAreHeadings: false)
+        let kept = NotesImport.kept(lines, skipDone: true)
+        #expect(kept.map(\.title) == ["Buy brushes", "Water plants"])
+        #expect(kept.map(\.indent) == [0, 0])
+    }
+
+    /// Two finished lines above an open one lift it two levels; a note under a finished line
+    /// goes with it; without skipping, every line comes in as it is.
+    @Test func finishedLinesTakeOnlyTheirNotes() {
+        let text = """
+        # Garden
+        - [ ] Plan the beds
+          - [x] Order seeds
+            > two packets
+            - [x] Pick a shop
+              - [ ] Ask about delivery
+          - [ ] Dig the soil
+        """
+        let lines = NotesImport.parse(text, plainLinesAreHeadings: false)
+        let kept = NotesImport.kept(lines, skipDone: true)
+        #expect(kept.map(\.title) == ["Garden", "Plan the beds", "Ask about delivery", "Dig the soil"])
+        #expect(kept.map(\.indent) == [0, 0, 1, 1])
+        #expect(kept.map(\.id) == [lines[0].id, lines[1].id, lines[5].id, lines[6].id])
+        #expect(NotesImport.kept(lines, skipDone: false).map(\.title) == lines.map(\.title))
     }
 }
 

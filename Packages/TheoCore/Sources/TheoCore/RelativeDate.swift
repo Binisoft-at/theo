@@ -156,9 +156,18 @@ public enum RelativeDate {
                 return Match(date: date, hasTime: true, range: range)
             }
             if let hour = part?.defaultHour, var date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day.date) {
-                // "heute Abend" typed at 21:00: the next full hour, not a deadline already missed.
-                if let now, date <= now, calendar.isDate(date, inSameDayAs: now) {
-                    date = calendar.dateInterval(of: .hour, for: now)?.end ?? date
+                if let now, date <= now {
+                    if calendar.isDate(date, inSameDayAs: now) {
+                        // "heute Abend" typed at 21:00: the next full hour, not a deadline already missed.
+                        date = calendar.dateInterval(of: .hour, for: now)?.end ?? date
+                    } else if day.part != nil || tokens[index].word == "heute" || tokens[index].word == "today",
+                              calendar.isDate(day.date, inSameDayAs: base), calendar.startOfDay(for: now) > base {
+                        // "heute Abend" typed at 01:30, before the day starts: the night is still on,
+                        // an evening or noon already over is the coming one.
+                        date = part == .night
+                            ? (calendar.dateInterval(of: .hour, for: now)?.end ?? date)
+                            : (calendar.date(byAdding: .day, value: 1, to: date) ?? date)
+                    }
                 }
                 return Match(date: date, hasTime: true, range: range)
             }
@@ -207,7 +216,8 @@ public enum RelativeDate {
         "sonntag": 1, "montag": 2, "dienstag": 3, "mittwoch": 4, "donnerstag": 5, "freitag": 6, "samstag": 7, "sonnabend": 7,
     ]
 
-    /// Short names; they only count after a connector, after "next", or capitalised before a time.
+    /// Short names; they only count after a connector, after "next", or capitalised before a time
+    /// (English ones lowercase too, before a time with "Uhr", minutes or am/pm).
     static let shortWeekdays: [String: Int] = [
         "sun": 1, "mon": 2, "tue": 3, "tues": 3, "wed": 4, "thu": 5, "thur": 5, "thurs": 5, "fri": 6, "sat": 7,
         "so": 1, "mo": 2, "di": 3, "mi": 4, "do": 5, "fr": 6, "sa": 7,
@@ -491,6 +501,10 @@ public enum RelativeDate {
                 if following == "week" || following == "woche" {
                     return DayRead(date: QuickDate.nextWeek.date(from: base, calendar: calendar), end: index + 2)
                 }
+                // "nächstes Wochenende", "next weekend": its Saturday, by the same rule as "next Saturday".
+                if following == "weekend" || following == "wochenende" {
+                    return DayRead(date: RelativeDate.weekdayNextWeek(7, from: base, calendar: calendar), end: index + 2)
+                }
                 if let weekday = RelativeDate.weekdayNames[following] ?? RelativeDate.shortWeekdays[following] {
                     return DayRead(date: RelativeDate.weekdayNextWeek(weekday, from: base, calendar: calendar), end: index + 2)
                 }
@@ -521,7 +535,11 @@ public enum RelativeDate {
                 let afterConnector = previous.map {
                     RelativeDate.shortDayConnectors.contains($0) && RelativeDate.englishDayConnectors.contains($0) == isEnglish
                 } ?? false
-                let beforeTime = raw.first?.isUppercase == true && time(at: index + 1) != nil
+                // Before a time: capitalised, or an English one before a marked time ("call Bob fri
+                // 3pm", "dentist mon 9:30"; the keyboard only capitalises the first word). German
+                // "so" and "do" still need a capital, and a bare hour ("at 3") doesn't count.
+                let timeAfter = time(at: index + 1)
+                let beforeTime = (raw.first?.isUppercase == true && timeAfter != nil) || (isEnglish && timeAfter?.isBare == false)
                 guard afterConnector || beforeTime else { return nil }
                 return DayRead(date: RelativeDate.nextWeekday(weekday, from: base, calendar: calendar), end: index + 1)
             }

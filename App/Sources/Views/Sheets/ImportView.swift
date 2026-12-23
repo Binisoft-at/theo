@@ -32,9 +32,10 @@ struct ImportView: View {
     }
 
     var body: some View {
-        let parsed = lines
+        // What the import brings in: the preview, the count and the import all use it.
+        let parsed = NotesImport.kept(lines, skipDone: skipDone)
         let headings = parsed.filter(\.isHeading).count
-        let tasks = parsed.filter { !$0.isHeading && !$0.isNote && !(skipDone && $0.done) }.count
+        let tasks = parsed.filter { !$0.isHeading && !$0.isNote }.count
 
         NavigationStack {
             Form {
@@ -190,7 +191,7 @@ struct ImportView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .padding(.leading, CGFloat(line.indent) * 20 + 26)
-        } else if !(skipDone && line.done) {
+        } else {
             HStack(spacing: 8) {
                 Image(systemName: line.done ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(line.done ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.secondary))
@@ -212,14 +213,14 @@ struct ImportView: View {
         let cleared = replacing ? store.clearEverything() : nil
         let count = store.importLines(lines, skipDone: skipDone)
         if let cleared {
-            let removedGroups = store.removeEmptyGroups()
+            // The groups stay, as the question promises, even those nothing was imported into.
             let imported = store.liveTasks().filter { $0.createdAt >= start }
             let newGroups = store.liveGroups().filter { $0.createdAt >= start }
             app.show("Replaced open tasks · \(count) tasks imported", symbol: "square.and.arrow.down.fill") {
                 // Undo: the import goes, what was there before comes back.
-                for task in imported { task.deletedAt = Date() }
-                for group in newGroups { group.deletedAt = Date() }
-                store.undoClear((cleared.tasks, removedGroups))
+                for task in imported { task.deletedAt = Date(); task.touch() }
+                for group in newGroups { group.deletedAt = Date(); group.touch() }
+                store.undoClear(cleared)
             }
         } else {
             let imported = store.liveTasks().filter { $0.createdAt >= start }

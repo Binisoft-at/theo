@@ -94,6 +94,19 @@ struct BareHourTests {
         #expect(CaptureFixture.stamp(entry.due, hasTime: entry.dueHasTime) == "2026-11-11 22:00")
     }
 
+    /// At 01:30 (still Tuesday's logical day) the evening is over, so "heute Abend" is the
+    /// coming one; the night is still on, so "heute Nacht" is the next full hour. Never overdue.
+    @Test func tonightAfterMidnightIsNeverAlreadyOver() {
+        let logicalDay = CaptureFixture.date(2026, 11, 10, 4)
+        let lateNight = CaptureFixture.date(2026, 11, 11, 1, 30)
+        let evening = CaptureFixture.parse("Mama anrufen heute Abend", now: logicalDay, clock: lateNight)
+        #expect(evening.title == "Mama anrufen")
+        #expect(CaptureFixture.stamp(evening.due, hasTime: evening.dueHasTime) == "2026-11-11 19:00")
+        let night = CaptureFixture.parse("Backup heute Nacht", now: logicalDay, clock: lateNight)
+        #expect(night.title == "Backup")
+        #expect(CaptureFixture.stamp(night.due, hasTime: night.dueHasTime) == "2026-11-11 02:00")
+    }
+
     /// The repeat takes "every morning", the time still belongs to the morning.
     @Test func everyMorningAtSixIsSixInTheMorning() {
         let entry = CaptureFixture.parse("Run every morning at 6")

@@ -97,7 +97,14 @@ extension TaskStore {
             item.indent = max(0, source.depth(of: item) - rootDepth + newRootDepth)
             let changed = item.groupID != target?.uuid
             item.group = target
-            if changed { applyTraits(to: item, propose: true) }
+            if changed {
+                // Finished lines keep what they were done with (estimate, tags, deadline).
+                if item.isDone {
+                    item.traitProposalGroupID = nil
+                } else {
+                    applyTraits(to: item, propose: true)
+                }
+            }
         }
         assignOrders(block, lower: lower, upper: upper)
         normalizeIfNeeded(groupID: targetGroupID)
@@ -227,8 +234,11 @@ extension TaskStore {
         }
         var created = 0
         var lastTask: TaskItem?
+        // A note under a line that was left out goes with it, never to the task or group above.
+        var droppingNotes = false
         for line in lines {
             if line.isNote {
+                if droppingNotes { continue }
                 if let lastTask {
                     lastTask.notes = lastTask.notes.isEmpty ? line.title : lastTask.notes + "\n" + line.title
                 } else if let currentGroup {
@@ -239,6 +249,7 @@ extension TaskStore {
             if line.isHeading {
                 lastTask = nil
                 skippedBelow = nil
+                droppingNotes = false
                 let name = line.title.lowercased()
                 if line.level <= 1 && (name == "quick entry" || name == "quick" || name == "inbox") {
                     currentGroup = nil
@@ -258,11 +269,16 @@ extension TaskStore {
                 currentGroup = group
                 continue
             }
-            // A finished line takes its subtasks with it.
-            if let skippedBelow, line.indent > skippedBelow { continue }
+            // A line left out takes its subtasks with it. (Import passes `NotesImport.kept`
+            // lines: there a finished line is already gone and its open subtasks stay.)
+            if let skippedBelow, line.indent > skippedBelow {
+                droppingNotes = true
+                continue
+            }
             skippedBelow = nil
             if skipDone && line.done {
                 skippedBelow = line.indent
+                droppingNotes = true
                 continue
             }
             let parsed = QuickParser.parse(line.title, groups: [], options: [.priority, .tags, .estimate, .exactDates, .ongoing])
@@ -270,6 +286,7 @@ extension TaskStore {
             let titleKey = (currentGroup?.uuid.uuidString ?? "-") + "|" + TaskSearch.fold(parsed.title.trimmingCharacters(in: .whitespaces))
             if existingTitles.contains(titleKey) {
                 skippedBelow = line.indent
+                droppingNotes = true
                 continue
             }
             let task = TaskItem(title: parsed.title, sortOrder: nextOrder(currentGroup?.uuid), indent: line.indent)
@@ -284,6 +301,7 @@ extension TaskStore {
             if parsed.ongoing { task.isOngoing = true }
             if !parsed.notes.isEmpty { task.notes = parsed.notes }
             lastTask = task
+            droppingNotes = false
             task.importance = Matrix.importance(for: parsed.priority, current: Matrix.defaultImportance)
             task.dueDate = parsed.due
             if !line.done { applyTraits(to: task, values: Self.typedValues(parsed, task), propose: false) }

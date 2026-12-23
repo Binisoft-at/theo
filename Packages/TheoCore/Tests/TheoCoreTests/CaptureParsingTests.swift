@@ -88,6 +88,8 @@ enum CaptureFixture {
         CaptureDateCase(text: "Review end of month", title: "Review", due: "2026-11-30"),
         CaptureDateCase(text: "Report next week", title: "Report", due: "2026-11-16"),
         CaptureDateCase(text: "Plan party this weekend", title: "Plan party", due: "2026-11-14"),
+        CaptureDateCase(text: "Grillen nächstes Wochenende", title: "Grillen", due: "2026-11-21"),
+        CaptureDateCase(text: "Clean the garage next weekend", title: "Clean the garage", due: "2026-11-21"),
         CaptureDateCase(text: "Call Anna tomorrow 5pm", title: "Call Anna", due: "2026-11-12 17:00"),
         CaptureDateCase(text: "Call at 14:30", title: "Call", due: "2026-11-11 14:30"),
         CaptureDateCase(text: "Anruf um 9", title: "Anruf", due: "2026-11-11 09:00"),
@@ -107,6 +109,9 @@ enum CaptureFixture {
         CaptureDateCase(text: "do the laundry", title: "do the laundry", due: nil),
         CaptureDateCase(text: "Work on so many things", title: "Work on so many things", due: nil),
         CaptureDateCase(text: "Work on SAT prep", title: "Work on SAT prep", due: nil),
+        // An English short weekday in lowercase counts before a marked time.
+        CaptureDateCase(text: "Call Bob fri 3pm", title: "Call Bob", due: "2026-11-13 15:00"),
+        CaptureDateCase(text: "Dentist mon 9:30", title: "Dentist", due: "2026-11-16 09:30"),
         CaptureDateCase(text: "Diät ab Montag", title: "Diät ab Montag", due: nil),
         CaptureDateCase(text: "Montagsmeeting vorbereiten", title: "Montagsmeeting vorbereiten", due: nil),
     ]
@@ -225,6 +230,16 @@ struct CaptureParsingTests {
         let entry = ParsedEntry(title: "Report", recurrence: .weekdays)
             .withFirstOccurrence(today: saturday, calendar: CaptureFixture.calendar)
         #expect(CaptureFixture.stamp(entry.due, hasTime: entry.dueHasTime) == "2026-11-16")
+    }
+
+    /// With a time too: typed on a Friday after it or on a Saturday, it starts on Monday.
+    @Test func aWeekdayRepeatWithATimeSkipsTheWeekend() {
+        let friday = CaptureFixture.parse("Standup every weekday 9am", now: CaptureFixture.date(2026, 11, 13, 4), clock: CaptureFixture.date(2026, 11, 13, 10))
+        #expect(friday.recurrence == .weekdays)
+        #expect(CaptureFixture.stamp(friday.due, hasTime: friday.dueHasTime) == "2026-11-16 09:00")
+        let saturday = CaptureFixture.parse("Bericht werktags um 9 Uhr", now: CaptureFixture.date(2026, 11, 14, 4), clock: CaptureFixture.date(2026, 11, 14, 7))
+        #expect(saturday.recurrence == .weekdays)
+        #expect(CaptureFixture.stamp(saturday.due, hasTime: saturday.dueHasTime) == "2026-11-16 09:00")
     }
 
     @Test func weekdayRepeatTakesTheTimeTyped() {
