@@ -131,6 +131,9 @@ extension Tint {
     static let deadlineInk: Color = AccentChoice.blue.ink
     /// "Ongoing · yesterday": a deeper teal for words on a light page. Teal in dark mode.
     static let ongoingInk = Color(light: Color(red: 0, green: 0.46, blue: 0.5), dark: .teal)
+    /// WITL's pink for words on a light page, as on a pale pink capsule (the Details' Power
+    /// Hours pill): the pink accent's deeper shade. Pink in dark mode.
+    static let witlInk: Color = AccentChoice.pink.ink
     /// "Suggested" (a group's other values): a deeper purple for words on a light page.
     /// Purple in dark mode.
     static let priorityInk = Color(light: Color(red: 0.50, green: 0.16, blue: 0.66), dark: .purple)

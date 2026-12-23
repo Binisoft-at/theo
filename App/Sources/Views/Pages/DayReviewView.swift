@@ -61,6 +61,9 @@ struct DayReviewView: View {
                             .background(Palette.card)
                     )
             }
+            if isToday {
+                tomorrowSection
+            }
             if showComparison {
                 Section {
                     comparisonChart(today: reviewed, history: history)
@@ -156,7 +159,39 @@ struct DayReviewView: View {
         }
     }
 
+    /// The end of the day from here: what today's plan still has open moves to tomorrow (with
+    /// Undo in the toast), and Plan opens on tomorrow.
+    @ViewBuilder
+    private var tomorrowSection: some View {
+        let movable = movableToTomorrow()
+        let tomorrow = boundary.dayStart(byAdding: 1, to: day)
+        Section {
+            if !movable.isEmpty {
+                Button {
+                    Motion.animate(Motion.list) { app.plan(movable, for: tomorrow) }
+                } label: {
+                    Label(movable.count == 1 ? "Move 1 Open Task to Tomorrow" : "Move \(movable.count) Open Tasks to Tomorrow",
+                          systemImage: "moon.zzz.fill")
+                }
+            }
+            Button {
+                dismiss()
+                app.openPlan(on: tomorrow)
+            } label: {
+                Label("Plan Tomorrow", systemImage: "sunrise")
+            }
+        }
+        .theoRows()
+    }
+
     // MARK: - Data
+
+    /// What Today's ⋯ → Move Open to Tomorrow would move: planned for today and still open, in
+    /// the groups that are on (and, during a Focus, the groups it shows).
+    private func movableToTomorrow() -> [TaskItem] {
+        let shown = FocusFilterState.shown(app.focusFilterShown, in: groups)
+        return tasks.activeOnly(groups).focusFiltered(to: shown).filter { !$0.isDone && $0.isPlanned(for: day) }
+    }
 
     /// Finished tasks by the (logical) day they were finished.
     private func finishedByDay() -> [Date: [TaskItem]] {
