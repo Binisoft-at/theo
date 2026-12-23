@@ -296,6 +296,7 @@ struct DayReviewView: View {
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(PowerHours.spoken(PowerHours.format(powerHours) + (isToday ? " worked so far" : " worked")))
     }
 
     /// The day's Power Hours told apart: focus hours, and the ones done during tutoring (WITL).
@@ -319,6 +320,7 @@ struct DayReviewView: View {
         .theoFont(.subheadline, weight: .semibold)
         .monospacedDigit()
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(PowerHours.spoken(PowerHours.number(split.focus) + " PH focus · " + PowerHours.formatWITL(split.witl)))
     }
 
     private func tasksFigure(_ done: Int) -> some View {
@@ -368,12 +370,14 @@ struct DayReviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(text)
                     .modifier(RollingFigures(text: text))
+                    .accessibilityLabel(PowerHours.spoken(text))
                 // Plain grey, not a paler shade of the line's green.
                 Text(usual)
                     .theoFont(.caption)
                     .foregroundStyle(Color.secondary)
                     .modifier(RollingFigures(text: usual))
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(PowerHours.spoken(usual))
             }
         }
         .theoFont(.subheadline, weight: .medium)
@@ -406,21 +410,29 @@ struct DayReviewView: View {
         let otherStyle = AnyShapeStyle(Color.secondary.opacity(0.3))
         // Tutoring hours (WITL) sit on top of each day's bar, in their own colour.
         let showsWITL = showPowerHours && days.contains { $0.witl > 0.0001 }
+        let yName: String = showPowerHours ? "Power Hours" : "Tasks"
+        // The week's last bar is the same weekday as its first: under today's it says "Today".
+        let marksToday: Bool = isWeek && isToday
+        let todayStart: Date = today.start
         return Chart {
             ForEach(days, id: \.start) { item in
                 BarMark(
                     x: .value("Day", item.start, unit: .day),
-                    y: .value("Power Hours", showPowerHours ? (showsWITL ? item.powerHours - item.witl : item.powerHours) : Double(item.done))
+                    y: .value(yName, showPowerHours ? (showsWITL ? item.powerHours - item.witl : item.powerHours) : Double(item.done))
                 )
                 .foregroundStyle(item.start == today.start ? todayStyle : otherStyle)
                 .cornerRadius(6)
+                .accessibilityLabel(Text(spokenDay(item.start, today: today)))
+                .accessibilityValue(Text(spokenBar(item)))
                 if showsWITL, item.witl > 0.0001 {
+                    // Its figure is in the day's bar's value, for VoiceOver.
                     BarMark(
                         x: .value("Day", item.start, unit: .day),
-                        y: .value("Power Hours", item.witl)
+                        y: .value(yName, item.witl)
                     )
                     .foregroundStyle(item.start == today.start ? AnyShapeStyle(Tint.witl.gradient) : AnyShapeStyle(Tint.witl.opacity(0.35)))
                     .cornerRadius(6)
+                    .accessibilityHidden(true)
                 }
             }
             if average > 0, showPowerHours {
@@ -435,8 +447,10 @@ struct DayReviewView: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .stride(by: .day, count: labelEvery)) { _ in
-                AxisValueLabel(format: labelFormat)
+            AxisMarks(values: .stride(by: .day, count: labelEvery)) { value in
+                AxisValueLabel {
+                    Text(value.as(Date.self).map { marksToday && Calendar.current.isDate($0, inSameDayAs: todayStart) ? "Today" : $0.formatted(labelFormat) } ?? "")
+                }
             }
         }
         .chartYAxisLabel(showPowerHours ? "PH" : "tasks")
@@ -444,6 +458,21 @@ struct DayReviewView: View {
         .padding(.vertical, 6)
         .animation(Motion.resolved(Motion.layout), value: compareDays)
         .animation(Motion.resolved(Motion.layout), value: showPowerHours)
+    }
+
+    /// One bar of the comparison as VoiceOver says it: "2,5 Power Hours (0,5 Power Hours during
+    /// tutoring), 4 done", or "4 done" while Power Hours are hidden.
+    private func spokenBar(_ item: DayReview.Day) -> String {
+        guard showPowerHours else { return "\(item.done) done" }
+        var figures: String = PowerHours.format(item.powerHours)
+        if item.witl > 0.0001 { figures += " (" + PowerHours.formatWITL(item.witl) + ")" }
+        return PowerHours.spoken(figures) + ", \(item.done) done"
+    }
+
+    /// A bar's day for VoiceOver: "Today", or "Wednesday 16 December" in the device's language.
+    private func spokenDay(_ start: Date, today: DayReview.Day) -> String {
+        if isToday && start == today.start { return "Today" }
+        return start.formatted(.dateTime.weekday(.wide).day().month())
     }
 
     /// Power Hours (and tasks) per top-level group.
@@ -482,6 +511,7 @@ struct DayReviewView: View {
                     .theoFont(.caption, weight: .medium)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
+                    .accessibilityLabel(PowerHours.spoken(figures))
             }
             if showPowerHours {
                 GeometryReader { geo in
@@ -608,6 +638,7 @@ private struct CloseGroupRow: View {
                 .theoFont(.caption, weight: .semibold)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
+                .accessibilityLabel(PowerHours.spoken(figures))
         }
         .padding(.top, 6)
         .accessibilityElement(children: .combine)
@@ -655,6 +686,7 @@ private struct FinishedRow: View {
                     .theoFont(.caption, weight: .semibold, design: .rounded)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
+                    .accessibilityLabel(PowerHours.spoken(PowerHours.format(task.estimate, witl: task.isWITL)))
             }
         }
         .padding(.leading, CGFloat(line.depth) * 22)

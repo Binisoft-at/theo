@@ -216,7 +216,7 @@ struct PowerMeter: View {
         .animation(Motion.resolved(Motion.layout), value: open)
         .accessibilityElement()
         .accessibilityLabel("Power Hours")
-        .accessibilityValue("\(PowerHours.format(done)) done, \(PowerHours.format(open)) left")
+        .accessibilityValue(PowerHours.spoken("\(PowerHours.format(done)) done, \(PowerHours.format(open)) left"))
     }
 }
 

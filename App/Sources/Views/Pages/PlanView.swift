@@ -671,6 +671,7 @@ struct PlanView: View {
                 Text("A usual day: " + PowerHours.usualDay(usual))
                     .monospacedDigit()
                     .contentTransition(.numericText(value: typical))
+                    .accessibilityLabel(PowerHours.spoken("A usual day: " + PowerHours.usualDay(usual)))
                 Spacer(minLength: 0)
                 if over {
                     Text("More than a usual day")
@@ -684,7 +685,7 @@ struct PlanView: View {
         }
         .animation(Motion.resolved(Motion.layout), value: hours)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(PowerHours.format(hours) + " on the day")
+        .accessibilityValue(PowerHours.spoken(PowerHours.format(hours) + " on the day"))
     }
 
     /// A pane a task is dragged over: washed in the colour of what letting go does (the day's
@@ -838,6 +839,7 @@ struct PlanView: View {
                     .theoFont(.subheadline)
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText(value: estimate))
+                    .accessibilityLabel(PowerHours.spoken(detail))
             }
             .animation(Motion.resolved(Motion.tap), value: detail)
             Spacer(minLength: 8)
@@ -1138,6 +1140,7 @@ struct PlanView: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText(value: Double(count)))
+                    .accessibilityLabel(PowerHours.spoken(figure))
                 chevron(isOpen)
             }
             .theoFont(.subheadline, weight: .semibold)
@@ -1435,6 +1438,7 @@ struct DayStrip: View {
         let estimate: Double = PageBuilder.estimateTotals(planned, fullSections: full).open
         let dueCount: Int = byDay.due[key] ?? 0
         let isSelected: Bool = Calendar.current.isDate(day, inSameDayAs: selected)
+        let spokenDay: String = (offset == 0 ? "Today, " : "") + day.formatted(date: .complete, time: .omitted)
         // Unselected days sit on a soft fill, a little deeper under the pointer; the selected
         // one shows the accent fill behind it.
         let wash: Double = isSelected ? 0 : (hoveredDay == day ? 0.16 : 0.1)
@@ -1455,8 +1459,8 @@ struct DayStrip: View {
         .onHover { inside in
             hover(day, inside)
         }
-        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-        .accessibilityValue(Self.spokenSummary(planned: planned.count, estimate: estimate, due: dueCount))
+        .accessibilityLabel(spokenDay)
+        .accessibilityValue(PowerHours.spoken(Self.spokenSummary(planned: planned.count, estimate: estimate, due: dueCount)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

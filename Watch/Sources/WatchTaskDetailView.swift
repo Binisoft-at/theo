@@ -134,7 +134,9 @@ struct WatchTaskDetailView: View {
             Section("Power Hours") {
                 Picker("Estimate", selection: estimate) {
                     ForEach(estimateChoices, id: \.self) { value in
-                        Text(value > 0 ? PowerHours.format(value, witl: task.isWITL) : String(localized: "None"))
+                        let figure: String = value > 0 ? PowerHours.format(value, witl: task.isWITL) : String(localized: "None")
+                        Text(figure)
+                            .accessibilityLabel(PowerHours.spoken(figure))
                             .tag(value)
                     }
                 }

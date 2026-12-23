@@ -27,9 +27,9 @@ struct PowerHoursFigures: Equatable {
     /// The gauge's range, never empty.
     var range: ClosedRange<Double> { 0...max(total, 0.25) }
 
-    /// "1,25 of 4 PH done, 2,75 left", for VoiceOver.
+    /// "1,25 of 4 Power Hours done, 2,75 left", for VoiceOver.
     var spoken: String {
-        WidgetStyle.hours(done) + " of " + WidgetStyle.powerHours(total) + " done, " + WidgetStyle.hours(left) + " left"
+        WidgetStyle.hours(done) + " of " + WidgetStyle.spokenHours(total) + " done, " + WidgetStyle.hours(left) + " left"
     }
 }
 
@@ -108,6 +108,7 @@ struct PowerHoursInlineView: View {
 
     var body: some View {
         Label(WidgetStyle.powerHoursSummary(page), systemImage: "timer")
+            .accessibilityLabel(WidgetStyle.spoken(WidgetStyle.powerHoursSummary(page)))
     }
 }
 
@@ -151,6 +152,7 @@ struct PowerHoursCornerView: View {
             }
             .widgetLabel {
                 Text(page == nil ? "Open Theo" : "No PH planned")
+                    .accessibilityLabel(Text(page == nil ? "Open Theo" : "No Power Hours planned"))
             }
         }
     }

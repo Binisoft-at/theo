@@ -26,7 +26,7 @@ struct TodayCircularView: View {
             }
             .gaugeStyle(.accessoryCircularCapacity)
             .widgetAccentable()
-            .accessibilityLabel(WidgetStyle.summary(page))
+            .accessibilityLabel(WidgetStyle.spokenSummary(page))
         } else {
             ZStack {
                 AccessoryWidgetBackground()
@@ -58,6 +58,7 @@ struct TodayRectangularView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .widgetAccentable()
+                .accessibilityLabel(WidgetStyle.spokenSummary(page))
             tasks
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -107,6 +108,7 @@ struct TodayRectangularView: View {
         Text(page.map { WidgetStyle.emptyDetail($0) } ?? WidgetStyle.noSnapshotText)
             .font(.body)
             .lineLimit(2)
+            .accessibilityLabel(WidgetStyle.spoken(page.map { WidgetStyle.emptyDetail($0) } ?? WidgetStyle.noSnapshotText))
     }
 
     /// "!! Call the plumber · 16:00".
@@ -151,6 +153,7 @@ struct TodayInlineView: View {
 
     var body: some View {
         Label(WidgetStyle.summary(page), systemImage: "sun.max.fill")
+            .accessibilityLabel(WidgetStyle.spokenSummary(page))
     }
 }
 #endif

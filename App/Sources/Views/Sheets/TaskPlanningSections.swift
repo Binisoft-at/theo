@@ -45,6 +45,7 @@ struct TaskPlanningSections: View {
                                 app.store.setEstimate([task], task.estimate == value ? 0 : value)
                             }
                         }
+                        .accessibilityLabel(PowerHours.spoken(PowerHours.format(value)))
                     }
                 }
                 .padding(.vertical, 2)
@@ -61,6 +62,7 @@ struct TaskPlanningSections: View {
                 LabeledContent {
                     Text(PowerHours.format(task.focusSeconds / (PowerHours.minutesPerPH * 60)))
                         .monospacedDigit()
+                        .accessibilityLabel(PowerHours.spoken(PowerHours.format(task.focusSeconds / (PowerHours.minutesPerPH * 60))))
                 } label: {
                     SheetRowLabel("Focused")
                 }

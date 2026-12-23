@@ -171,6 +171,13 @@ enum WidgetStyle {
         String(repeating: "!", count: min(max(priority, 0), 3))
     }
 
+    /// The marks for VoiceOver, which skips "!!!": "High priority", "Medium priority" or
+    /// "Low priority".
+    static func spokenPriority(_ priority: Int) -> String {
+        if priority >= 3 { return "High priority" }
+        return priority == 2 ? "Medium priority" : "Low priority"
+    }
+
     static func priorityColor(_ priority: Int) -> Color {
         switch priority {
         case 3: return .red
@@ -187,6 +194,28 @@ enum WidgetStyle {
     /// "0,5 PH" in the user's locale.
     static func powerHours(_ value: Double) -> String {
         hours(value) + " PH"
+    }
+
+    /// "0,5 Power Hours", "1 Power Hour": a figure as VoiceOver should say it (it spells "PH").
+    static func spokenHours(_ value: Double) -> String {
+        let figure = hours(value)
+        return figure + (figure == hours(1) ? " Power Hour" : " Power Hours")
+    }
+
+    /// Figures as VoiceOver should say them: "3 to do · 2,5 PH left" reads "3 to do, 2,5 Power
+    /// Hours left", "~1 PH" "about 1 Power Hour". The widgets' copy of `PowerHours.spoken`
+    /// (TheoCore, which the extensions don't link): only the whole word PH is the unit. For
+    /// figures only, never for titles.
+    static func spoken(_ text: String) -> String {
+        var result = text.replacingOccurrences(of: #"(?<![\d.,])1 PH\b"#, with: "1 Power Hour", options: .regularExpression)
+        result = result.replacingOccurrences(of: #"\bPH\b"#, with: "Power Hours", options: .regularExpression)
+        return result.replacingOccurrences(of: " · ", with: ", ")
+            .replacingOccurrences(of: "~", with: "about ")
+    }
+
+    /// `summary` as VoiceOver says it: "3 to do, 2,5 Power Hours left".
+    static func spokenSummary(_ page: WidgetSnapshot.Page?) -> String {
+        spoken(summary(page))
     }
 
     /// "3,5 PH left · 0,75 done", as under Today's figures.

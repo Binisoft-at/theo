@@ -138,6 +138,15 @@ struct WatchFocusFaceView: View {
         focus.pausedRemaining == nil ? "timer" : "pause.fill"
     }
 
+    /// For VoiceOver, where the ring and the corner only draw the time: "Focus, ends 16:30",
+    /// or "Focus paused, 12:30 left".
+    private var spokenFocus: String {
+        if let left = focus.pausedRemaining {
+            return "Focus paused, " + Duration.seconds(left).formatted(.time(pattern: .minuteSecond)) + " left"
+        }
+        return "Focus, ends " + focus.end.formatted(date: .omitted, time: .shortened)
+    }
+
     var body: some View {
         switch family {
         case .accessoryRectangular:
@@ -172,8 +181,12 @@ struct WatchFocusFaceView: View {
             .widgetLabel {
                 time
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spokenFocus)
         default:
             circular
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenFocus)
         }
     }
 
@@ -282,6 +295,7 @@ struct TodayCornerView: View {
         }
         .widgetLabel {
             Text(label)
+                .accessibilityLabel(WidgetStyle.spoken(label))
         }
     }
 }

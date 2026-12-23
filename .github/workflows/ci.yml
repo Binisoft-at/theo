@@ -181,12 +181,22 @@ jobs:
           shoot today-inbox-open-light -TheoScreen today -TheoInboxOpen
           shoot today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot alltasks-ax-light -TheoScreen alltasks -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          shoot overview-ax-light -TheoScreen overview -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          shoot plan-ax-light -TheoScreen plan -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          shoot review-ax-light -TheoScreen review -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          shoot focus-ax-light -TheoScreen focus -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot settings-light -TheoScreen settings
           shoot settings-tips-light -TheoScreen settings-tips
           shoot tour-firstrun-light -TheoTourFirstRun
           shoot sidebar-sync-light -TheoScreen sidebar -TheoSyncDemo offline
           shoot snippets-light -TheoSnippetGallery
           shoot snippets-de-light -TheoSnippetGallery -AppleLanguages "(de)"
+          # A German device: dates, times and numbers as the owner sees them (the words stay
+          # English). The widget gallery draws the widgets' own views in the device's language.
+          shoot today-de-light -TheoScreen today -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot plan-de-light -TheoScreen plan -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot review-de-light -TheoScreen review -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot widgets-de-light -TheoWidgetGallery -AppleLanguages "(de)" -AppleLocale de_DE
           shoot widgets-evening-light -TheoWidgetGallery -TheoWidgetEvening
           shoot widgets-timed-light -TheoWidgetGallery -TheoWidgetTimed
           shoot widgets-focus-light -TheoWidgetGallery -TheoFocusActivity

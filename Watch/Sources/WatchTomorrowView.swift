@@ -90,6 +90,7 @@ struct WatchTomorrowView: View {
         return Label {
             Text(text)
                 .monospacedDigit()
+                .accessibilityLabel(PowerHours.spoken(text))
         } icon: {
             Image(systemName: "moon.zzz.fill")
                 .foregroundStyle(Tint.tomorrow)

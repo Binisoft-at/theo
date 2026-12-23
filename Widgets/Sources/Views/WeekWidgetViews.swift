@@ -73,6 +73,7 @@ struct WeekWidgetHeader: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .invalidatableContent()
+                .accessibilityLabel(WidgetStyle.spoken(note))
         }
     }
 
@@ -120,9 +121,11 @@ struct WeekWidgetChart: View {
         .overlay {
             HStack(spacing: 0) {
                 ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+                    // A drawn shape, not Color.clear: a link with nothing drawn may lose its tap in
+                    // the archived widget, and the tap would fall through to Plan.
                     Link(destination: WidgetLinks.day(day.dayStart)) {
-                        Color.clear
-                            .contentShape(Rectangle())
+                        Rectangle()
+                            .fill(Color.white.opacity(0.001))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityLabel(index == 0 ? "Today" : day.dayStart.formatted(.dateTime.weekday(.wide)))
@@ -207,7 +210,7 @@ struct WeekWidgetChart: View {
 
     private func spoken(_ day: WidgetSnapshot.WeekDay) -> String {
         let tasks = day.open == 1 ? "1 task" : "\(day.open) tasks"
-        var text = tasks + ", " + WidgetStyle.powerHours(day.powerHours)
+        var text = tasks + ", " + WidgetStyle.spokenHours(day.powerHours)
         if day.isOver { text += ", more than a usual day" }
         return text
     }

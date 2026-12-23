@@ -233,6 +233,7 @@ struct StandSheet: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
+                    .accessibilityLabel(PowerHours.spoken(value == 0 ? "None" : PowerHours.format(value)))
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
@@ -240,10 +241,12 @@ struct StandSheet: View {
                     if focus > 0 {
                         ChipButton(title: "Focus " + PowerHours.format(focus), symbol: "scope", color: Tint.powerHours,
                                    isOn: abs(value - focus) < 0.001) { tap { pick(focus) } }
+                            .accessibilityLabel(PowerHours.spoken("Focus " + PowerHours.format(focus)))
                     }
                     ForEach(choices, id: \.self) { choice in
                         ChipButton(title: PowerHours.format(choice), color: Tint.powerHours,
                                    isOn: abs(value - choice) < 0.001) { tap { pick(choice) } }
+                            .accessibilityLabel(PowerHours.spoken(PowerHours.format(choice)))
                     }
                     Menu {
                         ForEach(allChoices(including: value), id: \.self) { choice in
