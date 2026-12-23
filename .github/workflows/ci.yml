@@ -139,11 +139,15 @@ jobs:
             # yet), so it's taken once more instead of passing as a page.
             local size
             size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
-            if [ "$size" -lt 150000 ]; then
+            # On a slow Intel runner Theo can take half a minute to draw: up to three retakes.
+            local tries=0
+            while [ "$size" -lt 150000 ] && [ "$tries" -lt 3 ]; do
               echo "retaking $name (looked blank: $size bytes)"
-              sleep 8
+              sleep 10
               xcrun simctl io "$UDID" screenshot "shots/$name.png"
-            fi
+              size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
+              tries=$((tries + 1))
+            done
           }
           # Settings opens 1.5 s after Theo is up and its group a moment later: its shots wait
           # for Theo's note that the sheet ("settings on screen"), the group ("settings pane on
@@ -292,7 +296,8 @@ jobs:
             # open 1.5 to 2 s after that. On an Intel Mac the details column came up 35 s
             # after the launch, a second after a fixed wait of 34 s. So a shot with UNTIL=…
             # waits for that note from Theo itself (since this launch, at most 90 s), then
-            # 3 s more for the column to slide in; the others wait a fixed time.
+            # AFTER seconds (3 by default) for a sheet to finish coming up (the details sheet
+            # zooms out of its row, slowly on an Intel Mac); the others wait a fixed time.
             if [ -n "${UNTIL:-}" ]; then
               local waited=0
               sleep 8
@@ -301,7 +306,7 @@ jobs:
                 if [ "$waited" -ge 90 ]; then echo "::warning::$name: no '$UNTIL' after 90 s"; break; fi
                 sleep 4
               done
-              sleep 3
+              sleep "${AFTER:-3}"
             else
               sleep "${WAIT:-18}"
             fi
@@ -310,18 +315,21 @@ jobs:
             # runner): taken once more after 10 s instead of passing as a page.
             local size
             size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
-            if [ "$size" -lt 200000 ]; then
+            local tries=0
+            while [ "$size" -lt 200000 ] && [ "$tries" -lt 3 ]; do
               echo "retaking $name (looked blank: $size bytes)"
               sleep 10
               xcrun simctl io "$UDID" screenshot "shots/$name.png"
-            fi
+              size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
+              tries=$((tries + 1))
+            done
             # Each launch's own notes (TheoShot lines and the system's), so a shot that shows
             # the wrong thing can be told apart from the others.
             xcrun simctl spawn "$UDID" log show --start "$started" --predicate 'process == "Theo"' --style compact > "shots/$name-log.txt" 2>&1 || true
           }
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-light -TheoScreen today
-          UNTIL="details on screen" pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
+          AFTER=8 UNTIL="details on screen" pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
           pshoot ipad-search-light -TheoScreen today -TheoSearch re
           pshoot ipad-plan-light -TheoScreen plan
           UNTIL="settings on screen" pshoot ipad-settings-light -TheoScreen settings
@@ -329,7 +337,7 @@ jobs:
           # split view at a large accessibility text size.
           xcrun simctl ui "$UDID" appearance dark
           pshoot ipad-today-dark -TheoScreen today
-          UNTIL="details on screen" pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
+          AFTER=8 UNTIL="details on screen" pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process == "Theo"' --style compact > shots/ipad-log.txt 2>&1 || true
