@@ -119,18 +119,16 @@ extension WidgetSnapshot {
         var lines: [Line] = []
         let ranked = rankedOpen(visible, sections: sections, day: day, folded: folded)
         for item in ranked.lines where lines.count < lineLimit {
-            var entry = line(for: item.task, depth: item.depth, planned: true)
-            // Its open steps are folded away on Today: the widgets offer no ring that would close
-            // them unseen.
-            if ranked.foldedParents.contains(item.task.uuid) { entry.hidesSteps = true }
-            lines.append(entry)
+            lines.append(line(for: item.task, depth: item.depth, planned: true))
         }
-        // Nor do the lines such a line sits under: checking one of those off would close the
-        // folded steps as well.
-        for index in lines.indices.reversed() where lines[index].hidesSteps == true {
-            var depth = lines[index].depth
-            for above in stride(from: index - 1, through: 0, by: -1) where lines[above].depth < depth {
-                lines[above].hidesSteps = true
+        // Open steps folded away on Today: the widgets offer no ring that would close them
+        // unseen, neither on the line they're folded under nor on the lines that one sits under
+        // (checking a task off closes its whole block). An ongoing task's ring only logs it and
+        // leaves its steps open, so it keeps its ring.
+        for index in lines.indices where ranked.foldedParents.contains(lines[index].id) {
+            var depth = lines[index].depth + 1
+            for above in stride(from: index, through: 0, by: -1) where lines[above].depth < depth {
+                if !lines[above].isOngoing { lines[above].hidesSteps = true }
                 depth = lines[above].depth
             }
         }

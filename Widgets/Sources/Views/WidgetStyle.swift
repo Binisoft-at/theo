@@ -355,13 +355,14 @@ enum WidgetStyle {
 
     /// The lines a widget shows (the first `shown` of `all`) whose steps go on below the last
     /// row that fits: the lines the first one left out sits under (its task, that one's task,
-    /// and so on). Their ring would close a step nobody saw.
+    /// and so on). Their ring would close a step nobody saw. Not an ongoing task: its ring only
+    /// logs it and leaves its steps open.
     static func stepsCutOff(_ all: [WidgetSnapshot.Line], shown: Int) -> Set<UUID> {
         guard shown > 0, shown < all.count else { return [] }
         var ids = Set<UUID>()
         var depth = all[shown].depth
         for index in stride(from: shown - 1, through: 0, by: -1) where all[index].depth < depth {
-            ids.insert(all[index].id)
+            if !all[index].isOngoing { ids.insert(all[index].id) }
             depth = all[index].depth
         }
         return ids
