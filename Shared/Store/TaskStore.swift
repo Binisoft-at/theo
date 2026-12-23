@@ -1372,7 +1372,10 @@ struct TaskStore {
         guard !tasks.isEmpty else { return }
         var next = (sectionTasks(target?.uuid).map(\.sortOrder).max() ?? 0) + 1
         var seen = Set<ObjectIdentifier>()
+        // The lines that start a moved block: they're tasks of their own there now.
+        var heads: [TaskItem] = []
         for task in tasks.inManualOrder() where !seen.contains(ObjectIdentifier(task)) {
+            heads.append(task)
             let source = layout(for: task.groupID)
             let rootDepth = source.depth(of: task)
             for item in source.block(of: task) where !seen.contains(ObjectIdentifier(item)) {
@@ -1392,6 +1395,11 @@ struct TaskStore {
                 item.touch()
                 next += 1
             }
+        }
+        // They're tasks of their own there now (`recordMovedParents`, without reading the group
+        // again): a repair after an iCloud import doesn't take them back to their old task.
+        if UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) {
+            for head in heads { head.setExtra(Self.parentKey, nil) }
         }
         save()
     }
@@ -1500,6 +1508,7 @@ struct TaskStore {
             parent.touch()
         }
         normalizeIfNeeded(groupID: task.groupID)
+        recordMovedParents([task])
         save()
     }
 
@@ -1555,6 +1564,7 @@ struct TaskStore {
             }
         }
         normalizeIfNeeded(groupID: task.groupID)
+        recordMovedParents([task])
         save()
     }
 

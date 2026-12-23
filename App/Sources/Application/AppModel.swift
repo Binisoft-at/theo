@@ -311,6 +311,16 @@ final class AppModel {
     @ObservationIgnored private var saveFailureObserver: NSObjectProtocol?
     /// When the last "Couldn't save" toast showed: at most one a minute.
     @ObservationIgnored private var lastSaveWarning: Date?
+    /// iCloud has delivered (an import finished) since Theo last came back: launched, came to
+    /// the front, the Mac woke. The cleanup that deletes for good waits for it (`purgeWhenDelivered`).
+    @ObservationIgnored private var importedSinceActive = false
+    /// When Theo last came back (see `importedSinceActive`).
+    @ObservationIgnored private var activeSince = Date()
+    /// The cleanup was due but waits for iCloud's next delivery.
+    @ObservationIgnored private var purgeOwed = false
+    /// Follows the store's settled bursts while a cleanup is owed (set up the first time one is).
+    @ObservationIgnored private var purgeFollower: NSObjectProtocol?
+    @ObservationIgnored private var deliveryObservers: [NSObjectProtocol] = []
 
     init(container: ModelContainer, isSandbox: Bool = false) {
         self.container = container
@@ -351,6 +361,7 @@ final class AppModel {
                 self?.reportSaveFailure(message)
             }
         }
+        if realStore && Persistence.storeKind == .cloud { watchDeliveries() }
         applyLaunchArguments()
         if let selection, selection != .today { go(selection) }
         AppModel.shared = self
@@ -370,10 +381,68 @@ final class AppModel {
         // A Mac can stay open for days without its window ever going inactive, so the new day
         // also empties expired trash and takes the daily backup.
         guard !isSandbox, !Persistence.isDemo, Persistence.storeKind != .memory else { return }
+        purgeWhenDelivered()
+        backups.backUpIfDue()
+    }
+
+    /// Empties the trash older than 30 days and puts away blank lines (`purgeExpired`), at
+    /// launch and when a new day starts, but on a store that syncs only once iCloud has
+    /// delivered since Theo came back (`UpkeepGate`): an iPad opened after a week, or a Mac that
+    /// slept, would otherwise delete for good tasks another device restored meanwhile. Until
+    /// then it's owed, and runs once a burst of saves and imports has settled after a delivery.
+    func purgeWhenDelivered() {
+        guard !isSandbox, !Persistence.isDemo, Persistence.storeKind != .memory else { return }
+        // Signed out of iCloud: nothing comes and nothing it deletes goes anywhere.
+        let syncs = Persistence.storeKind == .cloud && sync.account != .noAccount
+        guard UpkeepGate.mayRun(storeSyncs: syncs, imported: importedSinceActive, since: activeSince,
+                                now: Date(), patience: nil) else {
+            purgeOwed = true
+            if purgeFollower == nil {
+                // In upkeep's turn, after the task numbers and repairs (`TaskNumbering`).
+                purgeFollower = StoreSettled.observe(.upkeep, in: container) { [weak self] _ in
+                    guard let self, self.purgeOwed else { return }
+                    self.purgeWhenDelivered()
+                }
+            }
+            return
+        }
+        purgeOwed = false
         // The line being typed in or shown in Details is in use, however long it sat empty.
         let inUse = Set([editingTaskID, pendingEditTaskID, detailTask?.uuid].compactMap { $0 })
         store.withoutUndo { store.purgeExpired(sparing: inUse) }
-        backups.backUpIfDue()
+    }
+
+    /// Theo came back (to the front, out of the background, a background refresh, a Mac out of
+    /// sleep) or is about to be away: what this device holds may be old until iCloud delivers
+    /// again.
+    func awaitFreshDelivery() {
+        importedSinceActive = false
+        activeSince = Date()
+    }
+
+    /// Notes iCloud's deliveries for `purgeWhenDelivered`, and forgets them whenever Theo comes
+    /// back, so a delivery from before a long sleep doesn't count.
+    private func watchDeliveries() {
+        deliveryObservers.append(CloudImports.observe(in: container) { [weak self] in
+            self?.importedSinceActive = true
+        })
+        #if os(iOS)
+        let center = NotificationCenter.default
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willEnterForegroundNotification] {
+            deliveryObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.awaitFreshDelivery() }
+            })
+        }
+        #elseif os(macOS)
+        // Before the Mac sleeps too: the minute timer may check the new day before the wake is
+        // announced.
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification] {
+            deliveryObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.awaitFreshDelivery() }
+            })
+        }
+        #endif
     }
 
     /// The red toast for a failed save, at most once a minute (every later save fails too).

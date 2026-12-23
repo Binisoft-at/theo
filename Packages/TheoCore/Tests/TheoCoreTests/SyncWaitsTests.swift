@@ -84,6 +84,23 @@ struct FirstSyncWaitTests {
         #expect(SettleTiming.wait(burstStart: launch, now: launch.addingTimeInterval(9)) == 0)
     }
 
+    @Test func upkeepWaitsForTheFirstDeliverySinceComingBack() {
+        let later = launch.addingTimeInterval(600)
+        // A store that syncs: not before an import, at once after one.
+        #expect(!UpkeepGate.mayRun(storeSyncs: true, imported: false, since: launch, now: later, patience: nil))
+        #expect(UpkeepGate.mayRun(storeSyncs: true, imported: true, since: launch, now: launch, patience: nil))
+        // A store on this device only: at once.
+        #expect(UpkeepGate.mayRun(storeSyncs: false, imported: false, since: launch, now: launch, patience: nil))
+        // With patience: once that long has passed, not before.
+        #expect(!UpkeepGate.mayRun(storeSyncs: true, imported: false, since: launch,
+                                   now: launch.addingTimeInterval(89), patience: 90))
+        #expect(UpkeepGate.mayRun(storeSyncs: true, imported: false, since: launch,
+                                  now: launch.addingTimeInterval(90), patience: 90))
+        // A clock set back doesn't count as time that passed.
+        #expect(!UpkeepGate.mayRun(storeSyncs: true, imported: false, since: launch,
+                                   now: launch.addingTimeInterval(-600), patience: 90))
+    }
+
     @Test func onlyRealProblemsGetAShortLine() {
         #expect(SyncState.signedOut.shortProblem == "Not signed in to iCloud")
         #expect(SyncState.uploadsFailing("iCloud storage is full").shortProblem == "Changes not syncing")

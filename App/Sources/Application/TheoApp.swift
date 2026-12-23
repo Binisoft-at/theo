@@ -28,9 +28,6 @@ struct TheoApp: App {
         let container = Persistence.makeContainer()
         let model = AppModel(container: container)
         _app = State(initialValue: model)
-        if !Persistence.isDemo && Persistence.storeKind != .memory {
-            TaskStore(context: container.mainContext).purgeExpired()
-        }
         // Home Screen, Lock Screen, Mac desktop widgets and the Control Center button (the
         // demo data never reaches the widgets).
         WidgetBridge.start(app: model)
@@ -38,6 +35,9 @@ struct TheoApp: App {
         ThaliaBridge.start(app: model)
         // Task IDs (T-57, SL-12), handed out on iPhone, iPad and Mac.
         TaskNumbering.start(app: model)
+        // Expired trash and blank lines: once iCloud has delivered this launch (after the task
+        // numbers' turn), at once on a store that doesn't sync.
+        model.purgeWhenDelivered()
         // Open tasks in Spotlight (never the demo data).
         TaskSpotlight.start(app: model)
     }

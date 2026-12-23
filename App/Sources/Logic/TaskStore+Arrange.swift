@@ -108,6 +108,7 @@ extension TaskStore {
         }
         assignOrders(block, lower: lower, upper: upper)
         normalizeIfNeeded(groupID: targetGroupID)
+        recordMovedParents([task])
         save()
     }
 

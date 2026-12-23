@@ -40,6 +40,23 @@ public enum SettleTiming {
     }
 }
 
+/// Cleanup that deletes for good (trash older than 30 days, blank lines put away) waits until
+/// iCloud has delivered since Theo came back (launched, came to the front, the Mac woke). A
+/// device that was away for a while still holds an old copy: it would hard-delete tasks
+/// another device restored meanwhile, or put away a line that was given a title elsewhere, and
+/// iCloud would carry that to every device.
+public enum UpkeepGate {
+    /// Whether the cleanup may run now: at once on a store that doesn't sync (or can't, signed
+    /// out), otherwise once an import has finished since `start` (`imported`). With a
+    /// `patience`, also once that long has passed since `start` without one.
+    public static func mayRun(storeSyncs: Bool, imported: Bool, since start: Date, now: Date,
+                              patience: TimeInterval?) -> Bool {
+        if !storeSyncs || imported { return true }
+        guard let patience else { return false }
+        return now.timeIntervalSince(start) >= patience
+    }
+}
+
 extension SyncState {
     /// A few words for a small screen (the watch's line under Today) when sync needs a look;
     /// nil when all is well, or when only time or the connection is missing.

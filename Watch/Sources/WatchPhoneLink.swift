@@ -144,7 +144,8 @@ enum WatchPhoneLink {
         return PhoneSnapshot.WatchState(
             lastImport: WatchBackground.lastSync,
             lastSave: defaults.object(forKey: lastSaveKey) as? Date,
-            lastSaveUploaded: defaults.object(forKey: uploadedKey) as? Date
+            lastSaveUploaded: defaults.object(forKey: uploadedKey) as? Date,
+            lastImportStarted: WatchBackground.lastSyncStarted
         )
     }
 

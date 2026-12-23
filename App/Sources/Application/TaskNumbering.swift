@@ -61,7 +61,6 @@ final class TaskNumbering {
     /// Coming back to Theo starts a pass only after this long (or when one is owed): saves and
     /// iCloud imports start their own, and on a Mac every click into the window counts.
     private static let activationInterval: TimeInterval = 3600
-    private static let parentsRecordedKey = "upkeep.parentsRecorded"
     /// Titles typed with "0,5 witl" before 1.7 have had their estimate read (once per device).
     private static let witlAdoptedKey = "upkeep.witlTitlesAdopted"
     /// Appointments assigned before 1.8 have been recounted in lessons (once per device).
@@ -160,7 +159,7 @@ final class TaskNumbering {
     /// groups are fetched, not the whole history, and only for lines whose place changed (a line
     /// seen for the first time counts as changed; the group a line left is looked at too).
     private func recordParents(after note: Notification, in context: ModelContext) {
-        guard UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) else { return }
+        guard UserDefaults.standard.bool(forKey: TaskStore.parentsRecordedKey) else { return }
         let ids = Self.savedIdentifiers(note, [.insertedIdentifiers, .updatedIdentifiers])
         guard !ids.isEmpty else { return }
         var groupIDs = Set<UUID?>()
@@ -175,7 +174,8 @@ final class TaskNumbering {
         guard !groupIDs.isEmpty else { return }
         if importedSinceLastRun {
             // iCloud brought changes the pass hasn't checked yet: record after the repairs (the
-            // pass runs once this save has settled).
+            // pass runs once this save has settled). A line moved here recorded its own task in
+            // the move's save already (`TaskStore.recordMovedParents`), so the repairs keep it.
             groupsToRecord.formUnion(groupIDs)
             return
         }
@@ -216,10 +216,10 @@ final class TaskNumbering {
         var changed = false
         // After an import: the live tasks read once for the repairs below, not once each.
         let live: [TaskItem] = importedSinceLastRun ? store.liveTasks() : []
-        if !UserDefaults.standard.bool(forKey: Self.parentsRecordedKey) {
+        if !UserDefaults.standard.bool(forKey: TaskStore.parentsRecordedKey) {
             // The first time: what's there now is the starting point.
             changed = store.recordParents(in: store.liveTasks()) || changed
-            UserDefaults.standard.set(true, forKey: Self.parentsRecordedKey)
+            UserDefaults.standard.set(true, forKey: TaskStore.parentsRecordedKey)
         } else if importedSinceLastRun {
             repairing = true
             changed = store.repairParents(in: live) || changed
