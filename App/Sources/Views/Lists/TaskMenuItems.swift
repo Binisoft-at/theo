@@ -129,8 +129,9 @@ struct TaskMenuItems: View {
         }
 
         // A reminder in two taps: before a timed deadline, or a time for one that has none (a
-        // deadline without a time never reminds).
-        if let single, !single.isDone, let due = single.dueLocal {
+        // deadline without a time never reminds), only while one can still ring (an overdue
+        // task's Deadline menu moves it first).
+        if let single, !single.isDone, let due = single.dueLocal, canRemind(single, due: due) {
             remindersMenu(single, due: due)
         }
 
@@ -329,13 +330,28 @@ struct TaskMenuItems: View {
     private static let quickReminders: [Int] = [0, 15, 60, 1440]
 
     /// Reminders for one open task with a deadline. With a time: the usual ones, switched on
-    /// and off. Without one: the time the details' Time switch would suggest (the next full
-    /// hour today, 9:00 on another day), which reminds at that time.
+    /// and off, and More Reminders… for the rest. Without one: the time the details' Time
+    /// switch would suggest (the next full hour today, 9:00 on another day), which reminds at
+    /// that time.
     private func remindersMenu(_ task: TaskItem, due: Date) -> some View {
         Menu {
             if task.dueHasTime {
                 ForEach(Self.quickReminders, id: \.self) { offset in
                     Toggle(Reminders.describe(offset), isOn: reminderBinding(task, offset))
+                }
+                Divider()
+                Button {
+                    // The details open with the reminders unfolded and in view. A request no
+                    // details took soon is dropped, as Details… (⌘I) does.
+                    app.wantsDetailsReminders = true
+                    app.showDetails(task)
+                    let model = app
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(1500))
+                        model.wantsDetailsReminders = false
+                    }
+                } label: {
+                    Label("More Reminders…", systemImage: "slider.horizontal.3")
                 }
             } else {
                 let time = DeadlineTime.suggested(for: due, today: app.dayStart, now: Date())
@@ -345,15 +361,15 @@ struct TaskMenuItems: View {
                     Label("Add Time: " + time.formatted(date: .omitted, time: .shortened), systemImage: "clock")
                 }
             }
-            Divider()
-            Button {
-                app.showDetails(task)
-            } label: {
-                Label("More Reminders…", systemImage: "slider.horizontal.3")
-            }
         } label: {
             Label("Reminders", systemImage: task.dueHasTime && !task.reminderOffsets.isEmpty ? "bell.fill" : "bell")
         }
+    }
+
+    /// A reminder can still ring: the time is still ahead, or (without a time) the deadline's
+    /// day isn't past. On a passed day, Add Time would set a time that has already gone.
+    private func canRemind(_ task: TaskItem, due: Date) -> Bool {
+        task.dueHasTime ? due > Date() : DateText.dayDelta(due, today: app.dayStart) >= 0
     }
 
     /// The same as the details' reminder switches.

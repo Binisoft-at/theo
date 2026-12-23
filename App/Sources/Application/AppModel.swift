@@ -228,6 +228,9 @@ final class AppModel {
     /// Mac: set by Details… (⌘I) to put the cursor in the details column's description; the
     /// column takes it and resets it, and the command drops it if no column took it soon.
     var wantsDetailsFocus = false
+    /// "More Reminders…" in a task's menu: its details open with the reminders unfolded and in
+    /// view. The details take it and reset it.
+    var wantsDetailsReminders = false
     /// The day Plan should open on (set by `openPlan(on:)`); Plan takes it and resets it.
     var planDayRequest: Date?
     /// ⌘← / ⌘→ while Plan is in front: Plan steps its own day (see `PlanStep`).

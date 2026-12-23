@@ -10,6 +10,12 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// At the accessibility text sizes the iPad's sidebar gets wider, so names keep whole words.
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// What the tab bar had when the window last widened to the split view. Narrowed again with
+    /// none of it changed, the tab bar keeps its own state (the Search tab, the Lists page, a
+    /// Lists stack several pages deep).
+    @State private var pageWhenWidened: SidebarItem?
+    @State private var tabWhenWidened: PhoneTab?
+    @State private var pathWhenWidened = NavigationPath()
     #else
     @Environment(\.openSettings) private var openSettings
     /// Handed to `MainWindow`, so "Open Theo", the Dock and the Keyboard Shortcuts window work
@@ -399,14 +405,22 @@ struct RootView: View {
         // View or Stage Manager, a big iPhone turned): the page that was open stays in front,
         // and what depends on the tab bar (Back on the Lists tab, the bar stepping aside while
         // a line is typed) follows what's on screen. Pages only on a real change, so a launch
-        // keeps the page it was asked for.
+        // keeps the page it was asked for. A round trip with nothing changed in between leaves
+        // the tab bar as it was (the Search tab, the Lists page, a Lists stack several deep).
         .onChange(of: sizeClass, initial: true) { old, size in
             app.tabsShown = size == .compact
             guard old != nil, old != size else { return }
             if size == .compact {
-                app.showInTabs(app.selection)
-            } else if app.selection == nil {
-                app.selection = .today
+                // Another page in the split view, or go(_:) / a deleted group moved the tabs:
+                // the page in front goes to its tab.
+                if app.selection != pageWhenWidened || app.phoneTab != tabWhenWidened || app.phonePath != pathWhenWidened {
+                    app.showInTabs(app.selection)
+                }
+            } else {
+                tabWhenWidened = app.phoneTab
+                pathWhenWidened = app.phonePath
+                if app.selection == nil { app.selection = .today }
+                pageWhenWidened = app.selection
             }
         }
         #endif

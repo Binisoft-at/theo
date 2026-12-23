@@ -303,7 +303,7 @@ struct TodayView: View {
                         app.plan(leftOpen, for: DayBoundary.current.dayStart(byAdding: 1, to: dayStart))
                     }
                 } label: {
-                    Label(dayStart == app.dayStart ? "Move Open to Tomorrow" : "Move Open to Next Day", systemImage: "moon.zzz.fill")
+                    Label(dayStart == app.dayStart ? "Move Open Tasks to Tomorrow" : "Move Open Tasks to Next Day", systemImage: "moon.zzz.fill")
                 }
             }
             // Only where there's something to fold: group headings, or parents with subtasks.
