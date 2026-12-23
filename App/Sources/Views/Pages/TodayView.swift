@@ -1123,7 +1123,7 @@ struct TodayInbox: View {
                             Text("\(item.count)")
                                 .monospacedDigit()
                         }
-                        .foregroundStyle(item.color)
+                        .foregroundStyle(item.ink)
                     }
                 }
                 .theoFont(.caption, weight: .semibold)

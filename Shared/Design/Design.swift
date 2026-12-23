@@ -191,6 +191,10 @@ struct CardSurface: ViewModifier {
     var padding: CGFloat = Space.l
     var tint: Color?
 
+    /// Increase Contrast: a clear edge, where the hairline all but vanishes (a white card on
+    /// the warm canvas is barely lighter than the page).
+    @Environment(\.colorSchemeContrast) private var contrast
+
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
@@ -207,7 +211,10 @@ struct CardSurface: ViewModifier {
                 }
                 .shadow(color: Palette.shadow, radius: 16, y: 6)
             }
-            .overlay { shape.strokeBorder(tint.map { $0.opacity(0.18) } ?? Palette.hairline, lineWidth: 1) }
+            .overlay {
+                shape.strokeBorder(contrast == .increased ? Color.primary.opacity(0.35) : (tint.map { $0.opacity(0.18) } ?? Palette.hairline),
+                                   lineWidth: 1)
+            }
     }
 }
 

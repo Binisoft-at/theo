@@ -108,6 +108,17 @@ extension Tint {
     /// Today's orange (also a passed deadline's) for words on a light page, as on a pale orange
     /// capsule: the same deeper shade as the orange accent's ink. Orange itself in dark mode.
     static let todayInk: Color = AccentChoice.orange.ink
+    /// The words on a Today or overdue pill (`MetaPill`): deep enough to read at 4.5:1 on the
+    /// pill's own pale orange wash, where system orange is under 2:1. Orange in dark mode.
+    static let pillInk = Color(light: Color(red: 0.64, green: 0.28, blue: 0), dark: .orange)
+    /// A deadline's words on a task's line: the blue accent's deeper shade (5.4:1 on the
+    /// canvas). Blue in dark mode.
+    static let deadlineInk: Color = AccentChoice.blue.ink
+    /// "Ongoing · yesterday": a deeper teal for words on a light page. Teal in dark mode.
+    static let ongoingInk = Color(light: Color(red: 0, green: 0.46, blue: 0.5), dark: .teal)
+    /// "Suggested" (a group's other values): a deeper purple for words on a light page.
+    /// Purple in dark mode.
+    static let priorityInk = Color(light: Color(red: 0.50, green: 0.16, blue: 0.66), dark: .purple)
 }
 
 /// How present Theo's buddy (the notebook with the mint check) is, on every device of the

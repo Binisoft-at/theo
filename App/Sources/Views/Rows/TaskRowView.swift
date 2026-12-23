@@ -67,6 +67,12 @@ struct TaskRowView: View {
                             return .handled
                         }
                         .onExitCommand { endEditing() }
+                        #else
+                        // Esc on an iPad's keyboard: done typing in the line.
+                        .onKeyPress(.escape) {
+                            focus.wrappedValue = nil
+                            return .handled
+                        }
                         #endif
                 } else if showNotesPreview, let preview = task.notesPreview {
                     Text(preview)
@@ -93,7 +99,7 @@ struct TaskRowView: View {
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
                         .background(Capsule().fill(onHighlight ? Color.white.opacity(0.22) : Color.orange.opacity(0.16)))
-                        .foregroundStyle(onHighlight ? Color.white : Color.orange)
+                        .foregroundStyle(onHighlight ? Color.white : Tint.pillInk)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Stand")
@@ -154,8 +160,11 @@ struct TaskRowView: View {
                     Button("Stand") { app.standTask = task }
                 }
                 #endif
+                proposalActions
             }
         }
+        // Voice Control: "tap" and the title alone, without ", high priority".
+        .accessibilityInputLabels(spokenInputLabels)
         // A check still waiting for its animation counts at once when Theo leaves the screen
         // (often on the way to Thalia): it's saved and delivered before iOS suspends Theo.
         // Only a line with such a check watches for that, not every line on the page.
@@ -197,6 +206,27 @@ struct TaskRowView: View {
         return title + ", " + task.priority.title.lowercased() + " priority"
     }
 
+    /// The "Suggested" menu on the small line, as actions: VoiceOver can't reach the menu
+    /// inside the line.
+    @ViewBuilder
+    private var proposalActions: some View {
+        if task.traitProposalGroupID != nil, let proposal = app.store.traitProposal(for: task) {
+            Button("Apply Suggested Values") {
+                Motion.animate(Motion.list) { app.store.acceptProposal(task, proposal.traits) }
+            }
+            Button("Keep My Values") {
+                Motion.animate(Motion.list) { app.store.dismissProposal(task) }
+            }
+        }
+    }
+
+    /// What Voice Control knows the line by: its title alone. None while it's typed in (its
+    /// fields are reached one by one then).
+    private var spokenInputLabels: [Text] {
+        if isEditing { return [] }
+        return [Text(task.trimmedTitle.isEmpty ? "New task" : task.trimmedTitle)]
+    }
+
     #if os(iOS)
     /// What activating the line does: it lands on the title, as a tap does (while selecting, the
     /// list's own selection takes it). Said without the gesture, which Switch Control and Voice
@@ -211,6 +241,11 @@ struct TaskRowView: View {
     /// title shows, in its order.
     private var spokenFacts: String {
         var parts: [String] = [displayDone ? "Done" : "Open"]
+        // Under its parent on the page: which level it's at (the line says nothing else of it).
+        // Without its parent the small line names the parent instead.
+        if depth > 0 && style.parentTitle == nil {
+            parts.append(depth == 1 ? "Subtask" : "Subtask, level \(depth)")
+        }
         if showNotesPreview, let preview = task.notesPreview { parts.append(preview) }
         parts += TaskMetaLine(task: task, style: style, today: today, showAge: showAge).spokenParts
         if task.hasStand && !task.isDone { parts.append("Stand noted") }
@@ -278,6 +313,11 @@ struct TaskRowView: View {
                     }
                     #if os(iOS)
                     .submitLabel(.next)
+                    // Esc on an iPad's keyboard: done typing in the line.
+                    .onKeyPress(.escape) {
+                        focus.wrappedValue = nil
+                        return .handled
+                    }
                     #elseif os(macOS)
                     // Esc: done editing (Return would start the next line).
                     .onKeyPress(.escape) {
@@ -571,7 +611,7 @@ struct TaskMetaLine: View {
                 }
                 if task.isOngoing && !task.isDone {
                     Label(ongoingText, systemImage: "infinity")
-                        .foregroundStyle(hue(Color.teal))
+                        .foregroundStyle(hue(Tint.ongoingInk))
                         .help("Ongoing: checking it off logs it for the day, the task stays")
                 }
                 if let estimate = facts.estimate {
@@ -627,7 +667,7 @@ struct TaskMetaLine: View {
                 if facts.carried >= 1 {
                     let carried = facts.carried
                     Label("\(carried)d", systemImage: "arrow.uturn.forward")
-                        .foregroundStyle(hue(carried >= 3 ? Color.orange : Color.secondary))
+                        .foregroundStyle(hue(carried >= 3 ? Tint.todayInk : Color.secondary))
                         .layoutPriority(-1)
                         .metaDroppable()
                         .help(carriedHelp(carried))
@@ -638,7 +678,7 @@ struct TaskMetaLine: View {
                         TraitProposalMenu(task: task, group: proposal.group, traits: proposal.traits)
                     } label: {
                         Label("Suggested", systemImage: "wand.and.stars")
-                            .foregroundStyle(hue(Color.purple))
+                            .foregroundStyle(hue(Tint.priorityInk))
                     }
                     .menuStyle(.button)
                     .menuIndicator(.hidden)
@@ -696,6 +736,9 @@ struct TaskMetaLine: View {
         if facts.carried >= 1 {
             parts.append("Carried over \(facts.carried) day\(facts.carried == 1 ? "" : "s")")
         }
+        if task.traitProposalGroupID != nil {
+            parts.append("Its group suggests other values")
+        }
         return parts
     }
 
@@ -718,7 +761,7 @@ struct TaskMetaLine: View {
                 Button("No Deadline", role: .destructive) { app.removeDeadline([task]) }
             } label: {
                 Label("was due " + DateText.dueInline(due, hasTime: false, today: today), systemImage: "clock.arrow.circlepath")
-                    .modifier(MetaPill(color: Tint.overdue))
+                    .modifier(MetaPill(color: Tint.overdue, ink: Tint.pillInk))
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
@@ -734,11 +777,11 @@ struct TaskMetaLine: View {
             let label = Label(due.formatted(date: .omitted, time: .shortened), systemImage: lateToday ? "clock.badge.exclamationmark" : "clock")
             if delta == 0 {
                 label
-                    .modifier(MetaPill(color: Tint.today))
+                    .modifier(MetaPill(color: Tint.today, ink: Tint.pillInk))
                     .fixedSize()
             } else {
                 label
-                    .foregroundStyle(hue(Tint.deadline.opacity(0.9)))
+                    .foregroundStyle(hue(Tint.deadlineInk))
                     .fixedSize()
             }
         } else {
@@ -747,11 +790,11 @@ struct TaskMetaLine: View {
             if !task.isDone && delta == 0 {
                 // Due today stands out as a small pill, the one thing on the line to see first.
                 label
-                    .modifier(MetaPill(color: Tint.today))
+                    .modifier(MetaPill(color: Tint.today, ink: Tint.pillInk))
                     .fixedSize()
             } else {
                 label
-                    .foregroundStyle(hue(task.isDone ? Color.secondary : Tint.deadline.opacity(0.9)))
+                    .foregroundStyle(hue(task.isDone ? Color.secondary : Tint.deadlineInk))
                     .fixedSize()
             }
         }
@@ -985,6 +1028,9 @@ struct MetaLineLayout: Layout {
 /// faint capsule of the same colour.
 struct MetaPill: ViewModifier {
     let color: Color
+    /// The words' colour when `color` is too pale to read on its own wash (`Tint.pillInk`);
+    /// nil: `color` itself. The wash keeps `color`.
+    var ink: Color? = nil
 
     /// `.increased` on a selected Mac line: white on a faint white capsule, as colour on the
     /// accent highlight is hard to read.
@@ -993,7 +1039,7 @@ struct MetaPill: ViewModifier {
     func body(content: Content) -> some View {
         let onHighlight = prominence == .increased
         return content
-            .foregroundStyle(onHighlight ? Color.white : color)
+            .foregroundStyle(onHighlight ? Color.white : (ink ?? color))
             .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
             .background(Capsule().fill(onHighlight ? Color.white.opacity(0.22) : color.opacity(0.13)))

@@ -102,7 +102,9 @@ struct StandOverviewView: View {
                 }
                 #else
                 ToolbarItem(placement: .confirmationAction) {
+                    // Esc on an iPad's keyboard closes it too.
                     Button("Done") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 #endif
             }

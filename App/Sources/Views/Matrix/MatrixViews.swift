@@ -312,12 +312,54 @@ struct MatrixPlacementOverlay: View {
                 .sensoryFeedback(.selection, trigger: cell?.key)
                 .aspectRatio(1.1, contentMode: .fit)
                 .frame(maxWidth: 620)
+                // VoiceOver, Switch Control and a keyboard can't drag: the grid is one element
+                // whose importance goes up and down (swipe up / down), with Sooner and Later as
+                // actions and activating it placing the task.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenLabel)
+                .accessibilityValue(MatrixGeometry.describe(current))
+                .accessibilityHint("Adjust for importance; actions for sooner or later")
+                .accessibilityAdjustableAction { direction in adjust(direction, from: current) }
+                .accessibilityAction(named: "Sooner") { cell = moved(current, by: -1) }
+                .accessibilityAction(named: "Later") { cell = moved(current, by: 1) }
+                .accessibilityAction { place(at: current) }
                 Button("Cancel") { close() }
                     .buttonStyle(.glass)
             }
             .padding(20)
         }
+        // Over the page: VoiceOver stays on the grid and Cancel, not the lines behind it.
+        .accessibilityAddTraits(.isModal)
         .transition(.opacity)
+    }
+
+    /// What VoiceOver calls the grid.
+    private var spokenLabel: String {
+        "Place " + (task.trimmedTitle.isEmpty ? "task" : task.trimmedTitle)
+    }
+
+    /// VoiceOver's swipe up or down on the grid: one importance level up or down.
+    private func adjust(_ direction: AccessibilityAdjustmentDirection, from current: MatrixGeometry.Cell) {
+        var next = current
+        switch direction {
+        case .increment: next.level = min(Matrix.levels, next.level + 1)
+        case .decrement: next.level = max(1, next.level - 1)
+        @unknown default: break
+        }
+        cell = next
+    }
+
+    /// The cell a column sooner (negative) or later, kept on the grid.
+    private func moved(_ current: MatrixGeometry.Cell, by columns: Int) -> MatrixGeometry.Cell {
+        var next = current
+        next.column = min(Matrix.columns - 1, max(0, next.column + columns))
+        return next
+    }
+
+    /// Activating the grid: the task goes where it's shown, as letting go of a drag does.
+    private func place(at target: MatrixGeometry.Cell) {
+        app.placeOnMatrix(task, at: target)
+        close()
     }
 
     private func close() {

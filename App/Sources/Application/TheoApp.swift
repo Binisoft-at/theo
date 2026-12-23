@@ -3,6 +3,8 @@ import SwiftData
 import TheoCore
 #if os(macOS)
 import AppKit
+#elseif os(iOS)
+import UIKit
 #endif
 
 @main
@@ -133,6 +135,30 @@ extension AppModel {
     var hasSelectedTasks: Bool {
         selectedRowIDs.contains { $0.hasPrefix("t-") }
     }
+
+    /// What the Task menu acts on: the selected lines. On iPhone and iPad a list selects only in
+    /// Select mode, so with none selected it's the line being typed in: a hardware keyboard's
+    /// ⌘Return, ⌘I or ⌥⌘T work on it. (The Mac keeps its selection, and refuses the commands
+    /// while typing.)
+    var commandTasks: [TaskItem] {
+        let selected = selectedTasks
+        #if os(iOS)
+        if selected.isEmpty, let id = editingTaskID, let task = store.task(id: id),
+           task.deletedAt == nil, !task.trimmedTitle.isEmpty {
+            return [task]
+        }
+        #endif
+        return selected
+    }
+
+    /// Whether the Task menu has something to act on (`commandTasks`), answered without
+    /// fetching anything.
+    var hasCommandTasks: Bool {
+        #if os(iOS)
+        if editingTaskID != nil { return true }
+        #endif
+        return hasSelectedTasks
+    }
 }
 
 /// Menu bar and iPad keyboard shortcuts.
@@ -150,12 +176,20 @@ struct TheoCommands: Commands {
     }
     #endif
 
-    /// No task selected: the Task menu's commands are dimmed (Start Focus aside: without a task
-    /// it opens the timer, which offers today's top tasks). Read from the selected rows' ids,
-    /// without fetching the tasks.
+    /// No task selected (on iPhone and iPad, none being typed in either): the Task menu's
+    /// commands are dimmed (Start Focus aside: without a task it opens the timer, which offers
+    /// today's top tasks). Read from the selected rows' ids, without fetching the tasks.
     private var nothingSelected: Bool {
-        !target.hasSelectedTasks
+        !target.hasCommandTasks
     }
+
+    #if os(iOS)
+    /// iPhone and iPad: typing in the line ends (the cursor leaves it), as before a tap on its
+    /// circle, so the menu doesn't finish a line that's still open for typing.
+    private func endTyping() {
+        _ = UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+    #endif
 
     /// Runs a command that shows something in the main window. On the Mac that window may be
     /// closed (Theo keeps running in the menu bar) or behind Settings or Keyboard Shortcuts:
@@ -246,6 +280,14 @@ struct TheoCommands: Commands {
         }
         #endif
         run { target in
+            #if os(iOS)
+            // iPhone and iPad: with none selected, the line being typed in (a new, still empty
+            // one too), as the Mac does while typing.
+            if !target.hasSelectedTasks, let id = target.editingTaskID {
+                target.indentRequest = IndentRequest(taskID: id, delta: delta)
+                return
+            }
+            #endif
             if let task = target.selectedTasks.first { target.indentRequest = IndentRequest(taskID: task.uuid, delta: delta) }
         }
     }
@@ -274,6 +316,16 @@ struct TheoCommands: Commands {
             Button("Import from Notes…") { inMainWindow { app.showImport = true } }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
         }
+
+        #if os(iOS)
+        // ⌘, opens Settings on the iPad too, as on every Apple keyboard (the Mac's Settings
+        // window has it already). Not while the tour covers the window.
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { app.showSettings = true }
+                .keyboardShortcut(",")
+                .disabled(app.tour != nil)
+        }
+        #endif
 
         CommandGroup(after: .toolbar) {
             Button("Bigger Text") { TextSizeChoice.step(1) }
@@ -381,7 +433,11 @@ struct TheoCommands: Commands {
             let noSelection = nothingSelected
             Button("Mark as Done / Not Done") {
                 run { target in
-                    let tasks = target.selectedTasks
+                    let tasks = target.commandTasks
+                    #if os(iOS)
+                    // The line being typed in (none selected): typing ends first.
+                    if !tasks.isEmpty && !target.hasSelectedTasks { endTyping() }
+                    #endif
                     if tasks.count == 1 {
                         // The row's checkbox: Undo when it does more than tick the line.
                         target.toggle(tasks[0])
@@ -396,21 +452,21 @@ struct TheoCommands: Commands {
             .disabled(noSelection)
             Button("New Subtask") {
                 run { target in
-                    if let task = target.selectedTasks.first { target.addSubtask(to: task) }
+                    if let task = target.commandTasks.first { target.addSubtask(to: task) }
                 }
             }
             .keyboardShortcut("n", modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Details…") {
                 run { target in
-                    if let task = target.selectedTasks.first { target.showDetails(task) }
+                    if let task = target.commandTasks.first { target.showDetails(task) }
                 }
             }
             .keyboardShortcut("i")
             .disabled(noSelection)
             Button("Duplicate") {
                 run { target in
-                    for task in target.selectedTasks { target.store.duplicate(task) }
+                    for task in target.commandTasks { target.store.duplicate(task) }
                 }
             }
             .keyboardShortcut("d")
@@ -418,14 +474,14 @@ struct TheoCommands: Commands {
             Divider()
             Button("Move Up") {
                 run { target in
-                    if let task = target.selectedTasks.first { target.moveRequest = MoveRequest(taskID: task.uuid, up: true) }
+                    if let task = target.commandTasks.first { target.moveRequest = MoveRequest(taskID: task.uuid, up: true) }
                 }
             }
             .keyboardShortcut(.upArrow, modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Move Down") {
                 run { target in
-                    if let task = target.selectedTasks.first { target.moveRequest = MoveRequest(taskID: task.uuid, up: false) }
+                    if let task = target.commandTasks.first { target.moveRequest = MoveRequest(taskID: task.uuid, up: false) }
                 }
             }
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
@@ -444,7 +500,7 @@ struct TheoCommands: Commands {
             Menu("Priority") {
                 ForEach(Priority.allCases.reversed()) { priority in
                     Button(priority.title) {
-                        run { target in target.store.setPriority(target.selectedTasks, priority) }
+                        run { target in target.store.setPriority(target.commandTasks, priority) }
                     }
                     .keyboardShortcut(KeyEquivalent(Character("\(priority.rawValue)")), modifiers: [.command, .option])
                 }
@@ -452,14 +508,14 @@ struct TheoCommands: Commands {
             .disabled(noSelection)
             Button("Raise Priority") {
                 run { target in
-                    for task in target.selectedTasks { target.store.setPriority([task], task.priority.next) }
+                    for task in target.commandTasks { target.store.setPriority([task], task.priority.next) }
                 }
             }
             .keyboardShortcut("p", modifiers: [.command, .option])
             .disabled(noSelection)
             // Also without a task: the timer then offers today's top tasks.
             Button("Start Focus") {
-                run { target in target.startFocus(on: target.selectedTasks.first) }
+                run { target in target.startFocus(on: target.commandTasks.first) }
             }
             .keyboardShortcut("f", modifiers: [.command, .option])
             // The running timer, without opening it.
@@ -479,14 +535,14 @@ struct TheoCommands: Commands {
             .disabled(target.focus == nil)
             Button("Record Stand…") {
                 run { target in
-                    if let task = target.selectedTasks.first, !task.isDone { target.standTask = task }
+                    if let task = target.commandTasks.first, !task.isDone { target.standTask = task }
                 }
             }
             .keyboardShortcut("s", modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Place in Matrix…") {
                 run { target in
-                    if let task = target.selectedTasks.first { target.matrixTask = task }
+                    if let task = target.commandTasks.first { target.matrixTask = task }
                 }
             }
             .keyboardShortcut("m", modifiers: [.command, .option])
@@ -494,60 +550,60 @@ struct TheoCommands: Commands {
             Menu("Estimate") {
                 ForEach(PowerHours.presets, id: \.self) { value in
                     Button(PowerHours.format(value)) {
-                        run { target in target.store.setEstimate(target.selectedTasks, value) }
+                        run { target in target.store.setEstimate(target.commandTasks, value) }
                     }
                 }
                 Button("None") {
-                    run { target in target.store.setEstimate(target.selectedTasks, 0) }
+                    run { target in target.store.setEstimate(target.commandTasks, 0) }
                 }
             }
             .disabled(noSelection)
             Button("Ongoing / Not Ongoing") {
                 run { target in
-                    let tasks = target.selectedTasks
+                    let tasks = target.commandTasks
                     target.store.setOngoing(tasks, !tasks.allSatisfy(\.isOngoing))
                 }
             }
             .disabled(noSelection)
             Button("Fold / Unfold Subtasks") {
                 run { target in
-                    if let task = target.selectedTasks.first { withAnimation(.snappy) { target.toggleSubtasks(task) } }
+                    if let task = target.commandTasks.first { withAnimation(.snappy) { target.toggleSubtasks(task) } }
                 }
             }
             .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Due Today") {
-                run { target in target.store.setDue(target.selectedTasks, QuickDate.today.date(from: target.dayStart)) }
+                run { target in target.store.setDue(target.commandTasks, QuickDate.today.date(from: target.dayStart)) }
             }
             .keyboardShortcut("t", modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Due Tomorrow") {
-                run { target in target.store.setDue(target.selectedTasks, QuickDate.tomorrow.date(from: target.dayStart)) }
+                run { target in target.store.setDue(target.commandTasks, QuickDate.tomorrow.date(from: target.dayStart)) }
             }
             .keyboardShortcut("t", modifiers: [.command, .option, .shift])
             .disabled(noSelection)
             // No shortcut: ⌥⌘D belongs to the Dock and ⌃⌘D to Look Up.
             Button("Deadline…") {
                 run { target in
-                    let tasks = target.selectedTasks
+                    let tasks = target.commandTasks
                     if !tasks.isEmpty { target.dateBatch = TaskBatch(tasks: tasks) }
                 }
             }
             .disabled(noSelection)
             Button("Do Today") {
-                run { target in target.plan(target.selectedTasks, for: target.dayStart) }
+                run { target in target.plan(target.commandTasks, for: target.dayStart) }
             }
             // ⌥⌘J ("jetzt"): ⌥⌘D belongs to the Mac (it shows and hides the Dock).
             .keyboardShortcut("j", modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Plan for Tomorrow") {
-                run { target in target.deferToTomorrow(target.selectedTasks) }
+                run { target in target.deferToTomorrow(target.commandTasks) }
             }
             .keyboardShortcut("l", modifiers: [.command, .option])
             .disabled(noSelection)
             Button("Plan for…") {
                 run { target in
-                    let tasks = target.selectedTasks.filter { !$0.isDone }
+                    let tasks = target.commandTasks.filter { !$0.isDone }
                     if !tasks.isEmpty { target.planBatch = TaskBatch(tasks: tasks) }
                 }
             }
@@ -555,7 +611,7 @@ struct TheoCommands: Commands {
             .disabled(noSelection)
             Button("Move to…") {
                 run { target in
-                    let tasks = target.selectedTasks
+                    let tasks = target.commandTasks
                     if !tasks.isEmpty { target.moveBatch = TaskBatch(tasks: tasks) }
                 }
             }
@@ -563,7 +619,7 @@ struct TheoCommands: Commands {
             .disabled(noSelection)
             Button("Tags…") {
                 run { target in
-                    let tasks = target.selectedTasks
+                    let tasks = target.commandTasks
                     if !tasks.isEmpty { target.tagBatch = TaskBatch(tasks: tasks) }
                 }
             }
@@ -584,7 +640,9 @@ struct TheoCommands: Commands {
                 target.delete(target.selectedTasks)
             }
             .keyboardShortcut(.delete, modifiers: .command)
-            .disabled(noSelection)
+            // Only selected lines, never the line being typed in: there ⌘⌫ deletes back to the
+            // start of the line.
+            .disabled(!target.hasSelectedTasks)
         }
     }
 }
