@@ -4,6 +4,7 @@ import AppKit
 #endif
 import SwiftData
 import UniformTypeIdentifiers
+import Accessibility
 import TheoCore
 
 /// The core list used by every page. It renders the flat row model (headings + tasks),
@@ -133,13 +134,12 @@ struct TaskListView<Header: View>: View {
                     #endif
             }
             .onMove(perform: allowsReorder ? move : nil)
-            #if os(macOS)
             // Text dragged in from another app (Mail, Notes, Safari) becomes lines where it's
-            // dropped. Pages that compute their lines take none.
-            .onInsert(of: droppableTypes) { index, providers in
+            // dropped, on the Mac and the iPad (the iPhone's lists take no drops). Pages that
+            // compute their lines take none.
+            .onInsert(of: TaskDrag.isAvailable ? droppableTypes : []) { index, providers in
                 receiveDrop(at: index, providers)
             }
-            #endif
         }
         #if os(iOS)
         .listStyle(.plain)
@@ -280,6 +280,7 @@ struct TaskListView<Header: View>: View {
         }
         #endif
         .onDisappear {
+            finishTypingOnLeave()
             #if os(macOS)
             rightClick.stop()
             #endif
@@ -564,7 +565,13 @@ struct TaskListView<Header: View>: View {
             app.store.save()
         }
         guard !created.isEmpty else { return }
-        app.selectedRowIDs = Set(created.filter { $0.indent == 0 || created.count == 1 }.map(\.rowID))
+        let pasted = Set(created.filter { $0.indent == 0 || created.count == 1 }.map(\.rowID))
+        #if os(iOS)
+        // iPhone and iPad select only in Select mode: no hidden selection for the menus to act on.
+        if app.isSelecting { app.selectedRowIDs = pasted }
+        #else
+        app.selectedRowIDs = pasted
+        #endif
         let store = app.store
         app.show(created.count == 1 ? "Pasted 1 line" : "Pasted \(created.count) lines", symbol: "doc.on.clipboard") {
             Motion.animate(Motion.list) { store.purge(created) }
@@ -640,7 +647,11 @@ struct TaskListView<Header: View>: View {
                 onMoveFocus: { moveEditing(from: task, by: $0) },
                 onToggleSubtasks: {
                     Motion.animate(Motion.list) { app.toggleSubtasks(task) }
-                }
+                },
+                // VoiceOver, Switch Control and Voice Control: Move Up / Move Down where a drag
+                // could move the line (the rule of `moveDisabled` below).
+                onMove: allowsReorder && !task.isDone && !(rankOnly && depth > 0)
+                    ? { (direction: TaskStore.Direction) in moveByAction(task, direction) } : nil
             )
             // On a ranked list a subtask snaps back under its parent anyway.
             .moveDisabled(!allowsReorder || task.isDone || isEditing(task) || (rankOnly && depth > 0))
@@ -1343,6 +1354,23 @@ struct TaskListView<Header: View>: View {
         focusedID = nil
     }
 
+    /// The list goes (another page, another tab) while a line is typed in: the line is left as
+    /// leaving it would be (what was typed in it takes effect, an empty one goes), and the menus
+    /// no longer act on a line out of sight (`AppModel.editingTaskID`). Only a line of this list
+    /// is let go: the list now on screen may have set its own already.
+    private func finishTypingOnLeave() {
+        let mine = focusedID.flatMap(lookupTask)
+        if let task = mine {
+            app.store.applyInlineShortcuts(task)
+            if keptLineID != task.uuid { app.store.discardIfEmpty(task) }
+            app.store.save()
+        }
+        if let editing = app.editingTaskID,
+           editing == mine?.uuid || rows.contains(where: { $0.task?.uuid == editing }) {
+            app.editingTaskID = nil
+        }
+    }
+
     /// Where a task's row is. Compares the objects, not their row IDs: those are made as text on
     /// every read, and rows ask this while the list draws (the swipe actions).
     private func rowIndex(of task: TaskItem) -> Int? {
@@ -1383,7 +1411,13 @@ struct TaskListView<Header: View>: View {
     /// Move Up / Down as the list shows it: past the line above (or the block below) at the same
     /// level, as a drag there would (ranked pages rank it, others reorder it).
     private func moveVisible(_ task: TaskItem, _ direction: TaskStore.Direction) {
-        guard let index = rowIndex(of: task), case .task(_, let depth, _) = rows[index] else { return }
+        _ = movedVisible(task, direction)
+    }
+
+    /// `moveVisible`, saying whether the line moved: false when there's no line to pass at that
+    /// level.
+    private func movedVisible(_ task: TaskItem, _ direction: TaskStore.Direction) -> Bool {
+        guard let index = rowIndex(of: task), case .task(_, let depth, _) = rows[index] else { return false }
         func blockEnd(_ start: Int) -> Int {
             var end = start + 1
             while end < rows.count, case .task(_, let d, _) = rows[end], d > depth { end += 1 }
@@ -1394,20 +1428,34 @@ struct TaskListView<Header: View>: View {
             var above = index - 1
             while above >= 0 {
                 if case .task(_, let d, _) = rows[above] {
-                    if d < depth { return }
+                    if d < depth { return false }
                     if d == depth { break }
                 } else {
-                    return
+                    return false
                 }
                 above -= 1
             }
-            guard above >= 0 else { return }
+            guard above >= 0 else { return false }
             move(from: IndexSet(integer: index), to: above)
         case .down:
             let next = blockEnd(index)
-            guard next < rows.count, case .task(_, let d, _) = rows[next], d == depth else { return }
+            guard next < rows.count, case .task(_, let d, _) = rows[next], d == depth else { return false }
             move(from: IndexSet(integer: index), to: blockEnd(next))
         }
+        return true
+    }
+
+    /// Move Up / Move Down from VoiceOver, Switch Control or Voice Control: the line moves as
+    /// ⌥⌘↑ / ⌥⌘↓ would move it, and it's said whether it could.
+    private func moveByAction(_ task: TaskItem, _ direction: TaskStore.Direction) {
+        let moved = movedVisible(task, direction)
+        let spoken: String
+        if moved {
+            spoken = direction == .up ? "Moved up" : "Moved down"
+        } else {
+            spoken = direction == .up ? "Can't move up" : "Can't move down"
+        }
+        AccessibilityNotification.Announcement(spoken).post()
     }
 
     private func makeSubtaskOfLineAbove(_ task: TaskItem) {
@@ -1437,13 +1485,12 @@ struct TaskListView<Header: View>: View {
     /// at once, having nothing that puts it there. Today and group pages do.
     private var acceptsInserts: Bool { (allowsReorder || plansFor != nil) && newLines != .due }
 
-    /// What can be dropped between the lines from another app (the Mac): text, on pages that
-    /// take new lines; nothing on the others.
+    /// What can be dropped between the lines from another app (the Mac and iPad): text, on pages
+    /// that take new lines; nothing on the others.
     private var droppableTypes: [UTType] {
         acceptsInserts ? [UTType.utf8PlainText, UTType.plainText] : []
     }
 
-    #if os(macOS)
     /// Text dropped on the list from another app (Mail, Notes, Safari): its lines go where it
     /// was dropped, read as ⌘V reads them (see `paste`). Theo's own lines dragged within the
     /// list carry their tasks and only move (`move`), never add copies.
@@ -1465,6 +1512,7 @@ struct TaskListView<Header: View>: View {
         }
     }
 
+    #if os(macOS)
     /// Takes the keyboard when it was asked for (`AppModel.wantsListFocus`: Esc in a line, a page
     /// picked from the Go menu, a search sent), so ↑ ↓, Space and Return work at once. With no
     /// line of the list selected, the first one is. A request this list can't take (a line here

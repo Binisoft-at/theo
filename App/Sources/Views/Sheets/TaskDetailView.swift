@@ -77,6 +77,15 @@ struct TaskDetailView: View {
             form
                 // Another task selected (or the column closed) with text still in a field.
                 .onDisappear { commitTyped() }
+                #if os(macOS)
+                // Details… (⌘I): the cursor goes to the description, ready to type. A column
+                // just rebuilt for the task reads the request as it appears.
+                .onChange(of: app.wantsDetailsFocus, initial: true) { _, wants in
+                    guard wants else { return }
+                    app.wantsDetailsFocus = false
+                    Task { @MainActor in notesFocused = true }
+                }
+                #endif
         } else {
             NavigationStack {
                 form
@@ -220,6 +229,9 @@ struct TaskDetailView: View {
                     .theoFont(.title3, weight: .bold, design: .rounded)
                     .textFieldStyle(.plain)
                     .noteField()
+                    #if os(macOS)
+                    .modifier(ListFocusOnEscape(active: embedded))
+                    #endif
                     .onChange(of: task.title) { _, title in
                         guard title.contains(where: \.isNewline) else { return }
                         task.title = title.components(separatedBy: .newlines).joined(separator: " ")
@@ -232,6 +244,9 @@ struct TaskDetailView: View {
                 .lineLimit(1...12)
                 .noteField()
                 .focused($notesFocused)
+                #if os(macOS)
+                .modifier(ListFocusOnEscape(active: embedded))
+                #endif
                 #if os(iOS)
                 .padding(.leading, embedded ? 0 : Self.titleInset)
                 #endif
@@ -1166,3 +1181,24 @@ extension View {
         #endif
     }
 }
+
+#if os(macOS)
+/// Esc in the title or description of the Mac's details column hands the keyboard back to the
+/// list beside it (`AppModel.wantsListFocus`), as Esc in a line does, so ↑ ↓, Space and Return
+/// work at once. In a sheet (`active` false) Esc is left alone.
+private struct ListFocusOnEscape: ViewModifier {
+    let active: Bool
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content
+            .onKeyPress(.escape) {
+                guard active else { return .ignored }
+                app.wantsListFocus = true
+                return .handled
+            }
+            // The field's editor can take Esc as "cancel" before the key press sees it.
+            .onExitCommand(perform: active ? { app.wantsListFocus = true } : nil)
+    }
+}
+#endif
