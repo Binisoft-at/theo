@@ -15,6 +15,43 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.21: details in one tap, the day ends in two, the iPad and the words
+
+- **Details in one tap**: tap the small line under a task's title (its deadline, Power Hours,
+  group) and its details open; tapping the title still edits it. Tap the Power Hours on that
+  line ("0,25 PH") to pick another amount. Touch and hold a task with a deadline, then
+  Reminders: at the time, 15 minutes, an hour or a day before, or "Add Time" for a deadline
+  without one. On the Mac: click the Power Hours, right-click for Reminders.
+- **End the day**: the Day Review (tap the ring on Today) ends with "Move N Open Tasks to
+  Tomorrow" (with Undo) and "Plan Tomorrow". The bottom bar understands "end of the week" /
+  "bis Ende der Woche" (Friday), "end of next week" / "Ende nächster Woche" and "übernächste
+  Woche" (the Monday after next). Next Week on an overdue task and on a late reminder means
+  next Monday, as everywhere else. Custom… on the send button's arc now adds the task too.
+- **Reminders and focus**: banners say "Snooze 10 Min", "Snooze 1 Hour" and "Move to
+  Tomorrow", and name the day as the lists do ("Tomorrow 16:00"). A snooze no longer rings
+  after the task's deadline was moved. The morning summary counts what's left from earlier
+  days. "Today: … focused" and Siri's Stop answer add up focus time from iPhone, Mac and Apple
+  Watch. With Theo open when a stretch or break ends, its banner stays, and the Live Activity
+  after a missed stretch and break offers the next round instead of a "Break 0:00".
+- **iPad**: a new task from a widget's "+", the New Task control, the icon's Quick Entry or
+  ⌘N closes an open sheet first, so the bar you type in is in view (on iPhone too). Undo for a
+  change in Details shows inside the sheet, and the Undo toast keeps clear of the bottom bar
+  and Select's bar. With a keyboard, the arrow keys move through the bar's @group / #tag
+  suggestions and Tab or Return take one. Resizing the window keeps the page you were on, lines
+  keep their reading width in landscape, a narrow window handles a deleted group and Open as
+  Page, and Tags and Views fold in the sidebar. A task dragged from the Matrix into Notes or
+  Mail drops its text.
+- **Widgets**: a ring never closes steps the widget doesn't show (a task whose steps are cut
+  off at the last row, or one folded on Today): such a task shows the steps mark and opens
+  Theo. Today's card and the large widget say "1,25 PH done", so tasks and hours don't mix.
+- **Words**: Siri says "1,5 Power Hours" instead of the letters "P H", and German Siri says
+  deadlines naturally ("fällig am Freitag um 17:00"). On the Mac and the iPad's keyboard menu,
+  "Do Today" is now "Plan for Today" and "Due Today/Tomorrow" is "Deadline Today/Tomorrow"
+  (same keys). The page behind the ring is the Day Review everywhere. Quick Edit's "Add
+  Subtask" and the swipe's "Subtask" (with an indent icon) no longer share a name. Counts say
+  "1 subtask", delete questions say what's lost and whether Undo or Recently Deleted bring it
+  back, and help texts name real gestures.
+
 ## New in 1.20: widgets that keep up, a Mac for the keyboard, calmer pages
 
 - **Widgets**: when the next task on the small widget or the Lock Screen has steps, the widget
@@ -750,7 +787,7 @@
 
 ### Reminders and repeats
 
-- **Banner buttons**: Done, Snooze 10 min, 1 Hour, Tomorrow; "Still open" nudges after the time offer Done, Tomorrow and Next Week (on the Mac under the banner's Options). Tomorrow and Next Week move the deadline (same time) and plan the task for that day.
+- **Banner buttons**: Done, Snooze 10 Min, Snooze 1 Hour, Move to Tomorrow; "Still open" nudges after the time offer Done, Move to Tomorrow and Move to Next Week (on the Mac under the banner's Options). Move to Tomorrow and Move to Next Week (next Monday) move the deadline (same time) and plan the task for that day.
 - **Finished means quiet**: finishing or deleting a task on any device removes its waiting reminders, snoozes and banners (on the other device once it has synced). Tasks in switched-off groups don't remind. Snoozing again replaces the earlier snooze. Clicking a banner on the Mac opens the main window on that task.
 - **App icon badge** (Settings → App icon badge → Open today, off by default): the number of open tasks on Today, on the iPhone icon and the Mac Dock icon. On iPhone it asks for notification permission.
 - **Repeats keep their rhythm**: see "Works differently now" below.
@@ -781,7 +818,7 @@
 - **Priority in one tap**: a `! !! !!!` row in the context menu and the Quick Edit panel, the keyboard-bar button, `!!` typed at the end of a line, or ⌥⌘1–3 / ⌥⌘P on the Mac.
 - **Power Hours**: estimate tasks in PH (1 PH = 50 focused minutes): type `0,5ph`, tap the PH chip (0,25 · 0,5 · 0,75 · 1 · 2 · custom), or use the menu. Today shows what's left and what's done, headings show what's open, History shows what got done. A parent's estimate only counts when its subtasks have none.
 - **Focus timer**: start focus on a task: one Power Hour of focus (50 min, adjustable), then a break. The time is booked on the task (on that day's log for an ongoing task you check off meanwhile), the timer survives app restarts, notifies when a phase ends and moves on to the break by itself.
-- **Reminders & repeats**: tasks with a time notify you (at the time by default). Add earlier reminders, custom offsets and follow-ups after the time, and repeats (daily, weekdays, weekly, every 2 weeks, monthly, yearly, every N days; typed as `daily`, `weekly`, `täglich`, `jeden Montag`, `alle 2 Wochen` …). Checking off a repeating task schedules the next one. Banners offer Done, Snooze 10 min, 1 Hour and Tomorrow.
+- **Reminders & repeats**: tasks with a time notify you (at the time by default). Add earlier reminders, custom offsets and follow-ups after the time, and repeats (daily, weekdays, weekly, every 2 weeks, monthly, yearly, every N days; typed as `daily`, `weekly`, `täglich`, `jeden Montag`, `alle 2 Wochen` …). Checking off a repeating task schedules the next one. Banners offer Done, Snooze 10 Min, Snooze 1 Hour and Move to Tomorrow.
 - **Plan your days**: Today only shows what you planned for it. The Plan tab picks tasks for any of the next 14 days, suggesting unfinished tasks from earlier days, tasks due by then and the most important ones first, with Power Hours per day. Leftovers and unplanned deadlines also wait at the top of Today (Bring Over / Add).
 - **Ranked everywhere**: every list is ordered by importance (10 levels) and urgency (days until the deadline, today → 14 days, or none). Drag the grid handle in the entry bar onto the full-screen grid and it snaps to a day and an importance level; Place in Matrix… does the same for existing tasks. `!` / `!!` / `!!!` are a coarse view of importance. Dragging a task to a new spot raises or lowers its importance so it stays there. Overdue tasks rise to the top with a calm "was due yesterday" and a quick menu to move the date.
 - **Hold and point**: hold the send button and the Power Hours (0,1 … 4, or custom) fan out on an arc above it, always above the keyboard; slide toward one and let go. The ! chip does the same for importance 1–10.

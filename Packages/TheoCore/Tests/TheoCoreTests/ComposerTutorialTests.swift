@@ -353,12 +353,21 @@ struct TutorialTests {
     }
 
     /// 1.19: one step on the icon menus, Shortcuts, the watch and Recently Deleted.
-    @Test func whatsNewInVersion28() {
-        let steps = TutorialCatalog.steps(newerThan: 27)
-        #expect(TutorialCatalog.version == 28)
+    @Test func whatsNewInVersion29() {
+        let steps = TutorialCatalog.steps(newerThan: 28)
+        #expect(TutorialCatalog.version == 29)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["widgets-keys"])
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["details-line", "end-the-day"])
+        #expect(TutorialCatalog.chapter(for: "details-line") == .basics)
+        #expect(TutorialCatalog.chapter(for: "end-the-day") == .planning)
+    }
+
+    @Test func whatsNewInVersion28() {
+        let steps = TutorialCatalog.steps(newerThan: 27)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("widgets-keys"))
         #expect(TutorialCatalog.chapter(for: "widgets-keys") == .connections)
         let step = TutorialCatalog.steps.first { $0.id == "widgets-keys" }
         #expect(step?.body.contains("Lock Screen") == true)

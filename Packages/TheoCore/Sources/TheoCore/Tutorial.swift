@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 28
+    public static let version = 29
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -625,6 +625,20 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "details-line", since: 29, symbol: "info.circle",
+            title: "Details in one tap",
+            body: "Tap the small line under a task's title (its deadline, Power Hours, group) to open its details; tapping the title still edits it. Tap the Power Hours on that line to pick another amount. Touch and hold a task with a deadline, then Reminders: at the time, 15 minutes, an hour or a day before, or give the deadline a time.",
+            macBody: "Click a task's Power Hours on its line (\u{201C}0,25 PH\u{201D}) to pick another amount. Right-click a task with a deadline, then Reminders: at the time, 15 minutes, an hour or a day before, or give the deadline a time. In the sidebar, Tags and Views fold under their headings.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "end-the-day", since: 29, symbol: "moon.zzz",
+            title: "End the day in two taps",
+            body: "The Day Review (tap the ring on Today) ends with Move Open Tasks to Tomorrow (with Undo) and Plan Tomorrow. The bottom bar also understands \u{201C}end of the week\u{201D}, \u{201C}bis Ende der Woche\u{201D}, \u{201C}Ende nächster Woche\u{201D} and \u{201C}übernächste Woche\u{201D}.",
+            macBody: "The Day Review (⌘9, or click the ring on Today) ends with Move Open Tasks to Tomorrow (with Undo) and Plan Tomorrow. The bottom bar also understands \u{201C}end of the week\u{201D}, \u{201C}bis Ende der Woche\u{201D}, \u{201C}Ende nächster Woche\u{201D} and \u{201C}übernächste Woche\u{201D}.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "widgets-keys", since: 28, symbol: "widget.small",
             title: "Widgets that keep up",
             body: "When the next task on the small widget or the Lock Screen has steps, the widget names the first step and its ring checks off just that step. An ongoing task shows a green check once it's logged today. In the evening the Lock Screen shows tomorrow's plan, the small widget counts what's overdue, and in the hour before a task's time a tap opens that task. Restore All in Recently Deleted asks first.",
@@ -779,6 +793,8 @@ public enum TutorialCatalog {
         "ways-in": .connections,
         // Version 28.
         "widgets-keys": .connections,
+        // Version 29.
+        "details-line": .basics, "end-the-day": .planning,
     ]
 }
 
