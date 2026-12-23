@@ -62,16 +62,20 @@ struct GroupEditorView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 Form {
-                    headerSection
-                    colorSection
-                    iconSection
-                    parentSection
-                    idSection
-                    thaliaSection
-                    activeSection
-                    traitsSection
-                    projectSection
-                    deleteSection
+                    // On Theo's cards and canvas, like the pages (iPhone, iPad).
+                    Group {
+                        headerSection
+                        colorSection
+                        iconSection
+                        parentSection
+                        idSection
+                        thaliaSection
+                        activeSection
+                        traitsSection
+                        projectSection
+                        deleteSection
+                    }
+                    .theoRows()
                 }
                 .task {
                     thaliaCatalog = await ThaliaFolder.loadCatalog()
@@ -83,6 +87,7 @@ struct GroupEditorView: View {
                 }
             }
             .formStyle(.grouped)
+            .theoGroupedBackground()
             .theoBodyFont()
             #if os(iOS)
             .sensoryFeedback(.selection, trigger: pickTick)

@@ -176,8 +176,10 @@ struct SettingsView: View {
         if let pane {
             Form {
                 sections(for: pane)
+                    .theoRows()
             }
             .formStyle(.grouped)
+            .theoGroupedBackground()
             .navigationBarTitleDisplayMode(.inline)
             // More Tips at launch (screenshots), pushed on top of this page.
             .navigationDestination(isPresented: $opensLaunchTips) {
@@ -253,8 +255,10 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
             }
+            .theoRows()
         }
         .formStyle(.grouped)
+        .theoGroupedBackground()
         .navigationDestination(for: SettingsPane.self) { item in
             SettingsView(pane: item)
         }

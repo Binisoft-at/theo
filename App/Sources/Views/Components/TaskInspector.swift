@@ -65,12 +65,13 @@ struct TaskInspector: View {
     /// with their dates lined up on the right.
     private var glance: some View {
         let today = app.dayStart
-        let open = openTasks.activeOnly(groups)
+        // During a system Focus, only its groups, as on Today, in the sidebar and the menu bar.
+        let open = openTasks.activeOnly(groups).focusFiltered(groups, ids: app.focusFilterShown)
         // Every line by group, as Today has them, so the Power Hours are added up without a
         // fetch on each redraw.
         let full = Dictionary(grouping: openTasks + recentlyDone, by: \.groupID)
-        // Overdue means the same here as in the sidebar and the Overview: every open task (in
-        // groups that are on) whose deadline day has passed.
+        // Overdue means the same here as on Today and in the widgets: every open task (in
+        // groups that are on, and a Focus shows) whose deadline day has passed.
         let overdueCount = open.filter { task in task.dueLocal.map { DateText.dayDelta($0, today: today) < 0 } ?? false }.count
         // Today and later (what's overdue has its own line above), soonest first.
         let upcoming = open
@@ -126,7 +127,8 @@ struct TaskInspector: View {
 
     /// Open and done today, each with its Power Hours, side by side.
     private func todayFigures(today: Date, full: [UUID?: [TaskItem]]) -> some View {
-        let planned = (openTasks + recentlyDone).activeOnly(groups).filter { PageBuilder.isOnToday($0, dayStart: today) }
+        let planned = (openTasks + recentlyDone).activeOnly(groups).focusFiltered(groups, ids: app.focusFilterShown)
+            .filter { PageBuilder.isOnToday($0, dayStart: today) }
         let stats = TaskStats(planned, today: today, fullSections: full)
         return HStack(spacing: 8) {
             GlanceFigure(title: "Open today", symbol: "sun.max.fill", tint: Tint.today, value: stats.open,
@@ -144,7 +146,7 @@ struct TaskInspector: View {
         var words = planned.isEmpty ? "Tomorrow: nothing planned yet" : "Tomorrow: \(planned.count) planned"
         if hours > 0 { words += " · " + PowerHours.format(hours) }
         return Button {
-            app.go(.plan)
+            app.openPlan(on: tomorrow)
         } label: {
             Label {
                 Text(words)
@@ -318,6 +320,8 @@ private struct GlanceLine: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // A long title is cut to one line: resting the pointer on it shows all of it.
+        .help(task.trimmedTitle)
         .onHover { inside in
             Motion.animate(Motion.hover) { isHovered = inside }
         }

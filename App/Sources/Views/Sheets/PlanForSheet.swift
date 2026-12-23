@@ -44,10 +44,12 @@ struct PlanForSheet: View {
                 Section {
                     header
                 }
+                .theoRows()
                 Section {
                     quickRow
                         .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
                 }
+                .theoRows()
                 Section {
                     PlanDayPicker(selected: commonDay) { day in
                         pick(day)
@@ -58,6 +60,7 @@ struct PlanForSheet: View {
                 } footer: {
                     Text(loadFooter)
                 }
+                .theoRows()
                 Section {
                     DisclosureGroup("Another Day", isExpanded: $showsCalendar) {
                         DatePicker("Day", selection: $otherDay, in: app.dayStart..., displayedComponents: [.date])
@@ -69,8 +72,10 @@ struct PlanForSheet: View {
                         }
                     }
                 }
+                .theoRows()
             }
             .formStyle(.grouped)
+            .theoGroupedBackground()
             .navigationTitle("Plan")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

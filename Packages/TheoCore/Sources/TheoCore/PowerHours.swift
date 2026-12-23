@@ -41,6 +41,17 @@ public enum PowerHours {
         witl ? formatWITL(value, locale: locale) : format(value, locale: locale)
     }
 
+    /// Figures as VoiceOver should say them, instead of spelling out letters and symbols:
+    /// "5 PH left · 1,25 done (0,5 WITL)" reads "5 Power Hours left, 1,25 done (0,5 Power Hours
+    /// during tutoring)", "~1 PH" reads "about 1 Power Hours", "Σ 1,5 PH" "In all 1,5 Power Hours".
+    public static func spoken(_ text: String) -> String {
+        text.replacingOccurrences(of: "WITL", with: "Power Hours during tutoring")
+            .replacingOccurrences(of: "PH", with: "Power Hours")
+            .replacingOccurrences(of: "Σ ", with: "In all ")
+            .replacingOccurrences(of: " · ", with: ", ")
+            .replacingOccurrences(of: "~", with: "about ")
+    }
+
     /// Finds an estimate like "(0,25PH)", "0.5ph" or "2 PH" in text, with its range for removal.
     /// "0,5 witl" ("(1WITL)") is one too, for Power Hours done during tutoring (`isWITL`).
     public static func find(in text: String) -> (value: Double, range: Range<String.Index>, isWITL: Bool)? {

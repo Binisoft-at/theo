@@ -68,6 +68,23 @@ struct TheoLinkTests {
         }
     }
 
+    /// The This Week widget's columns: Today, on the day named after `?day=`.
+    @Test func aDayAfterTheLink() {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = TimeZone(identifier: "Europe/Vienna") ?? TimeZone(secondsFromGMT: 0)!
+        let url = URL(string: "theo://today?day=2026-12-24")!
+        #expect(TheoLink(url: url) == .page(.today))
+        let parts = TheoLink.day(in: url, calendar: gregorian).map { gregorian.dateComponents([.year, .month, .day, .hour], from: $0) }
+        #expect(parts?.year == 2026)
+        #expect(parts?.month == 12)
+        #expect(parts?.day == 24)
+        #expect(parts?.hour == 12)
+        #expect(TheoLink.day(in: URL(string: "theo://today?day=2026-1-5")!, calendar: gregorian) != nil)
+        #expect(TheoLink.day(in: URL(string: "theo://today")!, calendar: gregorian) == nil)
+        #expect(TheoLink.day(in: URL(string: "theo://today?day=soon")!, calendar: gregorian) == nil)
+        #expect(TheoLink.day(in: URL(string: "theo://today?day=2026-13-01")!, calendar: gregorian) == nil)
+    }
+
     @Test func pathsAreLowerCaseNames() {
         #expect(TheoLink.page(.allTasks).path == "alltasks")
         #expect(TheoLink.page(.quickEntryList).path == "quick")

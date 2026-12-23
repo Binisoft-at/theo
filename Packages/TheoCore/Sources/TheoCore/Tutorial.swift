@@ -144,7 +144,7 @@ public enum TutorialCatalog {
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
         title: "Welcome to Theo",
-        body: "A few minutes, hands on (skip any step you know). This is a practice page, so nothing you do here touches your real tasks. Each step ticks itself off when you've tried it.",
+        body: "Hands on: skip any step you know, or close the tour and pick single tips in Settings → Backups & Help → More Tips. This is a practice page, so nothing you do here touches your real tasks. Each step ticks itself off when you've tried it.",
         goal: .none
     )
 

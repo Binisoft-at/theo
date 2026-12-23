@@ -49,6 +49,7 @@ struct ImportView: View {
                                 .foregroundStyle(.tint)
                         }
                     }
+                    .theoRows()
                 }
                 Section {
                     TextEditor(text: $text)
@@ -67,14 +68,18 @@ struct ImportView: View {
                 } footer: {
                     Text("In Notes: select all in your daily note, copy, and paste here. Checklist items become tasks, indented items become subtasks, “#” lines become groups and “##” lines subgroups inside them. “(0,5PH)” sets the estimate, “📅 2026-11-04” the deadline, “!!” the priority, “∞” makes a task ongoing, and a line starting with “>” is a note for the task above.")
                 }
+                .theoRows()
 
                 optionsSection
+                    .theoRows()
 
                 if !parsed.isEmpty {
                     previewSection(parsed, tasks: tasks, headings: headings)
+                        .theoRows()
                 }
             }
             .formStyle(.grouped)
+            .theoGroupedBackground()
             .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.plainText, .text, UTType(filenameExtension: "md") ?? .plainText]) { result in
                 guard case .success(let url) = result else { return }
                 let access = url.startAccessingSecurityScopedResource()

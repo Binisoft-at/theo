@@ -676,8 +676,7 @@ struct TaskMetaLine: View {
             parts.append(ongoingText)
         }
         if let estimate = facts.estimate {
-            parts.append(estimate.replacingOccurrences(of: "Σ ", with: "In all ")
-                .replacingOccurrences(of: "PH", with: "Power Hours"))
+            parts.append(PowerHours.spoken(estimate))
         }
         if let planned = facts.planned {
             parts.append(DateText.dayDelta(planned, today: today) == 0

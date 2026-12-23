@@ -87,7 +87,7 @@ struct SectionHeaderRow: View {
                         .padding(.vertical, 2)
                         .background(Capsule().fill(Color.secondary.opacity(0.12)))
                         .help("Power Hours still open here")
-                        .accessibilityLabel("\(PowerHours.format(info.openEstimate)) left")
+                        .accessibilityLabel(PowerHours.spoken("\(PowerHours.format(info.openEstimate)) left"))
                 }
                 if total > 0 {
                     HStack(spacing: 5) {

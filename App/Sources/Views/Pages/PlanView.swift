@@ -156,6 +156,12 @@ struct PlanView: View {
             .sensoryFeedback(.selection, trigger: planTicks)
             .sensoryFeedback(.impact(weight: .light), trigger: dropTicks)
             .onAppear(perform: openTreesForScreenshot)
+            // "Open Plan" from a day's page (or a line about a day) opens on that day.
+            .onChange(of: app.planDayRequest, initial: true) { _, request in
+                guard let request else { return }
+                selected = request
+                app.planDayRequest = nil
+            }
             #if os(macOS)
             // The window the lists are in: the right-click watcher only takes clicks there.
             .background(ListWindowReader(monitor: rightClick))
