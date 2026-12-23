@@ -373,10 +373,12 @@ public enum QuickParser {
             entry.dueHasTime = false
         }
         // A repeat whose first time has already passed today ("every Wednesday 7am" typed on a
-        // Wednesday at 8) starts with the next one, not overdue.
-        if let recurrence = entry.recurrence, entry.dueHasTime, var due = entry.due, due <= clock {
+        // Wednesday at 8) starts with the next one, not overdue. A weekday one never starts on a
+        // Saturday or Sunday ("Standup every weekday 9am" typed on a Friday afternoon).
+        if let recurrence = entry.recurrence, entry.dueHasTime, var due = entry.due,
+           due <= clock || (recurrence == .weekdays && calendar.isDateInWeekend(due)) {
             var steps = 0
-            while due <= clock && steps < 400 {
+            while (due <= clock || (recurrence == .weekdays && calendar.isDateInWeekend(due))) && steps < 400 {
                 due = recurrence.next(after: due, anchorDay: entry.repeatDay, calendar: calendar)
                 steps += 1
             }

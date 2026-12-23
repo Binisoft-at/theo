@@ -1209,13 +1209,12 @@ struct TaskStore {
 
     // MARK: - Starting over
 
-    /// Moves every task and group to Recently Deleted (kept there for 30 days), e.g. before
-    /// importing a fresh set. Returns what was removed, for Undo.
+    /// "Replace open tasks" before an import: the open tasks go to Recently Deleted (kept there
+    /// for 30 days). Finished tasks (History, the day review, Thalia's hours) and the groups
+    /// themselves (colours, icons, traits, Thalia categories, favourites) stay, also those
+    /// nothing is imported into; the import files into the groups by name. Returns what was
+    /// removed, for Undo.
     @discardableResult
-    /// "Replace everything" before an import: the open tasks go to Recently Deleted. Finished
-    /// tasks (History, the day review, Thalia's hours) and the groups themselves (colours,
-    /// icons, traits, Thalia categories, favourites) stay; the import files into the groups by
-    /// name, and `removeEmptyGroups` tidies up the ones nothing ended up in.
     func clearEverything() -> (tasks: [TaskItem], groups: [TaskGroup]) {
         let now = Date()
         let tasks = liveTasks().filter { !$0.isDone }
@@ -1382,7 +1381,14 @@ struct TaskStore {
                 let changed = item.groupID != target?.uuid
                 item.group = target
                 item.sortOrder = next
-                if changed { applyTraits(to: item, propose: true) }
+                if changed {
+                    // Finished lines keep what they were done with (estimate, tags, deadline).
+                    if item.isDone {
+                        item.traitProposalGroupID = nil
+                    } else {
+                        applyTraits(to: item, propose: true)
+                    }
+                }
                 item.touch()
                 next += 1
             }

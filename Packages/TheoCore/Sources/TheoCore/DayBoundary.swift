@@ -130,8 +130,9 @@ public enum QuickDate: String, CaseIterable, Identifiable, Sendable {
         case .tomorrow:
             return cal.date(byAdding: .day, value: 1, to: base) ?? base
         case .weekend:
-            // Next Saturday (or today if it already is Saturday).
+            // Next Saturday (or today if it already is Saturday or Sunday).
             let weekday = cal.component(.weekday, from: base) // 1 = Sunday ... 7 = Saturday
+            if weekday == 1 { return base } // Sunday: still this weekend
             let offset = (7 - weekday + 7) % 7
             return cal.date(byAdding: .day, value: offset, to: base) ?? base
         case .nextWeek:
