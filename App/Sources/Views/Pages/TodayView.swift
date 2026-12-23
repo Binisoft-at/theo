@@ -358,10 +358,19 @@ struct TodayView: View {
                 }
             }
             #endif
+            #if os(macOS)
+            // The system's share menu, made only when chosen (see `MacShare`).
+            Button {
+                MacShare.text(TextExport.markdown(title: DateText.pageTitle(dayStart), rows: rows))
+            } label: {
+                Label("Share as Text", systemImage: "square.and.arrow.up")
+            }
+            #else
             ShareLink(item: LazyShareText { TextExport.markdown(title: DateText.pageTitle(dayStart), rows: rows) },
                       preview: SharePreview(DateText.pageTitle(dayStart))) {
                 Label("Share as Text", systemImage: "square.and.arrow.up")
             }
+            #endif
             #if os(iOS)
             Button {
                 app.showImport = true

@@ -61,6 +61,25 @@ struct TaskQueryTests {
         #expect(!query.matches(facts("Water the plants")))
     }
 
+    /// The sidebar's counts leave out what a query doesn't check (`QueryBuilder.matchCount`):
+    /// without a search the title stays empty, and without a deadline or plan filter so do the
+    /// days. The answer has to stay the same.
+    @Test func checksSkipFieldsTheyDontUse() {
+        var query = TaskQuery()
+        query.deadline = .week
+        #expect(query.matches(facts("", due: 3)))
+        #expect(!query.matches(facts("", due: 10)))
+        // Spaces alone aren't a search.
+        query.search = "   "
+        #expect(query.matches(facts("", due: 3)))
+        query.search = "report"
+        #expect(!query.matches(facts("", due: 3)))
+        #expect(query.matches(facts("Weekly report", due: 3)))
+        // No deadline or plan filter: the days don't change the answer.
+        let plain = TaskQuery()
+        #expect(plain.matches(facts("", due: 2, planned: 1)) == plain.matches(facts("")))
+    }
+
     @Test func sortsByPriorityThenDeadline() {
         let query = TaskQuery.standard
         let items = [facts("low later", level: 3, due: 5), facts("high", level: 9), facts("low soon", level: 3, due: 1)]

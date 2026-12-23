@@ -303,10 +303,21 @@ struct DayPageView: View {
                     Label("Review", systemImage: "chart.bar.xaxis")
                 }
             }
+            // The text is made only when it's shared, not on every redraw (on the Mac with the
+            // system's share menu, see `MacShare`).
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: markdown(done: doneSections, overdue: overdue)) {
+                #if os(macOS)
+                Button {
+                    MacShare.text(markdown(done: doneSections, overdue: overdue))
+                } label: {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
+                #else
+                ShareLink(item: LazyShareText { markdown(done: doneSections, overdue: overdue) },
+                          preview: SharePreview(DateText.pageTitle(day.start))) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                #endif
             }
         }
     }

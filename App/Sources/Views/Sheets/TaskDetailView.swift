@@ -116,24 +116,13 @@ struct TaskDetailView: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
             .theoSheetBackground()
-            .overlay(alignment: .bottom) { phoneToast }
+            // On iPhone the sheet covers the page's toast, so the Undo of a change made here
+            // (plan chips, check-offs) shows inside the sheet too. A modifier of its own, so a
+            // toast coming and going redraws only itself, not the whole form.
+            .sheetToast()
             #endif
         }
     }
-
-    #if os(iOS)
-    /// On iPhone the sheet covers the page's toast, so the Undo of a change made here
-    /// (plan chips, check-offs) shows inside the sheet too.
-    @ViewBuilder private var phoneToast: some View {
-        if UIDevice.current.userInterfaceIdiom == .phone, let toast = app.toast {
-            ToastView(toast: toast) {
-                Motion.animate(Motion.layout) { app.toast = nil }
-            }
-            .padding(.bottom, 16)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-    }
-    #endif
 
     /// Every field of the task, editable in place.
     private var form: some View {

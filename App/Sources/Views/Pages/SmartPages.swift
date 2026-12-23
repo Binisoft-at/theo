@@ -128,9 +128,18 @@ struct GroupPageView: View {
                         Label("Select Tasks", systemImage: "checklist")
                     }
                     #endif
+                    #if os(macOS)
+                    // The system's share menu, made only when chosen (see `MacShare`).
+                    Button {
+                        MacShare.text(TextExport.markdown(title: name, rows: rows))
+                    } label: {
+                        Label("Share as Text", systemImage: "square.and.arrow.up")
+                    }
+                    #else
                     ShareLink(item: LazyShareText { TextExport.markdown(title: name, rows: rows) }, preview: SharePreview(name)) {
                         Label("Share as Text", systemImage: "square.and.arrow.up")
                     }
+                    #endif
                 } label: {
                     Label("More", systemImage: "ellipsis")
                 }
