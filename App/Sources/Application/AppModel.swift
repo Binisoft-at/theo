@@ -632,6 +632,16 @@ final class AppModel {
                     try? await Task.sleep(for: .seconds(5))
                     extra += 5
                 }
+                // Not over what's being typed or an open sheet (it wouldn't appear at all): up
+                // to two minutes more, then the next launch offers it again.
+                var busy = 0
+                while self.tourWouldInterrupt && busy < 120 {
+                    try? await Task.sleep(for: .seconds(2))
+                    busy += 2
+                }
+                // A sheet that just closed finishes sliding away first.
+                if busy > 0 { try? await Task.sleep(for: .seconds(1)) }
+                guard !self.tourWouldInterrupt else { return }
                 self.offerTourIfNeeded(waited: true)
             }
             return
@@ -639,6 +649,18 @@ final class AppModel {
         let steps = TutorialCatalog.steps(newerThan: UserDefaults.standard.integer(forKey: Prefs.tourSeenVersion))
         guard !steps.isEmpty else { return }
         tour = TourRequest(steps: steps)
+    }
+
+    /// Someone is typing (a line or the bottom bar) or a sheet is up: the tour offered on its
+    /// own waits, as it would cover the keyboard or, over a sheet, silently not appear.
+    var tourWouldInterrupt: Bool {
+        if editingTaskID != nil || composerDrafts.values.contains(where: { !$0.isEmpty }) { return true }
+        #if os(iOS)
+        return hasOpenSheet
+        #else
+        return standTask != nil || standOverview != nil || moveBatch != nil || dateBatch != nil || tagBatch != nil
+            || planBatch != nil || groupEditor != nil || reviewDay != nil || showImport || showFocus || showCalendar
+        #endif
     }
 
     /// The whole tour, every step (Take the Tour, the Help menu).

@@ -119,7 +119,7 @@ enum SyncDiagnosis {
             case .accountTemporarilyUnavailable:
                 return accountAttentionMessage
             case .userDeletedZone, .zoneNotFound:
-                return "Theo's iCloud data was deleted on another device or in Settings. If tasks are missing, restore a backup (Settings → Backups)."
+                return "Theo's iCloud data was deleted on another device or in Settings. If tasks are missing, restore a backup (Settings → Backups & Help)."
             case .networkUnavailable, .networkFailure:
                 return "No internet connection. Theo syncs once it's back."
             case .serviceUnavailable, .requestRateLimited, .zoneBusy, .limitExceeded, .operationCancelled:

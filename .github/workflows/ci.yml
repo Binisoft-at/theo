@@ -112,8 +112,9 @@ jobs:
           shoot() {
             local name=$1; shift
             xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+            SHOT_START=$(date "+%Y-%m-%d %H:%M:%S")
             xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
-            sleep 9
+            sleep "${WAIT:-9}"
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
             # Every real page is over 200 KB; a frame far smaller is blank (Theo wasn't drawn
             # yet), so it's taken once more instead of passing as a page.
@@ -124,6 +125,15 @@ jobs:
               sleep 8
               xcrun simctl io "$UDID" screenshot "shots/$name.png"
             fi
+          }
+          # Settings opens 1.5 s after Theo is up and its group a moment later, so these wait
+          # as long as the iPad's, and keep their own log: "settings up" once the sheet is on
+          # screen (RootView), so a shot of Today instead can be told apart.
+          sshoot() {
+            local name=$1
+            WAIT=16 shoot "$@"
+            xcrun simctl spawn "$UDID" log show --start "$SHOT_START" --predicate 'process == "Theo"' --style compact > "shots/$name-log.txt" 2>&1 || true
+            if grep -q "settings up" "shots/$name-log.txt"; then echo "$name: settings up"; else echo "$name: no 'settings up' in its log"; fi
           }
           xcrun simctl ui "$UDID" appearance light
           shoot today-light -TheoScreen today
@@ -142,7 +152,7 @@ jobs:
           shoot upcoming-empty-light -TheoScreen upcoming -TheoFirstSync
           shoot alltasks-empty-light -TheoScreen alltasks -TheoFirstSync
           shoot tour-meet-light -TheoTour -TheoTourStep meet-theo
-          shoot settings-appearance-light -TheoScreen settings-appearance
+          sshoot settings-appearance-light -TheoScreen settings-appearance
           # A subtask planned without its task, with its place opened from "↳ Task".
           shoot today-peek-light -TheoScreen today -TheoPeek
           # A day typed alone in the bottom bar: Deadline | Plan next to its date.
@@ -176,7 +186,7 @@ jobs:
           shoot widgets-light -TheoWidgetGallery
           # Thalia: the group editor's "Thalia-Kategorie" (with a sample catalog) and Settings → Thalia.
           shoot group-thalia-light -TheoScreen group-thalia -TheoThaliaCatalogDemo
-          shoot settings-thalia-light -TheoScreen settings-thalia
+          sshoot settings-thalia-light -TheoScreen settings-thalia
           shoot stand-light -TheoScreen stand
           shoot stand-chips-light -TheoScreen stand -TheoNoAutoFocus
           shoot stand-overview-light -TheoScreen stand-overview
@@ -184,7 +194,7 @@ jobs:
           shoot focus-running-light -TheoScreen focus-running
           # Calendar: the made-up appointments waiting to be answered, and Settings → Calendar.
           shoot calendar-light -TheoScreen calendar
-          shoot settings-calendar-light -TheoScreen settings-calendar
+          sshoot settings-calendar-light -TheoScreen settings-calendar
           shoot today-inbox-open-light -TheoScreen today -TheoInboxOpen
           shoot today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot alltasks-ax-light -TheoScreen alltasks -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
@@ -192,8 +202,8 @@ jobs:
           shoot plan-ax-light -TheoScreen plan -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot review-ax-light -TheoScreen review -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot focus-ax-light -TheoScreen focus -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
-          shoot settings-light -TheoScreen settings
-          shoot settings-tips-light -TheoScreen settings-tips
+          sshoot settings-light -TheoScreen settings
+          sshoot settings-tips-light -TheoScreen settings-tips
           shoot tour-firstrun-light -TheoTourFirstRun
           shoot sidebar-sync-light -TheoScreen sidebar -TheoSyncDemo offline
           shoot snippets-light -TheoSnippetGallery
@@ -368,78 +378,79 @@ jobs:
         run: |
           mkdir -p shots
           APP=build/Build/Products/Debug/Theo.app
+          # The simulators are done: shut them down, and no "MobileCal quit unexpectedly" (the
+          # iPhone simulator's Calendar) over Theo's window.
+          defaults write com.apple.CrashReporter DialogType none || true
+          xcrun simctl shutdown all || true
+          killall -9 MobileCal 2>/dev/null || true
+          killall "Problem Reporter" 2>/dev/null || true
+          # Theo has really quit before the next launch: `open` would otherwise reach the one
+          # still quitting (mac-tour.png once showed only Finder).
+          quit_theo() {
+            pkill -x Theo || true
+            for _ in $(seq 1 20); do pgrep -x Theo >/dev/null || break; sleep 0.5; done
+            pkill -9 -x Theo || true
+            sleep 1
+          }
           open --stdout "$PWD/shots/mac-stdout.txt" --stderr "$PWD/shots/mac-stdout.txt" "$APP" --args -TheoDemo -TheoScreen today
           sleep 15
           screencapture -x shots/mac-today.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoTour -TheoTourStep subtask
           sleep 12
           screencapture -x shots/mac-tour.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen today -TheoSelectFirst
           sleep 14
           screencapture -x shots/mac-inspector.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen plan -TheoPlanTree
           sleep 12
           screencapture -x shots/mac-plan.png || true
           osascript -e 'tell application "System Events" to get {name, position, size} of every window of process "Theo"' > shots/mac-windows.txt 2>&1 || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen settings
           sleep 14
           screencapture -x shots/mac-settings.png || true
-          pkill -x Theo || true
-          sleep 2
+          osascript -e 'tell application "System Events" to get {name, position, size} of every window of process "Theo"' > shots/mac-settings-windows.txt 2>&1 || true
+          quit_theo
           open "$APP" --args -TheoDemo -TheoWidgetGallery
           sleep 12
           screencapture -x shots/mac-widgets.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoWidgetGallery -TheoWidgetKinds
           sleep 12
           screencapture -x shots/mac-widget-kinds.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusFilter
           sleep 12
           screencapture -x shots/mac-today-focus-filter.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen today -TheoShortcutsWindow
           sleep 14
           screencapture -x shots/mac-shortcuts.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen today -TheoFindHiddenSidebar
           sleep 14
           screencapture -x shots/mac-find.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen today -TheoQuickAddPanel
           sleep 14
           screencapture -x shots/mac-quickadd.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusPicker
           sleep 12
           screencapture -x shots/mac-focus-picker.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusRunning
           sleep 14
           screencapture -x shots/mac-focus-running.png || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           # The insert motion on the Mac (see the iPhone recording above).
           open "$APP" --args -TheoDemo -TheoScreen today -TheoInsertDemo
           sleep 3
           screencapture -x -V 9 shots/mac-insert-motion.mov || true
-          pkill -x Theo || true
-          sleep 2
+          quit_theo
           # The window's size on every page, panel and sheet, and the fitter putting it back on
           # the screen (WindowCheck in WindowFitter.swift); lines start with "WINDOW".
           open --stderr "$PWD/shots/mac-window-check.txt" "$APP" --args -TheoDemo -TheoScreen today -TheoWindowCheck

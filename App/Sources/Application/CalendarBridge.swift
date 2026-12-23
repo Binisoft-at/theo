@@ -2,6 +2,11 @@ import Foundation
 import EventKit
 import Observation
 import TheoCore
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 /// Theo's side of the calendar (`CalendarAssign`): reads the appointments of the calendars the
 /// device's Calendar app has (a Google account added under Settings → Calendar → Accounts shows
@@ -32,6 +37,20 @@ final class CalendarBridge {
     private(set) var access: Access = .notAsked
     /// Theo asks about appointments on this device (Settings → Calendar).
     private(set) var isEnabled: Bool
+
+    /// Where calendar access is allowed once it was refused: Theo's page in the Settings app on
+    /// iPhone and iPad, System Settings → Privacy & Security → Calendars on the Mac.
+    static func openPrivacySettings() {
+        #if os(iOS)
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
+        #elseif os(macOS)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
+            NSWorkspace.shared.open(url)
+        }
+        #endif
+    }
 
     func setEnabled(_ on: Bool) {
         guard !inert, isEnabled != on else { return }

@@ -355,7 +355,6 @@ struct CalendarAssignSheet: View {
 /// In the sheet before it's set up, and in Settings.
 struct CalendarSetupView: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let bridge = app.calendar
@@ -374,12 +373,10 @@ struct CalendarSetupView: View {
             }
         } actions: {
             if bridge.access == .denied {
-                #if os(iOS)
                 Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    CalendarBridge.openPrivacySettings()
                 }
                 .buttonStyle(.glassProminent)
-                #endif
             } else {
                 Button("Use My Calendar") {
                     bridge.setEnabled(true)

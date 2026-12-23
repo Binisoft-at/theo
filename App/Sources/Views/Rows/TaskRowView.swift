@@ -622,9 +622,13 @@ struct TaskMetaLine: View {
                         .accessibilityLabel(title)
                 }
                 if facts.due != nil && task.dueHasTime && !task.isDone && !task.reminderOffsets.isEmpty {
-                    Image(systemName: "bell.fill")
+                    // Notifications refused for Theo here: the bell says it won't ring.
+                    let silent = NotificationAccess.shared.isDenied
+                    Image(systemName: silent ? "bell.slash" : "bell.fill")
+                        .opacity(silent ? 0.55 : 1)
+                        .help(silent ? "Notifications are off for Theo here: Settings → Reminders & Focus" : "")
                         .metaDroppable()
-                        .accessibilityLabel("Reminder on")
+                        .accessibilityLabel(silent ? "Reminder off: notifications are off on this device" : "Reminder on")
                 }
                 if task.isOngoing && !task.isDone {
                     Label(ongoingText, systemImage: "infinity")

@@ -158,7 +158,7 @@ public enum TutorialCatalog {
     public static let finish = TutorialStep(
         id: "finish", since: 1, symbol: "checkmark.seal",
         title: "You're all set",
-        body: "There's more when you want it: Settings → Backups & Help → More Tips shows every other gesture and feature, one at a time, and the ⋯ menu on Today replays the whole tour. New features show up here as a short \u{201C}What's new\u{201D} tour, and Settings → What's New shows it again.",
+        body: "There's more when you want it: Settings → Backups & Help → More Tips shows every other gesture and feature, one at a time, and the ⋯ menu on Today replays the whole tour. New features show up here as a short \u{201C}What's new\u{201D} tour, and Settings → Backups & Help → What's New shows it again.",
         goal: .none
     )
 
@@ -339,7 +339,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "focus-filter", since: 22, symbol: "moon.fill",
             title: "Theo follows your Focus",
-            body: "In Settings → Focus, pick a Focus (Work, say), tap Add Filter → Theo and choose groups. While that Focus is on, Today, Plan and the widgets show only those groups, and only their reminders come through. \u{201C}Show All\u{201D} under Today's card brings the rest back for now, \u{201C}Back to\u{201D} the Focus's groups again.",
+            body: "In the Settings app → Focus, pick a Focus (Work, say), tap Add Filter → Theo and choose groups. While that Focus is on, Today, Plan and the widgets show only those groups, and only their reminders come through. \u{201C}Show All\u{201D} under Today's card brings the rest back for now, \u{201C}Back to\u{201D} the Focus's groups again.",
             macBody: "In System Settings → Focus, pick a Focus (Work, say), add Theo's filter and choose groups. While that Focus is on, Today, Plan, the menu bar panel and the widgets show only those groups. \u{201C}Show All\u{201D} under Today's card brings the rest back for now, \u{201C}Back to\u{201D} the Focus's groups again.",
             goal: .none
         ),
@@ -360,14 +360,14 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "calendar", since: 15, symbol: "calendar.badge.clock",
             title: "Your appointments, as Power Hours",
-            body: "Settings → Calendar → Ask About Appointments. Theo reads the calendars on this iPhone (a Google account added in the Calendar settings shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike (\u{201C}All 4 Nachhilfe…\u{201D}): each becomes a finished task on its day, counted in lessons (50 minutes: 1 PH, 100 minutes: 2 PH), with its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
+            body: "Settings → Connections → Calendar → Ask About Appointments. Theo reads the calendars on this iPhone (a Google account added in the Calendar settings shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike (\u{201C}All 4 Nachhilfe…\u{201D}): each becomes a finished task on its day, counted in lessons (50 minutes: 1 PH, 100 minutes: 2 PH), with its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
             macBody: "Settings → Connections → Calendar → Ask About Appointments. Theo reads the calendars on this Mac (a Google account added in System Settings → Internet Accounts shows up there too) and asks what your finished appointments were. Pick a group, for one or for all alike: each becomes a finished task on its day, counted in lessons (50 minutes: 1 PH, 100 minutes: 2 PH), with its description as notes. \u{201C}Always\u{201D} remembers the answer for the next ones.",
             goal: .none
         ),
         TutorialStep(
             id: "calendar-export", since: 17, symbol: "calendar.badge.plus",
             title: "Tasks with a time in your calendar",
-            body: "Settings → Calendar → Add Tasks with a Time, then pick the calendar, by account: iCloud, or your Google calendar once the Google account is added (Settings → Apps → Calendar → Calendar Accounts → Add Account → Google). Every task with a date and a time shows there, as long as its Power Hours, and follows its changes; done tasks get a ✓. One device adds them, the calendar brings them to the others and to Google on the web.",
+            body: "Settings → Connections → Calendar → Add Tasks with a Time, then pick the calendar, by account: iCloud, or your Google calendar once the Google account is added (the Settings app → Apps → Calendar → Calendar Accounts → Add Account → Google). Every task with a date and a time shows there, as long as its Power Hours, and follows its changes; done tasks get a ✓. One device adds them, the calendar brings them to the others and to Google on the web.",
             macBody: "Settings → Connections → Calendar → Add Tasks with a Time, then pick the calendar, by account: iCloud, or your Google calendar once the Google account is added (System Settings → Internet Accounts → Google, with Calendars on). Every task with a date and a time shows there, as long as its Power Hours, and follows its changes; done tasks get a ✓. One device adds them, the calendar brings them to the others and to Google on the web.",
             goal: .none
         ),
@@ -399,7 +399,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "reminder-devices", since: 13, symbol: "bell.badge",
             title: "Reminders where you want them",
-            body: "Settings → Reminders: \u{201C}Remind on this device\u{201D} lets each device decide whether it rings, so they needn't come on the Mac and the iPhone both. Reminders show the task's ID, group and the task it belongs to. A morning summary (off at first) tells you at a time you pick what's planned, due and overdue, with the Power Hours.",
+            body: "Settings → Reminders & Focus: \u{201C}Remind on this device\u{201D} lets each device decide whether it rings, so they needn't come on the Mac and the iPhone both. Reminders show the task's ID, group and the task it belongs to. A morning summary (off at first) tells you at a time you pick what's planned, due and overdue, with the Power Hours.",
             goal: .none
         ),
         TutorialStep(
@@ -515,8 +515,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "thalia", since: 11, symbol: "arrow.up.forward.app",
             title: "Finished work counts in Thalia",
-            body: "Edit a group and pick its \u{201C}Thalia-Kategorie\u{201D}: every task you finish there, with its Power Hours, then counts for that category in Thalia on this iPhone or iPad (Settings → Thalia says when something keeps it from getting there). Subgroups without their own choice take their group's. Settings → Thalia → \u{201C}An Thalia liefern\u{201D} switches it off on every device.",
-            macBody: "Edit a group and pick its \u{201C}Thalia-Kategorie\u{201D}: every task you finish there, with its Power Hours, then counts for that category in Thalia on this Mac (Settings → Thalia says when something keeps it from getting there). Subgroups without their own choice take their group's. Settings → Thalia → \u{201C}An Thalia liefern\u{201D} switches it off on every device.",
+            body: "Edit a group and pick its \u{201C}Thalia-Kategorie\u{201D}: every task you finish there, with its Power Hours, then counts for that category in Thalia on this iPhone or iPad (Settings → Connections → Thalia says when something keeps it from getting there). Subgroups without their own choice take their group's. Settings → Connections → Thalia → \u{201C}An Thalia liefern\u{201D} switches it off on every device.",
+            macBody: "Edit a group and pick its \u{201C}Thalia-Kategorie\u{201D}: every task you finish there, with its Power Hours, then counts for that category in Thalia on this Mac (Settings → Connections → Thalia says when something keeps it from getting there). Subgroups without their own choice take their group's. Settings → Connections → Thalia → \u{201C}An Thalia liefern\u{201D} switches it off on every device.",
             goal: .none
         ),
         TutorialStep(
@@ -557,7 +557,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "description", since: 7, symbol: "text.alignleft",
             title: "A description in passing",
-            body: "Type “ // ” in the bottom bar (or tap Description) and whatever follows becomes the task's description: “Call bank // ask about the fee”. While editing a task, the description sits right under its title; the ≡ button above the keyboard jumps there. Text too small or too big? Settings → Appearance → Text Size.",
+            body: "Type “ // ” in the bottom bar (or tap Description) and whatever follows becomes the task's description: “Call bank // ask about the fee”. While editing a task, the description sits right under its title; the ≡ button above the keyboard jumps there. Text too small or too big? Settings → General → Appearance → Text Size.",
             macBody: "Type “ // ” in the bottom bar and whatever follows becomes the task's description: “Call bank // ask about the fee”. While editing a task, the description sits right under its title; ⇧Return jumps there. ⌘+ and ⌘− make all text bigger or smaller, ⌘0 resets it.",
             goal: .none
         ),
@@ -578,8 +578,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "capture-anywhere", since: 9, symbol: "mic",
             title: "Add from anywhere",
-            body: "Say “Add a task to Theo” to Siri, or put Theo's Quick Entry on the Action button (Settings → Action Button → Shortcut → Theo). The Shortcuts app has Add Task, What's Left Today and Quick Entry, and Add Task understands the same shortcuts as the bottom bar. Ask Siri “What's left in Theo” for the rest of your day.",
-            macBody: "Press ⌃⌥⌘N in any app: a small panel opens right there and Theo stays in the background. Type the task as in the bottom bar (“Report bis Freitag !! #work”); the line underneath shows what Theo understood. Return adds it, ⇧Return adds it and keeps the panel open for the next one, Esc closes it. Paste a list for one task per line. Settings → Quick Add changes the key, or opens Theo's window instead. Spotlight adds one too: ⌘Space, type “Add Task”, then the task, then Return. ⌘F searches every task from any page.",
+            body: "Say “Add a task to Theo” to Siri, or put Theo's Quick Entry on the Action button (the Settings app → Action Button → Shortcut → Theo). The Shortcuts app has Add Task, What's Left Today and Quick Entry, and Add Task understands the same shortcuts as the bottom bar. Ask Siri “What's left in Theo” for the rest of your day.",
+            macBody: "Press ⌃⌥⌘N in any app: a small panel opens right there and Theo stays in the background. Type the task as in the bottom bar (“Report bis Freitag !! #work”); the line underneath shows what Theo understood. Return adds it, ⇧Return adds it and keeps the panel open for the next one, Esc closes it. Paste a list for one task per line. Settings → General → Quick Add changes the key, or opens Theo's window instead. Spotlight adds one too: ⌘Space, type “Add Task”, then the task, then Return. ⌘F searches every task from any page.",
             goal: .none
         ),
         TutorialStep(
@@ -634,8 +634,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "sync-glance", since: 21, symbol: "icloud",
             title: "Sync you can see",
-            body: "The foot of the Lists page says when Theo last synced with iCloud, or what's in the way, and stays quiet while all is well. Settings → iCloud Sync shows when changes came in and went out, and Copy Sync Report gives a summary without any of your tasks.",
-            macBody: "The foot of the sidebar says when Theo last synced with iCloud, or what's in the way. Settings → iCloud Sync shows when changes came in and went out, and Copy Sync Report gives a summary without any of your tasks. Quitting right after typing waits a moment out of sight until iCloud has the change.",
+            body: "The foot of the Lists page says when Theo last synced with iCloud, or what's in the way, and stays quiet while all is well. Settings → Connections → iCloud Sync shows when changes came in and went out, and Copy Sync Report gives a summary without any of your tasks.",
+            macBody: "The foot of the sidebar says when Theo last synced with iCloud, or what's in the way. Settings → Connections → iCloud Sync shows when changes came in and went out, and Copy Sync Report gives a summary without any of your tasks. Quitting right after typing waits a moment out of sight until iCloud has the change.",
             goal: .none
         ),
         TutorialStep(
@@ -649,7 +649,7 @@ public enum TutorialCatalog {
             id: "mac-calm", since: 21, symbol: "macbook",
             title: "New on the Mac and iPad",
             body: "Drag text from another app onto a group, Today or Plan in the sidebar: each line becomes a task there. On an iPad, lists keep a comfortable reading width instead of stretching across the screen.",
-            macBody: "Search sits at the top of the sidebar (⌘F). Hold ⌘ to see each page's shortcut; Help → Keyboard Shortcuts (⌘/) lists the rest. ⌘X cuts lines, Esc in a line hands the keys back to the list, and text dropped from another app becomes tasks where you drop it. Settings → Quick Add → Menu Bar can show today's count or hide the icon.",
+            macBody: "Search sits at the top of the sidebar (⌘F). Hold ⌘ to see each page's shortcut; Help → Keyboard Shortcuts (⌘/) lists the rest. ⌘X cuts lines, Esc in a line hands the keys back to the list, and text dropped from another app becomes tasks where you drop it. Settings → General → Quick Add → Menu Bar can show today's count or hide the icon.",
             goal: .none
         ),
         TutorialStep(

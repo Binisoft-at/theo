@@ -89,6 +89,17 @@ struct TutorialTests {
         }
     }
 
+    /// Theo's Settings has four groups: a path into it names one of them first. Paths in the
+    /// system's settings are written "the Settings app → …" or "System Settings → …".
+    @Test func tourNamesOnlySettingsGroupsThatExist() {
+        let stale = #"(?<!System )Settings → (?!General|Reminders & Focus|Connections|Backups & Help)"#
+        for step in TutorialCatalog.steps + [TutorialCatalog.whatsNew] {
+            for text in [step.body, step.macBody] {
+                #expect(text.range(of: stale, options: .regularExpression) == nil, "\(step.id)")
+            }
+        }
+    }
+
     @Test func tourStartsWithWelcomeAndEndsWithFinish() {
         #expect(TutorialCatalog.steps.first?.id == "welcome")
         #expect(TutorialCatalog.steps.last?.id == "finish")

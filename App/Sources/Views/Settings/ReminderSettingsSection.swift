@@ -121,7 +121,7 @@ struct ReminderPermissionNote: View {
             NotificationsOffNote()
         } else if !remindHere {
             Label {
-                Text("Reminders are off on this device. Turn them on in Settings → Reminders.")
+                Text("Reminders are off on this device. Turn them on in Settings → Reminders & Focus.")
             } icon: {
                 Image(systemName: "bell.slash")
             }
