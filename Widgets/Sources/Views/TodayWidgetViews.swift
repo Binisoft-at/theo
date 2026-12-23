@@ -169,6 +169,7 @@ struct TodayFootnote: View {
             Text(text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .accessibilityLabel(WidgetStyle.spoken(text))
         }
         .font(.caption.weight(.semibold))
         .fontDesign(.rounded)
@@ -369,6 +370,7 @@ struct TodayTomorrowHeader: View {
                     if page.powerHoursLeft > 0 {
                         Text(WidgetStyle.powerHours(page.powerHoursLeft))
                             .foregroundStyle(WidgetTint.powerHours)
+                            .accessibilityLabel(WidgetStyle.spokenHours(page.powerHoursLeft))
                     }
                 }
                 .font(.caption2.weight(.semibold))
@@ -469,6 +471,7 @@ struct TodayLineRow: View {
                 .foregroundStyle(WidgetTint.powerHours)
                 .lineLimit(1)
                 .fixedSize()
+                .accessibilityLabel(WidgetStyle.spokenHours(line.powerHours))
         }
     }
 }
@@ -486,6 +489,8 @@ struct TodayTitleText: View {
                     .font(font.weight(.heavy))
                     .foregroundStyle(WidgetStyle.priorityColor(line.priority))
                     .widgetAccentable()
+                    // VoiceOver skips "!!!" at its usual punctuation level.
+                    .accessibilityLabel(WidgetStyle.spokenPriority(line.priority))
             }
             // The label colour on purpose: inside a Link, `.primary` is the link's tint, and the
             // titles took the app's accent in the widget gallery.
@@ -497,6 +502,7 @@ struct TodayTitleText: View {
                 Image(systemName: "infinity")
                     .font(.caption2)
                     .foregroundStyle(WidgetTint.ongoing)
+                    .accessibilityLabel("Ongoing")
             }
         }
     }
@@ -583,6 +589,7 @@ struct TodayCounts: View {
             if page.powerHoursLeft > 0 {
                 Text(WidgetStyle.powerHours(page.powerHoursLeft))
                     .foregroundStyle(WidgetTint.powerHours)
+                    .accessibilityLabel(WidgetStyle.spokenHours(page.powerHoursLeft) + " left")
             }
             if page.overdue > 0 {
                 ViewThatFits(in: .horizontal) {
@@ -659,6 +666,7 @@ struct TodayLargeNumbers: View {
                         .accessibilityHidden(true)
                     Text(WidgetStyle.hoursLeftAndDone(page))
                         .minimumScaleFactor(0.85)
+                        .accessibilityLabel(WidgetStyle.spoken(WidgetStyle.hoursLeftAndDone(page)))
                 }
                 .foregroundStyle(.secondary)
             }
@@ -728,6 +736,7 @@ struct TodayEmptyMessage: View {
                 Text(WidgetStyle.emptyDetail(page))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .accessibilityLabel(WidgetStyle.spoken(WidgetStyle.emptyDetail(page)))
             }
             .lineLimit(1)
         }

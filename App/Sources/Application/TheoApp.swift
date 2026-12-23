@@ -567,7 +567,7 @@ struct TheoCommands: Commands {
             .disabled(noSelection)
             Button("Fold / Unfold Subtasks") {
                 run { target in
-                    if let task = target.commandTasks.first { withAnimation(.snappy) { target.toggleSubtasks(task) } }
+                    if let task = target.commandTasks.first { Motion.animate(Motion.list) { target.toggleSubtasks(task) } }
                 }
             }
             .keyboardShortcut(.rightArrow, modifiers: [.command, .option])

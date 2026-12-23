@@ -92,6 +92,7 @@ struct FocusTaskPicker: View {
                         Text(task.priority.marks)
                             .fontWeight(.heavy)
                             .foregroundStyle(task.priority.color)
+                            .accessibilityLabel(task.priority.title + " priority")
                     }
                     Text(FocusSuggestions.title(task))
                         .foregroundStyle(.primary)
@@ -104,6 +105,7 @@ struct FocusTaskPicker: View {
                         .monospacedDigit()
                         .theoFont(.caption)
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel(PowerHours.spoken(PowerHours.format(task.estimate)))
                 }
             }
             .theoFont(.body)
@@ -134,6 +136,7 @@ struct FocusTaskMenu: View {
                             Motion.animate(Motion.layout) { FocusSuggestions.book(on: task, app: app) }
                         } label: {
                             Text(task.priority == .normal ? FocusSuggestions.title(task) : task.priority.marks + " " + FocusSuggestions.title(task))
+                                .accessibilityLabel(Self.spokenTitle(task))
                         }
                     }
                 }
@@ -145,5 +148,12 @@ struct FocusTaskMenu: View {
             .fixedSize()
             .help("Book the focused time on one of today's tasks")
         }
+    }
+
+    /// The title for VoiceOver, its marks said as words (VoiceOver skips "!!!").
+    private static func spokenTitle(_ task: TaskItem) -> String {
+        let title = FocusSuggestions.title(task)
+        guard task.priority != .normal else { return title }
+        return title + ", " + task.priority.title.lowercased() + " priority"
     }
 }

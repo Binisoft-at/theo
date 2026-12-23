@@ -69,7 +69,7 @@ struct WITLTests {
     /// VoiceOver says the units and symbols of the figures as words.
     @Test func figuresAreSpokenAsWords() {
         #expect(PowerHours.spoken("5 PH left · 1.25 done (0.5 WITL)") == "5 Power Hours left, 1.25 done (0.5 Power Hours during tutoring)")
-        #expect(PowerHours.spoken("above usual ~1 PH") == "above usual about 1 Power Hours")
+        #expect(PowerHours.spoken("above usual ~1 PH") == "above usual about 1 Power Hour")
         #expect(PowerHours.spoken("Σ 1,5 PH") == "In all 1,5 Power Hours")
         #expect(PowerHours.spoken("2 to do") == "2 to do")
     }

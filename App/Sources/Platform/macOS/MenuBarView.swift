@@ -287,6 +287,7 @@ struct MenuBarView: View {
                             Text(task.priority.marks)
                                 .fontWeight(.heavy)
                                 .foregroundStyle(task.isDone ? Color.secondary : task.priority.color)
+                                .accessibilityLabel(task.priority.title + " priority")
                         }
                         Text(task.trimmedTitle.isEmpty ? "New Task" : task.trimmedTitle)
                             .strikethrough(task.isDone, color: .secondary)
@@ -330,7 +331,8 @@ struct MenuBarView: View {
             if hours > 0 {
                 // A parent shows the total still open in it, like Today: "Σ 1,5 PH".
                 let amount = (line.style.blockEstimate > 0 ? "Σ " : "") + PowerHours.format(hours)
-                parts.append(Text("\(Image(systemName: "timer")) \(amount)").foregroundStyle(Color.secondary))
+                parts.append(Text("\(Image(systemName: "timer")) \(amount)").foregroundStyle(Color.secondary)
+                    .accessibilityLabel(Text(PowerHours.spoken(amount))))
             }
         }
         if line.style.subtasksFolded {
@@ -352,7 +354,8 @@ struct MenuBarView: View {
         var line = Text("\(today.count) open")
         let hours = PageBuilder.estimateTotals(today).open
         if hours > 0 {
-            line = Text("\(line) · \(PowerHours.number(hours)) PH left")
+            let left: String = PowerHours.number(hours) + " PH left"
+            line = Text("\(line) · \(Text(left).accessibilityLabel(Text(PowerHours.spoken(left))))")
         }
         let overdue = today.filter { task in
             task.dueLocal.map { DateText.dayDelta($0, today: app.dayStart) < 0 } ?? false

@@ -17,13 +17,13 @@ extension AppModel {
         let plans = planStarts(of: targets)
         let logged = ongoingLines(checkedOffWith: targets)
         let earlierLogs = Set(logs(of: logged).map(ObjectIdentifier.init))
-        withAnimation(.snappy) { store.setDone(targets, true) }
+        Motion.animate(Motion.list) { store.setDone(targets, true) }
         let title = targets[0].trimmedTitle
         let message = targets.count == 1 && !title.isEmpty ? "“\(title)” done" : "\(targets.count) done"
         show(message) { [weak self] in
             guard let self else { return }
             let newLogs = self.logs(of: logged).filter { !earlierLogs.contains(ObjectIdentifier($0)) }
-            withAnimation(.snappy) {
+            Motion.animate(Motion.list) {
                 self.store.setDone(targets, false)
                 if !newLogs.isEmpty { self.store.setDone(newLogs, false) }
             }
@@ -74,7 +74,7 @@ extension AppModel {
             guard let self else { return }
             // Take back the logs this check made (an ongoing task itself never closed).
             let newLogs = self.logs(of: logged).filter { !earlierLogs.contains(ObjectIdentifier($0)) }
-            withAnimation(.snappy) {
+            Motion.animate(Motion.list) {
                 if !ongoing { self.store.setDone([task], false) }
                 if !newLogs.isEmpty { self.store.setDone(newLogs, false) }
             }

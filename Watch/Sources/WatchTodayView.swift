@@ -232,7 +232,13 @@ struct WatchTodayView: View {
     private func tomorrowLink(count: Int) -> some View {
         NavigationLink(value: WatchRoute.tomorrow) {
             Label {
-                Text("Tomorrow · \(count) planned")
+                // Two lines on purpose, so "2 planned" never wraps away from "Tomorrow".
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Tomorrow")
+                    Text("\(count) planned")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             } icon: {
                 Image(systemName: "moon.zzz.fill")
                     .foregroundStyle(Tint.tomorrow)
@@ -421,6 +427,7 @@ struct WatchCarryOverRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     titleText
                         .lineLimit(3)
+                        .accessibilityLabel(spokenTitle)
                     WatchTaskMeta(task: task, today: model.dayStart, showGroup: true, showsLeftOver: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -462,7 +469,7 @@ struct WatchCarryOverRow: View {
             }
             .tint(.gray)
         }
-        .accessibilityHint(Text("Double-tap to plan it for today"))
+        .accessibilityHint(Text("Plans it for today"))
     }
 
     private var titleText: Text {
@@ -470,6 +477,13 @@ struct WatchCarryOverRow: View {
         guard task.priority != .normal else { return Text(title) }
         let marks: Text = Text(task.priority.marks).fontWeight(.heavy).foregroundStyle(task.priority.color)
         return Text("\(marks) \(title)")
+    }
+
+    /// The title for VoiceOver, its marks said as words (VoiceOver skips "!!!").
+    private var spokenTitle: String {
+        let title = task.trimmedTitle.isEmpty ? String(localized: "Untitled") : task.trimmedTitle
+        guard task.priority != .normal else { return title }
+        return title + ", " + task.priority.title.lowercased() + " priority"
     }
 }
 
@@ -518,6 +532,7 @@ struct WatchProgressRow: View {
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                         .contentTransition(.numericText())
+                        .accessibilityLabel(PowerHours.spoken(hoursText))
                 }
             }
             Spacer(minLength: 0)

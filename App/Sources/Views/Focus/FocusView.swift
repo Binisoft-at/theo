@@ -590,15 +590,18 @@ private struct FocusTotals: View {
             Text("Today: \(PowerHours.format(today)) focused")
                 .theoFont(.subheadline, weight: .medium)
                 .rollingNumber(today)
+                .accessibilityLabel(PowerHours.spoken("Today: \(PowerHours.format(today)) focused"))
             if let task {
                 let running: Double = session?.taskID == task.uuid ? live : 0
                 let spent = (task.focusSeconds + running) * phPerSecond
-                Text(task.estimate > 0
-                     ? "On this task: \(PowerHours.number(spent)) of \(PowerHours.format(task.estimate))"
-                     : "On this task: \(PowerHours.format(spent))")
+                let onTask: String = task.estimate > 0
+                    ? "On this task: \(PowerHours.number(spent)) of \(PowerHours.format(task.estimate))"
+                    : "On this task: \(PowerHours.format(spent))"
+                Text(onTask)
                     .theoFont(.footnote)
                     .foregroundStyle(.secondary)
                     .rollingNumber(spent)
+                    .accessibilityLabel(PowerHours.spoken(onTask))
             }
         }
         .padding(.top, 6)

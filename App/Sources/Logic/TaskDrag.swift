@@ -135,13 +135,13 @@ enum TaskDrag {
         case .today:
             let open = openTasks(tasks, notPlannedFor: app.dayStart)
             guard !open.isEmpty else { return false }
-            withAnimation(.snappy) { app.plan(open, for: app.dayStart) }
+            Motion.animate(Motion.list) { app.plan(open, for: app.dayStart) }
             return true
         case .plan:
             let tomorrow = DayBoundary.current.dayStart(byAdding: 1, to: app.dayStart)
             let open = openTasks(tasks, notPlannedFor: tomorrow)
             guard !open.isEmpty else { return false }
-            withAnimation(.snappy) { app.deferToTomorrow(open) }
+            Motion.animate(Motion.list) { app.deferToTomorrow(open) }
             return true
         default:
             return false
@@ -226,7 +226,7 @@ enum TaskDrag {
     private static func move(_ tasks: [TaskItem], to groupID: UUID?, app: AppModel) -> Bool {
         let moving = tasks.filter { $0.groupID != groupID }
         guard !moving.isEmpty else { return false }
-        withAnimation(.snappy) { app.move(moving, toGroup: groupID) }
+        Motion.animate(Motion.list) { app.move(moving, toGroup: groupID) }
         return true
     }
 

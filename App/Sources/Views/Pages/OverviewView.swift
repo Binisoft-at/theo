@@ -21,6 +21,7 @@ struct OverviewView: View {
     @Query(filter: #Predicate<SavedView> { $0.deletedAt == nil }, sort: \SavedView.sortOrder)
     private var views: [SavedView]
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init() {
         // From the start of Theo's day, so the window stays the same all day (a redraw doesn't
@@ -33,7 +34,11 @@ struct OverviewView: View {
         })
     }
 
-    private let tiles = [GridItem(.adaptive(minimum: 150), spacing: 12)]
+    /// Two tiles side by side on an iPhone; one per row at the accessibility text sizes, so
+    /// "done in 7 days" keeps its words.
+    private var tiles: [GridItem] {
+        [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 300 : 150), spacing: 12)]
+    }
 
     #if os(iOS)
     /// The cards lie on Theo's canvas like Today's: white on warm paper by day, a lifted navy on
@@ -145,7 +150,11 @@ struct OverviewView: View {
 
     private func tile(_ value: String, number: Double, label: String, detail: String? = nil, symbol: String, color: Color,
                       opens page: SidebarItem) -> some View {
-        DrillDown(page, hoverRadius: 16) {
+        let lines: Int = typeSize.isAccessibilitySize ? 2 : 1
+        // "14 Power Hours left", "3 planned today, 2 Power Hours left" for VoiceOver.
+        var spoken: String = value + " " + label
+        if let detail, !detail.isEmpty { spoken += ", " + detail }
+        return DrillDown(page, hoverRadius: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 8) {
                     IconDisc(symbol: symbol, color: color)
@@ -162,12 +171,12 @@ struct OverviewView: View {
                     Text(label)
                         .theoFont(.subheadline, weight: .medium)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(lines)
                         .minimumScaleFactor(0.85)
                     Text(detail ?? "")
                         .theoFont(.caption, weight: .medium)
                         .foregroundStyle(.tertiary)
-                        .lineLimit(1, reservesSpace: true)
+                        .lineLimit(lines, reservesSpace: true)
                         .modifier(RollingFigures(text: detail ?? ""))
                 }
             }
@@ -179,6 +188,7 @@ struct OverviewView: View {
             .overlay { Self.cardShape.strokeBorder(Self.cardEdge, lineWidth: 1) }
             .contentShape(Self.cardShape)
         }
+        .accessibilityLabel(PowerHours.spoken(spoken))
     }
 
     /// A card with a title: its symbol in the colour of what it shows, the title in the text's.
@@ -253,6 +263,20 @@ struct OverviewView: View {
             }
             .contentShape(Rectangle())
         }
+        .accessibilityLabel("Deadlines ahead")
+        .accessibilityValue(Self.spokenDeadlines(days, total: total, hours: hours))
+        .accessibilityHint("Opens Upcoming")
+    }
+
+    /// The deadline chart for VoiceOver: "8 due in the next two weeks, 4 Power Hours, today 2,
+    /// Friday 18 3", the crowded days by name.
+    private static func spokenDeadlines(_ days: [(day: Date, count: Int, hours: Double)], total: Int, hours: Double) -> String {
+        var parts: [String] = [PowerHours.spoken("\(total) due in the next two weeks · \(PowerHours.format(hours))")]
+        for (offset, item) in days.enumerated() where item.count > 0 {
+            let name: String = offset == 0 ? "today" : item.day.formatted(.dateTime.weekday(.wide).day())
+            parts.append(name + " \(item.count)")
+        }
+        return parts.joined(separator: ", ")
     }
 
     /// The deadline chart's day labels: "Today" under the first bar, then the short weekday
@@ -349,6 +373,7 @@ struct OverviewView: View {
                     .foregroundStyle(lineColor)
                     .lineLimit(1)
                     .rollingNumber(stats.open)
+                    .accessibilityLabel(PowerHours.spoken(Self.groupLine(stats, nextDue: nextDue, today: today)))
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -472,6 +497,7 @@ struct OverviewView: View {
                     .theoFont(.caption, weight: .medium)
                     .foregroundStyle(.secondary)
                     .rollingNumber(hours)
+                    .accessibilityLabel(PowerHours.spoken("\(count) open · \(PowerHours.format(hours))"))
             }
             .theoFont(.subheadline)
             .contentShape(Rectangle())

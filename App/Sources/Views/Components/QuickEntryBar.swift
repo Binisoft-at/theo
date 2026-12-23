@@ -1203,7 +1203,7 @@ struct QuickEntryBar: View {
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .accessibilityLabel("Estimate in Power Hours")
-        .accessibilityValue(value > 0 ? PowerHours.format(value, witl: effectiveWITL).replacingOccurrences(of: "PH", with: "Power Hours") : "None")
+        .accessibilityValue(value > 0 ? PowerHours.spoken(PowerHours.format(value, witl: effectiveWITL)) : "None")
     }
 
     private var repeatChip: some View {

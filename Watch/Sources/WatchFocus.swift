@@ -401,8 +401,10 @@ struct WatchFocusView: View {
     }
 
     /// Empties as the time runs: redrawn every second on screen, every minute in Always On.
+    /// Paused, it stands still and isn't redrawn (resuming makes a new session, and the
+    /// schedule with it).
     private func ring(_ session: WatchFocusSession) -> some View {
-        TimelineView(.periodic(from: session.startedAt, by: 1)) { context in
+        TimelineView(.periodic(from: session.startedAt, by: session.isPaused ? 3600 : 1)) { context in
             let progress = session.progress(at: context.date)
             ZStack {
                 Circle()

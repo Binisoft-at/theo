@@ -39,6 +39,7 @@ struct WatchTaskRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     titleText
                         .lineLimit(3)
+                        .accessibilityLabel(spokenTitle)
                     WatchTaskMeta(task: task, today: model.dayStart, showGroup: showGroup, hidesPlannedDay: hidesPlannedDay,
                                   hidesDueDay: hidesDueDay)
                 }
@@ -126,7 +127,17 @@ struct WatchTaskRow: View {
             checkedPreview = false
         }
         .accessibilityValue(task.isDone ? Text("Done") : Text("Open"))
-        .accessibilityHint(task.isDone ? Text("Double-tap to mark as not done") : Text("Double-tap to mark as done"))
+        // Said without the gesture, as on the iPhone.
+        .accessibilityHint(task.isDone ? Text("Marks it as not done") : Text("Marks it as done"))
+    }
+
+    /// What VoiceOver calls the line: its title, its priority (the marks, which VoiceOver
+    /// skips) and whether it's a subtask.
+    private var spokenTitle: String {
+        let title = task.trimmedTitle.isEmpty ? String(localized: "Untitled") : task.trimmedTitle
+        var spoken: String = (task.priority == .normal || displayDone) ? title : title + ", " + task.priority.title.lowercased() + " priority"
+        if depth > 0 { spoken += ", subtask" }
+        return spoken
     }
 
     private var titleText: Text {
