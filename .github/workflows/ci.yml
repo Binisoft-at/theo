@@ -306,6 +306,8 @@ jobs:
           # black, about 21 KB on both watch sizes) where every real page is 29 KB or more, so
           # a shot under 24 KB is taken again after a longer wait (10, 16, 22 s). Each try's
           # size goes to shots/watch-shots.txt, so a page that really is that small shows there.
+          # The size test is an `if`, not `[ … ] && break`: three small tries would otherwise
+          # end the loop on a failed test, and `bash -e` would stop the whole step there.
           wshoot() {
             local name=$1; shift
             local attempt size
@@ -316,7 +318,7 @@ jobs:
               xcrun simctl io "$UDID" screenshot "shots/$name.png"
               size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
               echo "$name: try $attempt, $size bytes" >> shots/watch-shots.txt
-              [ "$size" -ge 24000 ] && break
+              if [ "$size" -ge 24000 ]; then break; fi
             done
           }
           wshoot watch-today
