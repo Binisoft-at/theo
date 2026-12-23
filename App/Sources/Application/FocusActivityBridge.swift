@@ -8,7 +8,8 @@ import WidgetKit
 /// Smart Stack) in step with the session: it starts with the timer, changes with every Pause,
 /// Resume, "+5 min", phase or task, and ends with it. Local only, no pushes: every change goes
 /// through `AppModel.saveFocus()`, wherever it comes from (Theo's controls, Siri, a banner's
-/// button, the activity's own buttons). Never for the tour's practice page, the screenshot demo
+/// button, the activity's own buttons); a change of the timer's task anywhere comes through
+/// `AppModel.focusTaskMayHaveChanged()`. Never for the tour's practice page, the screenshot demo
 /// or the in-memory store (`AppModel.mirrorsFocus`). iPad has no Live Activities: nothing starts.
 @MainActor
 enum FocusActivityBridge {
@@ -17,6 +18,8 @@ enum FocusActivityBridge {
     /// An update is waiting to run: further changes until then are in it.
     private static var queued = false
     private static var updatedAfterLaunch = false
+    /// What the last update put on the Lock Screen: the task's title and whether Done shows.
+    private static var lastShown: (title: String, hasTask: Bool)?
 
     /// Brings the activity up to date once the current change is complete: the state is read
     /// when the update runs, not now (Pause, Resume and +5 min note the phase's full length
@@ -49,6 +52,15 @@ enum FocusActivityBridge {
         await work?.value
     }
 
+    /// The timer's task changed here or on another device (checked off, renamed, deleted):
+    /// an update only when the Lock Screen would show something else (a paused timer's times
+    /// move with every look, so they don't count).
+    static func updateIfTaskChanged(for app: AppModel) {
+        guard app.mirrorsFocus, let state = content(for: app)?.state else { return }
+        if let shown = lastShown, shown.title == state.title, shown.hasTask == state.hasTask { return }
+        setNeedsUpdate(for: app)
+    }
+
     /// The state to show, with when it goes stale; nil without a timer.
     private static func content(for app: AppModel) -> ActivityContent<FocusActivityAttributes.ContentState>? {
         guard let session = app.focus else { return nil }
@@ -78,6 +90,7 @@ enum FocusActivityBridge {
     /// Updates the activity that's up, or starts one (Theo in front, or one of the focus
     /// intents running); without a timer, ends them all.
     private static func apply(_ content: ActivityContent<FocusActivityAttributes.ContentState>?) async {
+        FocusActivityBridge.lastShown = content.map { (title: $0.state.title, hasTask: $0.state.hasTask) }
         let activities = Activity<FocusActivityAttributes>.activities
         guard let content else {
             for activity in activities {

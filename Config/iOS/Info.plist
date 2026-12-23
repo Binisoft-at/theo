@@ -71,6 +71,22 @@
 			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>square.and.pencil</string>
 		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>$(APP_BUNDLE_ID).focus</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Focus Timer</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>timer</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>$(APP_BUNDLE_ID).plan</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Plan</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>calendar.badge.plus</string>
+		</dict>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>

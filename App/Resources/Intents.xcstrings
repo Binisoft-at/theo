@@ -291,12 +291,32 @@
         }
       }
     },
+    "Get Planned Tasks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Aufgaben abrufen"
+          }
+        }
+      }
+    },
     "Get Today's Tasks" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heutige Aufgaben abrufen"
+          }
+        }
+      }
+    },
+    "Gives the open tasks on a day's plan in Theo, today or a later day, in the order Today shows them; optionally only those of one group." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gibt die offenen Aufgaben auf dem Plan eines Tages in Theo zurück, heute oder an einem späteren Tag, in der Reihenfolge der Seite Heute; auf Wunsch nur die einer Gruppe."
           }
         }
       }
@@ -351,12 +371,32 @@
         }
       }
     },
+    "Link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link"
+          }
+        }
+      }
+    },
     "Logged “%@”. It stays on your list." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "„%@“ eingetragen. Die Aufgabe bleibt auf deiner Liste."
+          }
+        }
+      }
+    },
+    "Notes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizen"
           }
         }
       }
@@ -571,6 +611,16 @@
         }
       }
     },
+    "Power Hours" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Power Hours"
+          }
+        }
+      }
+    },
     "Priority" : {
       "localizations" : {
         "de" : {
@@ -677,6 +727,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beendet Theos Fokus-Timer und bucht die fokussierte Zeit auf seine Aufgabe."
+          }
+        }
+      }
+    },
+    "Tags" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags"
           }
         }
       }

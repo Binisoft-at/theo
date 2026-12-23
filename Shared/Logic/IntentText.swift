@@ -2,8 +2,9 @@ import Foundation
 import TheoCore
 
 /// The words Siri and Shortcuts answer with, in the device's language: English, or German from
-/// App/Resources/Intents.xcstrings. A string table of its own ("Intents"), so the app's own
-/// interface, which isn't translated, stays as it is. Every answer is looked up with
+/// App/Resources/Intents.xcstrings (on the watch Watch/Resources/Intents.xcstrings, which has
+/// the iPhone's entries for the watch's answers). A string table of its own ("Intents"), so the
+/// app's own interface, which isn't translated, stays as it is. Every answer is looked up with
 /// `String(localized: "…", table: "Intents")` (the table name written out, so the build finds
 /// the keys), numbers and dates go in as finished text (so every placeholder in the table is
 /// %@), and a key changed in code needs its entry there changed too.

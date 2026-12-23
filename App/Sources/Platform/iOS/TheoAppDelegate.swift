@@ -1,8 +1,10 @@
 #if os(iOS)
+import TheoCore
 import UIKit
 
-/// Handles the Home Screen quick action ("Quick Entry"), and registers for the silent pushes
-/// CloudKit sends when something changed on another device, so changes arrive right away.
+/// Handles the Home Screen quick actions (Quick Entry, Focus Timer, Plan), and registers for the
+/// silent pushes CloudKit sends when something changed on another device, so changes arrive
+/// right away.
 final class TheoAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         application.registerForRemoteNotifications()
@@ -32,9 +34,22 @@ final class TheoAppDelegate: NSObject, UIApplicationDelegate {
         if let item = options.shortcutItem, item.type.hasSuffix("quickentry") {
             QuickActions.pendingQuickEntry = true
         }
+        if let item = options.shortcutItem, let url = QuickActions.link(for: item.type) {
+            QuickActions.pendingLink = url
+        }
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = TheoSceneDelegate.self
         return configuration
+    }
+}
+
+extension QuickActions {
+    /// The link a quick action opens (Info.plist's types end in ".focus" and ".plan"); nil for
+    /// Quick Entry, which has its own way in.
+    static func link(for type: String) -> URL? {
+        if type.hasSuffix(".focus") { return TheoLink.focus.url }
+        if type.hasSuffix(".plan") { return TheoLink.page(.plan).url }
+        return nil
     }
 }
 
@@ -51,6 +66,14 @@ final class TheoSceneDelegate: NSObject, UIWindowSceneDelegate {
                 app.requestQuickEntry()
             } else {
                 QuickActions.pendingQuickEntry = true
+            }
+        }
+        // Focus Timer and Plan: as their links open them (sheets on top are closed first).
+        if let url = QuickActions.link(for: shortcutItem.type) {
+            if let app = AppModel.shared {
+                app.openLink(url)
+            } else {
+                QuickActions.pendingLink = url
             }
         }
         completionHandler(true)
