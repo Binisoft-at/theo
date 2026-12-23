@@ -234,8 +234,10 @@ struct WatchGroupView: View {
             }
             Section {
                 // A long name is cut short in the title between the back button and +: here
-                // once in full (a project's sits on its progress row instead).
-                if let group, !group.isProject, group.displayName.count > Self.longName {
+                // once in full (a project's sits on its progress row instead). Not over the
+                // empty page's "No Open Tasks".
+                if let group, !group.isProject, group.displayName.count > Self.longName,
+                   !(rows.isEmpty && subgroups.isEmpty) {
                     Text(group.displayName)
                         .font(.headline)
                         .listRowBackground(Color.clear)

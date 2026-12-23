@@ -71,7 +71,10 @@ struct TodayWidgetProvider: TimelineProvider {
         let safety = now.addingTimeInterval(recheck)
         let coming = comingTimes(in: snapshot, now: now)
         guard coming.count > timedTasksLimit else { return safety }
-        let next = coming[timedTasksLimit].addingTimeInterval(-WidgetStyle.timedLead)
+        // Once the next one comes up, and the soonest is over so the next one gets its entries
+        // (asked earlier, a cluster of timed tasks would ask again every quarter of an hour).
+        let next = max(coming[timedTasksLimit].addingTimeInterval(-WidgetStyle.timedLead),
+                       coming[0].addingTimeInterval(WidgetStyle.timedGrace))
         return max(now.addingTimeInterval(15 * 60), min(safety, next))
     }
 
