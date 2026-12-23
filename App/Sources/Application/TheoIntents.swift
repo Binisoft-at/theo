@@ -37,6 +37,8 @@ struct TaskEntity: AppEntity, IndexedEntity {
     let tags: [String]
     /// The deadline has a time of day (for the task as text: "due tomorrow 17:00").
     let dueHasTime: Bool
+    /// Tutoring hours: the task as text says "1 WITL", as Theo shows it, not "1 PH".
+    let isWITL: Bool
 
     // What a shortcut can read from a task ("Get Details of Task"), taken when the entity is
     // made. Fine for a shortcut; "On Today's Plan" changes with the day by itself, so it never
@@ -69,13 +71,14 @@ struct TaskEntity: AppEntity, IndexedEntity {
 
     init(id: UUID, title: String, groupPath: String, idLabel: String, tags: [String],
          due: Date?, priority: Int, isPlannedToday: Bool,
-         dueHasTime: Bool = false, powerHours: Double = 0, notes: String = "", link: URL? = nil) {
+         dueHasTime: Bool = false, powerHours: Double = 0, notes: String = "", link: URL? = nil, isWITL: Bool = false) {
         self.id = id
         self.title = title
         self.groupPath = groupPath
         self.idLabel = idLabel
         self.tags = tags
         self.dueHasTime = dueHasTime
+        self.isWITL = isWITL
         self.due = due
         self.group = groupPath
         self.priority = priority
@@ -138,7 +141,8 @@ extension TaskEntity {
             dueHasTime: task.dueHasTime,
             powerHours: task.estimate,
             notes: task.notes,
-            link: TheoLink.task(task.uuid).url
+            link: TheoLink.task(task.uuid).url,
+            isWITL: task.isWITL
         )
     }
 }
@@ -159,7 +163,7 @@ extension TaskEntity: Transferable {
             let day = IntentText.day(deadline, hasTime: dueHasTime, today: DayBoundary.current.start(of: Date()))
             parts.append(String(localized: "due \(day)", table: "Intents"))
         }
-        if powerHours > 0 { parts.append(PowerHours.format(powerHours)) }
+        if powerHours > 0 { parts.append(PowerHours.format(powerHours, witl: isWITL)) }
         let text = IntentText.joined(parts)
         let description = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         return description.isEmpty ? text : text + "\n" + description
@@ -657,7 +661,7 @@ struct AddTaskIntent: AppIntent {
     @MainActor
     private static func dialog(for task: TaskItem, groups: [TaskGroup], today: Date) -> IntentDialog {
         let title = task.trimmedTitle
-        let place = task.group.map { GroupTree.path(of: $0, in: groups) } ?? "Quick Entry"
+        let place = task.group.map { GroupTree.path(of: $0, in: groups) } ?? String(localized: "Quick Entry", table: "Intents")
         var parts = [String(localized: "Added “\(title)” to \(place)", table: "Intents")]
         if let due = task.dueLocal {
             let day = IntentText.day(due, hasTime: task.dueHasTime, today: today)
@@ -714,7 +718,7 @@ struct AddTaskIntent: AppIntent {
         return AddedTaskSnippet(
             title: task.trimmedTitle,
             priority: task.priority.rawValue,
-            place: group.map { GroupTree.path(of: $0, in: groups) } ?? "Quick Entry",
+            place: group.map { GroupTree.path(of: $0, in: groups) } ?? String(localized: "Quick Entry", table: "Intents"),
             symbol: group?.symbol ?? "tray.and.arrow.down.fill",
             color: WidgetStyle.groupColor(group?.colorName),
             chips: chips,

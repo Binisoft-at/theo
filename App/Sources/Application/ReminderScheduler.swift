@@ -1047,7 +1047,8 @@ extension AppModel {
             || showImport || showFocus || showSettings || showCalendar
     }
 
-    private func closeSheets() {
+    /// Closes every sheet the window presents (a link or banner from outside wants the page).
+    func closeSheets() {
         detailTask = nil
         standTask = nil
         standOverview = nil

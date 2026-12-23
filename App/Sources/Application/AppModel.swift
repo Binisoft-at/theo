@@ -130,6 +130,9 @@ final class AppModel {
     var phoneTab: PhoneTab = .today
 
     var detailTask: TaskItem?
+    /// iPad: `detailTask` shows in the column beside the list, not in a sheet (set by RootView;
+    /// only the tour's wait reads it).
+    @ObservationIgnored var detailsInColumn = false
     /// The task whose stand is open (what was worked on, what's still open).
     var standTask: TaskItem?
     /// What's typed in each page's bottom bar and not added yet, so switching pages (or Select
@@ -656,7 +659,11 @@ final class AppModel {
     var tourWouldInterrupt: Bool {
         if editingTaskID != nil || composerDrafts.values.contains(where: { !$0.isEmpty }) { return true }
         #if os(iOS)
-        return hasOpenSheet
+        // The iPad's details column isn't a sheet: the tour's cover goes over it.
+        let detailsSheet = detailTask != nil && !detailsInColumn
+        return detailsSheet || standTask != nil || standOverview != nil || moveBatch != nil || dateBatch != nil
+            || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil
+            || showImport || showFocus || showSettings || showCalendar
         #else
         // The details are a sheet on the Mac only when opened from History (`detailTask`); the
         // inspector column needs no wait.

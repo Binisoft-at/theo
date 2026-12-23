@@ -466,6 +466,7 @@ struct TrashView: View {
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt != nil })
     private var groups: [TaskGroup]
     @State private var confirmEmpty = false
+    @State private var confirmRestoreAll = false
 
     /// A deleted task, how deep it sits under lines deleted with it, and the lines shown under
     /// it (they come back and go away with it).
@@ -637,7 +638,8 @@ struct TrashView: View {
         .navigationTitle("Recently Deleted")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Restore All") { restoreAll(items) }
+                // Asks first: it brings back also what was deleted on purpose, without Undo.
+                Button("Restore All") { confirmRestoreAll = true }
                     .disabled(items.isEmpty && groups.isEmpty)
             }
             ToolbarItem(placement: .primaryAction) {
@@ -652,6 +654,12 @@ struct TrashView: View {
                 app.store.purge(Array(tasks))
                 app.store.purge(Array(groups))
             }
+        }
+        .confirmationDialog("Restore everything in Recently Deleted?", isPresented: $confirmRestoreAll, titleVisibility: .visible) {
+            // What's in the trash as the button is pressed.
+            Button("Restore All") { restoreAll(trashRows()) }
+        } message: {
+            Text("Everything deleted in the last 30 days goes back to its list, also what you deleted on purpose. Tasks added since stay. To go back to before an import, restore the backup made just before it (Settings → Backups & Help).")
         }
     }
 
@@ -672,11 +680,15 @@ struct TrashView: View {
         // What came back with its group is already live and isn't restored twice.
         let tops = rows.filter { $0.depth == 0 }.map(\.task).filter { $0.deletedAt != nil }
         if !tops.isEmpty { app.store.restoreWithBlock(tops) }
+        let taskCount = rows.count == 1 ? "1 task" : "\(rows.count) tasks"
+        let groupCount = deletedGroups.count == 1 ? "1 group" : "\(deletedGroups.count) groups"
         let message: String
-        if !rows.isEmpty {
-            message = rows.count == 1 ? "Restored 1 task" : "Restored \(rows.count) tasks"
+        if !rows.isEmpty && !deletedGroups.isEmpty {
+            message = "Restored \(taskCount) and \(groupCount)"
+        } else if !rows.isEmpty {
+            message = "Restored \(taskCount)"
         } else {
-            message = deletedGroups.count == 1 ? "Restored 1 group" : "Restored \(deletedGroups.count) groups"
+            message = "Restored \(groupCount)"
         }
         app.show(message, symbol: "arrow.uturn.backward")
     }

@@ -237,6 +237,19 @@ struct NotesImportTests {
         #expect(lines.map(\.done) == [true, true, true, false, false, false, false])
         #expect(lines.allSatisfy { !$0.isHeading && $0.indent == 0 })
     }
+
+    /// A numbered list ("1.<tab>", "2)<tab>", "3) ") loses its numbers and stays tasks, also
+    /// when plain lines are headings; "3. Mai" (a German date) keeps its number.
+    @Test func notesImportDropsListNumbers() {
+        let text = "1.\tCall the bank\n2)\tPay the rent\n3) Book flights\n3. Mai Zahnarzt"
+        let lines = NotesImport.parse(text, plainLinesAreHeadings: false)
+        #expect(lines.map(\.title) == ["Call the bank", "Pay the rent", "Book flights", "3. Mai Zahnarzt"])
+        #expect(lines.allSatisfy { !$0.isHeading && !$0.done })
+        let asHeadings = NotesImport.parse(text, plainLinesAreHeadings: true)
+        #expect(asHeadings.map(\.title) == ["Call the bank", "Pay the rent", "Book flights", "3. Mai Zahnarzt"])
+        #expect(asHeadings.prefix(3).allSatisfy { !$0.isHeading })
+        #expect(asHeadings.last?.isHeading == true)
+    }
 }
 
 // MARK: - Tags

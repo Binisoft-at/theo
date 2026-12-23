@@ -185,6 +185,10 @@ extension AppModel {
             // Closes other sheets first on iPhone and iPad; reopens the window on the Mac.
             presentFocusFromOutside()
         case .page, .group, .savedView, .tag:
+            #if os(iOS)
+            // From the icon, a widget or Siri: a sheet left open would stay in front of the page.
+            if hasOpenSheet { closeSheets() }
+            #endif
             if let item = SidebarItem(link: link), let live = liveLinkTarget(item) {
                 go(live)
             } else {

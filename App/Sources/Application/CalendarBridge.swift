@@ -97,6 +97,19 @@ final class CalendarBridge {
                                                                 object: cloud, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.pullFromCloud() }
         })
+        // Access allowed (or taken away) in the system's settings while Theo ran: the Mac
+        // doesn't relaunch Theo for it, and iOS doesn't always.
+        #if os(iOS)
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil,
+                                                                queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.recheckAccess() }
+        })
+        #elseif os(macOS)
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
+                                                                queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.recheckAccess() }
+        })
+        #endif
         refresh()
     }
 
@@ -117,6 +130,18 @@ final class CalendarBridge {
         access = granted ? .granted : Self.currentAccess()
         // A store made before the answer may not list the calendars yet.
         if granted { eventStore.reset() }
+        refresh()
+        app?.calendarExport.accessChanged()
+    }
+
+    /// Theo came to the front: the answer may have changed in the system's settings meanwhile.
+    private func recheckAccess() {
+        guard !inert, !isDemo else { return }
+        let now = Self.currentAccess()
+        guard now != access else { return }
+        access = now
+        // A store made before the grant lists no calendars.
+        if now == .granted { eventStore.reset() }
         refresh()
         app?.calendarExport.accessChanged()
     }
@@ -199,7 +224,9 @@ final class CalendarBridge {
         for (target, items) in Dictionary(grouping: automatic, by: { $0.target }) {
             changes.append(record(items.map { $0.event }, as: target))
         }
-        persist()
+        // The rules didn't change: a device that hasn't heard of a rule remembered elsewhere
+        // mustn't write its older list over it.
+        persist(rulesChanged: false)
         pending = CalendarAssign.pending(events, ledger: ledger, now: now)
         announce(changes, byRule: true, rulesBefore: rules)
     }
@@ -248,7 +275,7 @@ final class CalendarBridge {
                 && CalendarAssign.rule(for: $0.title, in: rules)?.target == target }
         }
         let change = record(events, as: target)
-        persist()
+        persist(rulesChanged: rules != rulesBefore)
         refreshWithoutRules()
         announce([change], byRule: false, rulesBefore: rulesBefore)
     }
@@ -292,8 +319,10 @@ final class CalendarBridge {
             store.save()
             for event in changes.flatMap(\.events) { self.ledger.set(nil, for: event) }
             if byRule { self.askInstead.formUnion(changes.flatMap(\.events).map(\.key)) }
-            self.rules = rulesBefore
-            self.persist()
+            // Answers by rule changed no rule, so Undo leaves them (and what iCloud brought since).
+            let rulesChanged = !byRule && self.rules != rulesBefore
+            if rulesChanged { self.rules = rulesBefore }
+            self.persist(rulesChanged: rulesChanged)
             self.refreshWithoutRules()
         }
     }
@@ -335,14 +364,17 @@ final class CalendarBridge {
 
     // MARK: - iCloud
 
-    private func persist() {
+    /// Saves the ledger to iCloud, and the rules when this device changed them (`rulesChanged`).
+    private func persist(rulesChanged: Bool = true) {
         guard !isDemo else { return }
         // Answers older than the window plus a month are no longer needed.
         if let cutoff = Calendar.current.date(byAdding: .day, value: -(days + 31), to: Date()) {
             ledger.prune(before: cutoff)
         }
         let cloud = NSUbiquitousKeyValueStore.default
-        cloud.set(CalendarAssign.encode(rules), forKey: Self.rulesKey)
+        if rulesChanged {
+            cloud.set(CalendarAssign.encode(rules), forKey: Self.rulesKey)
+        }
         cloud.set(ledger.encoded, forKey: Self.ledgerKey)
         cloud.synchronize()
     }

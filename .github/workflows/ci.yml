@@ -145,15 +145,10 @@ jobs:
               xcrun simctl io "$UDID" screenshot "shots/$name.png"
             fi
           }
-          # Settings opens 1.5 s after Theo is up and its group a moment later, so these wait
-          # as long as the iPad's, and keep their own log: "settings up" once the sheet is on
-          # screen (RootView), so a shot of Today instead can be told apart.
-          sshoot() {
-            local name=$1
-            WAIT=16 shoot "$@"
-            xcrun simctl spawn "$UDID" log show --start "$SHOT_START" --predicate 'process == "Theo"' --style compact > "shots/$name-log.txt" 2>&1 || true
-            if grep -q "settings up" "shots/$name-log.txt"; then echo "$name: settings up"; else echo "$name: no 'settings up' in its log"; fi
-          }
+          # Settings opens 1.5 s after Theo is up and its group a moment later: its shots wait
+          # for Theo's note that the sheet ("settings on screen"), the group ("settings pane on
+          # screen"), More Tips ("settings tips on screen") or the section scrolled to
+          # ("settings section on screen") is on screen.
           xcrun simctl ui "$UDID" appearance light
           shoot today-light -TheoScreen today
           shoot today-firstsync-light -TheoScreen today -TheoFirstSync
@@ -175,7 +170,7 @@ jobs:
           shoot upcoming-empty-light -TheoScreen upcoming -TheoFirstSync
           shoot alltasks-empty-light -TheoScreen alltasks -TheoFirstSync
           UNTIL="tour up" shoot tour-meet-light -TheoTour -TheoTourStep meet-theo
-          sshoot settings-appearance-light -TheoScreen settings-appearance
+          UNTIL="settings pane on screen" shoot settings-appearance-light -TheoScreen settings-appearance
           # A subtask planned without its task, with its place opened from "↳ Task".
           shoot today-peek-light -TheoScreen today -TheoPeek
           # A day typed alone in the bottom bar: Deadline | Plan next to its date.
@@ -209,7 +204,7 @@ jobs:
           shoot widgets-light -TheoWidgetGallery
           # Thalia: the group editor's "Thalia-Kategorie" (with a sample catalog) and Settings → Thalia.
           shoot group-thalia-light -TheoScreen group-thalia -TheoThaliaCatalogDemo
-          sshoot settings-thalia-light -TheoScreen settings-thalia
+          UNTIL="settings section on screen" shoot settings-thalia-light -TheoScreen settings-thalia
           UNTIL="stand up" shoot stand-light -TheoScreen stand
           UNTIL="stand up" shoot stand-chips-light -TheoScreen stand -TheoNoAutoFocus
           shoot stand-overview-light -TheoScreen stand-overview
@@ -217,7 +212,7 @@ jobs:
           shoot focus-running-light -TheoScreen focus-running
           # Calendar: the made-up appointments waiting to be answered, and Settings → Calendar.
           shoot calendar-light -TheoScreen calendar
-          sshoot settings-calendar-light -TheoScreen settings-calendar
+          UNTIL="settings section on screen" shoot settings-calendar-light -TheoScreen settings-calendar
           shoot today-inbox-open-light -TheoScreen today -TheoInboxOpen
           shoot today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot alltasks-ax-light -TheoScreen alltasks -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
@@ -225,8 +220,8 @@ jobs:
           shoot plan-ax-light -TheoScreen plan -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           UNTIL="review up" shoot review-ax-light -TheoScreen review -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot focus-ax-light -TheoScreen focus -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
-          sshoot settings-light -TheoScreen settings
-          sshoot settings-tips-light -TheoScreen settings-tips
+          UNTIL="settings on screen" shoot settings-light -TheoScreen settings
+          UNTIL="settings tips on screen" shoot settings-tips-light -TheoScreen settings-tips
           shoot tour-firstrun-light -TheoTourFirstRun
           shoot sidebar-sync-light -TheoScreen sidebar -TheoSyncDemo offline
           shoot snippets-light -TheoSnippetGallery
@@ -320,7 +315,7 @@ jobs:
           UNTIL="iPad details column on screen" pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
           pshoot ipad-search-light -TheoScreen today -TheoSearch re
           pshoot ipad-plan-light -TheoScreen plan
-          pshoot ipad-settings-light -TheoScreen settings
+          UNTIL="settings on screen" pshoot ipad-settings-light -TheoScreen settings
           # The navy canvas, the glass sidebar and the details column in dark mode, and the
           # split view at a large accessibility text size.
           xcrun simctl ui "$UDID" appearance dark

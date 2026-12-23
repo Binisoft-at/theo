@@ -122,6 +122,7 @@ struct SettingsView: View {
                     guard showsLaunchSection, let section = Self.launchSection else { return }
                     try? await Task.sleep(for: .milliseconds(800))
                     proxy.scrollTo(section, anchor: .top)
+                    ShotLog.note("settings section on screen")
                 }
         }
     }
@@ -186,6 +187,7 @@ struct SettingsView: View {
             // More Tips at launch (screenshots), pushed on top of this page.
             .navigationDestination(isPresented: $opensLaunchTips) {
                 MoreTipsView(onTry: tryTip)
+                    .onAppear { ShotLog.note("settings tips on screen") }
             }
             .task {
                 guard pane == .backupsHelp, Self.launchOpensTips else { return }
@@ -268,6 +270,7 @@ struct SettingsView: View {
         .navigationDestination(isPresented: $opensLaunchPane) {
             if let launch = Self.launchPane {
                 SettingsView(pane: launch)
+                    .onAppear { ShotLog.note("settings pane on screen") }
             }
         }
         .task {

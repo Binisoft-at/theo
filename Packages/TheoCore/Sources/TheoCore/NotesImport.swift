@@ -44,6 +44,13 @@ public enum NotesImport {
             guard !rawLine.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
             let measured = Indentation.measure(rawLine)
             var line = String(measured.body).trimmingCharacters(in: .whitespaces)
+            // "1.<tab>Call the bank", "2)<tab>…", "3) …": a numbered list. A date like "3. Mai"
+            // has a space after the dot and keeps its number.
+            var numbered = false
+            if let range = line.range(of: #"^\d{1,3}(\.\t|\)[\t ])\s*"#, options: .regularExpression) {
+                line.removeSubrange(range)
+                numbered = true
+            }
             // Many apps copy a list as "•<tab>Fix the bike".
             line = line.replacingOccurrences(of: "\t", with: " ")
 
@@ -78,6 +85,8 @@ public enum NotesImport {
                 line = String(line.dropFirst(m.count))
                 marker = false
             }
+            // A numbered line is a task, never a heading.
+            if marker == nil && numbered { marker = false }
             line = line.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { continue }
 
