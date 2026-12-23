@@ -103,11 +103,16 @@ struct TodayRectangularView: View {
     /// The next task with the round button in front. A task with open steps listed under it
     /// names its first step after it ("!!! Finish the report › Write the summary"), and the
     /// button checks off only that step, not the steps the Lock Screen doesn't show
-    /// (`WidgetStyle.firstOpenStep`).
+    /// (`WidgetStyle.firstOpenStep`). One whose steps are folded on Today gets the steps mark
+    /// instead of the button (`Line.hidesSteps`).
     private func checkLine(_ line: WidgetSnapshot.Line, page: WidgetSnapshot.Page) -> some View {
         let step = WidgetStyle.firstOpenStep(of: line, in: page.lines)
         return HStack(alignment: .top, spacing: 0) {
-            TodayCheckButton(line: step, day: page.dayStart)
+            if step.hidesSteps == true {
+                TodayStepsMark(line: step)
+            } else {
+                TodayCheckButton(line: step, day: page.dayStart)
+            }
             Text(TodayRectangularView.text(line, step: step, day: page.dayStart))
                 .font(.body)
                 .lineLimit(2)

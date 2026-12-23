@@ -218,20 +218,22 @@ enum WidgetStyle {
         spoken(summary(page))
     }
 
-    /// "3,5 PH left · 0,75 done", as under Today's figures.
+    /// "3,5 PH left · 0,75 PH done", as under Today's figures: the unit on both, as the large
+    /// Today widget counts tasks right beside it ("12 to do").
     static func hoursLeftAndDone(_ page: WidgetSnapshot.Page) -> String {
-        powerHours(page.powerHoursLeft) + " left · " + hours(page.powerHoursDone) + " done"
+        powerHours(page.powerHoursLeft) + " left · " + powerHours(page.powerHoursDone) + " done"
     }
 
     /// "2,75 PH left · 1,25 done", "3 PH done" once nothing is left, "No Power Hours planned",
-    /// or "Open Theo" before Theo has written anything.
+    /// or "Open Theo" before Theo has written anything. The Power Hours widgets count nothing
+    /// else, so the done figure goes without its unit there (their faces are narrow).
     static func powerHoursSummary(_ page: WidgetSnapshot.Page?) -> String {
         guard let page else { return "Open Theo" }
         let left = page.powerHoursLeft
         let done = page.powerHoursDone
         if left <= 0 && done <= 0 { return "No Power Hours planned" }
         if left <= 0 { return powerHours(done) + " done" }
-        return hoursLeftAndDone(page)
+        return powerHours(left) + " left · " + hours(done) + " done"
     }
 
     /// `powerHoursSummary` for a line with less room (a small face): "2,75 PH left" without
@@ -347,6 +349,21 @@ enum WidgetStyle {
         var ids = Set<UUID>()
         for index in lines.indices.dropLast() where lines[index + 1].depth > lines[index].depth {
             ids.insert(lines[index].id)
+        }
+        return ids
+    }
+
+    /// The lines a widget shows (the first `shown` of `all`) whose steps go on below the last
+    /// row that fits: the lines the first one left out sits under (its task, that one's task,
+    /// and so on). Their ring would close a step nobody saw. Not an ongoing task: its ring only
+    /// logs it and leaves its steps open.
+    static func stepsCutOff(_ all: [WidgetSnapshot.Line], shown: Int) -> Set<UUID> {
+        guard shown > 0, shown < all.count else { return [] }
+        var ids = Set<UUID>()
+        var depth = all[shown].depth
+        for index in stride(from: shown - 1, through: 0, by: -1) where all[index].depth < depth {
+            if !all[index].isOngoing { ids.insert(all[index].id) }
+            depth = all[index].depth
         }
         return ids
     }

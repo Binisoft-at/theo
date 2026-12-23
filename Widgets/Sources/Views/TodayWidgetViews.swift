@@ -120,7 +120,8 @@ struct TodaySmallView: View {
     /// "Next" and the task Today ranks first, or, in the hour before a task due at a set time,
     /// that time and that task. A task with open steps listed under it names its first step
     /// instead, under the task's title: the ring checks off only that step, not the steps the
-    /// widget doesn't show (`WidgetStyle.firstOpenStep`).
+    /// widget doesn't show (`WidgetStyle.firstOpenStep`). One whose steps are folded on Today
+    /// gets the steps mark instead of a ring (`Line.hidesSteps`).
     @ViewBuilder
     private var nextTask: some View {
         let timed = WidgetStyle.timedNext(page, at: now)
@@ -144,7 +145,11 @@ struct TodaySmallView: View {
                     .lineLimit(1)
             }
             HStack(alignment: .top, spacing: 0) {
-                TodayCheckButton(line: line, day: page.dayStart)
+                if line.hidesSteps == true {
+                    TodayStepsMark(line: line)
+                } else {
+                    TodayCheckButton(line: line, day: page.dayStart)
+                }
                 TodayTitleText(line: line, font: .subheadline.weight(.semibold), maxLines: 2)
             }
         } else {
@@ -247,12 +252,17 @@ struct TodayListView: View {
     /// The widget with up to `limit` rows. No flexible frame or spacer inside: ViewThatFits
     /// compares the height each candidate needs.
     private func column(limit: Int) -> some View {
-        let planned = Array(page.lines.filter { $0.isPlanned }.prefix(limit))
+        let allPlanned = page.lines.filter { $0.isPlanned }
+        let planned = Array(allPlanned.prefix(limit))
+        // A last row whose steps didn't fit gets the steps mark, not a ring.
+        let cut = WidgetStyle.stepsCutOff(allPlanned, shown: planned.count)
         // The empty message and a caption ("Not on today's plan", "Tomorrow") take a row each.
         let room = max(0, planned.isEmpty ? limit - 2 : limit - planned.count - 1)
         let unplanned = Array(page.lines.filter { !$0.isPlanned }.prefix(room))
         let later = planned.isEmpty ? WidgetStyle.tomorrowToShow(page, tomorrow: tomorrow) : nil
-        let laterLines = Array((later?.lines ?? []).filter { $0.isPlanned }.prefix(room))
+        let laterAll = (later?.lines ?? []).filter { $0.isPlanned }
+        let laterLines = Array(laterAll.prefix(room))
+        let laterCut = WidgetStyle.stepsCutOff(laterAll, shown: laterLines.count)
         // Tomorrow's planned tasks that didn't fit, as the extra-large widget's tomorrow column
         // counts them (subtasks folded on Today aren't lines that didn't fit).
         let laterMore = later.map { $0.open - laterLines.count - max(0, $0.folded ?? 0) } ?? 0
@@ -265,7 +275,7 @@ struct TodayListView: View {
             if planned.isEmpty {
                 TodayEmptyMessage(page: page, buddySide: size.hasLargeHeader ? 48 : 36)
             }
-            TodayLineList(lines: planned, day: page.dayStart)
+            TodayLineList(lines: planned, day: page.dayStart, withHiddenSteps: cut)
             if !unplanned.isEmpty {
                 Text("Not on today's plan")
                     .font(.caption2.weight(.semibold))
@@ -278,7 +288,7 @@ struct TodayListView: View {
                     .foregroundStyle(WidgetTint.tomorrow)
                 // Under tomorrow's heading but worded from today: one due today says "Today",
                 // one due tomorrow "Tomorrow" (or just its time).
-                TodayLineList(lines: laterLines, day: later.dayStart, today: page.dayStart)
+                TodayLineList(lines: laterLines, day: later.dayStart, today: page.dayStart, withHiddenSteps: laterCut)
                 // So 2 lines of 12 don't look like a light day.
                 if laterMore > 0 {
                     Text("+\(laterMore) more planned")
@@ -338,7 +348,8 @@ struct TodayTomorrowColumn: View {
             if let page, !shown.isEmpty {
                 // Worded from today, as the left column is: one due tomorrow says "Tomorrow" (or
                 // just its time), one due today "Today".
-                TodayLineList(lines: shown, day: page.dayStart, today: after.dayStart)
+                TodayLineList(lines: shown, day: page.dayStart, today: after.dayStart,
+                              withHiddenSteps: WidgetStyle.stepsCutOff(planned, shown: shown.count))
                 // Subtasks folded on Today aren't lines that didn't fit.
                 let more = page.open - shown.count - max(0, page.folded ?? 0)
                 if more > 0 {
@@ -424,7 +435,6 @@ struct TodayTomorrowHeader: View {
 /// Rows with a check-off button in front; the rest of each row opens its task
 /// (`theo://task/<id>`). A row checked off slides away to the left as the widget redraws.
 struct TodayLineList: View {
-    @Environment(\.widgetRenderingMode) private var renderingMode
     let lines: [WidgetSnapshot.Line]
     let day: Date
     /// The deadline or Power Hours at the end of each row; off where the widget is narrow.
@@ -432,25 +442,18 @@ struct TodayLineList: View {
     /// Today, when `day` is another day (the lines under "Tomorrow"): deadlines are worded from
     /// today then (`WidgetStyle.dueText(_:hasTime:day:today:)`).
     var today: Date? = nil
-    /// Lines whose steps the widget leaves out (the small List widget): a steps mark instead of
-    /// the check-off button, as checking one off would close steps nobody saw. A tap there opens
-    /// the group, where the steps are listed.
+    /// Lines whose steps the widget leaves out: the small List widget's tasks, and a last row
+    /// whose steps didn't fit below it (`WidgetStyle.stepsCutOff`). They get the steps mark
+    /// instead of the check-off button, as do lines whose steps are folded on Today
+    /// (`Line.hidesSteps`): checking one off would close steps nobody saw.
     var withHiddenSteps: Set<UUID> = []
 
     var body: some View {
         ForEach(lines) { line in
             // No spacing: the button's own target reaches up to the title (`TodayCheckButton`).
             HStack(spacing: 0) {
-                if withHiddenSteps.contains(line.id) {
-                    Image(systemName: "list.bullet.circle")
-                        .font(.subheadline.weight(.medium))
-                        // Bright on one-colour surfaces, as the rings are (`TodayCheckButton`).
-                        .foregroundStyle(renderingMode == .vibrant ? Color.primary : WidgetStyle.groupColor(line.groupColor))
-                        .widgetAccentable()
-                        .frame(width: 16, height: 16)
-                        .padding(.trailing, 6)
-                        .padding(.vertical, 2)
-                        .accessibilityLabel("Has steps")
+                if withHiddenSteps.contains(line.id) || line.hidesSteps == true {
+                    TodayStepsMark(line: line)
                 } else {
                     TodayCheckButton(line: line, day: today ?? day)
                 }
@@ -461,6 +464,27 @@ struct TodayLineList: View {
             .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
             .transition(.opacity.combined(with: .move(edge: .leading)))
         }
+    }
+}
+
+/// In the check-off button's place, in front of a task whose open steps the widget doesn't
+/// show (`TodayLineList.withHiddenSteps`, `Line.hidesSteps`): no ring that would close them
+/// unseen. A tap there opens the page behind the widget (Today, or the List widget's group),
+/// where the steps are listed. As big as the ring, with the same 6-point gap to the title.
+struct TodayStepsMark: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    let line: WidgetSnapshot.Line
+
+    var body: some View {
+        Image(systemName: "list.bullet.circle")
+            .font(.subheadline.weight(.medium))
+            // Bright on one-colour surfaces, as the rings are (`TodayCheckButton`).
+            .foregroundStyle(renderingMode == .vibrant ? Color.primary : WidgetStyle.groupColor(line.groupColor))
+            .widgetAccentable()
+            .frame(width: 16, height: 16)
+            .padding(.trailing, 6)
+            .padding(.vertical, 2)
+            .accessibilityLabel("Has steps")
     }
 }
 
@@ -725,7 +749,8 @@ struct TodayLargeHeader: View {
 }
 
 /// Large, on the right: the day's Power Hours as one bar in the accent with what's left and
-/// done under it, as on Today ("3,5 PH left · 0,75 done"), and the overdue tasks if there are any.
+/// done under it, as on Today ("3,5 PH left · 0,75 PH done"), and the overdue tasks if there
+/// are any.
 struct TodayLargeNumbers: View {
     @Environment(\.theoWidgetAccent) private var accent
     let page: WidgetSnapshot.Page

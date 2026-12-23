@@ -121,6 +121,17 @@ extension WidgetSnapshot {
         for item in ranked.lines where lines.count < lineLimit {
             lines.append(line(for: item.task, depth: item.depth, planned: true))
         }
+        // Open steps folded away on Today: the widgets offer no ring that would close them
+        // unseen, neither on the line they're folded under nor on the lines that one sits under
+        // (checking a task off closes its whole block). An ongoing task's ring only logs it and
+        // leaves its steps open, so it keeps its ring.
+        for index in lines.indices where ranked.foldedParents.contains(lines[index].id) {
+            var depth = lines[index].depth + 1
+            for above in stride(from: index, through: 0, by: -1) where lines[above].depth < depth {
+                if !lines[above].isOngoing { lines[above].hidesSteps = true }
+                depth = lines[above].depth
+            }
+        }
         // Today's carry-over strip: left open on an earlier day's plan, or due without a plan.
         let carry = CarryOver.compute(open: openActive, dayStart: day, sections: sections)
         for task in carry.leftOver + carry.dueUnplanned where lines.count < lineLimit {
@@ -185,11 +196,13 @@ extension WidgetSnapshot {
     /// The open lines in Today's order: each group nested and ranked on its own (subtasks stay
     /// with their parents), then the top-level blocks merged by score, open ones first; equal
     /// scores keep group order, then manual order. `folded`: the open subtasks left out under
-    /// folded parents, so "+N more" counts only lines that really didn't fit.
+    /// folded parents, so "+N more" counts only lines that really didn't fit. `foldedParents`:
+    /// the parents whose open subtasks are left out that way.
     @MainActor
-    private static func rankedOpen(_ visible: [TaskItem], sections: [UUID?: [TaskItem]], day: Date, folded: Set<UUID>) -> (lines: [RankedLine], folded: Int) {
+    private static func rankedOpen(_ visible: [TaskItem], sections: [UUID?: [TaskItem]], day: Date, folded: Set<UUID>) -> (lines: [RankedLine], folded: Int, foldedParents: Set<UUID>) {
         var blocks: [RankedBlock] = []
         var hidden = 0
+        var foldedParents = Set<UUID>()
         for section in Dictionary(grouping: visible, by: \.groupID).values {
             let ordered = Checklist.displayOrder(displayLines(section, sections: sections), showCompleted: true, rank: { line in
                 line.task.matrixScore(today: day)
@@ -216,7 +229,9 @@ extension WidgetSnapshot {
                 // A folded parent hides its subtasks (an ongoing task's old logs aren't subtasks).
                 let hasSubtasks = ordered[(index + 1)..<end].contains { $0.item.task.loggedFor == nil }
                 if hasSubtasks && folded.contains(task.uuid) {
-                    hidden += ordered[(index + 1)..<end].filter { !$0.item.task.isDone && $0.item.task.loggedFor == nil }.count
+                    let hiddenOpen = ordered[(index + 1)..<end].filter { !$0.item.task.isDone && $0.item.task.loggedFor == nil }.count
+                    hidden += hiddenOpen
+                    if hiddenOpen > 0 { foldedParents.insert(task.uuid) }
                     index = end
                 } else {
                     index += 1
@@ -243,7 +258,7 @@ extension WidgetSnapshot {
                 ancestors.append((depth: line.depth, open: isOpen))
             }
         }
-        return (open, hidden)
+        return (open, hidden, foldedParents)
     }
 
     @MainActor
@@ -452,12 +467,13 @@ final class WidgetSnapshotWriter {
     #if os(macOS)
     /// The Mac looks for widget check-offs now and then, in case their signal didn't arrive.
     private var checkOffPoll: Task<Void, Never>?
-    /// When this Theo started, and whether iCloud has delivered since. The Mac's desktop widgets
-    /// note a check-off while Theo is quit, and nothing reaches iCloud until Theo runs: it's
-    /// applied once the first delivery is in (at most 45 seconds after the start,
+    /// When this Theo started or the Mac last woke, and whether iCloud has delivered since. The
+    /// Mac's desktop widgets note a check-off while Theo is quit, and nothing reaches iCloud
+    /// until Theo runs; out of sleep the store may be hours old too. A check-off is applied once
+    /// the first delivery is in (at most 45 seconds after the start or the wake,
     /// `WidgetCheckOffWait`), so a task logged or finished on another device meanwhile isn't
     /// checked off a second time.
-    private let launchedAt = Date()
+    private var launchedAt = Date()
     private var importedSinceLaunch = false
     #endif
 
@@ -503,9 +519,15 @@ final class WidgetSnapshotWriter {
             })
         }
         #if os(macOS)
-        // A Mac that slept past the start of the new day shows it as soon as it wakes.
+        // A Mac that slept past the start of the new day shows it as soon as it wakes. A widget's
+        // check-off waits for iCloud's next delivery again, as at the start (`launchedAt`).
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleSoon(after: 2) }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.launchedAt = Date()
+                self.importedSinceLaunch = false
+                self.scheduleSoon(after: 2)
+            }
         })
         #endif
         #if os(watchOS)
@@ -771,9 +793,9 @@ final class WidgetSnapshotWriter {
     }
 
     #if os(macOS)
-    /// An iCloud import finished. The first since the start ends the wait for a widget's
-    /// check-offs (`launchedAt`) a second later, once it's merged into the main context, so no
-    /// poll or activation in between checks one off on the tasks as they were.
+    /// An iCloud import finished. The first since the start or the wake ends the wait for a
+    /// widget's check-offs (`launchedAt`) a second later, once it's merged into the main
+    /// context, so no poll or activation in between checks one off on the tasks as they were.
     private func importFinished() {
         guard !importedSinceLaunch else { return }
         Task { [weak self] in
