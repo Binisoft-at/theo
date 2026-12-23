@@ -302,12 +302,24 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
+          # Up to three tries: a slow launch once left only the launch screen (Theo's icon on
+          # black, about 21 KB on both watch sizes) where every real page is 29 KB or more, so
+          # a shot under 24 KB is taken again after a longer wait (10, 16, 22 s). Each try's
+          # size goes to shots/watch-shots.txt, so a page that really is that small shows there.
+          # The size test is an `if`, not `[ … ] && break`: three small tries would otherwise
+          # end the loop on a failed test, and `bash -e` would stop the whole step there.
           wshoot() {
             local name=$1; shift
-            xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
-            xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
-            sleep 10
-            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            local attempt size
+            for attempt in 1 2 3; do
+              xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+              xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
+              sleep $((4 + 6 * attempt))
+              xcrun simctl io "$UDID" screenshot "shots/$name.png"
+              size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
+              echo "$name: try $attempt, $size bytes" >> shots/watch-shots.txt
+              if [ "$size" -ge 24000 ]; then break; fi
+            done
           }
           wshoot watch-today
           # The day's plan all checked off (the demo data's -TheoDayDone).

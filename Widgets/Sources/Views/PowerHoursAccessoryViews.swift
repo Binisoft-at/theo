@@ -102,13 +102,17 @@ struct PowerHoursRectangularView: View {
     }
 }
 
-/// One line above the clock: "2,75 PH left · 1,25 done".
+/// One line above the clock: "2,75 PH left · 1,25 done", or "2,75 PH left" where that doesn't
+/// fit.
 struct PowerHoursInlineView: View {
     let page: WidgetSnapshot.Page?
 
     var body: some View {
-        Label(WidgetStyle.powerHoursSummary(page), systemImage: "timer")
-            .accessibilityLabel(WidgetStyle.spoken(WidgetStyle.powerHoursSummary(page)))
+        ViewThatFits(in: .horizontal) {
+            Label(WidgetStyle.powerHoursSummary(page), systemImage: "timer")
+            Label(WidgetStyle.shortPowerHours(page), systemImage: "timer")
+        }
+        .accessibilityLabel(WidgetStyle.spoken(WidgetStyle.powerHoursSummary(page)))
     }
 }
 

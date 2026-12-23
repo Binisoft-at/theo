@@ -106,6 +106,9 @@ final class WatchSyncState {
     var importing = false
     /// When iCloud last brought this watch up to date.
     var lastSync: Date? = UserDefaults.standard.object(forKey: WatchBackground.lastSyncKey) as? Date
+    /// Something saved on the watch hasn't reached iCloud yet ("Waiting to sync"); kept by
+    /// `WatchPhoneLink`, which follows the saves and uploads.
+    var hasUnsentChanges = false
     /// The iCloud account, as CloudKit reports it for Theo's container.
     private(set) var account: SyncSignals.Account = .unknown
     /// Problems of each side; only lasting ones show (`SyncTrouble`).

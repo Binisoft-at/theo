@@ -19,8 +19,6 @@ struct TodayComplication: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetLinks.todayKind, provider: WatchTodayProvider()) { entry in
             TodayComplicationView(entry: entry)
-                // While a focus timer runs, a tap opens the timer.
-                .widgetURL(entry.focus == nil ? WidgetLinks.today : WatchFocusFaceView.link)
                 // Only the Smart Stack draws it (faces take it away): a soft wash of the accent,
                 // so Theo's card stands out like Today's.
                 .containerBackground(for: .widget) {
@@ -97,16 +95,30 @@ struct TodayComplicationView: View {
     let entry: TodayWidgetEntry
 
     var body: some View {
-        if let focus = entry.focus {
-            WatchFocusFaceView(focus: focus)
-        } else {
-            switch family {
-            case .accessoryRectangular: TodayRectangularView(page: entry.page, tomorrow: entry.tomorrow, now: entry.date)
-            case .accessoryInline: TodayInlineView(page: entry.page)
-            case .accessoryCorner: TodayCornerView(page: entry.page, now: entry.date)
-            default: TodayCircularView(page: entry.page)
+        Group {
+            if let focus = entry.focus {
+                WatchFocusFaceView(focus: focus)
+            } else {
+                switch family {
+                case .accessoryRectangular: TodayRectangularView(page: entry.page, tomorrow: entry.tomorrow, now: entry.date)
+                case .accessoryInline: TodayInlineView(page: entry.page)
+                case .accessoryCorner: TodayCornerView(page: entry.page, now: entry.date)
+                default: TodayCircularView(page: entry.page)
+                }
             }
         }
+        .widgetURL(link)
+    }
+
+    /// Where a tap goes: the timer while one runs; the task the rectangle or the corner names
+    /// in the hour before its time ("At 16:00"), to its details; Today otherwise.
+    private var link: URL {
+        if entry.focus != nil { return WatchFocusFaceView.link }
+        if family == .accessoryRectangular || family == .accessoryCorner, let page = entry.page,
+           let line = WidgetStyle.timedNext(page, at: entry.date) {
+            return WidgetLinks.task(line.id)
+        }
+        return WidgetLinks.today
     }
 }
 
@@ -218,10 +230,11 @@ struct WatchFocusFaceView: View {
 }
 
 /// "Power Hours": how much of today's Power Hours is done, as a ring, a bar, one line or a
-/// curved gauge in a corner. Same snapshot and timeline as "Today", to sit beside it on a face.
+/// curved gauge in a corner. Same snapshot and timeline as "Today", to sit beside it on a face;
+/// in the Smart Stack it leaves the busy moments to Today (`WatchPowerHoursProvider`).
 struct PowerHoursComplication: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetLinks.powerHoursKind, provider: TodayWidgetProvider()) { entry in
+        StaticConfiguration(kind: WidgetLinks.powerHoursKind, provider: WatchPowerHoursProvider()) { entry in
             PowerHoursComplicationView(entry: entry)
                 .widgetURL(WidgetLinks.today)
                 .containerBackground(for: .widget) {
@@ -231,6 +244,36 @@ struct PowerHoursComplication: Widget {
         .configurationDisplayName("Power Hours")
         .description("How much of today's Power Hours is done.")
         .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner])
+    }
+}
+
+/// Today's timeline (`TodayWidgetProvider`) for the Power Hours card, which matters less in the
+/// Smart Stack: only Today names the task coming up ("At 16:00") or the morning's first, so the
+/// card's scores stop at `scoreCap` and the stack brings up Today at those moments.
+struct WatchPowerHoursProvider: TimelineProvider {
+    private let base = TodayWidgetProvider()
+    /// The most the card ever matters (Today: 80 before a timed task, 50 in the morning).
+    static let scoreCap: Float = 20
+
+    func placeholder(in context: Context) -> TodayWidgetEntry {
+        base.placeholder(in: context)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (TodayWidgetEntry) -> Void) {
+        base.getSnapshot(in: context, completion: completion)
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<TodayWidgetEntry>) -> Void) {
+        base.getTimeline(in: context) { timeline in
+            let entries = timeline.entries.map { entry -> TodayWidgetEntry in
+                var copy = entry
+                copy.relevance = entry.relevance.map {
+                    TimelineEntryRelevance(score: min($0.score, WatchPowerHoursProvider.scoreCap), duration: $0.duration)
+                }
+                return copy
+            }
+            completion(Timeline(entries: entries, policy: timeline.policy))
+        }
     }
 }
 
@@ -277,7 +320,8 @@ struct TodayCornerView: View {
     private var label: String {
         guard let page else { return "Open Theo" }
         if let due = WidgetStyle.timedNext(page, at: now)?.due { return "At " + WidgetStyle.time(due) }
-        if page.open == 0 { return WidgetStyle.emptyTitle(page) }
+        // Short words: the curved label holds about a dozen characters.
+        if page.open == 0 { return WidgetStyle.cornerEmpty(page) }
         if page.powerHoursLeft > 0 { return WidgetStyle.powerHours(page.powerHoursLeft) + " left" }
         return "to do today"
     }

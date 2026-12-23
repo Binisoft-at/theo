@@ -78,6 +78,8 @@ enum WatchPhoneLink {
             Task { @MainActor in WatchPhoneLink.finishBackgroundTasksIfDone() }
         }
         session.activate()
+        // A change from the last visit may still be waiting for iCloud (Today's sync line).
+        WatchSyncState.shared.hasUnsentChanges = watchState.hasUnsentChanges
     }
 
     // MARK: The iPhone's snapshot
@@ -133,6 +135,7 @@ enum WatchPhoneLink {
         for key in [takenKey, shownKey, shownDayEndKey, lastSaveKey, uploadedKey] where defaults.object(forKey: key) != nil {
             defaults.removeObject(forKey: key)
         }
+        WatchSyncState.shared.hasUnsentChanges = false
     }
 
     /// What the watch knows about its own copy of the tasks.
@@ -153,6 +156,7 @@ enum WatchPhoneLink {
         if defaults.object(forKey: uploadedKey) != nil {
             defaults.removeObject(forKey: uploadedKey)
         }
+        if !WatchSyncState.shared.hasUnsentChanges { WatchSyncState.shared.hasUnsentChanges = true }
     }
 
     /// An upload to iCloud went through; one that began after the last save took it up.
@@ -161,6 +165,7 @@ enum WatchPhoneLink {
         guard let saved = defaults.object(forKey: lastSaveKey) as? Date, started >= saved,
               defaults.object(forKey: uploadedKey) == nil else { return }
         defaults.set(end, forKey: uploadedKey)
+        WatchSyncState.shared.hasUnsentChanges = false
     }
 
     /// A save that inserted, changed or deleted something (as `StoreSettled` counts them); one

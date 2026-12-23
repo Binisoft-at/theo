@@ -1,10 +1,12 @@
 import SwiftUI
+import SwiftData
 import TheoCore
 
 /// Today is the first screen; every other page is one tap away under the Lists button.
 struct WatchRootView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.modelContext) private var context
     /// The accent picked on iPhone or Mac, followed as it arrives (not only at launch).
     @AppStorage(Prefs.accent) private var accentRaw = ""
 
@@ -33,15 +35,26 @@ struct WatchRootView: View {
         // there (`WatchModel.forcesAlwaysOn`): set here, it didn't reach the stack's pages.
         .tint((AccentChoice(rawValue: accentRaw) ?? .standard).color)
         // A tap on a complication: Today, not whatever page was open last. The face's focus
-        // countdown goes straight to the timer while it still runs.
+        // countdown goes straight to the timer while it still runs, and a task the face names
+        // ("At 16:00") to its details.
         .onOpenURL { url in
             guard url.scheme == "theo" else { return }
-            if TheoLink(url: url) == .focus, model.focus != nil {
+            let link = TheoLink(url: url)
+            if link == .focus, model.focus != nil {
                 if model.path != [.focus] { model.path = [.focus] }
+                return
+            }
+            if case .task(let id)? = link {
+                openTask(id)
                 return
             }
             guard !model.path.isEmpty else { return }
             model.path = []
+        }
+        // A tapped reminder: its task (`WatchOpenRequest`), also after a launch by the tap.
+        .onAppear { takeOpenRequest() }
+        .onChange(of: WatchOpenRequest.shared.taskID) { _, id in
+            if id != nil { takeOpenRequest() }
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -63,6 +76,21 @@ struct WatchRootView: View {
 
     private var pathBinding: Binding<[WatchRoute]> {
         Binding(get: { model.path }, set: { model.path = $0 })
+    }
+
+    /// A task's details on top of Today; Today alone when the watch doesn't have the task (yet)
+    /// or it was deleted.
+    private func openTask(_ id: UUID) {
+        if let task = TaskStore(context: context).task(id: id), task.deletedAt == nil {
+            if model.path != [.task(task)] { model.path = [.task(task)] }
+        } else if !model.path.isEmpty {
+            model.path = []
+        }
+    }
+
+    private func takeOpenRequest() {
+        guard let id = WatchOpenRequest.shared.take() else { return }
+        openTask(id)
     }
 
     @ViewBuilder

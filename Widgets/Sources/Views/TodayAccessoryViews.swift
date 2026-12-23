@@ -147,13 +147,16 @@ struct TodayWatchTaskLine: View {
 }
 #endif
 
-/// One line above the clock: "3 to do · 2,5 PH left".
+/// One line above the clock: "3 to do · 2,5 PH left", or "3 to do" where that doesn't fit.
 struct TodayInlineView: View {
     let page: WidgetSnapshot.Page?
 
     var body: some View {
-        Label(WidgetStyle.summary(page), systemImage: "sun.max.fill")
-            .accessibilityLabel(WidgetStyle.spokenSummary(page))
+        ViewThatFits(in: .horizontal) {
+            Label(WidgetStyle.summary(page), systemImage: "sun.max.fill")
+            Label(WidgetStyle.shortSummary(page), systemImage: "sun.max.fill")
+        }
+        .accessibilityLabel(WidgetStyle.spokenSummary(page))
     }
 }
 #endif

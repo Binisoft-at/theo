@@ -5,8 +5,8 @@ import TheoCore
 
 /// Today's page, in the order of the iPhone's Today and the complication: one ranked list
 /// across groups, subtasks under their task. Tap a task to check it off (or Double Tap for the
-/// top one); finished tasks collect under "Done Today". What earlier days left open (or what's
-/// due without a plan) waits below, one tap from today's plan. + in the corner adds a task.
+/// first open step); finished tasks collect under "Done Today". What earlier days left open (or
+/// what's due without a plan) waits below, one tap from today's plan. + in the corner adds a task.
 struct WatchTodayView: View {
     @Environment(WatchModel.self) private var model
     // Always On (wrist down) is read only by the glow (`WatchPageGlow`) and the sync line, not
@@ -42,6 +42,8 @@ struct WatchTodayView: View {
         let sections = Dictionary(grouping: tasks, by: \.groupID)
         let today = WatchPage.today(page, sections: sections, dayStart: model.dayStart)
         let rows = today.rows
+        // Double Tap goes to the first open step, not the task above it (`DoubleTapTarget`).
+        let doubleTapID = DoubleTapTarget.index(depths: rows.map(\.depth)).map { rows[$0].id }
         let done = WatchPage.completed(page)
         // The ring counts the day's plan; something finished without a plan doesn't fill it.
         let plannedDone = done.filter { $0.isPlanned(for: model.dayStart) }.count
@@ -83,9 +85,9 @@ struct WatchTodayView: View {
                 Section {
                     ForEach(rows) { row in
                         // Lines from all groups mix here: a task says which group it's from (its
-                        // subtasks don't repeat it). The top one answers Double Tap.
+                        // subtasks don't repeat it). The first open step answers Double Tap.
                         WatchTaskRow(task: row.task, depth: row.depth, showGroup: row.depth == 0,
-                                     isUpNext: row.id == rows.first?.id)
+                                     isUpNext: row.id == doubleTapID)
                     }
                 }
             }
@@ -333,6 +335,13 @@ private struct WatchSyncNote: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .accessibilityLabel(Text(Self.problemDetail(state).map { problem + ". " + $0 } ?? problem))
+                } else if sync.hasUnsentChanges {
+                    // What was done on the wrist hasn't reached iCloud (offline, or on its way).
+                    Label("Waiting to sync", systemImage: "icloud.and.arrow.up")
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityLabel(Text("Changes made on this watch haven't reached iCloud yet. They go as soon as the watch is online."))
                 } else if sync.importing {
                     Label("Updating…", systemImage: "arrow.triangle.2.circlepath")
                         .foregroundStyle(.secondary)
