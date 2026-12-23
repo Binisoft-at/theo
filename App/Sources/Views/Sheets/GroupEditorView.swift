@@ -492,11 +492,11 @@ struct GroupEditorView: View {
                     app.leaveDeletedGroup(existing.uuid)
                     app.store.deleteGroup(existing, keepTasks: true)
                     let model = app
-                    model.show("Group deleted · tasks moved to Quick Entry", symbol: "trash.fill") {
+                    model.show("Deleted “\(existing.displayName)” · tasks moved to Quick Entry", symbol: "trash.fill") {
                         model.store.restoreGroup(existing)
                     }
                 } label: {
-                    Label("Delete Group (Keep Tasks)", systemImage: "trash")
+                    Label("Delete Group, Keep Open Tasks", systemImage: "trash")
                 }
             }
         }

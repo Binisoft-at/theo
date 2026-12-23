@@ -70,7 +70,7 @@ struct HistoryView: View {
             if buckets.isEmpty {
                 FirstSyncGate(kind: .past) {
                     EmptyHint(symbol: "clock.arrow.circlepath", title: "No History Yet",
-                              message: "Completed tasks are kept here day by day, like your old daily notes.",
+                              message: "Finished tasks are kept here day by day, like your old daily notes.",
                               buddy: .neutral)
                 }
                 .listRowBackground(Color.clear)
@@ -258,7 +258,7 @@ struct DayPageView: View {
         List {
             Section {
                 StatPair(
-                    leading: StatTile(value: "\(doneThatDay.count)", label: "completed", symbol: "checkmark", color: Tint.done),
+                    leading: StatTile(value: "\(doneThatDay.count)", label: "done", symbol: "checkmark", color: Tint.done),
                     trailing: StatTile(value: "\(open.count)", label: "still open", symbol: "circle.dashed", color: Tint.today)
                 )
             }
@@ -302,7 +302,7 @@ struct DayPageView: View {
                 Button {
                     app.reviewDay = day
                 } label: {
-                    Label("Review", systemImage: "chart.bar.xaxis")
+                    Label("Day Review", systemImage: "chart.bar.xaxis")
                 }
             }
             // The text is made only when it's shared, not on every redraw (on the Mac with the
@@ -565,7 +565,7 @@ struct TrashView: View {
                             Button(role: .destructive) {
                                 app.store.purge([group])
                             } label: {
-                                Label("Delete", systemImage: "trash")
+                                Label("Delete for Good", systemImage: "trash")
                             }
                         }
                         .contextMenu {
@@ -617,7 +617,7 @@ struct TrashView: View {
                         Button(role: .destructive) {
                             app.store.purge(row.block)
                         } label: {
-                            Label("Delete", systemImage: "trash")
+                            Label("Delete for Good", systemImage: "trash")
                         }
                     }
                     .contextMenu {
@@ -638,7 +638,7 @@ struct TrashView: View {
         .navigationTitle("Recently Deleted")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                // Asks first: it brings back also what was deleted on purpose, without Undo.
+                // Asks first: it also brings back what was deleted on purpose, without Undo.
                 Button("Restore All") { confirmRestoreAll = true }
                     .disabled(items.isEmpty && groups.isEmpty)
             }
@@ -649,18 +649,28 @@ struct TrashView: View {
         }
         // A warning tap as the destructive question comes up.
         .sensoryFeedback(.warning, trigger: confirmEmpty) { _, asking in asking }
-        .confirmationDialog("Delete all items permanently?", isPresented: $confirmEmpty, titleVisibility: .visible) {
+        .confirmationDialog("Delete everything in Recently Deleted for good?", isPresented: $confirmEmpty, titleVisibility: .visible) {
             Button("Delete All", role: .destructive) {
                 app.store.purge(Array(tasks))
                 app.store.purge(Array(groups))
             }
+        } message: {
+            Text("\(trashContents(taskCount: items.count)) will be gone from all your devices. This can't be undone.")
         }
         .confirmationDialog("Restore everything in Recently Deleted?", isPresented: $confirmRestoreAll, titleVisibility: .visible) {
             // What's in the trash as the button is pressed.
             Button("Restore All") { restoreAll(trashRows()) }
         } message: {
-            Text("Everything deleted in the last 30 days goes back to its list, also what you deleted on purpose. Tasks added since stay. To go back to before an import, restore the backup made just before it (Settings → Backups & Help).")
+            Text("Everything deleted in the last 30 days goes back to its list, including what you deleted on purpose. Tasks added since then stay. To go back to before an import, restore the backup made just before it (Settings → Backups & Help).")
         }
+    }
+
+    /// What Empty deletes for good: "3 tasks and 1 group", "1 task", "2 groups".
+    private func trashContents(taskCount: Int) -> String {
+        var parts: [String] = []
+        if taskCount > 0 { parts.append(Counted.text(taskCount, "task")) }
+        if !groups.isEmpty { parts.append(Counted.text(groups.count, "group")) }
+        return parts.isEmpty ? "Everything here" : parts.joined(separator: " and ")
     }
 
     /// One task back (with the lines deleted along with it), and where it went: its group, or

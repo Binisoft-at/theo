@@ -35,7 +35,7 @@ struct TaskEntity: AppEntity, IndexedEntity {
     let idLabel: String
     /// Its tags, without "#".
     let tags: [String]
-    /// The deadline has a time of day (for the task as text: "due tomorrow 17:00").
+    /// The deadline has a time of day (for the task as text: "due tomorrow at 17:00").
     let dueHasTime: Bool
     /// Tutoring hours: the task as text says "1 WITL", as Theo shows it, not "1 PH".
     let isWITL: Bool
@@ -148,7 +148,7 @@ extension TaskEntity {
 }
 
 /// A task as text, wherever a shortcut wants text of it ("Text", "Send Message", "Append to
-/// Note", a model's summary): "Pay the invoice !! · due Friday · 0,5 PH", then its notes on
+/// Note", a model's summary): "Pay the invoice !! · due on Friday · 0,5 PH", then its notes on
 /// the lines below. In the answers' language (`IntentText`).
 extension TaskEntity: Transferable {
     static var transferRepresentation: some TransferRepresentation {
@@ -160,8 +160,7 @@ extension TaskEntity: Transferable {
         if priority > 0 { line += " " + String(repeating: "!", count: min(priority, 3)) }
         var parts = [line]
         if let deadline = due {
-            let day = IntentText.day(deadline, hasTime: dueHasTime, today: DayBoundary.current.start(of: Date()))
-            parts.append(String(localized: "due \(day)", table: "Intents"))
+            parts.append(IntentText.due(deadline, hasTime: dueHasTime, today: DayBoundary.current.start(of: Date())))
         }
         if powerHours > 0 { parts.append(PowerHours.format(powerHours, witl: isWITL)) }
         let text = IntentText.joined(parts)
@@ -657,15 +656,14 @@ struct AddTaskIntent: AppIntent {
     }
 
     /// Siri says "Added “Call the bank” to Work" on a screen, where the card shows the rest, and
-    /// everything without one: "… · due tomorrow 17:00 · repeats every Monday · on today's plan".
+    /// everything without one: "… · due tomorrow at 17:00 · repeats every Monday · on today's plan".
     @MainActor
     private static func dialog(for task: TaskItem, groups: [TaskGroup], today: Date) -> IntentDialog {
         let title = task.trimmedTitle
         let place = task.group.map { GroupTree.path(of: $0, in: groups) } ?? String(localized: "Quick Entry", table: "Intents")
         var parts = [String(localized: "Added “\(title)” to \(place)", table: "Intents")]
         if let due = task.dueLocal {
-            let day = IntentText.day(due, hasTime: task.dueHasTime, today: today)
-            parts.append(String(localized: "due \(day)", table: "Intents"))
+            parts.append(IntentText.due(due, hasTime: task.dueHasTime, today: today))
         }
         if let recurrence = task.recurrence {
             let rule = IntentText.repeats(recurrence, firstDue: task.dueLocal)
@@ -825,7 +823,7 @@ struct TodaySummaryIntent: AppIntent {
             parts.append(String(localized: "\(count) open today", table: "Intents"))
             let left = PageBuilder.estimateTotals(open).open
             if left > 0 {
-                let hours = PowerHours.format(left)
+                let hours = PowerHours.spokenAmount(left)
                 parts.append(String(localized: "\(hours) left", table: "Intents"))
             }
         }

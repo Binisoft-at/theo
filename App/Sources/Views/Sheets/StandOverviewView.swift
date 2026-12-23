@@ -47,12 +47,21 @@ struct StandOverviewView: View {
         return result
     }
 
+    /// The empty overview's line: how to record a stand, in the platform's own gesture or key.
+    private var emptyHint: String {
+        #if os(macOS)
+        return "No stands yet. When you stop working on a task before it's done, select it and press ⌥⌘S (Record Stand…) to note what you worked on and what's still open."
+        #else
+        return "No stands yet. When you stop working on a task before it's done, touch and hold it → Record Stand… to note what you worked on and what's still open."
+        #endif
+    }
+
     var body: some View {
         NavigationStack {
             let blocks = self.blocks
             List {
                 if blocks.isEmpty {
-                    Text("No stands yet. When you stop working on a task before it's done, touch and hold it → Record Stand… to note what you worked on and what's still open.")
+                    Text(emptyHint)
                         .theoFont(.subheadline)
                         .foregroundStyle(.secondary)
                         .theoRows()

@@ -130,13 +130,14 @@ extension Array where Element == TaskGroup {
 
 extension GroupTree {
     /// What deleting a group says: "“Work” has 4 open tasks. The 37 finished there stay in
-    /// History." (finished copies of ongoing tasks aren't counted).
+    /// History. Undo brings it all back, …" (finished copies of ongoing tasks aren't counted).
     static func deleteMessage(for group: TaskGroup) -> String {
         let tasks = group.liveTasks.filter { $0.loggedFor == nil }
         let open = tasks.filter { !$0.isDone }.count
         let done = tasks.count - open
         var text = "“\(group.displayName)” has \(open) open task\(open == 1 ? "" : "s")."
         if done > 0 { text += " The \(done) finished there stay in History and count as before." }
+        text += " Undo brings it all back, and Recently Deleted keeps the group for 30 days."
         return text
     }
 }

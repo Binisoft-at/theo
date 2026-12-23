@@ -38,6 +38,13 @@ public enum PowerHours {
         number(value, locale: locale) + " PH"
     }
 
+    /// Power Hours as Siri says them, instead of the letters "P H": "1 Power Hour",
+    /// "0,75 Power Hours". German keeps the English unit, as the Siri answers do.
+    public static func spokenAmount(_ value: Double, locale: Locale = .current) -> String {
+        let text = number(value, locale: locale)
+        return text == "1" ? "1 Power Hour" : text + " Power Hours"
+    }
+
     /// A usual day as it is shown: to the nearest quarter (a very small one as it is), "~1 PH".
     public static func usualDay(_ hours: Double, locale: Locale = .current) -> String {
         let quarter = (hours * 4).rounded() / 4

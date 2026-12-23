@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ at %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ um %2$@"
+          }
+        }
+      }
+    },
     "%@ left" : {
       "localizations" : {
         "de" : {
@@ -16,7 +26,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ heute offen"
+            "value" : "Heute %@ offen"
           }
         }
       }
@@ -26,7 +36,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ noch offen von früheren Tagen"
+            "value" : "%@ von früheren Tagen noch offen"
           }
         }
       }
@@ -36,7 +46,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 noch offen von einem früheren Tag"
+            "value" : "1 von einem früheren Tag noch offen"
           }
         }
       }
@@ -126,7 +136,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Theo konnte deine Aufgaben auf dieser Watch nicht öffnen, darum würde nichts gespeichert. Öffne Theo, um zu sehen, was los ist."
+            "value" : "Theo konnte deine Aufgaben auf dieser Watch nicht öffnen und kann deshalb nichts speichern. Öffne Theo, um zu sehen, was los ist."
           }
         }
       }
@@ -167,6 +177,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "fällig %@"
+          }
+        }
+      }
+    },
+    "due on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fällig am %@"
           }
         }
       }

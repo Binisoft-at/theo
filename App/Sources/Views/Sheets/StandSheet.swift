@@ -291,7 +291,7 @@ struct StandSheet: View {
         }
         let part = TaskStand.partTitle(task: task.title, worked: worked)
         let left = openHours > 0 ? PowerHours.format(openHours) : "no Power Hours"
-        return "“\(part)” is checked off now with \(PowerHours.format(doneHours)): it counts in the day review and in Thalia. This task stays open with \(left)."
+        return "“\(part)” is checked off now with \(PowerHours.format(doneHours)): it counts in the Day Review and in Thalia. This task stays open with \(left)."
     }
 
     /// The usual Power Hours plus the value at hand (an estimate like 2,5 that isn't a preset).

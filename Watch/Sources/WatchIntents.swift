@@ -47,7 +47,7 @@ struct WatchAddTaskIntent: AppIntent {
         return .result(dialog: "\(message)")
     }
 
-    /// "Added “Call the bank” to Work · due tomorrow 17:00 · on today's plan", in the words the
+    /// "Added “Call the bank” to Work · due tomorrow at 17:00 · on today's plan", in the words the
     /// iPhone's Siri uses (English or German).
     @MainActor
     private static func answer(for task: TaskItem, groups: [TaskGroup], today: Date) -> String {
@@ -56,8 +56,7 @@ struct WatchAddTaskIntent: AppIntent {
             ?? String(localized: "Quick Entry", table: "Intents")
         var parts = [String(localized: "Added “\(title)” to \(place)", table: "Intents")]
         if let due = task.dueLocal {
-            let day = IntentText.day(due, hasTime: task.dueHasTime, today: today)
-            parts.append(String(localized: "due \(day)", table: "Intents"))
+            parts.append(IntentText.due(due, hasTime: task.dueHasTime, today: today))
         }
         if let recurrence = task.recurrence {
             let rule = IntentText.repeats(recurrence, firstDue: task.dueLocal)
@@ -112,7 +111,7 @@ struct WatchTodaySummaryIntent: AppIntent {
             let count = open.formatted()
             parts.append(String(localized: "\(count) open today", table: "Intents"))
             if result.hours.open > 0 {
-                let hours = PowerHours.format(result.hours.open)
+                let hours = PowerHours.spokenAmount(result.hours.open)
                 parts.append(String(localized: "\(hours) left", table: "Intents"))
             }
             // Today's top line, the complication's "Up Next".

@@ -334,7 +334,7 @@ struct TaskQuickActions: View {
             }
         }
         if let single {
-            QuickActionRoundButton(title: "Subtask", symbol: "arrow.turn.down.right", color: .gray, compact: compact) {
+            QuickActionRoundButton(title: "Add Subtask", symbol: "arrow.turn.down.right", color: .gray, compact: compact) {
                 onClose()
                 Motion.animate(Motion.list) { app.addSubtask(to: single) }
             }

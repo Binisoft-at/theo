@@ -26,4 +26,13 @@ struct PowerHoursSpokenTests {
     @Test func pageFiguresReadInWords() {
         #expect(PowerHours.spoken("done today · 0,75 PH") == "done today, 0,75 Power Hours")
     }
+
+    /// Siri's answers say the unit in words, one in the singular, in the region's numbers.
+    @Test func siriSaysPowerHoursInWords() {
+        #expect(PowerHours.spokenAmount(1, locale: Locale(identifier: "en_US")) == "1 Power Hour")
+        #expect(PowerHours.spokenAmount(0.999, locale: Locale(identifier: "en_US")) == "1 Power Hour")
+        #expect(PowerHours.spokenAmount(0.75, locale: Locale(identifier: "de_DE")) == "0,75 Power Hours")
+        #expect(PowerHours.spokenAmount(2, locale: Locale(identifier: "en_US")) == "2 Power Hours")
+        #expect(PowerHours.spokenAmount(1.5, locale: Locale(identifier: "de_DE")) == "1,5 Power Hours")
+    }
 }

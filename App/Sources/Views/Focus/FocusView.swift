@@ -208,7 +208,7 @@ struct FocusView: View {
         }
         .frame(height: 6)
         .animation(Motion.resolved(Motion.celebrate), value: rounds)
-        .accessibilityLabel("\(rounds) rounds done")
+        .accessibilityLabel("\(Counted.text(rounds, "round")) done")
         .accessibilityHidden(rounds == 0)
     }
 

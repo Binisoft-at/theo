@@ -948,7 +948,7 @@ struct SubtaskBadge: View {
         #if os(macOS)
         .help(folded ? "Show Subtasks (→)" : "Hide Subtasks (←)")
         #endif
-        .accessibilityLabel(folded ? "Show \(total) subtasks" : "Hide \(total) subtasks")
+        .accessibilityLabel(folded ? "Show \(Counted.text(total, "subtask"))" : "Hide \(Counted.text(total, "subtask"))")
         .accessibilityValue("\(done) of \(total) done")
     }
 }

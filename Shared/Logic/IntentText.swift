@@ -30,6 +30,21 @@ enum IntentText {
         return label
     }
 
+    /// A deadline for the middle of an answer: "due tomorrow", "due on Friday", "due on 12 Dec
+    /// at 17:00" (German "fällig morgen", "fällig am Freitag", "fällig am 12. Dez. um 17:00").
+    static func due(_ date: Date, hasTime: Bool, today: Date) -> String {
+        let label = Self.day(date, hasTime: false, today: today)
+        let nearby = abs(DateText.dayDelta(date, today: today)) <= 1
+        var text = nearby
+            ? String(localized: "due \(label)", table: "Intents")
+            : String(localized: "due on \(label)", table: "Intents")
+        if hasTime {
+            let time = date.formatted(date: .omitted, time: .shortened)
+            text = String(localized: "\(text) at \(time)", table: "Intents")
+        }
+        return text
+    }
+
     /// A planned day for "planned for …": "Monday, 28 December" (in the device's language).
     static func planDay(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.wide).day().month(.wide))

@@ -148,13 +148,14 @@ struct CalendarAssignSheet: View {
     /// either: it read as text cut off.
     private func seriesRow(_ key: String, events: [CalendarAssign.Event]) -> some View {
         let keyword = CalendarAssign.keyword(for: events.map(\.title))
+        let hours = PowerHours.format(events.reduce(0) { $0 + $1.powerHours })
         return HStack(spacing: Space.m) {
             IconTile(symbol: "repeat", color: Tint.planned, kind: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text(keyword)
                     .theoFont(.body, weight: .semibold)
                     .lineLimit(1)
-                Text("\(events.count) appointments · " + PowerHours.format(events.reduce(0) { $0 + $1.powerHours }))
+                Text(Counted.text(events.count, "appointment") + " · " + hours)
                     .theoFont(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

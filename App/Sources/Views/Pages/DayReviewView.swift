@@ -124,7 +124,7 @@ struct DayReviewView: View {
             }
         }
         .theoGroupedBackground()
-        .navigationTitle(isToday ? "Today So Far" : DateText.pageTitle(day))
+        .navigationTitle(isToday ? "Day Review" : DateText.pageTitle(day))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -617,7 +617,7 @@ struct DayReviewView: View {
     private var showMenu: some View {
         let motion: Animation = Motion.resolved(Motion.layout)
         return Menu {
-            Toggle("Power Hours", isOn: $showPowerHours.animation(motion))
+            Toggle("Power Hours Worked", isOn: $showPowerHours.animation(motion))
             Toggle("Worked On", isOn: $showBreakdown.animation(motion))
             Toggle("Comparison", isOn: $showComparison.animation(motion))
             Toggle("Share of the Plan Done", isOn: $showShare.animation(motion))

@@ -541,7 +541,7 @@ struct SettingsView: View {
                     Text(mode.title).tag(mode.rawValue)
                 }
             } label: {
-                SettingLabel("Completed tasks", symbol: "checkmark", color: Tint.done)
+                SettingLabel("Finished tasks", symbol: "checkmark", color: Tint.done)
             }
             Picker(selection: $placementRaw) {
                 ForEach(NewTaskPlacement.allCases) { placement in
@@ -661,8 +661,8 @@ struct SettingsView: View {
             // The same switches as the review's own Show menu, folded away.
             DisclosureGroup {
                 Toggle("Power Hours worked", isOn: $reviewPowerHours)
-                Toggle("What it went into", isOn: $reviewBreakdown)
-                Toggle("Comparison with other days", isOn: $reviewComparison)
+                Toggle("Worked on", isOn: $reviewBreakdown)
+                Toggle("Comparison", isOn: $reviewComparison)
                 Picker("Compare with", selection: $reviewCompareDays) {
                     ForEach([7, 14, 30], id: \.self) { days in
                         Text("\(days) days before").tag(days)
@@ -1173,8 +1173,8 @@ struct SettingsView: View {
     private func restore(_ url: URL) {
         do {
             let count = try app.backups.restore(from: url)
-            app.show("Restored \(count) tasks", symbol: "clock.arrow.circlepath")
-            note("Restored \(count) tasks from “\(url.deletingPathExtension().lastPathComponent)”")
+            app.show("Restored \(Counted.text(count, "task"))", symbol: "clock.arrow.circlepath")
+            note("Restored \(Counted.text(count, "task")) from “\(url.deletingPathExtension().lastPathComponent)”")
         } catch {
             app.show("Couldn't restore: \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill")
             note("Couldn't restore: \(error.localizedDescription)", failed: true)
