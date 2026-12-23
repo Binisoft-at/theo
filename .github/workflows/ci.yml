@@ -19,6 +19,10 @@ on:
         description: Only build and screenshot the macOS app
         type: boolean
         default: false
+      ipad_only:
+        description: Only build the iOS app and take the iPad screenshots (about 45 minutes on Intel)
+        type: boolean
+        default: false
       runner:
         description: GitHub Mac image to run on (macos-26-intel or macos-15 when Apple-silicon macos-26 has no free Mac)
         type: choice
@@ -65,6 +69,7 @@ jobs:
 
       - name: Build macOS app
         id: mac
+        if: ${{ !inputs.ipad_only }}
         continue-on-error: true
         run: make build-mac XCBEAUTIFY="$XCBEAUTIFY"
 
@@ -92,7 +97,7 @@ jobs:
         run: exit 1
 
       - name: Simulator screenshots
-        if: env.SHOTS == 'true' && !inputs.mac_only
+        if: env.SHOTS == 'true' && !inputs.mac_only && !inputs.ipad_only
         run: |
           set -x
           APP=build/Build/Products/Debug-iphonesimulator/Theo.app
@@ -257,12 +262,26 @@ jobs:
           pshoot() {
             local name=$1; shift
             xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+            local started
+            started=$(date '+%Y-%m-%d %H:%M:%S')
             xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
             # The iPad simulator takes about 10 s before Theo is up; details and Settings
-            # open 1.5 to 2 s after that. The details column once took 18 s in dark mode, and
-            # an Intel Mac's simulator once needed more than 26 s, so those shots wait longer
-            # (WAIT=…).
-            sleep "${WAIT:-18}"
+            # open 1.5 to 2 s after that. On an Intel Mac the details column came up 35 s
+            # after the launch, a second after a fixed wait of 34 s. So a shot with UNTIL=…
+            # waits for that note from Theo itself (since this launch, at most 90 s), then
+            # 3 s more for the column to slide in; the others wait a fixed time.
+            if [ -n "${UNTIL:-}" ]; then
+              local waited=0
+              sleep 8
+              until xcrun simctl spawn "$UDID" log show --start "$started" --predicate 'process == "Theo"' --style compact 2>/dev/null | grep -q "$UNTIL"; do
+                waited=$((waited + 4))
+                if [ "$waited" -ge 90 ]; then echo "::warning::$name: no '$UNTIL' after 90 s"; break; fi
+                sleep 4
+              done
+              sleep 3
+            else
+              sleep "${WAIT:-18}"
+            fi
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
             # Each launch's own notes (TheoShot lines and the system's), so a shot that shows
             # the wrong thing can be told apart from the others.
@@ -270,7 +289,7 @@ jobs:
           }
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-light -TheoScreen today
-          WAIT=34 pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
+          UNTIL="iPad details column on screen" pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
           pshoot ipad-search-light -TheoScreen today -TheoSearch re
           pshoot ipad-plan-light -TheoScreen plan
           pshoot ipad-settings-light -TheoScreen settings
@@ -278,7 +297,7 @@ jobs:
           # split view at a large accessibility text size.
           xcrun simctl ui "$UDID" appearance dark
           pshoot ipad-today-dark -TheoScreen today
-          WAIT=34 pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
+          UNTIL="iPad details column on screen" pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process == "Theo"' --style compact > shots/ipad-log.txt 2>&1 || true
@@ -286,7 +305,7 @@ jobs:
           xcrun simctl shutdown "$UDID" || true
 
       - name: Watch screenshots
-        if: env.SHOTS == 'true' && !inputs.mac_only
+        if: env.SHOTS == 'true' && !inputs.mac_only && !inputs.ipad_only
         continue-on-error: true
         run: |
           set -x
@@ -363,7 +382,7 @@ jobs:
 
       # Only on GitHub's Macs: on a self-hosted Mac, screencapture would grab that Mac's screen.
       - name: macOS screenshot
-        if: env.SHOTS == 'true' && runner.environment == 'github-hosted'
+        if: env.SHOTS == 'true' && runner.environment == 'github-hosted' && !inputs.ipad_only
         continue-on-error: true
         run: |
           mkdir -p shots
