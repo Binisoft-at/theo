@@ -65,4 +65,12 @@ enum FocusLog {
         }
         return own + FocusDays.total(on: day, logs: others)
     }
+
+    /// An iCloud key-value change that brought nothing but other devices' focus logs. Those
+    /// come with every pause and stop elsewhere: the calendar bridges, which look again at
+    /// every change, have nothing to do for them.
+    static func onlyFocusLogs(_ note: Notification) -> Bool {
+        guard let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String], !keys.isEmpty else { return false }
+        return keys.allSatisfy { $0.hasPrefix(cloudPrefix) }
+    }
 }

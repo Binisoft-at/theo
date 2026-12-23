@@ -543,7 +543,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     /// Takes back a task's waiting snooze (old-style ones too) once a banner's Done, Move to
     /// Tomorrow or Move to Next Week has dealt with the task. The rebuild alone keeps it while the
-    /// task stays open with the deadline it was made for (an ongoing task with a repeat, say).
+    /// task stays open with the deadline it was made for.
     func cancelSnooze(taskID: UUID) {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [
             Reminders.snoozeIdentifier(task: taskID),

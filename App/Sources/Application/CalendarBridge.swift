@@ -94,7 +94,9 @@ final class CalendarBridge {
             MainActor.assumeIsolated { self?.refresh() }
         })
         observers.append(NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
-                                                                object: cloud, queue: .main) { [weak self] _ in
+                                                                object: cloud, queue: .main) { [weak self] note in
+            // Only another device's focus time: no rules or ledger came with it.
+            if FocusLog.onlyFocusLogs(note) { return }
             MainActor.assumeIsolated { self?.pullFromCloud() }
         })
         // Access allowed (or taken away) in the system's settings while Theo ran: the Mac
