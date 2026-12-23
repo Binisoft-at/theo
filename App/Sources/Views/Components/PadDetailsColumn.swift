@@ -18,15 +18,19 @@ struct PadDetailsColumn: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") {
-                                // As the sheet's Done. What's still typed in the subtask and
-                                // tag fields is added as the details go (their onDisappear).
-                                task.touch()
-                                app.store.save()
-                                Motion.animate(Motion.layout) { app.detailTask = nil }
-                            }
-                            .tint((AccentChoice(rawValue: accentRaw) ?? .standard).ink)
+                            Button("Done") { close(task) }
+                                .tint((AccentChoice(rawValue: accentRaw) ?? .standard).ink)
                         }
+                    }
+                    // Esc on the keyboard closes the column, as it closes the details sheet.
+                    // Not while a line beside it is typed in: there Esc ends typing in the line.
+                    // Not on the bar's Done, so it doesn't hang on how the bar is drawn.
+                    .background {
+                        Button("Close Details") { close(task) }
+                            .keyboardShortcut(app.editingTaskID == nil ? KeyboardShortcut.cancelAction : nil)
+                            .opacity(0)
+                            .frame(width: 0, height: 0)
+                            .accessibilityHidden(true)
                     }
             }
             // Another task: new details (and a new query for its group), not the old ones reused.
@@ -49,6 +53,14 @@ struct PadDetailsColumn: View {
                 }
             }
         }
+    }
+
+    /// As the sheet's Done. What's still typed in the subtask and tag fields is added as the
+    /// details go (their onDisappear).
+    private func close(_ task: TaskItem) {
+        task.touch()
+        app.store.save()
+        Motion.animate(Motion.layout) { app.detailTask = nil }
     }
 }
 #endif

@@ -138,12 +138,17 @@ extension AppModel {
 
     /// What the Task menu acts on: the selected lines. On iPhone and iPad a list selects only in
     /// Select mode, so with none selected it's the line being typed in: a hardware keyboard's
-    /// ⌘Return, ⌘I or ⌥⌘T work on it. (The Mac keeps its selection, and refuses the commands
-    /// while typing.)
+    /// ⌘Return, ⌘I or ⌥⌘T work on it. With no line typed in either, the task whose details are
+    /// open (the iPad's column, or the sheet). (The Mac keeps its selection, which its details
+    /// column shows, and refuses the commands while typing.)
     var commandTasks: [TaskItem] {
         let selected = selectedTasks
         #if os(iOS)
         if selected.isEmpty, let id = editingTaskID, let task = store.task(id: id),
+           task.deletedAt == nil, !task.trimmedTitle.isEmpty {
+            return [task]
+        }
+        if selected.isEmpty, editingTaskID == nil, let task = detailTask,
            task.deletedAt == nil, !task.trimmedTitle.isEmpty {
             return [task]
         }
@@ -155,7 +160,7 @@ extension AppModel {
     /// fetching anything.
     var hasCommandTasks: Bool {
         #if os(iOS)
-        if editingTaskID != nil { return true }
+        if editingTaskID != nil || detailTask != nil { return true }
         #endif
         return hasSelectedTasks
     }
@@ -176,7 +181,7 @@ struct TheoCommands: Commands {
     }
     #endif
 
-    /// No task selected (on iPhone and iPad, none being typed in either): the Task menu's
+    /// No task selected (on iPhone and iPad, none typed in or in Details either): the Task menu's
     /// commands are dimmed (Start Focus aside: without a task it opens the timer, which offers
     /// today's top tasks). Read from the selected rows' ids, without fetching the tasks.
     private var nothingSelected: Bool {
@@ -248,7 +253,8 @@ struct TheoCommands: Commands {
         }
     }
 
-    /// ⌘← / ⌘→: Today shows the day before or after the one it shows (switching to Today first).
+    /// ⌘← / ⌘→: Today shows the day before or after the one it shows (switching to Today first);
+    /// on Plan, Plan steps its own day and stays in front.
     /// While text is typed they move the cursor to the start or end of the line, as in any Mac
     /// text field: the menu gets the keys before the field does.
     private func stepDay(_ delta: Int) {
@@ -264,6 +270,12 @@ struct TheoCommands: Commands {
         #endif
         inMainWindow {
             let target = app.commandTarget
+            // Plan in front (no search over it, no page on top of it): its own day, as a tap on
+            // its day strip.
+            if target.selection == .plan && target.searchText.isEmpty && target.detailPath.isEmpty {
+                target.planStepRequest = PlanStep(delta: delta)
+                return
+            }
             if target.selection != .today { showPage(.today) }
             // As the ‹ › in the Today card: the page glides to the other day.
             Motion.animate(Motion.list) { target.stepToday(by: delta) }
@@ -288,7 +300,9 @@ struct TheoCommands: Commands {
                 return
             }
             #endif
-            if let task = target.selectedTasks.first { target.indentRequest = IndentRequest(taskID: task.uuid, delta: delta) }
+            // The first selected line (on iPhone and iPad with none, the task whose details are
+            // open: `commandTasks`).
+            if let task = target.commandTasks.first { target.indentRequest = IndentRequest(taskID: task.uuid, delta: delta) }
         }
     }
 
@@ -459,7 +473,19 @@ struct TheoCommands: Commands {
             .disabled(noSelection)
             Button("Details…") {
                 run { target in
-                    if let task = target.commandTasks.first { target.showDetails(task) }
+                    if let task = target.commandTasks.first {
+                        target.showDetails(task)
+                        #if os(macOS)
+                        // The cursor goes to the description in the details column. A request
+                        // no column took soon is dropped, so it never lands in another task's
+                        // details later.
+                        target.wantsDetailsFocus = true
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(600))
+                            target.wantsDetailsFocus = false
+                        }
+                        #endif
+                    }
                 }
             }
             .keyboardShortcut("i")

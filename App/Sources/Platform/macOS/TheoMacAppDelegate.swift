@@ -194,7 +194,9 @@ struct MenuBarLabel: View {
         .font(.system(size: 13))
         .foregroundStyle(Color.black)
         let renderer = ImageRenderer(content: content)
-        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        // The sharpest screen's scale (at least 2x), not the key window's screen: every menu
+        // bar shows this one picture, and a 2x one still draws cleanly on a 1x display.
+        let scale = max(2, NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
         renderer.scale = scale
         guard let drawn = renderer.cgImage else {
             let fallback = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage()

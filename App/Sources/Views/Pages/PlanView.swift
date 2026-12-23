@@ -162,6 +162,16 @@ struct PlanView: View {
                 selected = request
                 app.planDayRequest = nil
             }
+            // ⌘← / ⌘→ (Go → Previous / Next Day): the day before or after, within the day
+            // strip's days, as a tap on one of them.
+            .onChange(of: app.planStepRequest) { _, step in
+                guard let step else { return }
+                app.planStepRequest = nil
+                let next = DayBoundary.current.dayStart(byAdding: step.delta, to: day)
+                let ahead = DateText.dayDelta(next, today: app.dayStart)
+                guard ahead < DayStrip.length else { return }
+                Motion.animate(Motion.list) { selected = ahead > 0 ? next : nil }
+            }
             #if os(macOS)
             // The window the lists are in: the right-click watcher only takes clicks there.
             .background(ListWindowReader(monitor: rightClick))
@@ -1319,7 +1329,7 @@ struct DayStrip: View {
     #endif
 
     /// Today and the fourteen days after it.
-    private static let length = 15
+    static let length = 15
 
     /// Open tasks by the calendar day they're planned for, and how many fall due on each day.
     private typealias DayIndex = (planned: [Date: [TaskItem]], due: [Date: Int])

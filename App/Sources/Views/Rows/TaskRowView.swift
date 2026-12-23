@@ -23,6 +23,9 @@ struct TaskRowView: View {
     var onMoveFocus: (Int) -> Void = { _ in }
     /// Folds or unfolds this line's subtasks.
     var onToggleSubtasks: () -> Void = {}
+    /// Move Up / Move Down as the line's actions for VoiceOver, Switch Control and Voice
+    /// Control (nil: the line can't be moved here).
+    var onMove: ((TaskStore.Direction) -> Void)? = nil
 
     @AppStorage(Prefs.showAge) private var showAge = true
     @AppStorage(Prefs.showNotesPreview) private var showNotesPreview = true
@@ -152,6 +155,10 @@ struct TaskRowView: View {
                 }
                 #endif
                 Button("Details") { onInfo() }
+                if let onMove {
+                    Button("Move Up") { onMove(.up) }
+                    Button("Move Down") { onMove(.down) }
+                }
                 if style.subtaskCount > 0 {
                     Button(style.subtasksFolded ? "Show subtasks" : "Hide subtasks") { onToggleSubtasks() }
                 }
@@ -283,8 +290,11 @@ struct TaskRowView: View {
                     .theoFont(isParent ? .body : (depth > 0 ? .callout : .body), weight: isParent ? .semibold : nil)
                     .focused(focus, equals: task.rowID)
                     .onSubmit { onSplit([""]) }
-                    .onKeyPress(.tab, phases: .down) { press in
-                        onIndent(press.modifiers.contains(.shift) ? -1 : 1)
+                    // ⇧Tab may arrive as the back-tab character (the Mac's), with or without
+                    // Shift among the modifiers.
+                    .onKeyPress(keys: [.tab, Self.backTab], phases: .down) { press in
+                        let back = press.modifiers.contains(.shift) || press.key == Self.backTab
+                        onIndent(back ? -1 : 1)
                         return .handled
                     }
                     // ⇧Return: on to the description.
@@ -343,6 +353,9 @@ struct TaskRowView: View {
             }
         }
     }
+
+    /// ⇧Tab as the Mac's keyboard reports it (U+0019, "back tab").
+    static let backTab = KeyEquivalent("\u{19}")
 
     /// The check circle's side at the standard text size.
     static let standardCheckSide: CGFloat = 22

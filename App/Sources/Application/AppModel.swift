@@ -39,6 +39,13 @@ struct MoveRequest: Equatable {
     let up: Bool
 }
 
+/// ⌘← / ⌘→ on Plan: Plan's day one day back or on (Plan takes it and resets it). Its own id, so
+/// the same step twice still counts as a change.
+struct PlanStep: Equatable {
+    let id = UUID()
+    let delta: Int
+}
+
 /// A favorite group or view as the Go menu lists it (⌃⌘1–9), in the sidebar's order.
 struct FavoritePage {
     let item: SidebarItem
@@ -209,8 +216,13 @@ final class AppModel {
     /// screen takes it and resets it. Set it on `commandTarget`, so the tour's practice list
     /// takes it while the tour is open.
     var wantsListFocus = false
+    /// Mac: set by Details… (⌘I) to put the cursor in the details column's description; the
+    /// column takes it and resets it, and the command drops it if no column took it soon.
+    var wantsDetailsFocus = false
     /// The day Plan should open on (set by `openPlan(on:)`); Plan takes it and resets it.
     var planDayRequest: Date?
+    /// ⌘← / ⌘→ while Plan is in front: Plan steps its own day (see `PlanStep`).
+    var planStepRequest: PlanStep?
     /// Mac and iPad: the toolbar search over every task. While it holds text, the results
     /// replace the page; a page change clears it.
     var searchText = ""
