@@ -65,8 +65,10 @@ struct QuickEntryBar: View {
     @State private var highlight = 0
     /// Esc hid the picks for exactly this text; typing on brings them back.
     @State private var suggestionsHiddenFor: String?
-    /// This bar's entry in `AppModel.composerHeights` (iPhone), which lifts the toast above it.
+    /// This bar's entry in `AppModel.composerHeights` (iPhone), which lifts the toast above it,
+    /// and its height as last measured, put back when the page shows again.
     @State private var liftID = UUID()
+    @State private var liftHeight: CGFloat = 0
     @FocusState private var focused: Bool
 
     enum DueChoice: Equatable {
@@ -338,7 +340,13 @@ struct QuickEntryBar: View {
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
         } action: { height in
+            liftHeight = height
             if UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = height }
+        }
+        // Back on this page (another tab, or a page closed on top of it): the same height isn't
+        // measured anew, so the last one counts again.
+        .onAppear {
+            if liftHeight > 0, UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = liftHeight }
         }
         .onDisappear { app.composerHeights[liftID] = nil }
         // iPad at regular width: as wide as the list's lines above it, centred (see

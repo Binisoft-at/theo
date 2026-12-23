@@ -699,7 +699,10 @@ private struct ToastLift: ViewModifier {
     let app: AppModel
 
     func body(content: Content) -> some View {
-        content.padding(.bottom, lift)
+        // A toast that's up glides along as the bar grows or goes, instead of jumping.
+        content
+            .padding(.bottom, lift)
+            .animation(Motion.resolved(Motion.layout), value: lift)
     }
 
     @MainActor
