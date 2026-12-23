@@ -343,14 +343,26 @@ struct TutorialTests {
     /// the new keys on the Mac and iPad.
     @Test func whatsNewInVersion26() {
         let steps = TutorialCatalog.steps(newerThan: 25)
-        #expect(TutorialCatalog.version == 26)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["plan-many"])
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("plan-many"))
         #expect(TutorialCatalog.chapter(for: "plan-many") == .planning)
         let step = TutorialCatalog.steps.first { $0.id == "plan-many" }
         #expect(step?.body.contains("Plan…") == true)
         #expect(step?.macBody.contains("⌥⌘K") == true)
+    }
+
+    /// 1.19: one step on the icon menus, Shortcuts, the watch and Recently Deleted.
+    @Test func whatsNewInVersion27() {
+        let steps = TutorialCatalog.steps(newerThan: 26)
+        #expect(TutorialCatalog.version == 27)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["ways-in"])
+        #expect(TutorialCatalog.chapter(for: "ways-in") == .connections)
+        let step = TutorialCatalog.steps.first { $0.id == "ways-in" }
+        #expect(step?.body.contains("Restore All") == true)
+        #expect(step?.macBody.contains("Dock") == true)
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.

@@ -15,6 +15,37 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.19: more ways in, fewer surprises
+
+- **From the icon and the Dock**: touch and hold Theo's icon for Focus Timer and Plan besides
+  Quick Entry. On the Mac, right-click Theo in the Dock to start the focus timer, or stop it.
+- **Shortcuts**: Add Task takes a due date and notes, and hands back the task it added, so a
+  shortcut can go on to plan it, focus on it or open it. Get Planned Tasks reads any day's
+  plan, for one group if you like. A task in Shortcuts shows its Power Hours, notes, tags and
+  link, and turns into a line of text where a shortcut wants text.
+- **Apple Watch**: Double Tap on Today checks off the first open step, not a whole task with
+  steps you can't see. A reminder or the "At 16:00" complication tapped on the wrist opens that
+  task. Today's bottom line says "Waiting to sync" until the watch's changes reached iCloud.
+  On a German watch, Siri asks and answers in German. Complications keep their words inside
+  the face, VoiceOver reads a row's dates as words, and the Power Hours card leaves the Smart
+  Stack's top spot to Today when Today names the task coming up.
+- **The focus timer keeps up**: a task renamed or checked off on another device shows on the
+  Lock Screen timer, in the Dynamic Island and in the Mac's menu bar at once.
+- **Safer**: Recently Deleted has Restore All, and a long swipe there no longer deletes for
+  good. A restored task says where it went. Backups are listed by date and time, and before a
+  restore Theo says how many tasks and groups the backup holds. Import from Notes drops ✔️, ☑️,
+  numbers and other bullets from the titles.
+- **Clearer**: on a new device, every page says "Bringing your tasks from iCloud…" instead of
+  "No Tasks Yet" while the first sync runs. Signed out of iCloud, the banner says just that.
+  After "Don't Allow" for notifications, the bells on timed tasks are crossed out and Theo says
+  where to turn reminders back on; a refused calendar has an Allow Calendar Access row in
+  Settings → Connections, on the Mac too. The tour and Settings name the Settings pages as they
+  are, and the tour waits until you're not typing or in a sheet.
+- **Lighter**: the iPhone's hidden Plan and Search tabs no longer redo their work after every
+  save, the sidebar's counts don't redraw on every letter typed, the Mac's page menus no longer
+  build a share picker on every redraw, and the iPhone's details sheet doesn't redraw for each
+  Undo toast.
+
 ## New in 1.18: right at the edges
 
 - **Your records stay right**: moving a task into a group no longer gives its finished steps
@@ -736,7 +767,7 @@
 - **Plan browser**: Browse All Tasks by group, priority, deadline or size, sections that open on tap, search, top-level tasks with their subtasks counted and their Power Hours added up.
 - **Tasks with subtasks**: the parent shows the open Power Hours of everything under it (Σ) and a progress ring; subtasks are simply indented, with no guide lines, and don't repeat their parent's group. A subtask planned without its parent shows on its own instead of under another task. On the Mac, two fingers swipe right to indent and left to outdent, and hovering between lines shows a + to add a task there. Crowded Matrix cells become one bubble with a count.
 - **Stats on every list**: groups and All Tasks show what's open, the Power Hours left, overdue, due within a week and done today. Headings of computed lists (Upcoming, Priority, tags, search) show their Σ PH too.
-- **Backups**: besides iCloud, a full JSON copy every day (the last 30 kept), Back Up Now, export, and restore (Settings → Backups; on iPhone also in Files → On My iPhone → Theo).
+- **Backups**: besides iCloud, a full JSON copy every day (one for each of the last 30 days, then one a week for half a year and one a month for two years), Back Up Now, export, and restore (Settings → Backups; on iPhone also in Files → On My iPhone → Theo).
 - **Descriptions in passing**: `Call bank // ask about the fee` puts everything after ` // ` into the description (the Description chip adds the separator); while editing a line its description field sits right under the title (⇧Return or the ≡ keyboard button jumps there). Settings → Show description under the title.
 - **Text size**: Settings → Appearance → Text Size (Small to Huge; System follows Dynamic Type on iPhone). On the Mac, where text styles don't follow Dynamic Type, all of Theo's text scales with it (pages, details, sheets, toasts, Settings, the menu bar panel and Quick Add); ⌘+ / ⌘− / ⌘0. The Mac starts at Large.
 - **Precise insert line**: rows sit flush, so the divider is the row edge; the insert line (drag on iPhone, hover on the Mac) lights up exactly that divider, from where the text starts, with a small + tab.

@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 26
+    public static let version = 27
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -625,6 +625,13 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "ways-in", since: 27, symbol: "square.grid.2x2",
+            title: "From the icon, Shortcuts and the watch",
+            body: "Touch and hold Theo's icon for Focus Timer and Plan. In Shortcuts, Add Task takes a due date and notes and hands back the task it added, and Get Planned Tasks reads any day's plan. On the watch, Double Tap checks off the first open step, a tapped reminder opens its task, and Siri answers in German on a German watch. Recently Deleted has Restore All, and a long swipe there no longer deletes for good.",
+            macBody: "Right-click Theo in the Dock for the focus timer. In Shortcuts, Add Task takes a due date and notes and hands back the task it added, and Get Planned Tasks reads any day's plan. Recently Deleted has Restore All, and a long swipe there no longer deletes for good. Before a backup is restored, Theo says how many tasks and groups it holds.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "plan-many", since: 26, symbol: "checklist",
             title: "Plan several at once",
             body: "Tap Select at the top, tick a few tasks and tap Plan… to put them all on Next Week or any other day. While you type in a line, the bottom bar steps aside so the keyboard's line tools have room. “next weekend” or “nächstes Wochenende” in the bottom bar sets that Saturday. On an iPad with a keyboard, the Task menu acts on the task whose details are open, Esc closes them, and text dragged in from Notes or Safari drops between the lines.",
@@ -761,6 +768,8 @@ public enum TutorialCatalog {
         "right-day": .connections,
         // Version 26.
         "plan-many": .planning,
+        // Version 27.
+        "ways-in": .connections,
     ]
 }
 
