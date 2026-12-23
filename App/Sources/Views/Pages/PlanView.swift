@@ -163,13 +163,14 @@ struct PlanView: View {
                 app.planDayRequest = nil
             }
             // ⌘← / ⌘→ (Go → Previous / Next Day): the day before or after, within the day
-            // strip's days, as a tap on one of them.
+            // strip's days, as a tap on one of them. A day further out (opened from Today's
+            // page for it) steps back towards them.
             .onChange(of: app.planStepRequest) { _, step in
                 guard let step else { return }
                 app.planStepRequest = nil
                 let next = DayBoundary.current.dayStart(byAdding: step.delta, to: day)
                 let ahead = DateText.dayDelta(next, today: app.dayStart)
-                guard ahead < DayStrip.length else { return }
+                guard ahead < DayStrip.length || step.delta < 0 else { return }
                 Motion.animate(Motion.list) { selected = ahead > 0 ? next : nil }
             }
             #if os(macOS)

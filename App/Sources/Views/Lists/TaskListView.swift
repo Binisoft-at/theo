@@ -1397,10 +1397,14 @@ struct TaskListView<Header: View>: View {
     }
 
     /// Move Up / Down as the list shows it: past the line above (or the block below) at the same
-    /// level, as a drag there would (ranked pages rank it, others reorder it). False when there's
-    /// no line to pass at that level.
-    @discardableResult
-    private func moveVisible(_ task: TaskItem, _ direction: TaskStore.Direction) -> Bool {
+    /// level, as a drag there would (ranked pages rank it, others reorder it).
+    private func moveVisible(_ task: TaskItem, _ direction: TaskStore.Direction) {
+        _ = movedVisible(task, direction)
+    }
+
+    /// `moveVisible`, saying whether the line moved: false when there's no line to pass at that
+    /// level.
+    private func movedVisible(_ task: TaskItem, _ direction: TaskStore.Direction) -> Bool {
         guard let index = rowIndex(of: task), case .task(_, let depth, _) = rows[index] else { return false }
         func blockEnd(_ start: Int) -> Int {
             var end = start + 1
@@ -1432,7 +1436,7 @@ struct TaskListView<Header: View>: View {
     /// Move Up / Move Down from VoiceOver, Switch Control or Voice Control: the line moves as
     /// ⌥⌘↑ / ⌥⌘↓ would move it, and it's said whether it could.
     private func moveByAction(_ task: TaskItem, _ direction: TaskStore.Direction) {
-        let moved = moveVisible(task, direction)
+        let moved = movedVisible(task, direction)
         let spoken: String
         if moved {
             spoken = direction == .up ? "Moved up" : "Moved down"
