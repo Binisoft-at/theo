@@ -867,9 +867,8 @@ struct TaskDetailView: View {
                 }
             }
         } label: {
-            // Once set, the marks say it; the symbol is only there while nothing is.
-            // Once set, in the level's own colour, as on its line and the Priority page; purple
-            // ("priority" in general) only while nothing is.
+            // Once set, the marks say it, in the level's own colour as on its line and the
+            // Priority page; the symbol and purple ("priority" in general) only while nothing is.
             GlancePill(title: title, symbol: level == .normal ? "exclamationmark" : nil,
                        color: level == .normal ? Tint.priority : level.color, isSet: level != .normal,
                        ink: level == .normal ? nil : level.ink)
