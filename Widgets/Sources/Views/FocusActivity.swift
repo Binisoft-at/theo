@@ -342,7 +342,7 @@ struct FocusActivityButtons: View {
             Button(intent: AddFocusTimeIntent()) {
                 FocusActivityButtonLabel(title: "+5 min", symbol: nil, tint: nil)
             }
-            .accessibilityLabel("Five minutes more")
+            .accessibilityLabel("5 more minutes")
             if state.hasTask {
                 Button(intent: FinishFocusTaskIntent()) {
                     FocusActivityButtonLabel(title: "Done", symbol: "checkmark", tint: nil)
@@ -360,12 +360,12 @@ struct FocusActivityButtons: View {
                         }
                         .contentShape(Capsule())
                 }
-                .accessibilityLabel("Stop focus")
+                .accessibilityLabel("Stop Focus")
             } else {
                 Button(intent: StopFocusIntent()) {
                     FocusActivityButtonLabel(title: "Stop", symbol: "stop.fill", tint: nil)
                 }
-                .accessibilityLabel("Stop focus")
+                .accessibilityLabel("Stop Focus")
             }
         }
         .buttonStyle(.plain)

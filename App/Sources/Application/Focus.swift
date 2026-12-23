@@ -42,36 +42,15 @@ struct FocusSession: Codable, Equatable {
 /// `userInfo["focus"]`, so a tap opens the timer. Plain constants, readable from the
 /// notification center's own thread.
 enum FocusAlerts {
-    /// "Focus done" (the break has started): Skip Break, End Focus.
+    /// "Focus done" (the break has started): Skip Break, Stop Focus.
     static let doneCategory = "theo.focus.done"
-    /// "Break's over": Start Focus, End Focus.
+    /// "Break's over": Start Focus, Stop Focus.
     static let breakCategory = "theo.focus.break"
     /// Skip Break and Start Focus: the next focus stretch starts now.
     static let nextAction = "theo.focus.next"
     static let stopAction = "theo.focus.stop"
     static let thread = "theo.focus"
     static let userInfoKey = "focus"
-}
-
-/// Focused time per logical day on this device, for the totals.
-enum FocusLog {
-    private static let key = "focusLog"
-
-    private static func dayKey(_ date: Date) -> String {
-        let start = DayBoundary.current.start(of: date)
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: start)
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-    }
-
-    static func add(_ seconds: TimeInterval, on date: Date) {
-        var log = UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:]
-        log[dayKey(date), default: 0] += seconds
-        UserDefaults.standard.set(log, forKey: key)
-    }
-
-    static func seconds(on date: Date) -> TimeInterval {
-        (UserDefaults.standard.dictionary(forKey: key) as? [String: Double])?[dayKey(date)] ?? 0
-    }
 }
 
 extension AppModel {
@@ -93,14 +72,16 @@ extension AppModel {
         return try? JSONDecoder().decode(FocusSession.self, from: data)
     }
 
-    func saveFocus() {
+    /// `keepingDue`: the banner of a phase that has just run out ("Focus done" or "Break's
+    /// over"), which is due this very moment and stays pending (see `finishPhase`).
+    func saveFocus(keepingDue due: String? = nil) {
         guard !isSandbox else { return }
         if let focus, let data = try? JSONEncoder().encode(focus) {
             UserDefaults.standard.set(data, forKey: Self.focusKey)
         } else {
             UserDefaults.standard.removeObject(forKey: Self.focusKey)
         }
-        scheduleFocusNotification()
+        scheduleFocusNotification(keeping: due)
         #if os(iOS)
         // The Lock Screen and the Dynamic Island follow, once this change is complete (Pause,
         // Resume and +5 min note the phase's full length right after saving).
@@ -214,7 +195,7 @@ extension AppModel {
     }
 
     /// A focus banner: a tap opens the timer, Skip Break and Start Focus start the next focus
-    /// stretch, End Focus stops (booking the time). A phase that ran out while Theo was asleep
+    /// stretch, Stop Focus stops (booking the time). A phase that ran out while Theo was asleep
     /// is caught up first, so the buttons act on the timer as it really is.
     func handleFocusNotification(action: String) {
         tickFocus()
@@ -271,7 +252,7 @@ extension AppModel {
     /// Ends the break early and gets the next focus phase ready.
     func skipBreak() {
         guard focus?.phase == .rest else { return }
-        finishPhase(now: Date())
+        finishPhase(now: Date(), ranOut: false)
     }
 
     /// Called when a phase runs out while a timer is visible (the focus sheet, Today's pill, the
@@ -282,13 +263,14 @@ extension AppModel {
         FocusActivityBridge.updateOnceAfterLaunch(for: self)
         #endif
         guard let session = focus, !session.isPaused, session.remaining(at: now) <= 0 else { return }
-        finishPhase(now: now)
+        finishPhase(now: now, ranOut: true)
     }
 
     /// Focus → break starts right away; break → the next focus phase waits for a tap. A phase
     /// that ran out while nobody looked ends when it really ended, not now: the break starts
-    /// then, and if that break is over by now as well, it ends too.
-    private func finishPhase(now: Date) {
+    /// then, and if that break is over by now as well, it ends too. `ranOut`: the phase ran out
+    /// (not Skip Break).
+    private func finishPhase(now: Date, ranOut: Bool) {
         guard var session = focus else { return }
         repeat {
             let end = session.isPaused ? now : min(now, session.startedAt.addingTimeInterval(session.duration))
@@ -307,7 +289,10 @@ extension AppModel {
             session.startedAt = end
         } while session.phase == .rest && session.remaining(at: now) <= 0
         focus = session
-        saveFocus()
+        // The banner of the phase that just ran out is due this very moment (Theo's own tick
+        // comes a few milliseconds after the end, the banner a little later): it stays.
+        let due: String? = ranOut ? (session.phase == .rest ? Self.focusNotificationID : Self.breakNotificationID) : nil
+        saveFocus(keepingDue: due)
     }
 
     /// Books focused time on the task and in that day's log. An ongoing task checked off during
@@ -348,11 +333,12 @@ extension AppModel {
     private static let breakNotificationID = "theo.focus.break"
 
     /// The end of the focus stretch and, scheduled with it, the end of the break that follows by
-    /// itself: "Break's over" comes on time also while the iPhone stays locked.
-    private func scheduleFocusNotification() {
+    /// itself: "Break's over" comes on time also while the iPhone stays locked. `keeping`: the
+    /// banner of the phase that just ran out, which is due now and isn't taken back.
+    private func scheduleFocusNotification(keeping due: String? = nil) {
         guard !isSandbox else { return }
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [Self.focusNotificationID, Self.breakNotificationID])
+        center.removePendingNotificationRequests(withIdentifiers: [Self.focusNotificationID, Self.breakNotificationID].filter { $0 != due })
         FocusNotificationRun.current += 1
         guard let session = focus, !session.isPaused else { return }
         let left = max(1, session.remaining(at: Date()))

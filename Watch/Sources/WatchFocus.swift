@@ -141,7 +141,7 @@ extension WatchModel {
     @discardableResult
     func finishFocusIfOver(now: Date = Date()) -> Bool {
         guard let session = focus, !session.isPaused, session.remaining(at: now) <= 0 else { return false }
-        book(session.duration, on: session.taskID)
+        book(session.duration, on: session.taskID, endingAt: session.end)
         // Only when it ran out just now with Theo in front. With the wrist down, or when it ran
         // out while Theo was away (Theo opened later, or by tapping it), the "Focus done"
         // notification has tapped the wrist instead (one tap, not two), unless notifications
@@ -156,10 +156,13 @@ extension WatchModel {
     }
 
     /// Books focused time on the task, in Theo's real store only (never the demo data or a
-    /// store held in memory). A task deleted meanwhile gets nothing.
-    private func book(_ seconds: TimeInterval, on taskID: UUID) {
+    /// store held in memory), and in the day's log, which iPhone and Mac add to their "Today:
+    /// … focused". `end`: when the stretch stopped counting. A task deleted meanwhile gets
+    /// nothing.
+    private func book(_ seconds: TimeInterval, on taskID: UUID, endingAt end: Date = Date()) {
         guard seconds >= 1, !Persistence.isDemo, Persistence.storeKind != .memory,
               let container = WatchStore.container else { return }
+        FocusLog.add(seconds, on: end)
         let store = TaskStore(context: container.mainContext)
         guard let task = store.task(id: taskID), task.deletedAt == nil else { return }
         store.addFocusTime(task, seconds: seconds)
@@ -417,7 +420,8 @@ struct WatchFocusView: View {
                             .foregroundStyle(.black)
                     }
                     .tint(Tint.done)
-                    .accessibilityLabel(Text("Done: check off the task"))
+                    .accessibilityLabel(Text("Task Done"))
+                    .accessibilityHint(Text("Checks off the task and stops the timer"))
                     Spacer()
                     // Quieter than Pause: grey, with a light glyph.
                     Button {
@@ -428,7 +432,8 @@ struct WatchFocusView: View {
                             .foregroundStyle(.white)
                     }
                     .tint(.gray)
-                    .accessibilityLabel(Text("Stop and book the time"))
+                    .accessibilityLabel(Text("Stop Focus"))
+                    .accessibilityHint(Text("Books the time; the task stays open"))
                 }
             }
         }

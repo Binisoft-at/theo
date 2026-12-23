@@ -68,6 +68,45 @@ struct ReminderHygieneTests {
         #expect(Reminders.staleIdentifiers(items, keep: []) == ["a", "b"])
     }
 
+    /// A snooze made for 16:00 goes once the task is moved to tomorrow; one whose deadline
+    /// stayed, and an older one that recorded no deadline, stay.
+    @Test func snoozeOfMovedDeadlineGoes() {
+        let movedTask = UUID()
+        let olderTask = UUID()
+        let due = day(0, hour: 16).timeIntervalSince1970
+        let snoozes: [(id: String, taskID: UUID?, due: Double?)] = [
+            (id: Reminders.snoozeIdentifier(task: openTask), taskID: openTask, due: due),
+            (id: Reminders.snoozeIdentifier(task: movedTask), taskID: movedTask, due: due),
+            (id: Reminders.snoozeIdentifier(task: olderTask), taskID: olderTask, due: nil),
+        ]
+        let current: [UUID: Double] = [
+            openTask: due,
+            movedTask: day(1, hour: 16).timeIntervalSince1970,
+            olderTask: day(1, hour: 16).timeIntervalSince1970,
+        ]
+        #expect(Reminders.outdatedSnoozes(snoozes, currentDue: current) == [Reminders.snoozeIdentifier(task: movedTask)])
+        // A task that lost its time is left to `pendingToRemove`.
+        #expect(Reminders.outdatedSnoozes(snoozes, currentDue: [:]).isEmpty)
+    }
+
+    /// A "1 day before" reminder says "Tomorrow", not the date with its year; a nudge the next
+    /// day says "Yesterday"; on the deadline's own day only the time. Built with the device's
+    /// calendar, as the banners are.
+    @Test func dayBeforeReminderSaysTomorrow() {
+        let device = Calendar.current
+        let due = device.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 16))!
+        let dayBefore = device.date(byAdding: .day, value: -1, to: due)!
+        let dayAfter = device.date(byAdding: .day, value: 1, to: due)!
+        let time = due.formatted(date: .omitted, time: .shortened)
+        #expect(Reminders.bodyText(offset: 1440, due: due, firing: dayBefore) == "1 day left · Tomorrow " + time)
+        #expect(Reminders.bodyText(offset: -1440, due: due, firing: dayAfter) == "Still open · was due Yesterday " + time)
+        #expect(Reminders.bodyText(offset: 0, due: due, firing: due) == "Now · " + time)
+        #expect(Reminders.bodyText(offset: 15, due: due, firing: due.addingTimeInterval(-15 * 60)) == "15 min left · " + time)
+        // A snooze that rings after the time says so.
+        #expect(Reminders.snoozeText(due: due, firing: due.addingTimeInterval(600)) == "Snoozed · was due " + time)
+        #expect(Reminders.snoozeText(due: due, firing: due.addingTimeInterval(-600)) == "Snoozed · due " + time)
+    }
+
     @Test func tomorrowNeverPullsADeadlineCloser() {
         let today = day(0, hour: 4)
         #expect(Reminders.pushesDeadline(day(0, hour: 16), by: 1, today: today, calendar: calendar))

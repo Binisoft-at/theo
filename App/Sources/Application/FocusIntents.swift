@@ -123,6 +123,15 @@ enum FocusIntentSupport {
             : String(localized: "Focusing on “\(title)” until \(end).", table: "Intents")
     }
 
+    /// The Lock Screen still showed the break after a focus stretch, and that break is over too:
+    /// the tick left the next round waiting, so a Pause or "+5 min" meant for the break doesn't
+    /// apply (it would start the next round, or lengthen it). The activity then shows "Ready for
+    /// round 2 · Start" instead.
+    static func breakRanOutUnseen(shown: FocusSession?, now: FocusSession?) -> Bool {
+        guard let shown, let now else { return false }
+        return shown.phase == .focus && !shown.isPaused && now.phase == .focus && now.isPaused && now.rounds > shown.rounds
+    }
+
     /// Before an intent returns: Theo keeps running a little (the booked time reaches iCloud),
     /// and the Live Activity is up to date.
     static func settle() async {
@@ -149,8 +158,11 @@ struct PauseResumeFocusIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         if let app = FocusIntentSupport.model() {
+            let shown = app.focus
             app.tickFocus()
-            app.togglePauseFocus()
+            if !FocusIntentSupport.breakRanOutUnseen(shown: shown, now: app.focus) {
+                app.togglePauseFocus()
+            }
             // Also without a timer: an activity left behind goes away.
             FocusActivityBridge.setNeedsUpdate(for: app)
         }
@@ -168,8 +180,11 @@ struct AddFocusTimeIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         if let app = FocusIntentSupport.model() {
+            let shown = app.focus
             app.tickFocus()
-            app.addFocusMinutes(5)
+            if !FocusIntentSupport.breakRanOutUnseen(shown: shown, now: app.focus) {
+                app.addFocusMinutes(5)
+            }
             FocusActivityBridge.setNeedsUpdate(for: app)
         }
         await FocusIntentSupport.settle()
