@@ -289,7 +289,7 @@ jobs:
           }
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-light -TheoScreen today
-          UNTIL="iPad details column on screen" pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
+          UNTIL="details on screen" pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
           pshoot ipad-search-light -TheoScreen today -TheoSearch re
           pshoot ipad-plan-light -TheoScreen plan
           pshoot ipad-settings-light -TheoScreen settings
@@ -297,7 +297,7 @@ jobs:
           # split view at a large accessibility text size.
           xcrun simctl ui "$UDID" appearance dark
           pshoot ipad-today-dark -TheoScreen today
-          UNTIL="iPad details column on screen" pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
+          UNTIL="details on screen" pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process == "Theo"' --style compact > shots/ipad-log.txt 2>&1 || true
