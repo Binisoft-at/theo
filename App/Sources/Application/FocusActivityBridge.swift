@@ -8,8 +8,8 @@ import WidgetKit
 /// Smart Stack) in step with the session: it starts with the timer, changes with every Pause,
 /// Resume, "+5 min", phase or task, and ends with it. Local only, no pushes: every change goes
 /// through `AppModel.saveFocus()`, wherever it comes from (Theo's controls, Siri, a banner's
-/// button, the activity's own buttons), and so does a change of the timer's task anywhere
-/// (`AppModel.focusTaskMayHaveChanged()`). Never for the tour's practice page, the screenshot demo
+/// button, the activity's own buttons); a change of the timer's task anywhere comes through
+/// `AppModel.focusTaskMayHaveChanged()`. Never for the tour's practice page, the screenshot demo
 /// or the in-memory store (`AppModel.mirrorsFocus`). iPad has no Live Activities: nothing starts.
 @MainActor
 enum FocusActivityBridge {

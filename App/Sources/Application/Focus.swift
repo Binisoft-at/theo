@@ -127,6 +127,11 @@ extension AppModel {
     /// bar), and the Lock Screen drops Done once the task is done or gone. After every settled
     /// burst of saves and iCloud imports (`WidgetBridge.start`).
     func focusTaskMayHaveChanged() {
+        guard focus?.taskID != nil else { return }
+        // A phase that ran out while Theo slept (an iCloud change can wake it in the background)
+        // ends first, as the focus intents do: banners booked again for a phase that's over
+        // would repeat "Focus done" and move "Break's over".
+        tickFocus()
         guard var session = focus, session.taskID != nil else { return }
         if let task = currentFocusTask(), !task.trimmedTitle.isEmpty, task.trimmedTitle != session.title {
             session.title = task.trimmedTitle
