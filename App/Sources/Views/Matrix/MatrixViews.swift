@@ -328,7 +328,9 @@ struct MatrixPlacementOverlay: View {
             }
             .padding(20)
         }
-        // Over the page: VoiceOver stays on the grid and Cancel, not the lines behind it.
+        // Over the page: VoiceOver stays on the grid and Cancel, not the lines behind it (one
+        // container holding both, marked modal).
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .transition(.opacity)
     }

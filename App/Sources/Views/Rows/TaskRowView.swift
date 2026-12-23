@@ -248,6 +248,10 @@ struct TaskRowView: View {
         }
         if showNotesPreview, let preview = task.notesPreview { parts.append(preview) }
         parts += TaskMetaLine(task: task, style: style, today: today, showAge: showAge).spokenParts
+        // The small line's "Suggested", only while it shows (its choices are the line's actions).
+        if task.traitProposalGroupID != nil, let proposal = app.store.traitProposal(for: task) {
+            parts.append("\(proposal.group.displayName) suggests other values")
+        }
         if task.hasStand && !task.isDone { parts.append("Stand noted") }
         if style.subtaskCount > 0 {
             parts.append("\(style.subtasksDone) of \(style.subtaskCount) subtasks done" + (style.subtasksFolded ? ", folded" : ""))
@@ -735,9 +739,6 @@ struct TaskMetaLine: View {
         }
         if facts.carried >= 1 {
             parts.append("Carried over \(facts.carried) day\(facts.carried == 1 ? "" : "s")")
-        }
-        if task.traitProposalGroupID != nil {
-            parts.append("Its group suggests other values")
         }
         return parts
     }

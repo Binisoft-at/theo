@@ -397,6 +397,16 @@ struct RootView: View {
                 app.phoneTab = .search
                 return
             }
+            // The field is on the page stack's first page: a day opened on top of it (History)
+            // goes, and the field takes the cursor once it's back on screen.
+            if !app.detailPath.isEmpty {
+                app.detailPath = NavigationPath()
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    searchFocused = true
+                }
+                return
+            }
             searchFocused = true
             #else
             focusSearch()
@@ -468,7 +478,9 @@ struct AppChrome: ViewModifier {
     @MainActor
     private var detailSheetTask: Binding<TaskItem?> {
         #if os(iOS)
-        let inColumn = sizeClass != .compact && !app.isSandbox
+        // The column is on the page stack's first page: on a day opened on top of it (History)
+        // the sheet shows the details.
+        let inColumn = sizeClass != .compact && !app.isSandbox && app.detailPath.isEmpty
         let model = app
         return Binding(
             get: { inColumn ? nil : model.detailTask },
