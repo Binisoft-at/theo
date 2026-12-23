@@ -83,7 +83,13 @@ struct TaskRowView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                TaskMetaLine(task: task, style: style, today: today, showAge: showAge)
+                TaskMetaLine(task: task, style: style, today: today, showAge: showAge, editsEstimate: true)
+                    #if os(iOS)
+                    // The small line opens the details in one tap (the title above still edits).
+                    // Its own menus (a passed deadline, the Power Hours, Suggested) keep their taps.
+                    .contentShape(Rectangle())
+                    .onTapGesture { if !isEditing && !app.isSelecting { onInfo() } }
+                    #endif
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -492,6 +498,9 @@ struct TaskMetaLine: View {
     let style: RowStyle
     let today: Date
     let showAge: Bool
+    /// The Power Hours open a menu of amounts (a task's own line; Plan and the matrix keep a
+    /// tap for their own meaning).
+    var editsEstimate = false
 
     @Environment(AppModel.self) private var app
     /// `.increased` on a selected Mac line (the accent highlight).
@@ -647,11 +656,7 @@ struct TaskMetaLine: View {
                         .help("Ongoing: checking it off logs it for the day, the task stays")
                 }
                 if let estimate = facts.estimate {
-                    Label(estimate, systemImage: showsWITL ? "graduationcap" : "timer")
-                        .foregroundStyle(hue(estimateColor))
-                        .help(showsWITL ? "WITL: Power Hours done during tutoring" : "")
-                        .fixedSize()
-                        .layoutPriority(2)
+                    estimateLabel(estimate)
                 }
                 if let planned = facts.planned {
                     if DateText.dayDelta(planned, today: today) == 0 {
@@ -771,6 +776,45 @@ struct TaskMetaLine: View {
         return parts
     }
 
+    /// "0,25 PH". On a task's own line a tap opens the amounts to pick from, as a passed
+    /// deadline does; not on a parent's block total ("Σ 1,5 PH"), which isn't its own value.
+    @ViewBuilder
+    private func estimateLabel(_ estimate: String) -> some View {
+        let label = Label(estimate, systemImage: showsWITL ? "graduationcap" : "timer")
+            .foregroundStyle(hue(estimateColor))
+            .fixedSize()
+        if editsEstimate && !task.isDone && !showsBlockTotal {
+            Menu {
+                ForEach(PowerHours.presets, id: \.self) { value in
+                    Button {
+                        Motion.animate(Motion.list) { app.store.setEstimate([task], value) }
+                    } label: {
+                        if task.estimate == value {
+                            Label(PowerHours.format(value), systemImage: "checkmark")
+                        } else {
+                            Text(PowerHours.format(value))
+                        }
+                    }
+                }
+            } label: {
+                label
+            }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .fixedSize()
+            #if os(macOS)
+            .help("Change the Power Hours")
+            #endif
+            .accessibilityHint("Change the Power Hours")
+            .layoutPriority(2)
+        } else {
+            label
+                .help(showsWITL ? "WITL: Power Hours done during tutoring" : "")
+                .layoutPriority(2)
+        }
+    }
+
     /// A new deadline re-ranks the line: it glides there.
     private func postpone(_ days: Int) {
         Motion.animate(Motion.list) { app.store.postpone([task], days: days, today: today) }
@@ -785,7 +829,10 @@ struct TaskMetaLine: View {
                 Button("Today") { postpone(0) }
                 Button("Tomorrow") { postpone(1) }
                 Button("In 3 Days") { postpone(3) }
-                Button("Next Week") { postpone(7) }
+                // Next Monday, as Next Week means everywhere else (keeping the deadline's time).
+                Button("Next Week") {
+                    Motion.animate(Motion.list) { app.store.setDue([task], QuickDate.nextWeek.date(from: today)) }
+                }
                 Divider()
                 Button("No Deadline", role: .destructive) { app.removeDeadline([task]) }
             } label: {

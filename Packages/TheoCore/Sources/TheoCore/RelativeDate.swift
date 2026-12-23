@@ -477,6 +477,10 @@ public enum RelativeDate {
             case "übermorgen", "uebermorgen":
                 return DayRead(date: days(2), end: index + 1)
             case "the":
+                // "by the end of the week", "the end of next week"
+                if word(index + 1) == "end", let week = endOfWeek(at: index + 1) {
+                    return week
+                }
                 if word(index + 1) == "day", word(index + 2) == "after", word(index + 3) == "tomorrow" {
                     return DayRead(date: days(2), end: index + 4)
                 }
@@ -494,7 +498,12 @@ public enum RelativeDate {
             case "monatsende":
                 return endOfMonth(at: index)
             case "end", "ende":
-                return endOfMonth(at: index)
+                return endOfWeek(at: index) ?? endOfMonth(at: index)
+            case "übernächste", "übernächsten", "uebernaechste", "uebernaechsten":
+                // "übernächste Woche": the Monday a week after next week's.
+                guard word(index + 1) == "woche" else { return nil }
+                let monday = QuickDate.nextWeek.date(from: base, calendar: calendar)
+                return DayRead(date: calendar.date(byAdding: .day, value: 7, to: monday) ?? monday, end: index + 2)
             case "in":
                 return inSomeDays(at: index)
             case "weekend", "wochenende":
@@ -582,6 +591,30 @@ public enum RelativeDate {
             guard let end = last, let month = calendar.dateInterval(of: .month, for: base),
                   let lastDay = calendar.date(byAdding: .day, value: -1, to: month.end) else { return nil }
             return DayRead(date: calendar.startOfDay(for: lastDay), end: end)
+        }
+
+        /// "Ende der Woche", "Ende dieser Woche", "Ende Woche", "end of the week", "end of week":
+        /// this week's Friday (the coming one on a Saturday or Sunday). "Ende nächster Woche",
+        /// "Ende der nächsten Woche", "end of next week": next week's Friday.
+        private func endOfWeek(at index: Int) -> DayRead? {
+            var at = index + 1
+            if word(index) == "end" {
+                guard word(at) == "of" else { return nil }
+                at += 1
+            }
+            if let article = word(at), ["der", "dieser", "the", "this"].contains(article) {
+                at += 1
+            }
+            var later = false
+            if let next = word(at), RelativeDate.nextWords.contains(next) || next == "naechster" || next == "naechsten" {
+                later = true
+                at += 1
+            }
+            guard let unit = word(at), unit == "woche" || unit == "week" else { return nil }
+            let friday = later
+                ? RelativeDate.weekdayNextWeek(6, from: base, calendar: calendar)
+                : RelativeDate.nextWeekday(6, from: base, calendar: calendar)
+            return DayRead(date: friday, end: at + 1)
         }
 
         /// "in 3 days", "in einer Woche", "in zwei Monaten".

@@ -283,7 +283,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "details", since: 1, symbol: "info.circle",
             title: "Everything else",
-            body: "Tap a task to edit it, then tap ⓘ for the description, deadline, plan and subtasks. The Plan row on top puts it on Today, Tomorrow, Next Week or any day you pick. Touch and hold opens the full menu.",
+            body: "Tap the small line under a task's title (or tap the task, then ⓘ) for the description, deadline, plan and subtasks. The Plan row on top puts it on Today, Tomorrow, Next Week or any day you pick. Touch and hold opens the full menu.",
             macBody: "Select a task and press ⌘I (or right-click → Details) for the description, deadline, plan and subtasks. The Plan row on top puts it on Today, Tomorrow, Next Week or any day you pick. In the main window they sit in the column on the right.",
             goal: .openDetails
         ),

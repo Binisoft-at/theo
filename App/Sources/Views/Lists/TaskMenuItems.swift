@@ -128,6 +128,12 @@ struct TaskMenuItems: View {
             Label("Deadline", systemImage: "calendar")
         }
 
+        // A reminder in two taps: before a timed deadline, or a time for one that has none (a
+        // deadline without a time never reminds).
+        if let single, !single.isDone, let due = single.dueLocal {
+            remindersMenu(single, due: due)
+        }
+
         Menu {
             ForEach(PowerHours.presets, id: \.self) { value in
                 Button {
@@ -317,5 +323,58 @@ struct TaskMenuItems: View {
         } label: {
             Label(tasks.count > 1 ? "Delete \(tasks.count) Tasks" : "Delete", systemImage: "trash")
         }
+    }
+
+    /// The reminders the menu offers: at the time, 15 minutes, an hour and a day before.
+    private static let quickReminders: [Int] = [0, 15, 60, 1440]
+
+    /// Reminders for one open task with a deadline. With a time: the usual ones, switched on
+    /// and off. Without one: the time the details' Time switch would suggest (the next full
+    /// hour today, 9:00 on another day), which reminds at that time.
+    private func remindersMenu(_ task: TaskItem, due: Date) -> some View {
+        Menu {
+            if task.dueHasTime {
+                ForEach(Self.quickReminders, id: \.self) { offset in
+                    Toggle(Reminders.describe(offset), isOn: reminderBinding(task, offset))
+                }
+            } else {
+                let time = DeadlineTime.suggested(for: due, today: app.dayStart, now: Date())
+                Button {
+                    addTime(time, to: task, due: due)
+                } label: {
+                    Label("Add Time: " + time.formatted(date: .omitted, time: .shortened), systemImage: "clock")
+                }
+            }
+            Divider()
+            Button {
+                app.showDetails(task)
+            } label: {
+                Label("More Reminders…", systemImage: "slider.horizontal.3")
+            }
+        } label: {
+            Label("Reminders", systemImage: task.dueHasTime && !task.reminderOffsets.isEmpty ? "bell.fill" : "bell")
+        }
+    }
+
+    /// The same as the details' reminder switches.
+    private func reminderBinding(_ task: TaskItem, _ offset: Int) -> Binding<Bool> {
+        Binding(
+            get: { task.reminderOffsets.contains(offset) },
+            set: { on in
+                var offsets = task.reminderOffsets.filter { $0 != offset }
+                if on { offsets.append(offset) }
+                Motion.animate(Motion.list) { app.store.setReminders(task, offsets) }
+            }
+        )
+    }
+
+    /// The same as switching on the details' Time: the deadline keeps its day and gets `time`.
+    private func addTime(_ time: Date, to task: TaskItem, due: Date) {
+        Motion.animate(Motion.list) {
+            if time != due { task.dueDate = time }
+            task.dueHasTime = true
+            task.touch()
+        }
+        app.store.save()
     }
 }

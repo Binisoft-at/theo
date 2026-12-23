@@ -938,7 +938,8 @@ extension AppModel {
             pushFromNotification(task, days: 1, today: today)
             reminders?.cancelSnooze(taskID: uuid)
         case ReminderScheduler.nextWeekAction:
-            pushFromNotification(task, days: 7, today: today)
+            // Next Monday, as Next Week means everywhere else in Theo.
+            pushFromNotification(task, days: max(1, DateText.dayDelta(QuickDate.nextWeek.date(from: today), today: today)), today: today)
             reminders?.cancelSnooze(taskID: uuid)
         default:
             break

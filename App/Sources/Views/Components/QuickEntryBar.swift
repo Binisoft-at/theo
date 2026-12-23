@@ -55,6 +55,8 @@ struct QuickEntryBar: View {
     @State private var importanceChoice: Int?
     @State private var showCustomEstimate = false
     @State private var customEstimateText = ""
+    /// Custom… was picked on the send button's arc: Set adds the task, as every other value there does.
+    @State private var addsAfterEstimate = false
     /// The last top-level task added here; "- " lines go under it.
     @State private var lastParent: TaskItem?
     @State private var confirmation: Confirmation?
@@ -434,10 +436,17 @@ struct QuickEntryBar: View {
                 .keyboardType(.decimalPad)
                 #endif
             Button("Set") {
-                if let value = PowerHours.parse(customEstimateText) { estimateChoice = value }
+                if let value = PowerHours.parse(customEstimateText) {
+                    estimateChoice = value
+                    if addsAfterEstimate { add() }
+                }
                 customEstimateText = ""
+                addsAfterEstimate = false
             }
-            Button("Cancel", role: .cancel) { customEstimateText = "" }
+            Button("Cancel", role: .cancel) {
+                customEstimateText = ""
+                addsAfterEstimate = false
+            }
         } message: {
             Text("1 PH = 50 minutes of focused work.")
         }
@@ -978,6 +987,7 @@ struct QuickEntryBar: View {
 
     private func pickEstimate(_ index: Int) {
         guard index < PowerHours.presets.count else {
+            addsAfterEstimate = true
             showCustomEstimate = true
             return
         }
@@ -1198,6 +1208,8 @@ struct QuickEntryBar: View {
                 }
             }
             Button {
+                // Only picks the amount (an earlier Custom… from the arc may not have been answered).
+                addsAfterEstimate = false
                 showCustomEstimate = true
             } label: {
                 Label("Custom…", systemImage: "slider.horizontal.3")

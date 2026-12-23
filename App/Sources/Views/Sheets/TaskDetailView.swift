@@ -806,7 +806,8 @@ struct TaskDetailView: View {
                 }
             }
         } label: {
-            GlancePill(title: title, symbol: "calendar", color: isOverdue ? Tint.overdue : Tint.deadline, isSet: due != nil)
+            GlancePill(title: title, symbol: "calendar", color: isOverdue ? Tint.overdue : Tint.deadline, isSet: due != nil,
+                       ink: isOverdue ? Tint.pillInk : Tint.deadlineInk)
         }
         .glanceMenu()
         .accessibilityLabel("Deadline")
@@ -840,7 +841,8 @@ struct TaskDetailView: View {
             }
         } label: {
             GlancePill(title: title, symbol: witl ? "graduationcap.fill" : "timer",
-                       color: witl ? Tint.witl : Tint.powerHours, isSet: value > 0)
+                       color: witl ? Tint.witl : Tint.powerHours, isSet: value > 0,
+                       ink: witl ? Tint.witlInk : Tint.ongoingInk)
         }
         .glanceMenu()
         .accessibilityLabel("Estimate in Power Hours")
@@ -897,9 +899,11 @@ struct TaskDetailView: View {
                 }
             }
         } label: {
-            // The group's own colour; Quick Entry stays grey.
+            // The group's own colour on its symbol and wash, its name in the text colour (as on a
+            // task's line: yellow or mint words are too pale to read); Quick Entry stays grey.
             GlancePill(title: title, symbol: current?.symbol ?? "tray.and.arrow.down",
-                       color: current?.color.color ?? Tint.move, isSet: current != nil)
+                       color: current?.color.color ?? Tint.move, isSet: current != nil,
+                       ink: Color.primary)
         }
         .glanceMenu()
         .accessibilityLabel("Group")
@@ -914,7 +918,8 @@ private struct GlancePill: View {
     let symbol: String?
     let color: Color
     let isSet: Bool
-    /// The title's colour once set, when `color` is too pale for words (priority's levels).
+    /// The title's colour once set, when `color` is too pale for words: most of them (a passed
+    /// deadline's orange, the Power Hours' teal, priority's levels, a group's name).
     var ink: Color? = nil
 
     var body: some View {
