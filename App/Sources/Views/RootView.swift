@@ -216,22 +216,15 @@ struct RootView: View {
                 .searchFocused($searchFocused)
                 // iPad: a task's details in a column beside the list, as on the Mac, so the
                 // list stays in view. (A narrow window shows the sheet instead: see
-                // `AppChrome`.) Inside the stack, at the page's trailing edge, under the page's
-                // bar: the split view takes the stack as its column whatever is put around it
-                // (a column beside the stack stayed out of sight, and its Done landed in the
-                // page's bar), and an inspector here hid the page's whole bar.
-                .safeAreaInset(edge: .trailing, spacing: 0) {
-                    if padDetailsInColumn {
-                        HStack(spacing: 0) {
-                            Divider()
-                                .ignoresSafeArea(edges: .bottom)
-                            PadDetailsColumn()
-                                .frame(width: 380)
-                        }
-                        .transition(.move(edge: .trailing))
-                    }
+                // `AppChrome`.) The system's inspector column, on the stack's page: the split
+                // view takes the stack as its column whatever is put around it, and a column
+                // of our own at the page's trailing edge was laid out past the screen's edge.
+                // The column has no navigation stack of its own (`PadDetailsColumn`): one
+                // there merged with the page's and took the page's bar away.
+                .inspector(isPresented: padDetailsShown) {
+                    PadDetailsColumn()
+                        .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
                 }
-                .animation(Motion.resolved(Motion.layout), value: padDetailsInColumn)
                 #endif
         }
         #if os(macOS)
@@ -295,6 +288,17 @@ struct RootView: View {
     /// shows the sheet otherwise.
     private var padDetailsInColumn: Bool {
         app.detailTask != nil && sizeClass != .compact && !app.isSandbox && app.detailPath.isEmpty
+    }
+
+    /// `padDetailsInColumn` for the inspector; closing it (a swipe, Esc) lets the task go.
+    private var padDetailsShown: Binding<Bool> {
+        Binding(
+            get: { padDetailsInColumn },
+            set: { shown in
+                ShotLog.note("iPad details column \(shown ? "shown" : "closed")")
+                if !shown { app.detailTask = nil }
+            }
+        )
     }
     #endif
 
