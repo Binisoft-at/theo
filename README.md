@@ -15,6 +15,43 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.18: right at the edges
+
+- **Your records stay right**: moving a task into a group no longer gives its finished steps
+  the group's Power Hours, tags or deadline, so History, Today So Far and what goes to Thalia
+  stay as they were. Import from Notes keeps the open lines that sit under a ticked one, and
+  "Replace open tasks" keeps every group as promised.
+- **Words that mean what you say**: "every weekday 9am" / "werktags um 9 Uhr" never starts on
+  a weekend. "Call Bob fri 3pm" is due Friday. "tonight" or "heute Abend" typed after midnight
+  means the coming evening. "next weekend" / "nächstes Wochenende" sets that Saturday, and This
+  Weekend picked on a Sunday means that Sunday.
+- **iPhone**: Select has a Plan… button, so several tasks go to Next Week or any day at once. A
+  full swipe right on a subtask takes it back out. A slightly slow tap on the send arrow or the
+  ! chip counts. The Undo toast sits above the bottom bar instead of on it, and the bottom bar
+  steps aside while you type in a line. At the largest text sizes Today's first screen shows
+  tasks. Answering appointments, "Not Work" comes first in the menu.
+- **iPad**: the page's top bar is back (title, Focus, Select, ⋯ and the search field), and the
+  Details column has its own bar with Done. With a keyboard, the Task menu works on the task
+  whose details are open, and Esc closes them. Text dragged in from Notes, Mail or Safari drops
+  between the lines.
+- **Mac**: ⌘I puts the cursor in the task's description, and Esc hands the keys back to the
+  list. On Plan, ⌘← and ⌘→ step Plan's own day. ⇧Tab takes a line out one level. The menu bar
+  timer stays sharp on a Retina screen next to an external display.
+- **Your region, your words**: widgets and watch complications write dates the way the app
+  does on your device (on a German one "Mi., 23. Dez."). VoiceOver says "Power Hours" on every
+  screen, the watch and every widget, reads priority marks, and the charts say what they
+  count. Task lines have Move Up and Move Down for VoiceOver, Switch Control and Voice Control,
+  the composer's importance can be set without sliding, and Reduce Motion calms every list move.
+- **Apple Watch and widgets**: during a Focus the iPhone still sends changes to the watch face.
+  Siri's Add Task during a Focus files the task in the Focus's first group, where you see it.
+  Checking off an ongoing task in the List widget keeps it in the list. On the watch the focus
+  complication tells VoiceOver the time left, a paused ring no longer redraws every second, and
+  All done shows tomorrow's plan on two lines.
+- **Sync and speed with lots of tasks**: only one device numbers a task made on the watch, so a
+  quick edit on another device is never undone. Two groups with the same ID prefix get sorted
+  out. Thalia's files are written off the main thread, Quick Entry, group pages, History and
+  Siri read only what they show, and the extras of thousands of lines stay cached.
+
 ## New in 1.17: straight to the right day
 
 - **The right day, every time**: Open Plan on an empty day plans that very day. Today from a

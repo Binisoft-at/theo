@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 25
+    public static let version = 26
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -625,6 +625,13 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "plan-many", since: 26, symbol: "checklist",
+            title: "Plan several at once",
+            body: "Tap Select at the top, tick a few tasks and tap Plan… to put them all on Next Week or any other day. While you type in a line, the bottom bar steps aside so the keyboard's line tools have room. “next weekend” or “nächstes Wochenende” in the bottom bar sets that Saturday. On an iPad with a keyboard, the Task menu acts on the task whose details are open, Esc closes them, and text dragged in from Notes or Safari drops between the lines.",
+            macBody: "Select several tasks (⇧- or ⌘-click) and press ⌥⌘K to plan them all for Next Week or any other day. ⌘I puts the cursor in the task's description, and Esc hands the keys back to the list. On Plan, ⌘← and ⌘→ step Plan's own day. “next weekend” or “nächstes Wochenende” in the bottom bar sets that Saturday.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "sync-glance", since: 21, symbol: "icloud",
             title: "Sync you can see",
             body: "The foot of the Lists page says when Theo last synced with iCloud, or what's in the way, and stays quiet while all is well. Settings → iCloud Sync shows when changes came in and went out, and Copy Sync Report gives a summary without any of your tasks.",
@@ -752,6 +759,8 @@ public enum TutorialCatalog {
         "meet-theo": .basics,
         // Version 25.
         "right-day": .connections,
+        // Version 26.
+        "plan-many": .planning,
     ]
 }
 

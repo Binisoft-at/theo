@@ -319,14 +319,27 @@ struct TutorialTests {
     /// 1.17: one step on the ways that now land on the right day, and the new links and undo.
     @Test func whatsNewInVersion25() {
         let steps = TutorialCatalog.steps(newerThan: 24)
-        #expect(TutorialCatalog.version == 25)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["right-day"])
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("right-day"))
         #expect(TutorialCatalog.chapter(for: "right-day") == .connections)
         let step = TutorialCatalog.steps.first { $0.id == "right-day" }
         #expect(step?.body.contains("Copy Link") == true)
         #expect(step?.macBody.contains("Right-click") == true)
+    }
+
+    /// 1.18: one step on planning several tasks at once, typing beside the keyboard's bar and
+    /// the new keys on the Mac and iPad.
+    @Test func whatsNewInVersion26() {
+        let steps = TutorialCatalog.steps(newerThan: 25)
+        #expect(TutorialCatalog.version == 26)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["plan-many"])
+        #expect(TutorialCatalog.chapter(for: "plan-many") == .planning)
+        let step = TutorialCatalog.steps.first { $0.id == "plan-many" }
+        #expect(step?.body.contains("Plan…") == true)
+        #expect(step?.macBody.contains("⌥⌘K") == true)
     }
 
     /// The Mac's shortcut opens the floating panel now, not the main window's bottom bar.
