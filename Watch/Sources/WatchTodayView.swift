@@ -468,7 +468,7 @@ struct WatchCarryOverRow: View {
                 if model.focus?.taskID != task.uuid { model.startFocus(on: task) }
                 model.show(.focus)
             } label: {
-                Label("Focus", systemImage: "timer")
+                Label("Focus", systemImage: "scope")
             }
             .tint(Tint.powerHours)
             Button {

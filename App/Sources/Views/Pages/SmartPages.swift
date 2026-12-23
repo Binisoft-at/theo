@@ -147,7 +147,7 @@ struct GroupPageView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .composerBar {
             if !app.isSelecting {
                 QuickEntryBar(defaultGroupID: groupID, placeholder: "Add to \(name)")
                     .stepsAsideWhileEditing()
@@ -364,7 +364,7 @@ struct UpcomingView: View {
         .theoPageBackground()
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("Upcoming")
-        .safeAreaInset(edge: .bottom) {
+        .composerBar {
             QuickEntryBar(defaultGroupID: nil, placeholder: "Add with a date: fri 3pm")
                 .stepsAsideWhileEditing()
         }
@@ -398,7 +398,7 @@ struct PriorityView: View {
         .theoPageBackground()
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("Priority")
-        .safeAreaInset(edge: .bottom) {
+        .composerBar {
             QuickEntryBar(defaultGroupID: nil, placeholder: "Add an important task !!")
                 .stepsAsideWhileEditing()
         }
@@ -452,7 +452,7 @@ struct TagView: View {
         // Typed here, a task gets the tag and shows up on this page. In Select mode the bar of
         // bulk actions takes its place, as on the other pages (and the Undo toast rises above
         // that bar alone, instead of landing on it).
-        .safeAreaInset(edge: .bottom) {
+        .composerBar {
             if !app.isSelecting {
                 QuickEntryBar(defaultGroupID: nil, placeholder: "Add to #\(tag)", defaultTags: [tag])
                     .stepsAsideWhileEditing()

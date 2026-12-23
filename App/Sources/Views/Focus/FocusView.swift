@@ -68,7 +68,8 @@ struct FocusView: View {
                 }
             }
             .animation(Motion.resolved(Motion.layout), value: app.focus == nil)
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 24 - Self.scrollInset)
             .sheet(item: $standTask, onDismiss: {
                 // The stand is noted (or skipped): the timer that was stopped for it closes too.
                 if app.focus == nil { app.showFocus = false }
@@ -147,6 +148,7 @@ struct FocusView: View {
             FocusTotals(session: session, task: task)
             Spacer(minLength: 0)
         }
+        .padding(.vertical, Self.scrollInset)
         // On a small screen or at a large text size it scrolls instead of being cut off.
         return ViewThatFits(in: .vertical) {
             content
@@ -328,6 +330,16 @@ struct FocusView: View {
     private static let idleSymbolSize: CGFloat = 40
     #endif
 
+    /// The sheet's top and bottom margin, inside what scrolls on iPhone and iPad: a page that
+    /// scrolls (large text, a small screen) then runs down to the sheet's foot and passes under
+    /// the home indicator, instead of being cut off 24 points above it. The Mac keeps the whole
+    /// margin outside (its Start button sits on a fade that reaches past it).
+    #if os(macOS)
+    private static let scrollInset: CGFloat = 0
+    #else
+    private static let scrollInset: CGFloat = 24
+    #endif
+
     /// Not running: what a round is, today's top tasks to focus on (the time is booked on the one
     /// picked), and a start on nothing in particular. On the Mac that start stays in view at the
     /// foot of the sheet, on a frosted fade, instead of scrolling under its edge.
@@ -340,7 +352,7 @@ struct FocusView: View {
                     Circle()
                         .strokeBorder(phaseColor.opacity(0.25), lineWidth: 1)
                         .padding(-10)
-                    Image(systemName: "timer")
+                    Image(systemName: "scope")
                         .font(.system(size: Self.idleSymbolSize, weight: .medium))
                         .foregroundStyle(phaseColor)
                 }
@@ -359,6 +371,7 @@ struct FocusView: View {
                 FocusTotals(session: nil, task: nil)
             }
             .frame(maxWidth: .infinity)
+            .padding(.vertical, Self.scrollInset)
             #if os(macOS)
             // Clear of the scroll bar, which a mouse (or "Show scroll bars: Always") keeps shown.
             .padding(.horizontal, 16)
@@ -683,7 +696,7 @@ struct FocusPill: View {
             app.showFocus = true
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: isRest ? "cup.and.saucer.fill" : "timer")
+                Image(systemName: isRest ? "cup.and.saucer.fill" : "scope")
                     .foregroundStyle(.tint)
                 Text(isRest ? "Break" : "Focus")
                 Text(FocusView.clockText(remaining))
@@ -700,10 +713,20 @@ struct FocusPill: View {
                     .fill(.tint)
                     .opacity(0.15)
             }
+            #if os(iOS)
+            // A 44-point touch area around the pill; the layout keeps the pill's own height
+            // (the negative padding below).
+            .padding(.vertical, 9)
+            .contentShape(Rectangle())
+            #else
             .contentShape(Capsule())
+            #endif
             .tint(isRest ? Color.green : nil)
         }
         .buttonStyle(.plain)
+        #if os(iOS)
+        .padding(.vertical, -9)
+        #endif
         .accessibilityLabel(isRest ? "Break running" : "Focus running")
     }
 }

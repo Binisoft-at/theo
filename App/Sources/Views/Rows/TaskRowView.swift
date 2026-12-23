@@ -103,8 +103,17 @@ struct TaskRowView: View {
                         .padding(.vertical, 3)
                         .background(Capsule().fill(onHighlight ? Color.white.opacity(0.22) : Color.orange.opacity(0.16)))
                         .foregroundStyle(onHighlight ? Color.white : Tint.pillInk)
+                        #if os(iOS)
+                        // A full 44-point touch area around the small chip (the layout keeps
+                        // the chip's own size): a near miss opens the stand, not the line.
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                        #endif
                 }
                 .buttonStyle(.borderless)
+                #if os(iOS)
+                .padding(.vertical, -12)
+                #endif
                 .accessibilityLabel("Stand")
                 .accessibilityHint("Shows what was worked on and what's still open")
                 .help("Stand: what was worked on and what's still open")
@@ -279,9 +288,11 @@ struct TaskRowView: View {
                     .accessibilityLabel("ID \(id)")
             }
             if task.priority != .normal {
+                // Once done, the marks step back with the line (still readable, no longer red).
                 Text(task.priority.marks)
                     .theoFont(.body, weight: .heavy)
-                    .foregroundStyle(onHighlight ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(task.priority.color))
+                    .foregroundStyle(onHighlight ? AnyShapeStyle(HierarchicalShapeStyle.primary)
+                                     : (displayDone ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : AnyShapeStyle(task.priority.color)))
                     .accessibilityLabel("\(task.priority.title) priority")
             }
             if isEditing {
@@ -662,12 +673,13 @@ struct TaskMetaLine: View {
                         .layoutPriority(-1)
                 }
                 if style.showGroup, let group = task.group, group.deletedAt == nil {
-                    // The group's colour on its icon; its name stays as calm as the rest.
+                    // The group's colour on its icon; its name stays as calm as the rest. A done
+                    // line's icon turns grey with its deadline.
                     Label {
                         Text(group.displayName)
                     } icon: {
                         Image(systemName: group.symbol)
-                            .foregroundStyle(hue(group.color.color))
+                            .foregroundStyle(hue(task.isDone ? Color.secondary : group.color.color))
                     }
                     .layoutPriority(-1)
                     .metaDroppable()
@@ -864,10 +876,23 @@ struct SubtaskBadge: View {
             .padding(.trailing, 8)
             .padding(.vertical, 4)
             .background(Capsule().fill(onHighlight ? Color.white.opacity(0.22) : Color.secondary.opacity(0.1)))
+            #if os(iOS)
+            // A full 44-point touch area around the badge; the layout keeps the badge's size
+            // (the negative padding below). The Mac's rows keep the capsule, so a click
+            // beside it still selects the line.
+            .padding(.vertical, 10)
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
+            #else
             .contentShape(Capsule())
+            #endif
         }
         // Borderless: inside a list row a custom button style can make the whole row the button.
         .buttonStyle(.borderless)
+        #if os(iOS)
+        .padding(.vertical, -10)
+        .padding(.horizontal, -4)
+        #endif
         .padding(.top, 1)
         .animation(Motion.resolved(Motion.tap), value: folded)
         #if os(macOS)

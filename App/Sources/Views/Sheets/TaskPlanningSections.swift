@@ -73,11 +73,20 @@ struct TaskPlanningSections: View {
                 }
             }
         } header: {
-            SectionHeading("Estimate · Power Hours", symbol: "bolt.fill", color: Tint.powerHours)
+            SectionHeading("Estimate · Power Hours", symbol: "timer", color: Tint.powerHours)
         } footer: {
             Text("1 PH = 50 minutes of focused work. Focus time is booked on the task. WITL: the Power Hours were done during tutoring; they count like the others and totals list them on their own.")
         }
+        #if os(iOS)
+        .listRowBackground(rowCard)
+        #endif
     }
+
+    #if os(iOS)
+    /// In the sheet, the rows lie on Theo's white cards like the rest of the details; beside
+    /// the task (the iPad's column) they stay as they are.
+    private var rowCard: Color? { embedded ? nil : Palette.card }
+    #endif
 
     private var witlBinding: Binding<Bool> {
         Binding(get: { task.isWITL }, set: { on in
@@ -166,6 +175,9 @@ struct TaskPlanningSections: View {
                     : "Checking it off schedules the next one.")
             }
         }
+        #if os(iOS)
+        .listRowBackground(rowCard)
+        #endif
     }
 
     /// Reminders before the time and nudges after it, folded behind one row that says how

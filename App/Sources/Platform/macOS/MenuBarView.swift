@@ -565,7 +565,7 @@ private struct MenuBarFocusLine: View {
         let phase: String = session.isPaused ? "Paused" : (isRest ? "Break" : "Focus")
         let booked: String = session.taskID == nil ? "No task chosen" : session.title
         return HStack(spacing: 8) {
-            Image(systemName: isRest ? "cup.and.saucer.fill" : "timer")
+            Image(systemName: isRest ? "cup.and.saucer.fill" : "scope")
                 .foregroundStyle(.tint)
                 .frame(width: 18)
             Text(phase)

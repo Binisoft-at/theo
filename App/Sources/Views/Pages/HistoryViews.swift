@@ -434,7 +434,7 @@ struct HistoryTaskRow: View {
         HStack(spacing: 8) {
             if let completed = task.completedAt {
                 Text("Done later · \(DateText.shortDay(completed))")
-                    .foregroundStyle(Tint.done)
+                    .foregroundStyle(Tint.doneInk)
             } else {
                 Text("Still open")
                     .foregroundStyle(.secondary)
@@ -446,7 +446,7 @@ struct HistoryTaskRow: View {
                         .accessibilityHidden(true)
                     Text("Due \(DateText.shortDay(due))")
                 }
-                .foregroundStyle(Tint.overdue)
+                .foregroundStyle(Tint.todayInk)
             }
         }
         .theoFont(.caption)

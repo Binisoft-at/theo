@@ -16,6 +16,8 @@ struct PlanView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
+    /// The largest text sizes: a shorter day card and entry prompt, so the first tasks show.
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Every live line, finished ones too, so subtasks nest under their parents exactly as the
     /// group page shows them. (Not windowed like Today: an open subtask whose parent was
     /// finished long ago would nest under the wrong line.)
@@ -162,8 +164,8 @@ struct PlanView: View {
                     .padding(.vertical, Space.s)
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                QuickEntryBar(defaultGroupID: home, placeholder: "Add a task for \(shortDay(lists.day))", plansFor: lists.day)
+            .composerBar {
+                QuickEntryBar(defaultGroupID: home, placeholder: entryPlaceholder(lists.day), plansFor: lists.day)
                     .stepsAsideWhileEditing()
             }
             .sensoryFeedback(.selection, trigger: planTicks)
@@ -697,16 +699,23 @@ struct PlanView: View {
         let over: Bool = DayReview.isOverplanned(planned: hours, average: usual)
         let fraction: Double = typical > 0 ? hours / typical : 0
         let barTint: Color = over ? Color.orange : Tint.powerHours
+        // At the largest text sizes only the warning stays on the line; VoiceOver still hears
+        // what a usual day is (the value below).
+        let dropsUsual: Bool = over && typeSize.isAccessibilitySize
+        let usualSpoken: String = dropsUsual ? ", a usual day " + PowerHours.usualDay(usual) : ""
+        let spokenValue: String = PowerHours.format(hours) + " on the day" + usualSpoken
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("A usual day: " + PowerHours.usualDay(usual))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: typical))
-                    .accessibilityLabel(PowerHours.spoken("A usual day: " + PowerHours.usualDay(usual)))
+                if !dropsUsual {
+                    Text("A usual day: " + PowerHours.usualDay(usual))
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: typical))
+                        .accessibilityLabel(PowerHours.spoken("A usual day: " + PowerHours.usualDay(usual)))
+                }
                 Spacer(minLength: 0)
                 if over {
                     Text("More than a usual day")
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(Tint.todayInk)
                         .transition(Self.fromTrailing)
                 }
             }
@@ -716,7 +725,7 @@ struct PlanView: View {
         }
         .animation(Motion.resolved(Motion.layout), value: hours)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(PowerHours.spoken(PowerHours.format(hours) + " on the day"))
+        .accessibilityValue(PowerHours.spoken(spokenValue))
     }
 
     /// A pane a task is dragged over: washed in the colour of what letting go does (the day's
@@ -859,10 +868,14 @@ struct PlanView: View {
         let count: String = lines < planned.count ? "\(lines) planned (\(planned.count) with subtasks)" : "\(planned.count) planned"
         let detail: String = planned.isEmpty ? "Nothing planned" : count + (estimate > 0 ? " · " + PowerHours.format(estimate) : "")
         let isToday: Bool = Calendar.current.isDate(day, inSameDayAs: app.dayStart)
+        // At the largest text sizes the decorative tile stays away and the date is the short
+        // one ("Wed, 23 Dec"), so the card leaves room for the first tasks.
         return HStack(spacing: 12) {
-            dayBadge(day)
+            if !typeSize.isAccessibilitySize {
+                dayBadge(day)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(DateText.pageTitle(day))
+                Text(typeSize.isAccessibilitySize ? DateText.shortDay(day) : DateText.pageTitle(day))
                     .theoFont(.title3, weight: .bold, design: .rounded)
                     .contentTransition(.numericText(value: day.timeIntervalSinceReferenceDate))
                 Text(detail)
@@ -1197,6 +1210,12 @@ struct PlanView: View {
         case 1: "Planned for tomorrow"
         default: "Planned for " + laterDay(day)
         }
+    }
+
+    /// "Add a task for tomorrow"; at the largest text sizes the short prompt, whole on the
+    /// field's line instead of "Add a task for to…", as on Today.
+    private func entryPlaceholder(_ day: Date) -> String {
+        typeSize.isAccessibilitySize ? "Add a task" : "Add a task for " + shortDay(day)
     }
 
     private func shortDay(_ day: Date) -> String {

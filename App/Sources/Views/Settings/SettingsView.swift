@@ -586,7 +586,7 @@ struct SettingsView: View {
                 Label("Couldn't register \(failed.title): macOS or another app keeps it. Pick another shortcut.",
                       systemImage: "exclamationmark.triangle.fill")
                     .theoFont(.footnote)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Tint.todayInk)
             }
             Picker(selection: $hotKeyTargetRaw) {
                 ForEach(HotKeyTarget.allCases) { target in
@@ -617,7 +617,7 @@ struct SettingsView: View {
             if let error = OpenAtLogin.shared.lastError {
                 Text("Couldn't change it: \(error)")
                     .theoFont(.footnote)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Tint.todayInk)
             }
         } header: {
             Text("Quick Add")
@@ -640,7 +640,7 @@ struct SettingsView: View {
             if badgeBlocked {
                 Text("Notifications are off for Theo, so the badge can't show. Turn them on in the Settings app → Notifications → Theo.")
                     .theoFont(.footnote)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Tint.todayInk)
                 Button("Open Settings") { NotificationAccess.openSystemSettings() }
                     .buttonStyle(.borderless)
                     .theoFont(.footnote, weight: .semibold)
@@ -691,7 +691,7 @@ struct SettingsView: View {
                     Text(minutes == 50 ? "50 min (1 PH)" : "\(minutes) min").tag(minutes)
                 }
             } label: {
-                SettingLabel("Focus", symbol: "timer", color: Tint.powerHours)
+                SettingLabel("Focus", symbol: "scope", color: Tint.powerHours)
             }
             Picker(selection: $breakMinutes) {
                 ForEach([5, 10, 15, 20, 30], id: \.self) { minutes in
@@ -791,7 +791,7 @@ struct SettingsView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
                 .theoFont(.footnote)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Tint.todayInk)
             }
             if thalia.deliver {
                 Button {

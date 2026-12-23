@@ -367,14 +367,14 @@ struct GroupEditorView: View {
                 if let unavailable = ThaliaSettings.shared.unavailable {
                     // Opening Thalia wouldn't help here: say why nothing goes there.
                     Text(german: unavailable)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Tint.todayInk)
                 } else if thaliaCatalogLoaded && thaliaCatalog == nil {
                     Text(german: "Thalias Katalog fehlt auf diesem Gerät – Thalia hier einmal öffnen.")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Tint.todayInk)
                 } else if TheoExchange.state(category: thaliaCategory, categoryTitle: thaliaCategoryTitle,
                                              catalog: thaliaCatalog) == .check {
                     Text(german: "Zuordnung prüfen: Thalia hat diese Kategorie nicht mehr oder nennt sie anders.")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Tint.todayInk)
                 }
             }
         }
