@@ -812,6 +812,8 @@ struct DetailRouter: View {
     var body: some View {
         if search.trimmingCharacters(in: .whitespaces).isEmpty {
             page
+                // The search was cleared: the next one starts with its finished matches folded.
+                .onAppear { searchShowsFinished = false }
         } else {
             // A task list like any page: selection, the details column and right-click work.
             SearchResultsView(query: search, showsFinished: $searchShowsFinished)
@@ -885,6 +887,8 @@ struct SearchPage: View {
                 do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
             }
             query = typed
+            // An emptied field: the next search starts with its finished matches folded away.
+            if typed.trimmingCharacters(in: .whitespaces).isEmpty { showsFinished = false }
         }
     }
 }
