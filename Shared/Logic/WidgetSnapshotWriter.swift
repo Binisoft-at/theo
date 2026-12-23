@@ -481,11 +481,7 @@ final class WidgetSnapshotWriter {
         listenForWidgetCheckOffs()
         #endif
         #if os(macOS)
-        observers.append(CloudImports.observe(in: container) { [weak self] in
-            guard let self else { return }
-            self.importedSinceLaunch = true
-            if WidgetCheckOffs.hasPending { self.scheduleSoon(after: 0.5) }
-        })
+        observers.append(CloudImports.observe(in: container) { [weak self] in self?.importFinished() })
         #endif
         // Every save of Theo's store, from any part of the app (lists, the Mac's Quick Add
         // panel, Siri and Shortcuts, notification actions, which change nothing on screen, so
@@ -773,6 +769,21 @@ final class WidgetSnapshotWriter {
         written = nil
         writtenLists = nil
     }
+
+    #if os(macOS)
+    /// An iCloud import finished. The first since the start ends the wait for a widget's
+    /// check-offs (`launchedAt`) a second later, once it's merged into the main context, so no
+    /// poll or activation in between checks one off on the tasks as they were.
+    private func importFinished() {
+        guard !importedSinceLaunch else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, !self.importedSinceLaunch else { return }
+            self.importedSinceLaunch = true
+            if WidgetCheckOffs.hasPending { self.scheduleSoon(after: 0) }
+        }
+    }
+    #endif
 
     /// A widget's check-off reaches a running Theo at once (a Darwin notification, which works
     /// across the app and its extension), and the Mac also looks every half minute.
