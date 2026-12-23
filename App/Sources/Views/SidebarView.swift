@@ -35,7 +35,8 @@ struct SidebarView: View {
         // Today and Plan follow a system Focus's groups (until Today's Show All), so do their counts.
         let focusTasks = openTasks.focusFiltered(groups, ids: app.focusFilterShown)
         let todayCount = focusTasks.filter { PageBuilder.isOnToday($0, dayStart: today) }.count
-        let tomorrowCount = focusTasks.filter { $0.isPlanned(for: DayBoundary.current.dayStart(byAdding: 1, to: today)) }.count
+        let tomorrow = DayBoundary.current.dayStart(byAdding: 1, to: today)
+        let tomorrowCount = focusTasks.filter { $0.isPlanned(for: tomorrow) }.count
         let dueCount = Sections.dueByTodayCount(openTasks, today: today)
         let priorityCount = openTasks.filter { $0.priority != .normal }.count
         let quickCount = openTasks.filter { $0.groupID == nil }.count

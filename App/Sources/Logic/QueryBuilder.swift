@@ -29,24 +29,31 @@ enum QueryBuilder {
             paths[id] = result
             return result
         }
+        // Only what the query's checks read: a view without a search doesn't read titles or
+        // notes (so the sidebar showing its count isn't redrawn on every keystroke in a line),
+        // and the days to a deadline or a plan are worked out only when the query asks for them.
+        // `matches` gives the same answer, since the fields left empty are the ones it skips.
+        let searching = query.search.contains(where: { !$0.isWhitespace })
+        let needsDue = query.deadline != .any
+        let needsPlan = query.planned != .any
         var count = 0
         for task in tasks {
             if let id = task.groupID, off.contains(id) { continue }
             let groupPath = path(task.groupID)
             let fact = TaskQuery.Facts(
-                title: task.trimmedTitle,
-                notes: task.notes,
+                title: searching ? task.trimmedTitle : "",
+                notes: searching ? task.notes : "",
                 isDone: task.isDone,
                 groupPath: groupPath,
                 tags: task.tags,
                 level: task.importanceLevel,
-                daysUntilDue: task.isDone ? nil : Matrix.daysUntil(task.dueLocal, today: today),
-                plannedIn: task.plannedDayLocal.map { DateText.dayDelta($0, today: today) },
+                daysUntilDue: (task.isDone || !needsDue) ? nil : Matrix.daysUntil(task.dueLocal, today: today),
+                plannedIn: needsPlan ? task.plannedDayLocal.map { DateText.dayDelta($0, today: today) } : nil,
                 isOngoing: task.isOngoing,
                 estimate: task.estimate,
                 created: task.createdAt,
-                groupNames: groupPath.compactMap { byID[$0]?.name },
-                idLabels: query.search.isEmpty ? [] : task.idLabels
+                groupNames: searching ? groupPath.compactMap { byID[$0]?.name } : [],
+                idLabels: searching ? task.idLabels : []
             )
             if query.matches(fact) { count += 1 }
         }

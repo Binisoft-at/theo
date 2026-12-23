@@ -70,7 +70,8 @@ struct RootView: View {
             }
             Tab("Plan", systemImage: "calendar.badge.plus", value: PhoneTab.plan) {
                 NavigationStack {
-                    PlanView(today: app.dayStart)
+                    // Behind another tab, Plan fetches nothing (see `PlanView.init`).
+                    PlanView(today: app.dayStart, isActive: app.phoneTab == .plan)
                 }
             }
             Tab("Overview", systemImage: "chart.pie", value: PhoneTab.overview) {
@@ -840,6 +841,7 @@ struct DetailRouter: View {
 /// The Search tab: everything, including History. It searches once typing pauses, so the whole
 /// history isn't searched again with every letter.
 struct SearchPage: View {
+    @Environment(AppModel.self) private var app
     /// What's in the field.
     @State private var typed = ""
     /// What the results show: `typed` once typing pauses, an emptied field at once.
@@ -849,6 +851,10 @@ struct SearchPage: View {
         Group {
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
                 ContentUnavailableView("Search Theo", systemImage: "magnifyingglass", description: Text("Titles, notes and tags, including finished tasks."))
+            } else if app.phoneTab != .search {
+                // Results behind another tab are neither fetched nor searched after every
+                // change; the field keeps its words, so they come back with the tab.
+                Color.clear
             } else {
                 SearchResultsView(query: query)
             }

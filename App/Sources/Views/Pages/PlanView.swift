@@ -67,9 +67,21 @@ struct PlanView: View {
 
     private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .standard }
 
-    /// `today` is kept for the callers; every live line is read (see `allLive`).
-    init(today: Date = DayBoundary.current.start(of: Date())) {
-        _allLive = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
+    /// The id the query asks for while the page is hidden: no line has it. A fixed one, so
+    /// redraws hand the query the same filter.
+    private static let nothing = UUID()
+
+    /// `today` is kept for the callers; every live line is read (see `allLive`). Hidden behind
+    /// another iPhone tab (`isActive` false), where the page stays alive, nothing is fetched
+    /// until it is in front again, so a change elsewhere doesn't refetch the whole history and
+    /// rebuild the lists nobody sees.
+    init(today: Date = DayBoundary.current.start(of: Date()), isActive: Bool = true) {
+        if isActive {
+            _allLive = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
+        } else {
+            let hiddenID = Self.nothing
+            _allLive = Query(filter: #Predicate<TaskItem> { $0.uuid == hiddenID }, sort: \TaskItem.sortOrder)
+        }
     }
 
     /// Everything the page lists for the selected day.
