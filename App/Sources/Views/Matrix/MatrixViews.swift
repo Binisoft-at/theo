@@ -512,8 +512,8 @@ struct MatrixPageView: View {
                 // Placed: the next tap in the grid doesn't move it again.
                 Motion.animate(Motion.tap) { selectedID = nil }
             }
-            .dropDestination(for: String.self) { items, location in
-                guard let id = items.first.flatMap(UUID.init(uuidString:)), let task = app.store.task(id: id) else { return false }
+            .dropDestination(for: TaskDragItem.self) { items, location in
+                guard let id = items.first?.ids.first, let task = app.store.task(id: id) else { return false }
                 place(task, at: MatrixGeometry.cell(at: location, in: size))
                 return true
             }
@@ -767,8 +767,11 @@ struct MatrixPageView: View {
 
     /// A task in the strip: its heat as a small dot (ringed like the dots on the grid) and its
     /// title. Picked, it's washed and outlined in the accent, like the dot it stands for.
+    /// Dragged, it carries its task like a list line: onto the grid or a sidebar row it's the
+    /// task, into another app (Notes, Mail) its text.
     private func trayChip(_ task: TaskItem) -> some View {
         let isPicked: Bool = selectedID == task.uuid
+        let dragItem = TaskDragItem(ids: [task.uuid], text: TaskDrag.text([(task, 0)]))
         return Button {
             Motion.animate(Motion.tap) { selectedID = isPicked ? nil : task.uuid }
             pickedFromStrip = !isPicked
@@ -792,7 +795,7 @@ struct MatrixPageView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.pressable)
-        .draggable(task.uuid.uuidString)
+        .draggable(dragItem)
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 

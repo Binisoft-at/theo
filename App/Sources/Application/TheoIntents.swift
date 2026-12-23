@@ -785,9 +785,10 @@ struct OpenQuickEntryIntent: AppIntent {
             QuickActions.pendingQuickEntry = true
         }
         #endif
-        // A new task from outside Theo is for today, not a day Today was stepped to earlier.
+        // A new task from outside Theo is for today, not a day Today was stepped to earlier,
+        // and a sheet left open closes first.
         app.commandTarget.stepToday(by: 0)
-        app.commandTarget.requestQuickEntry()
+        app.commandTarget.requestQuickEntryFromOutside()
         return .result()
     }
 }

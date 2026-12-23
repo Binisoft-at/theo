@@ -1966,19 +1966,30 @@ private struct ReadableListMargins: ViewModifier {
         if sizeClass == .regular {
             content
                 .contentMargins(.horizontal, max(0, (width - ReadableWidth.pad) / 2), for: .scrollContent)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    // Only the width the lines can use. The list runs on under the Details
-                    // column (a trailing safe-area inset), and the margins add to that inset,
-                    // so measuring the whole width squeezed the lines to about 380 points.
-                    proxy.size.width - proxy.safeAreaInsets.leading - proxy.safeAreaInsets.trailing
-                } action: { newWidth in
+                .onGeometryChange(for: ListSpan.self) { proxy in
+                    ListSpan(width: proxy.size.width, leading: proxy.safeAreaInsets.leading,
+                             trailing: proxy.safeAreaInsets.trailing)
+                } action: { span in
+                    // The width the lines can use. The leading inset doesn't count: iPadOS 26
+                    // reports the sidebar there although the page already starts beside it,
+                    // so taking it off measured the sidebar twice and left the lines running
+                    // about 1030 points wide in landscape. (The trailing one was for the
+                    // details column 1.18 had beside the list.)
+                    let newWidth = span.width - span.trailing
                     width = newWidth
-                    ShotLog.note("list width \(Int(newWidth))")
+                    ShotLog.note("list width \(Int(newWidth)) (frame \(Int(span.width)), insets \(Int(span.leading)) | \(Int(span.trailing)))")
                 }
         } else {
             content
         }
     }
+}
+
+/// What `ReadableListMargins` measures: the list's width and the safe-area insets at its sides.
+private struct ListSpan: Equatable {
+    var width: CGFloat
+    var leading: CGFloat
+    var trailing: CGFloat
 }
 #endif
 
@@ -2202,12 +2213,13 @@ struct SelectionBar: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
-        // iPhone: the Undo toast of Today, Tomorrow, Plan… and the rest rises above this bar,
-        // as above the bottom bar it stands in for, instead of covering the next button.
+        // iPhone and iPad: the Undo toast of Today, Tomorrow, Plan… and the rest rises above
+        // this bar, as above the bottom bar it stands in for, instead of covering the next
+        // button.
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
         } action: { height in
-            if UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = height }
+            app.composerHeights[liftID] = height
         }
         .onDisappear { app.composerHeights[liftID] = nil }
     }

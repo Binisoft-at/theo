@@ -21,6 +21,10 @@ struct SidebarView: View {
     @Query(filter: #Predicate<SavedView> { $0.deletedAt == nil }, sort: \SavedView.sortOrder)
     private var views: [SavedView]
     @State private var groupPendingDelete: TaskGroup?
+    /// The iPad's and Mac's sidebar: Tags and Views fold away under their headings (remembered),
+    /// so a long list of tags doesn't push History and Recently Deleted out of sight.
+    @AppStorage("sidebar.tagsOpen") private var tagsOpen = true
+    @AppStorage("sidebar.viewsOpen") private var viewsOpen = true
     #if os(macOS)
     /// ⌘ held for a moment: the pages show their shortcuts in place of their counts.
     @State private var showsShortcutHints = false
@@ -133,36 +137,11 @@ struct SidebarView: View {
             groupsSection(tree: tree, off: off, groupCounts: groupCounts)
 
             if !tags.isEmpty {
-                Section("Tags") {
-                    ForEach(tags, id: \.self) { tag in
-                        NavigationLink(value: SidebarItem.tag(tag)) {
-                            SidebarRow(
-                                title: "#" + tag,
-                                symbol: "number",
-                                color: TheoColor.forTag(tag).color,
-                                count: tagCounts[tag] ?? 0,
-                                isOwn: true
-                            )
-                        }
-                    }
-                }
+                tagsSection(tags, counts: tagCounts)
             }
 
             if !views.isEmpty {
-                Section("Views") {
-                    ForEach(views, id: \.uuid) { view in
-                        NavigationLink(value: SidebarItem.view(view.uuid)) {
-                            SidebarRow(
-                                title: view.displayName,
-                                symbol: view.isFavorite ? "star.fill" : view.symbol,
-                                color: view.color.color,
-                                count: viewCounts[view.uuid] ?? 0,
-                                isOwn: true
-                            )
-                        }
-                        .contextMenu { viewMenu(view) }
-                    }
-                }
+                viewsSection(counts: viewCounts)
             }
 
             Section {
@@ -403,6 +382,64 @@ extension SidebarView {
         }
     }
 
+    /// The Tags section. On the iPad's and Mac's sidebar it folds under its heading; the
+    /// iPhone's Lists page keeps it open. A function of its own, like `favoritesSection`.
+    @ViewBuilder
+    func tagsSection(_ tags: [String], counts tagCounts: [String: Int]) -> some View {
+        if usesSelection {
+            Section("Tags", isExpanded: $tagsOpen) {
+                tagRows(tags, counts: tagCounts)
+            }
+        } else {
+            Section("Tags") {
+                tagRows(tags, counts: tagCounts)
+            }
+        }
+    }
+
+    private func tagRows(_ tags: [String], counts tagCounts: [String: Int]) -> some View {
+        ForEach(tags, id: \.self) { tag in
+            NavigationLink(value: SidebarItem.tag(tag)) {
+                SidebarRow(
+                    title: "#" + tag,
+                    symbol: "number",
+                    color: TheoColor.forTag(tag).color,
+                    count: tagCounts[tag] ?? 0,
+                    isOwn: true
+                )
+            }
+        }
+    }
+
+    /// The saved views. Folds like `tagsSection`.
+    @ViewBuilder
+    func viewsSection(counts viewCounts: [UUID: Int]) -> some View {
+        if usesSelection {
+            Section("Views", isExpanded: $viewsOpen) {
+                viewRows(counts: viewCounts)
+            }
+        } else {
+            Section("Views") {
+                viewRows(counts: viewCounts)
+            }
+        }
+    }
+
+    private func viewRows(counts viewCounts: [UUID: Int]) -> some View {
+        ForEach(views, id: \.uuid) { view in
+            NavigationLink(value: SidebarItem.view(view.uuid)) {
+                SidebarRow(
+                    title: view.displayName,
+                    symbol: view.isFavorite ? "star.fill" : view.symbol,
+                    color: view.color.color,
+                    count: viewCounts[view.uuid] ?? 0,
+                    isOwn: true
+                )
+            }
+            .contextMenu { viewMenu(view) }
+        }
+    }
+
     /// The Favorites section. A function of its own: inside `body` it made the sidebar one
     /// expression too big for Xcode 26.0's type checker.
     func favoritesSection(groups favoriteGroups: [TaskGroup], views favoriteViews: [SavedView],
@@ -518,8 +555,9 @@ struct TaskDropTarget: ViewModifier {
             case .tasks(let drag):
                 payloads.append(drag.payload)
             case .text(let text):
-                // The Matrix's tray chips carry their task's id as plain text: that's one of
-                // Theo's own tasks, never a new one titled with an id.
+                // A task's id as plain text (what the Matrix's tray chips carried before they
+                // dragged their task like a list line) is one of Theo's own tasks, never a new
+                // one titled with an id.
                 if let id = UUID(uuidString: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
                     payloads.append(TaskDrag.payload([id]))
                 } else {

@@ -11,8 +11,7 @@ import UIKit
 /// often (ongoing, the ranking, the dates it was made and finished) is folded under More.
 struct TaskDetailView: View {
     @Bindable var task: TaskItem
-    /// Shown inside another view (the Mac's inspector, the iPad's details column) rather than
-    /// as its own sheet.
+    /// Shown inside another view (the Mac's inspector) rather than as its own sheet.
     let embedded: Bool
 
     @Environment(AppModel.self) private var app
@@ -118,9 +117,9 @@ struct TaskDetailView: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
             .theoSheetBackground()
-            // On iPhone the sheet covers the page's toast, so the Undo of a change made here
-            // (plan chips, check-offs) shows inside the sheet too. A modifier of its own, so a
-            // toast coming and going redraws only itself, not the whole form.
+            // On iPhone and iPad the sheet covers the page's toast, so the Undo of a change made
+            // here (plan chips, check-offs) shows inside the sheet too. A modifier of its own, so
+            // a toast coming and going redraws only itself, not the whole form.
             .sheetToast()
             #endif
         }
@@ -145,8 +144,8 @@ struct TaskDetailView: View {
     }
 
     #if os(iOS)
-    /// The sheet's rows on Theo's white cards (`theoRows`); beside the task (the iPad's column)
-    /// they stay as they are.
+    /// The sheet's rows on Theo's white cards (`theoRows`); in the Mac's inspector they stay as
+    /// they are.
     private var rowCard: Color? { embedded ? nil : Palette.card }
     #endif
 
@@ -158,8 +157,8 @@ struct TaskDetailView: View {
                 proposalSection
                 subtaskSection
                 standSection
-                // Beside the task (the Mac's inspector, the iPad's column) the priority pill under
-                // the title is enough; the sheets keep the full row.
+                // In the Mac's inspector the priority pill under the title is enough; the
+                // sheets keep the full row.
                 if !embedded { prioritySection }
                 deadlineSection
                 // Repeat & reminders, estimate and focus.
