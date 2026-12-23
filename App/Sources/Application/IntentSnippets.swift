@@ -129,8 +129,9 @@ struct TodaySnippetIntent: SnippetIntent {
         let app = try theoModel()
         app.refreshDay()
         let store = app.store
-        // What Today shows: during a system Focus only its groups (until Show All).
-        let page = WidgetSnapshot.build(tasks: store.liveTasks(), groups: store.liveGroups(), focus: app.focusFilterShown).today
+        // What Today shows: during a system Focus only its groups (until Show All). From the
+        // same window as the Today widget (open lines and the last 14 days), not the history.
+        let page = WidgetSnapshot.build(tasks: store.recentTasks(), groups: store.liveGroups(), focus: app.focusFilterShown).today
         return .result(view: TodaySnippetView(page: page, interactive: true))
     }
 }

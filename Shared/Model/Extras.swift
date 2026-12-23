@@ -18,8 +18,11 @@ enum Extras {
     nonisolated(unsafe) static let dateFormatter = ISO8601DateFormatter()
 
     /// Decoded values by raw text. Every accessor (`isOngoing`, `idLabel`, `loggedFor`…) reads
-    /// through `decode`, many times per row and per list pass, and most raw texts repeat, so a
-    /// hit skips the JSON parse. NSCache is thread-safe and lets go of entries under pressure.
+    /// through `decode`, many times per row and per list pass, so a hit skips the JSON parse.
+    /// Since every line got its own ID ("num"), raw texts are unique per line, and a pass over
+    /// the whole store (numbering, repair) reads each line once: the cache holds more than the
+    /// lines of a few years, or every pass would parse every line again. The watch keeps only
+    /// its windowed pages. NSCache is thread-safe and lets go of entries under pressure.
     private final class Decoded {
         let values: [String: String]
         init(_ values: [String: String]) { self.values = values }
@@ -27,7 +30,11 @@ enum Extras {
 
     nonisolated(unsafe) private static let decodedCache: NSCache<NSString, Decoded> = {
         let cache = NSCache<NSString, Decoded>()
+        #if os(watchOS)
         cache.countLimit = 5000
+        #else
+        cache.countLimit = 25_000
+        #endif
         return cache
     }()
 

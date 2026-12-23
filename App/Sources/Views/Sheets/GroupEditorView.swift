@@ -245,8 +245,18 @@ struct GroupEditorView: View {
         return TaskNumbers.defaultPrefix(for: name.isEmpty ? "Group" : name, taken: taken)
     }
 
+    /// The typed prefix when another group has it already, or it's the Theo-wide "T": saving
+    /// then keeps the group's own prefix (or the suggestion), so no two groups number alike.
+    private var typedPrefixTaken: String? {
+        let typed = TaskNumbers.cleanPrefix(idPrefix)
+        guard !typed.isEmpty else { return nil }
+        let others = Set(groups.filter { $0.uuid != existing?.uuid }.compactMap(\.idPrefix)).union([TaskNumbers.mainPrefix])
+        return others.contains(typed) ? typed : nil
+    }
+
     private var idSection: some View {
         let prefix = TaskNumbers.cleanPrefix(idPrefix).isEmpty ? suggestedPrefix : TaskNumbers.cleanPrefix(idPrefix)
+        let taken = typedPrefixTaken
         return Section {
             LabeledContent {
                 TextField(suggestedPrefix, text: $idPrefix)
@@ -264,7 +274,13 @@ struct GroupEditorView: View {
                 SheetRowLabel("ID prefix", symbol: "number", color: Tint.move)
             }
         } footer: {
-            Text("Tasks in this group are numbered \(prefix)-1, \(prefix)-2, … Every task also has an ID of its own (T-1, T-2, …), shown when it isn't in a group.")
+            if taken == TaskNumbers.mainPrefix {
+                Text("T is kept for the ID every task has of its own (T-1, T-2, …).")
+            } else if let taken {
+                Text("\(taken) is already used by another group.")
+            } else {
+                Text("Tasks in this group are numbered \(prefix)-1, \(prefix)-2, … Every task also has an ID of its own (T-1, T-2, …), shown when it isn't in a group.")
+            }
         }
     }
 
@@ -587,7 +603,8 @@ struct GroupEditorView: View {
         group.notes = notes
         group.isActive = isActive
         group.ownTraits = currentTraits
-        let prefix = TaskNumbers.cleanPrefix(idPrefix)
+        // A typed prefix another group has (or "T") counts as none.
+        let prefix = typedPrefixTaken == nil ? TaskNumbers.cleanPrefix(idPrefix) : ""
         group.idPrefix = prefix.isEmpty ? (existing?.idPrefix ?? suggestedPrefix) : prefix
         // "Keine" (`noCategory`) on a top-level group or under an unmapped one means just nothing.
         let category = thaliaCategory == TheoExchange.noCategory && inheritedThalia == nil ? nil : thaliaCategory

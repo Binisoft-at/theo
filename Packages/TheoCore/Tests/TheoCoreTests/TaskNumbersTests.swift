@@ -81,4 +81,42 @@ struct TaskNumbersTests {
         #expect(TaskNumbers.parseLabel("Rechnung") == nil)
         #expect(TaskNumbers.parseLabel("SL-0") == nil)
     }
+
+    @Test func prefixClashOlderGroupKeepsIt() {
+        // "Steuer" and "Stammloop" both got "ST", on two devices while apart.
+        let older = TaskNumbers.PrefixHolder(id: "a", createdAt: at(1), name: "Steuer", prefix: "ST")
+        let newer = TaskNumbers.PrefixHolder(id: "b", createdAt: at(2), name: "Stammloop", prefix: "ST")
+        #expect(TaskNumbers.settlePrefixes([older, newer]) == ["b": "STA"])
+        // A deleted group's prefix isn't handed out again.
+        #expect(TaskNumbers.settlePrefixes([older, newer], alsoTaken: ["STA"]) == ["b": "STAM"])
+    }
+
+    @Test func prefixTIsNeverAGroupPrefix() {
+        // Typed by hand: "T" is the prefix of every task's own ID, even on the oldest group.
+        let typed = TaskNumbers.PrefixHolder(id: "g", createdAt: at(1), name: "Tennis", prefix: "T")
+        let other = TaskNumbers.PrefixHolder(id: "h", createdAt: at(2), name: "Haushalt", prefix: "HA")
+        #expect(TaskNumbers.settlePrefixes([typed, other]) == ["g": "TE"])
+    }
+
+    @Test func prefixesWithoutClashStayUnchanged() {
+        let groups = [
+            TaskNumbers.PrefixHolder(id: "a", createdAt: at(1), name: "Steuer", prefix: "ST"),
+            TaskNumbers.PrefixHolder(id: "b", createdAt: at(2), name: "Haushalt", prefix: "HA"),
+            TaskNumbers.PrefixHolder(id: "c", createdAt: at(3), name: "Geld & Finanzen", prefix: "GF"),
+            TaskNumbers.PrefixHolder(id: "d", createdAt: at(4), name: "Garten", prefix: nil),
+        ]
+        #expect(TaskNumbers.settlePrefixes(groups).isEmpty)
+    }
+
+    @Test func prefixSettlingIsTheSameInAnyInputOrder() {
+        let groups = [
+            TaskNumbers.PrefixHolder(id: "a", createdAt: at(1), name: "Steuer", prefix: "ST"),
+            TaskNumbers.PrefixHolder(id: "b", createdAt: at(2), name: "Stammloop", prefix: "ST"),
+            TaskNumbers.PrefixHolder(id: "c", createdAt: at(3), name: "Studium", prefix: "ST"),
+        ]
+        let forward = TaskNumbers.settlePrefixes(groups)
+        let backward = TaskNumbers.settlePrefixes(Array(groups.reversed()))
+        #expect(forward == backward)
+        #expect(forward == ["b": "STA", "c": "STU"])
+    }
 }

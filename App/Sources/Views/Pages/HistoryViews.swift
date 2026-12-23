@@ -11,7 +11,9 @@ struct DayRef: Hashable, Identifiable {
 /// Past daily pages, grouped like the Notes list (Yesterday, Previous 7 Days, months …).
 struct HistoryView: View {
     @Environment(AppModel.self) private var app
-    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil })
+    // In manual order, as Plan and the group pages read them: each group's history, grouped from
+    // it, then reaches `inManualOrder()` already sorted (one linear pass instead of a full sort).
+    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
     private var tasks: [TaskItem]
 
     private struct DaySummary: Identifiable {
@@ -214,7 +216,8 @@ struct DayPageView: View {
     let day: DayRef
 
     @Environment(AppModel.self) private var app
-    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil })
+    // In manual order, like `HistoryView`'s.
+    @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
     private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]

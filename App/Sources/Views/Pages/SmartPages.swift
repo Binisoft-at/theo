@@ -19,11 +19,17 @@ struct GroupPageView: View {
                            message: "It may have been deleted on another device.")
         } else {
             let inside = insideIDs
-            // A group shown without subgroups reads only its own lines (all of them, finished
-            // ones of any age: the page shows them); with subgroups, and for Quick Entry, every
-            // live line is read.
-            GroupPageTasks(ownGroup: inside.count == 1 ? groupID : nil) { tasks in
-                content(group: group, inside: inside, tasks: tasks)
+            // A group reads only its own lines (all of them, finished ones of any age: the page
+            // shows them); with subgroups, those of each group shown, one query per group. Quick
+            // Entry reads every live line (it also holds what a deleted group left behind).
+            if inside.count > 1 {
+                GroupLinesChain(ids: inside.sorted { $0.uuidString < $1.uuidString }) { tasks in
+                    content(group: group, inside: inside, tasks: tasks)
+                }
+            } else {
+                GroupPageTasks(ownGroup: inside.count == 1 ? groupID : nil) { tasks in
+                    content(group: group, inside: inside, tasks: tasks)
+                }
             }
         }
     }
@@ -142,8 +148,8 @@ struct GroupPageView: View {
 
 /// The live tasks a group's page reads: with `ownGroup`, that group's own lines (every one,
 /// finished ones of any age), not every task ever made; without it, every live line (Quick
-/// Entry, which also holds what a deleted group left behind, and a group shown with its
-/// subgroups). A query of its own, so the page's choice can change it.
+/// Entry, which also holds what a deleted group left behind). A group shown with its subgroups
+/// reads through `GroupLinesChain`. A query of its own, so the page's choice can change it.
 private struct GroupPageTasks<Content: View>: View {
     @Query private var tasks: [TaskItem]
     private let content: ([TaskItem]) -> Content
@@ -159,6 +165,32 @@ private struct GroupPageTasks<Content: View>: View {
 
     var body: some View {
         content(tasks)
+    }
+}
+
+/// The live lines of several groups (a group and its subgroups), each read by a query of its
+/// own like `GroupPageTasks`, one group per link of the chain, instead of every live line:
+/// `content` gets them all, in manual order.
+private struct GroupLinesChain<Content: View>: View {
+    let ids: [UUID]
+    let collected: [TaskItem]
+    let content: ([TaskItem]) -> Content
+    @Query private var tasks: [TaskItem]
+
+    init(ids: [UUID], collected: [TaskItem] = [], @ViewBuilder content: @escaping ([TaskItem]) -> Content) {
+        self.ids = ids
+        self.collected = collected
+        self.content = content
+        let id = ids.first ?? UUID()
+        _tasks = Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group?.uuid == id }, sort: \TaskItem.sortOrder)
+    }
+
+    var body: some View {
+        if ids.count <= 1 {
+            content((collected + tasks).sorted { $0.sortOrder < $1.sortOrder })
+        } else {
+            GroupLinesChain(ids: Array(ids.dropFirst()), collected: collected + tasks, content: content)
+        }
     }
 }
 
