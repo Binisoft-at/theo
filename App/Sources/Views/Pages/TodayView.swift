@@ -547,8 +547,9 @@ struct TodayHeader: View {
         kind != .past && !dayComplete && DayReview.isOverplanned(planned: openEstimate + doneEstimate, average: usual)
     }
 
-    /// "3,5 PH left · 0,75 done"; tutoring hours in brackets: "1,5 done (0,5 WITL)". A day ahead
-    /// says what's planned ("1,25 PH planned"), and "done" only once something is.
+    /// "3,5 PH left · 0,75 PH done" (the unit on both: the line above counts tasks); tutoring
+    /// hours in brackets: "1,5 PH done (0,5 WITL)". A day ahead says what's planned ("1,25 PH
+    /// planned"), and "done" only once something is.
     private var estimateText: String {
         let word: String
         switch kind {
@@ -559,7 +560,7 @@ struct TodayHeader: View {
         var text = "\(PowerHours.number(openEstimate)) PH " + word
         if openWITL > 0.0001 { text += " (" + PowerHours.formatWITL(openWITL) + ")" }
         if kind != .future || doneEstimate > 0.0001 {
-            text += " · \(PowerHours.number(doneEstimate)) done"
+            text += " · \(PowerHours.format(doneEstimate)) done"
             if doneWITL > 0.0001 { text += " (" + PowerHours.formatWITL(doneWITL) + ")" }
         }
         return text

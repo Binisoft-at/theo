@@ -25,6 +25,12 @@ struct TodaySnippetView: View {
         Array(page.lines.filter { $0.isPlanned }.prefix(3))
     }
 
+    /// Of those, the ones whose steps go on below the third line: the steps mark instead of a
+    /// check circle, as on the widget (`WidgetStyle.stepsCutOff`).
+    private var stepsBelowCard: Set<UUID> {
+        WidgetStyle.stepsCutOff(page.lines.filter { $0.isPlanned }, shown: planned.count)
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             TodayCountRing(page: page, diameter: 52)
@@ -39,7 +45,12 @@ struct TodaySnippetView: View {
                         // the check button's own target reaches up to the title.
                         HStack(spacing: 0) {
                             if interactive {
-                                TodayCheckButton(line: line)
+                                // No circle that would close steps the card doesn't show.
+                                if stepsBelowCard.contains(line.id) || line.hidesSteps == true {
+                                    TodayStepsMark(line: line)
+                                } else {
+                                    TodayCheckButton(line: line)
+                                }
                             }
                             TodayTitleText(line: line, font: .subheadline.weight(.semibold), maxLines: 1)
                         }
