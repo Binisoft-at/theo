@@ -119,8 +119,8 @@ final class NotificationAccess {
 /// system allows 64) are rebuilt from the tasks' deadlines and reminder offsets, and the snoozes
 /// and delivered banners of tasks that are done, deleted, without a time or in a switched-off
 /// group go away. It also keeps the optional app icon badge (today's open tasks) current and
-/// schedules the optional morning summary. Banners offer Done, Snooze, 1 Hour and Tomorrow;
-/// "Still open" nudges offer Done, Tomorrow and Next Week.
+/// schedules the optional morning summary. Banners offer Done, Snooze 10 Min, Snooze 1 Hour and
+/// Move to Tomorrow; "Still open" nudges offer Done, Move to Tomorrow and Move to Next Week.
 ///
 /// Each banner names where the task is ("SL-3 · Work › Admin · in: Plan the trip") and, once Theo
 /// has the Time Sensitive Notifications capability, comes through a Focus that allows those.
@@ -188,9 +188,10 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 identifier: Self.category,
                 actions: [
                     Self.action(Self.doneAction, "Done", symbol: "checkmark"),
-                    Self.action(Self.snoozeAction, "Snooze 10 min", symbol: "zzz"),
-                    Self.action(Self.hourAction, "1 Hour", symbol: "clock"),
-                    Self.action(Self.tomorrowAction, "Tomorrow", symbol: "moon.zzz.fill"),
+                    Self.action(Self.snoozeAction, "Snooze 10 Min", symbol: "zzz"),
+                    Self.action(Self.hourAction, "Snooze 1 Hour", symbol: "clock"),
+                    // It moves the deadline and the plan, not only the reminder.
+                    Self.action(Self.tomorrowAction, "Move to Tomorrow", symbol: "moon.zzz.fill"),
                 ],
                 intentIdentifiers: [],
                 options: []
@@ -199,8 +200,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 identifier: Self.lateCategory,
                 actions: [
                     Self.action(Self.doneAction, "Done", symbol: "checkmark"),
-                    Self.action(Self.tomorrowAction, "Tomorrow", symbol: "moon.zzz.fill"),
-                    Self.action(Self.nextWeekAction, "Next Week", symbol: "calendar"),
+                    Self.action(Self.tomorrowAction, "Move to Tomorrow", symbol: "moon.zzz.fill"),
+                    Self.action(Self.nextWeekAction, "Move to Next Week", symbol: "calendar"),
                 ],
                 intentIdentifiers: [],
                 options: []
@@ -212,7 +213,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 identifier: FocusAlerts.doneCategory,
                 actions: [
                     Self.action(FocusAlerts.nextAction, "Skip Break", symbol: "forward.fill"),
-                    Self.action(FocusAlerts.stopAction, "End Focus", symbol: "stop.fill"),
+                    Self.action(FocusAlerts.stopAction, "Stop Focus", symbol: "stop.fill"),
                 ],
                 intentIdentifiers: [],
                 options: []
@@ -221,7 +222,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 identifier: FocusAlerts.breakCategory,
                 actions: [
                     Self.action(FocusAlerts.nextAction, "Start Focus", symbol: "play.fill"),
-                    Self.action(FocusAlerts.stopAction, "End Focus", symbol: "stop.fill"),
+                    Self.action(FocusAlerts.stopAction, "Stop Focus", symbol: "stop.fill"),
                 ],
                 intentIdentifiers: [],
                 options: []
@@ -337,8 +338,11 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         // while this waits on the notification center.
         var keep = Set<UUID>()
         var upcoming: [(date: Date, task: TaskItem, offset: Int)] = []
+        // Each timed task's deadline now, for the snoozes made for an earlier one.
+        var dueByTask: [UUID: Double] = [:]
         for task in tasks {
             guard let due = task.dueLocal else { continue }
+            dueByTask[task.uuid] = due.timeIntervalSince1970
             let offsets = task.reminderOffsets
             guard !offsets.isEmpty else { continue }
             // An ongoing task checked off for this deadline already: no more nudges for it.
@@ -383,12 +387,21 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         // replaces the pending one, so no reminder is ever missing between the two steps (iOS
         // may suspend Theo right in between).
         let wanted = Set((mornings + requests).map(\.identifier))
-        let pendingIDs = await center.pendingNotificationRequests().map(\.identifier)
+        let pendingRequests = await center.pendingNotificationRequests()
+        let pendingIDs = pendingRequests.map(\.identifier)
         guard run == generation else { return }
         var removing = Reminders.pendingToRemove(pendingIDs, keep: keep).filter { !wanted.contains($0) }
         removing += pendingIDs.filter { id in
             (id.hasPrefix(Self.summaryPrefix) || id.hasPrefix(Self.badgePrefix)) && !wanted.contains(id)
         }
+        // A snooze made for a deadline the task no longer has (moved here or on another device)
+        // would ring with the old time, or for a task now due another day.
+        let snoozes: [(id: String, taskID: UUID?, due: Double?)] = pendingRequests
+            .filter { Reminders.isSnooze($0.identifier) }
+            .map { request in
+                (id: request.identifier, taskID: Reminders.taskID(in: request.identifier), due: request.content.userInfo["due"] as? Double)
+            }
+        removing += Reminders.outdatedSnoozes(snoozes, currentDue: dueByTask)
         if !removing.isEmpty { center.removePendingNotificationRequests(withIdentifiers: removing) }
         for id in removing { addedSignatures[id] = nil }
 
@@ -475,12 +488,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = task.trimmedTitle.isEmpty ? "Task" : task.trimmedTitle
         if !subtitle.isEmpty { content.subtitle = subtitle }
-        let time = Self.timeText(task.dueLocal ?? date, firing: date)
-        switch offset {
-        case 0: content.body = "Now · \(time)"
-        case 1...: content.body = "\(Reminders.describe(offset).replacingOccurrences(of: " before", with: "")) left · \(time)"
-        default: content.body = "Still open · was due \(time)"
-        }
+        // "1 day left · Tomorrow 16:00", "Still open · was due Yesterday 16:00".
+        content.body = Reminders.bodyText(offset: offset, due: task.dueLocal ?? date, firing: date)
         content.sound = .default
         // Reminders up to the time come through a Focus that lets time-sensitive notifications
         // in; the "still open" nudges after it wait like other notifications.
@@ -493,12 +502,6 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         return content
     }
 
-    /// "4:00 PM" when the banner comes on the deadline's day, otherwise with the date.
-    private static func timeText(_ due: Date, firing date: Date) -> String {
-        let sameDay = Calendar.current.isDate(due, inSameDayAs: date)
-        return due.formatted(date: sameDay ? .omitted : .abbreviated, time: .shortened)
-    }
-
     /// `fixed`: at that moment wherever the device is (a 15:00 deadline set in Vienna reminds at
     /// 09:00 in New York). Otherwise at that clock time in the zone the device is in (the
     /// morning summary).
@@ -509,14 +512,15 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// One more reminder in `seconds` (10 minutes or an hour). One per task: a second snooze
-    /// replaces the first, and the rebuild drops it once the task is done, deleted or untimed.
+    /// replaces the first, and the rebuild drops it once the task is done, deleted or untimed,
+    /// or its deadline moved.
     func snooze(taskID: UUID, title: String, subtitle: String = "", due: Date?, seconds: TimeInterval) {
         let content = UNMutableNotificationContent()
         content.title = title
         if !subtitle.isEmpty { content.subtitle = subtitle }
         let fire = Date().addingTimeInterval(seconds)
         if let due {
-            content.body = "Snoozed · due \(Self.timeText(due, firing: fire))"
+            content.body = Reminders.snoozeText(due: due, firing: fire)
         } else {
             content.body = "Snoozed reminder"
         }
@@ -525,6 +529,9 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         content.categoryIdentifier = Self.category
         content.threadIdentifier = taskID.uuidString
         content.userInfo = ["task": taskID.uuidString]
+        // The deadline it was made for: the rebuild takes it back once the task's deadline moves
+        // (`Reminders.outdatedSnoozes`).
+        if let due { content.userInfo["due"] = due.timeIntervalSince1970 }
         content.filterCriteria = focusCriteria(forTask: taskID)
         let request = UNNotificationRequest(
             identifier: Reminders.snoozeIdentifier(task: taskID),
@@ -534,9 +541,9 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(request)
     }
 
-    /// Takes back a task's waiting snooze (old-style ones too) once a banner's Done, Tomorrow or
-    /// Next Week has dealt with the task. The rebuild alone keeps it while the task stays open,
-    /// e.g. an ongoing task with a repeat, or one moved to tomorrow.
+    /// Takes back a task's waiting snooze (old-style ones too) once a banner's Done, Move to
+    /// Tomorrow or Move to Next Week has dealt with the task. The rebuild alone keeps it while the
+    /// task stays open with the deadline it was made for.
     func cancelSnooze(taskID: UUID) {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [
             Reminders.snoozeIdentifier(task: taskID),
@@ -561,10 +568,11 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     // MARK: - Morning summary
 
     /// The morning summary for today (when its time is still ahead) and the next days:
-    /// "Today: 5 planned · 2 due · 3,5 PH", with the day's all-day deadlines by name (they get
-    /// no reminder of their own). With the badge on it also sets the app icon's number for that
-    /// morning. Summary off but badge on (iPhone and iPad): the badge alone, as each day starts,
-    /// so the icon doesn't show yesterday's number until Theo is opened.
+    /// "Today: 5 planned · 3 left from earlier · 2 due · 3,5 PH", with the day's all-day
+    /// deadlines by name (they get no reminder of their own). With the badge on it also sets the
+    /// app icon's number for that morning. Summary off but badge on (iPhone and iPad): the badge
+    /// alone, as each day starts, so the icon doesn't show yesterday's number until Theo is
+    /// opened.
     private func morningRequests(now: Date, store: TaskStore, groups: [TaskGroup], badgeOn: Bool) -> [UNNotificationRequest] {
         let summaryOn = ReminderPrefs.summaryOn
         #if os(iOS)
@@ -622,7 +630,11 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             return DateText.dayDelta(date, today: day) < 0
         }.count
         let hours = PageBuilder.estimateTotals(planned, fullSections: sections).open
+        // Planned for an earlier day and still open: what Today's "things waiting" counts. For a
+        // later day, what would be left by then (every change rebuilds the summaries).
+        let carried = CarryOver.compute(open: open, dayStart: day).leftOver.count
         var parts = [planned.isEmpty ? "nothing planned" : "\(planned.count) planned"]
+        if carried > 0 { parts.append("\(carried) left from earlier") }
         if !due.isEmpty { parts.append("\(due.count) due") }
         if overdue > 0 { parts.append("\(overdue) overdue") }
         if hours > 0 { parts.append(PowerHours.format(hours)) }
@@ -636,6 +648,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             content.body = "Due today: " + named + more
         } else if let first = Self.topRanked(planned, order: order, day: day) {
             content.body = "First up: " + first.trimmedTitle
+        } else if planned.isEmpty && carried > 0 {
+            content.body = "Bring them over in Theo."
         } else {
             content.body = "Plan your day in Theo."
         }
@@ -909,8 +923,8 @@ private final class ReminderLabels {
 }
 
 extension AppModel {
-    /// A reminder's buttons (Done, Snooze, 1 Hour, Tomorrow, Next Week), or a plain tap that
-    /// opens the task. `delivered` is when the banner came.
+    /// A reminder's buttons (Done, Snooze 10 Min, Snooze 1 Hour, Move to Tomorrow, Move to Next
+    /// Week), or a plain tap that opens the task. `delivered` is when the banner came.
     func handleNotification(action: String, taskID: String?, title: String, delivered: Date) {
         guard let taskID, let uuid = UUID(uuidString: taskID), let task = store.task(id: uuid), task.deletedAt == nil else { return }
         if action == UNNotificationDefaultActionIdentifier {
@@ -945,8 +959,8 @@ extension AppModel {
         }
     }
 
-    /// Tomorrow / Next Week: on that day's plan, with the deadline moved there (keeping its
-    /// time) unless it is already that late.
+    /// Move to Tomorrow / Move to Next Week: on that day's plan, with the deadline moved there
+    /// (keeping its time) unless it is already that late.
     private func pushFromNotification(_ task: TaskItem, days: Int, today: Date) {
         if Reminders.pushesDeadline(task.dueLocal, by: days, today: today) {
             store.postpone([task], days: days, today: today)

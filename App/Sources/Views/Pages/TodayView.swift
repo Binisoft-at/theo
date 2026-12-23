@@ -267,7 +267,8 @@ struct TodayView: View {
         Button {
             app.showFocus = true
         } label: {
-            Label("Focus", systemImage: "scope")
+            // "Focus Timer": not Apple's Focus, which Theo also follows.
+            Label("Focus Timer", systemImage: "scope")
         }
     }
 

@@ -123,6 +123,38 @@ public enum Reminders {
     }
 }
 
+// MARK: - Banner text
+
+extension Reminders {
+    /// A reminder banner's line under the task: "Now · 16:00", "1 day left · Tomorrow 16:00",
+    /// "Still open · was due Yesterday 16:00". `offset` as in `describe(_:)`.
+    public static func bodyText(offset: Int, due: Date, firing: Date) -> String {
+        let time = dueText(due, firing: firing)
+        switch offset {
+        case 0: return "Now · \(time)"
+        case 1...: return "\(describe(offset).replacingOccurrences(of: " before", with: "")) left · \(time)"
+        default: return "Still open · was due \(time)"
+        }
+    }
+
+    /// A snooze's line: "Snoozed · due 16:00", or "Snoozed · was due 16:00" once that time
+    /// has passed when it rings.
+    public static func snoozeText(due: Date, firing: Date) -> String {
+        let time = dueText(due, firing: firing)
+        return due < firing ? "Snoozed · was due \(time)" : "Snoozed · due \(time)"
+    }
+
+    /// The deadline as a banner names it: the time alone when the banner comes on that day,
+    /// otherwise with the day as the lists say it ("Tomorrow 16:00", "Friday 16:00",
+    /// "6 Jan 16:00"). Times and dates follow the device's region.
+    public static func dueText(_ due: Date, firing: Date) -> String {
+        if Calendar.current.isDate(due, inSameDayAs: firing) {
+            return due.formatted(date: .omitted, time: .shortened)
+        }
+        return DateText.due(due, hasTime: true, today: firing)
+    }
+}
+
 // MARK: - Notification hygiene
 
 extension Reminders {
@@ -187,6 +219,18 @@ extension Reminders {
             }
         }
         return regular + staleIdentifiers(snoozes, keep: keep)
+    }
+
+    /// Snoozes made for a deadline their task no longer has (moved here or on another device):
+    /// they would ring with the old time, or for a task now due another day. `due` is the
+    /// deadline a snooze was made for (seconds since 1970), `currentDue` each timed task's
+    /// deadline now. Older snoozes that don't record one stay, and so do those of tasks not in
+    /// `currentDue` (`pendingToRemove` decides about those).
+    public static func outdatedSnoozes(_ snoozes: [(id: String, taskID: UUID?, due: Double?)], currentDue: [UUID: Double]) -> [String] {
+        snoozes.compactMap { item -> String? in
+            guard let task = item.taskID, let snoozed = item.due, let now = currentDue[task], abs(now - snoozed) > 1 else { return nil }
+            return item.id
+        }
     }
 
     /// "Tomorrow" or "Next Week" from a banner moves the deadline to that day only when it is
