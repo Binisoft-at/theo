@@ -1963,9 +1963,13 @@ private struct ReadableListMargins: ViewModifier {
             content
                 .contentMargins(.horizontal, max(0, (width - ReadableWidth.pad) / 2), for: .scrollContent)
                 .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.width
+                    // Only the width the lines can use. The list runs on under the Details
+                    // column (a trailing safe-area inset), and the margins add to that inset,
+                    // so measuring the whole width squeezed the lines to about 380 points.
+                    proxy.size.width - proxy.safeAreaInsets.leading - proxy.safeAreaInsets.trailing
                 } action: { newWidth in
                     width = newWidth
+                    ShotLog.note("list width \(Int(newWidth))")
                 }
         } else {
             content
