@@ -216,11 +216,11 @@ struct RootView: View {
                 .searchFocused($searchFocused)
                 // iPad: a task's details in a column beside the list, as on the Mac, so the
                 // list stays in view. (A narrow window shows the sheet instead: see
-                // `AppChrome`.) Inside the stack, at the page's trailing edge, under the page's
-                // bar: the split view takes the stack as its column whatever is put around it
-                // (a column beside the stack stayed out of sight, and its Done landed in the
-                // page's bar), and an inspector here hid the page's whole bar.
-                .safeAreaInset(edge: .trailing, spacing: 0) {
+                // `AppChrome`.) Laid over the page's trailing edge, with the page's lines kept
+                // out from under it (a trailing safe area). As a safe-area inset of its own the
+                // column was laid out past the screen's edge.
+                .safeAreaPadding(.trailing, padDetailsInColumn ? 381 : 0)
+                .overlay(alignment: .trailing) {
                     if padDetailsInColumn {
                         HStack(spacing: 0) {
                             Divider()
