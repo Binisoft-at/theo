@@ -65,6 +65,10 @@ struct QuickEntryBar: View {
     @State private var highlight = 0
     /// Esc hid the picks for exactly this text; typing on brings them back.
     @State private var suggestionsHiddenFor: String?
+    /// This bar's entry in `AppModel.composerHeights` (iPhone), which lifts the toast above it,
+    /// and its height as last measured, put back when the page shows again.
+    @State private var liftID = UUID()
+    @State private var liftHeight: CGFloat = 0
     @FocusState private var focused: Bool
 
     enum DueChoice: Equatable {
@@ -332,6 +336,19 @@ struct QuickEntryBar: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         #if os(iOS)
+        // iPhone: the toast rises above the bar instead of covering it.
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            liftHeight = height
+            if UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = height }
+        }
+        // Back on this page (another tab, or a page closed on top of it): the same height isn't
+        // measured anew, so the last one counts again.
+        .onAppear {
+            if liftHeight > 0, UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = liftHeight }
+        }
+        .onDisappear { app.composerHeights[liftID] = nil }
         // iPad at regular width: as wide as the list's lines above it, centred (see
         // `ReadableWidth`); the frosted fade below still spans the page.
         .frame(maxWidth: sizeClass == .regular ? ReadableWidth.pad : .infinity)
@@ -476,8 +493,18 @@ struct QuickEntryBar: View {
                 .modifier(ComposerHoverFill(shape: Circle()))
         }
         .accessibilityLabel(isMultiline ? "Add \(Self.openLines(Composer.lines(text)).count) Tasks" : "Add Task")
-        .accessibilityHint("Touch and hold, then slide toward a value to set the Power Hours")
+        .accessibilityHint("Adds the task; its actions add it with Power Hours")
         .accessibilityAddTraits(.isButton)
+        // The hold and slide for VoiceOver, Switch Control and Voice Control: the first presets
+        // as actions.
+        .accessibilityActions {
+            ForEach(Array(PowerHours.presets.prefix(4)), id: \.self) { value in
+                Button("Add with " + PowerHours.spoken(PowerHours.format(value))) {
+                    estimateChoice = value
+                    add()
+                }
+            }
+        }
         .help("Add · hold and slide to set the Power Hours")
     }
 
@@ -910,7 +937,19 @@ struct QuickEntryBar: View {
         }
         .accessibilityLabel("Priority")
         .accessibilityValue(importanceChoice.map { "Importance \($0)" } ?? level.title)
-        .accessibilityHint("Tap to raise, touch and hold and slide toward a number to pick an importance from 1 to 10")
+        .accessibilityHint("Raises the priority; adjust for an importance from 1 to 10")
+        // Swipe up or down (VoiceOver) steps the importance, as holding and sliding does.
+        .accessibilityAdjustableAction { direction in adjustImportance(direction, from: level) }
+    }
+
+    /// One importance level up or down from the one picked, or from the priority's own level.
+    private func adjustImportance(_ direction: AccessibilityAdjustmentDirection, from level: Priority) {
+        let current = importanceChoice ?? Matrix.level(forImportance: Matrix.importance(for: level, current: Matrix.defaultImportance))
+        switch direction {
+        case .increment: importanceChoice = min(Matrix.levels, current + 1)
+        case .decrement: importanceChoice = max(1, current - 1)
+        @unknown default: break
+        }
     }
 
     static let estimateOptions = PowerHours.presets.map { PowerHours.number($0) } + ["Custom…"]
@@ -1216,6 +1255,8 @@ struct QuickEntryBar: View {
             .sensoryFeedback(.impact(weight: .light), trigger: lifted) { _, new in new }
             .accessibilityLabel("Urgency and importance")
             .accessibilityHint("Drag onto the grid to set the deadline and importance")
+            // Drag only: VoiceOver sets both with the Deadline chip and the adjustable Priority chip.
+            .accessibilityHidden(true)
             .help("Drag onto the grid to set when it's due and how important it is")
     }
 
@@ -1342,6 +1383,9 @@ struct QuickEntryBar: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(150))
             focused = true
+            // The cursor leaves the line it was in, in the same update, so this bar (kept out
+            // on iPhone while a line is typed in) stays.
+            app.editingTaskID = nil
             app.wantsQuickEntryFocus = false
         }
     }
@@ -1694,5 +1738,36 @@ private struct ComposerHoverFill<S: Shape>: ViewModifier {
                     .animation(Motion.hover, value: hovering)
             }
             .onHover { hovering = $0 }
+    }
+}
+
+/// iPhone: while a line of the page's list is typed in, the page's bottom bar steps aside, so
+/// the keyboard's own bar is the only one above the keyboard and a stray tap can't jump into the
+/// bar. What was typed in it stays (`composerDrafts`). iPad and Mac keep the bar.
+struct ComposerStepsAside: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if !hides {
+            content
+        }
+    }
+
+    /// ⌘N or New Task while a line is typed in brings the bar back for the cursor.
+    @MainActor
+    private var hides: Bool {
+        #if os(iOS)
+        return app.editingTaskID != nil && !app.wantsQuickEntryFocus && UIDevice.current.userInterfaceIdiom == .phone
+        #else
+        return false
+        #endif
+    }
+}
+
+extension View {
+    /// A page's bottom bar, out of the way while a line of its list is typed in on iPhone.
+    func stepsAsideWhileEditing() -> some View {
+        modifier(ComposerStepsAside())
     }
 }

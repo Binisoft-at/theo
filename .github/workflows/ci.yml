@@ -163,6 +163,10 @@ jobs:
           shoot details-light -TheoScreen today -TheoDetailFirst
           shoot reminders-custom-light -TheoScreen today -TheoDetailFirst -TheoRemindersOpen
           shoot radial-light -TheoScreen today -TheoRadialDemo
+          # A line being typed in (the keyboard's bar), Select with three tasks, an Undo toast.
+          shoot edit-line-light -TheoScreen edit-line
+          shoot select-light -TheoScreen select
+          shoot toast-light -TheoScreen toast
           shoot tour-light -TheoTour
           shoot tour-subtask-light -TheoTour -TheoTourStep subtask
           shoot tour-copy-light -TheoTour -TheoTourStep copy-lines
@@ -208,6 +212,7 @@ jobs:
           shoot today-dark -TheoScreen today
           shoot today-done-dark -TheoScreen today -TheoDayDone
           shoot today-focus-filter-dark -TheoScreen today -TheoFocusFilter
+          shoot edit-line-dark -TheoScreen edit-line
           shoot widgets-dark -TheoWidgetGallery
           shoot priority-dark -TheoScreen priority
           shoot tour-priority-dark -TheoTour -TheoTourStep priority

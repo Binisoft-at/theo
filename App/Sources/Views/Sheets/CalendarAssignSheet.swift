@@ -245,9 +245,16 @@ struct CalendarAssignSheet: View {
         .padding(.bottom, Space.s)
     }
 
-    /// The groups to pick from (with Quick Entry), then Not Work.
+    /// Not Work, then the groups to pick from (with Quick Entry).
     private func targetMenu(title: String, menuGlyph: Bool = false, pick: @escaping (CalendarAssign.Target) -> Void) -> some View {
         Menu {
+            // The most common answer first, not at the end of a long list of groups.
+            Button {
+                pick(.ignore)
+            } label: {
+                Label("Not Work", systemImage: "xmark.circle")
+            }
+            Divider()
             Section("Work for") {
                 ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
                     Button {
@@ -261,12 +268,6 @@ struct CalendarAssignSheet: View {
                 } label: {
                     Label("Quick Entry", systemImage: "tray.and.arrow.down")
                 }
-            }
-            Divider()
-            Button {
-                pick(.ignore)
-            } label: {
-                Label("Not Work", systemImage: "xmark.circle")
             }
         } label: {
             HStack(spacing: 4) {
@@ -283,6 +284,8 @@ struct CalendarAssignSheet: View {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
+        // Not Work stays on top also when the menu opens upward from a low row.
+        .menuOrder(.fixed)
         .fixedSize()
     }
 

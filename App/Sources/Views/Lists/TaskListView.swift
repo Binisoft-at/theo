@@ -231,7 +231,13 @@ struct TaskListView<Header: View>: View {
             if focusedRow != nil || pendingEditID == nil, focusedRow != editingRowID {
                 Motion.animate(Motion.list) { editingRowID = focusedRow }
             }
-            if isVisible { app.editingTaskID = newValue.flatMap(lookupTask)?.uuid }
+            if isVisible {
+                app.editingTaskID = newValue.flatMap(lookupTask)?.uuid
+            } else if newValue == nil, let left = oldValue.flatMap(lookupTask)?.uuid, app.editingTaskID == left {
+                // The cursor left this list's line after the page went (a tab switch): the
+                // bottom bars, hidden on iPhone while a line is typed in, come back.
+                app.editingTaskID = nil
+            }
             if let oldValue, oldValue != newValue, let task = lookupTask(oldValue) {
                 // Between a line's title and its description it's still the same line.
                 let staysOnLine = newValue.flatMap(lookupTask)?.uuid == task.uuid
@@ -281,6 +287,11 @@ struct TaskListView<Header: View>: View {
             if app.insertHandlerOwner == token {
                 app.insertHandler = nil
                 app.insertHandlerOwner = nil
+            }
+            // Typing here ended with the page: the bottom bars come back (iPhone hides them
+            // while a line is typed in). Only this list's own line, not another list's.
+            if let mine = focusedID.flatMap(lookupTask)?.uuid, app.editingTaskID == mine {
+                app.editingTaskID = nil
             }
         }
         // The line glides from gap to gap under the finger instead of blinking.
@@ -637,16 +648,9 @@ struct TaskListView<Header: View>: View {
                 TaskActionPanel(tasks: actionTargets(for: task)) { actionTaskID = nil }
                     .presentationCompactAdaptation(.popover)
             }
-            // Swipe right: tuck under the line above (or take a subtask back out).
+            // Swipe right: tuck under the line above (or take a subtask back out). On a
+            // subtask Outdent comes first, so a full swipe takes it out as the tour says.
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                if let parent = lineAbove(task, at: index) {
-                    Button {
-                        Motion.animate(Motion.list) { app.store.makeSubtask(task, of: parent) }
-                    } label: {
-                        Label("Subtask", systemImage: "arrow.turn.down.right")
-                    }
-                    .tint(.indigo)
-                }
                 #if os(iOS)
                 if depth > 0 {
                     Button {
@@ -657,6 +661,14 @@ struct TaskListView<Header: View>: View {
                     .tint(.gray)
                 }
                 #endif
+                if let parent = lineAbove(task, at: index) {
+                    Button {
+                        Motion.animate(Motion.list) { app.store.makeSubtask(task, of: parent) }
+                    } label: {
+                        Label("Subtask", systemImage: "arrow.turn.down.right")
+                    }
+                    .tint(.indigo)
+                }
                 // Where it was left, one swipe away.
                 if !task.isDone {
                     Button {
@@ -2104,9 +2116,9 @@ struct InsertionLine: View {
 
 #if os(iOS)
 /// Bulk actions while selecting tasks on iPhone and iPad: how many are selected, then one
-/// labelled button per action, in the quick-action panel's colours. Today, Tomorrow, Deadline,
-/// PH and Priority keep the selection so several changes can follow each other; Done, Move and
-/// Delete end it.
+/// labelled button per action, in the quick-action panel's colours. Today, Tomorrow, Plan…,
+/// Deadline, PH and Priority keep the selection so several changes can follow each other; Done,
+/// Move and Delete end it.
 struct SelectionBar: View {
     /// The page's rows: the bar acts only on selected lines that are on the page.
     let rows: [ListRow]
@@ -2160,6 +2172,10 @@ struct SelectionBar: View {
         }
         actionButton("Tomorrow", "moon.zzz.fill", .indigo, enabled: !open.isEmpty) {
             Motion.animate(Motion.list) { app.deferToTomorrow(open) }
+        }
+        // Next Week or any other day, in the same sheet as a line's Plan….
+        actionButton("Plan…", "calendar.badge.plus", Tint.planned, enabled: !open.isEmpty) {
+            app.planBatch = TaskBatch(tasks: open)
         }
         actionButton("Deadline", "calendar", .blue, enabled: !tasks.isEmpty) {
             app.dateBatch = TaskBatch(tasks: tasks)

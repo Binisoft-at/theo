@@ -152,6 +152,7 @@ struct PlanView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 QuickEntryBar(defaultGroupID: home, placeholder: "Add a task for \(shortDay(lists.day))", plansFor: lists.day)
+                    .stepsAsideWhileEditing()
             }
             .sensoryFeedback(.selection, trigger: planTicks)
             .sensoryFeedback(.impact(weight: .light), trigger: dropTicks)

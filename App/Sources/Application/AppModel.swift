@@ -131,6 +131,9 @@ final class AppModel {
     /// Screenshots only ("-TheoComposerDemo 'Call mom Monday'"): the bottom bar starts with these
     /// words typed and the keyboard up.
     @ObservationIgnored var composerDemoText: String?
+    /// iPhone: how tall each bottom bar on screen is, so the toast rises above it instead of
+    /// landing on the field (the tallest one counts while Today and Plan are both alive).
+    var composerHeights: [UUID: CGFloat] = [:]
     /// The overview of every task's stand, of one group (with its subgroups) or of all.
     var standOverview: StandScope?
     var moveBatch: TaskBatch?
@@ -830,6 +833,33 @@ final class AppModel {
                     guard let first = self.topTaskPlannedToday() ?? planned.first else { return }
                     self.seedDemoStands(first, second: planned.first { $0 !== first })
                     if screen == "stand" { self.standTask = first } else { self.standOverview = StandScope(groupID: nil) }
+                }
+            case "edit-line":
+                // Today's top task being typed in: the keyboard with its bar of line tools.
+                selection = .today
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if let task = self.topTaskPlannedToday() { self.pendingEditTaskID = task.uuid }
+                }
+            case "select":
+                // Select on Today with three tasks picked: the bar of bulk actions.
+                selection = .today
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.5))
+                    // The top three of the ranked page, so the ticks show at the top.
+                    let day = self.dayStart
+                    let planned = self.store.liveTasks().activeOnly(self.store.liveGroups())
+                        .filter { !$0.isDone && $0.indent == 0 && $0.isPlanned(for: day) }
+                        .sorted { $0.matrixScore(today: day) > $1.matrixScore(today: day) }
+                    self.isSelecting = true
+                    self.selectedRowIDs = Set(planned.prefix(3).map(\.rowID))
+                }
+            case "toast":
+                // A swipe's Undo toast over Today, set directly so it's still there for the shot.
+                selection = .today
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2))
+                    self.toast = Toast(message: "Planned for Tomorrow", symbol: "moon.zzz.fill", undo: {})
                 }
             default: selection = .today
             }

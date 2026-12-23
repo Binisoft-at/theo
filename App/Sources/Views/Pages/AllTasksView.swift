@@ -81,6 +81,7 @@ struct AllTasksView: View {
         .safeAreaInset(edge: .bottom) {
             if !app.isSelecting {
                 QuickEntryBar(defaultGroupID: query.quickEntryOnly ? nil : query.groupIDs.first, placeholder: "Add a task")
+                    .stepsAsideWhileEditing()
             }
         }
         .onChange(of: viewID) { _, _ in draft = nil }

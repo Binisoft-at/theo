@@ -20,6 +20,7 @@ struct TodayView: View {
     let dayStart: Date
 
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The open tasks and those finished in the last two weeks: the page, the carry-over strip,
     /// the last week (for "usually") and the sections that nest each line under its parent all
     /// come from this one fetch, which doesn't grow with the whole history.
@@ -245,12 +246,15 @@ struct TodayView: View {
             // A day gone by takes no new plans.
             if !app.isSelecting && kind != .past {
                 QuickEntryBar(defaultGroupID: focusHome, placeholder: entryPlaceholder, plansFor: dayStart)
+                    .stepsAsideWhileEditing()
             }
         }
     }
 
     /// "Add a task for today", "… for tomorrow", "… for Tue, 15 Dec".
     private var entryPlaceholder: String {
+        // Large text: the short prompt, whole on the field's line instead of "Add a task for to…".
+        if typeSize.isAccessibilitySize { return "Add a task" }
         switch DateText.dayDelta(dayStart, today: app.dayStart) {
         case 0: return "Add a task for today"
         case 1: return "Add a task for tomorrow"
@@ -629,7 +633,8 @@ struct TodayHeader: View {
     }
 
     /// The date over the day's count, with the ring beside them. At the largest text sizes the
-    /// ring goes under the count instead of squeezing it.
+    /// ring stays away: the count already says it ("12 to do", and VoiceOver reads done of
+    /// planned with it), and the first tasks get the room. Day Review is in the ⋯ menu.
     private var topRow: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
@@ -640,7 +645,7 @@ struct TodayHeader: View {
                 headline
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if total > 0 {
+            if total > 0 && !typeSize.isAccessibilitySize {
                 ring
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
@@ -819,7 +824,14 @@ struct TodayHeader: View {
             }
             .lineLimit(1)
             .accessibilityElement(children: .combine)
+            // Large text has no ring: the count carries what it would say.
+            .accessibilityValue(ringValue)
         }
+    }
+
+    /// "3 of 13 done" for VoiceOver on the count while the ring is away (large text).
+    private var ringValue: String {
+        typeSize.isAccessibilitySize ? "\(done) of \(total) done" : ""
     }
 
     private var accentChoice: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .standard }
@@ -906,7 +918,10 @@ struct TodayHeader: View {
             Text(estimateText)
                 .modifier(RollingFigures(text: estimateText))
         }
-        let usualLabel = usualText.map { text in
+        // Large text: a usual day's figure gives way to the tasks; a plan above usual still
+        // warns (and opens Plan).
+        let shownUsual = (isOverplanned || !typeSize.isAccessibilitySize) ? usualText : nil
+        let usualLabel = shownUsual.map { text in
             Text(text)
                 .modifier(RollingFigures(text: text))
         }

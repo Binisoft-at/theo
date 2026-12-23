@@ -655,7 +655,7 @@ struct AppChrome: ViewModifier {
                 .transition(Self.toastTransition)
             }
         }
-        .padding(.bottom, 84)
+        .modifier(ToastLift(app: app))
         .animation(toastAnimation, value: app.toast?.id)
     }
 
@@ -689,6 +689,30 @@ struct AppChrome: ViewModifier {
             }
         }
         .animation(Motion.resolved(Motion.tap), value: app.insertDragLocation == nil)
+    }
+}
+
+/// How far above the bottom the toast sits: over the tab bar, and on iPhone also over the
+/// page's bottom bar, so Undo never covers the field the thumb goes to next. A modifier of its
+/// own, so only the toast follows the bar's height as it grows and shrinks.
+private struct ToastLift: ViewModifier {
+    let app: AppModel
+
+    func body(content: Content) -> some View {
+        // A toast that's up glides along as the bar grows or goes, instead of jumping.
+        content
+            .padding(.bottom, lift)
+            .animation(Motion.resolved(Motion.layout), value: lift)
+    }
+
+    @MainActor
+    private var lift: CGFloat {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            return 84 + (app.composerHeights.values.max() ?? 0)
+        }
+        #endif
+        return 84
     }
 }
 
