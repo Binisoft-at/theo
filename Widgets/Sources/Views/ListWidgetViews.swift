@@ -100,7 +100,8 @@ struct ListWidgetContent: View {
         // Subtasks the small widget leaves out aren't tasks that didn't fit.
         let more = max(0, list.open - lines.count - (list.lines.count - source.count))
         return VStack(alignment: .leading, spacing: size == .small ? 4 : (size == .medium ? 5 : 7)) {
-            ListWidgetHeader(list: list, compact: size == .small)
+            // "+" where the header has room for it, as on the Today widget.
+            ListWidgetHeader(list: list, compact: size == .small, showsAdd: size != .small)
             if lines.isEmpty {
                 ListWidgetAllDone(name: list.name, buddySide: size == .large || size == .extraLarge ? 44 : 36)
             } else {
@@ -117,11 +118,14 @@ struct ListWidgetContent: View {
     }
 }
 
-/// The group's symbol in its colour, its name and how many tasks are open.
+/// The group's symbol in its colour, its name and how many tasks are open; on medium and large
+/// "+", which opens the group's page with the cursor in its field.
 struct ListWidgetHeader: View {
     let list: WidgetLists.Item
     /// The small widget: a smaller name.
     var compact: Bool = false
+    /// The "+" at the end (not on the small widget, which has no room for it).
+    var showsAdd: Bool = false
 
     var body: some View {
         HStack(spacing: 5) {
@@ -142,6 +146,10 @@ struct ListWidgetHeader: View {
                 .accessibilityLabel(list.open == 1 ? "1 open" : "\(list.open) open")
                 // Dimmed while a check-off runs, until the widget has the new count.
                 .invalidatableContent()
+            if showsAdd {
+                TodayAddLink(diameter: 22, destination: WidgetLinks.addTask(toGroup: list.id))
+                    .padding(.leading, 3)
+            }
         }
         .font(.headline)
     }
@@ -200,5 +208,23 @@ struct ListWidgetMessage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+}
+
+extension WidgetLinks {
+    /// The List widget's "+": the new-task field on that group's page
+    /// (`theo://quick-entry?group=<id>`; `AppModel.openLink` reads the group). A Theo that
+    /// doesn't know the query opens the field on the page in front.
+    static func addTask(toGroup id: UUID) -> URL {
+        URL(string: "theo://quick-entry?" + addGroupQuery + "=" + id.uuidString) ?? quickEntry
+    }
+
+    /// The group such a link names; nil for any other link.
+    static func groupToAdd(_ url: URL) -> UUID? {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        guard let value = items.first(where: { $0.name == addGroupQuery })?.value else { return nil }
+        return UUID(uuidString: value)
+    }
+
+    private static let addGroupQuery = "group"
 }
 #endif

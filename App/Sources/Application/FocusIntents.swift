@@ -14,11 +14,11 @@ import TheoCore
 /// "Start Focus": the timer on a task, or on the top task of today's plan. A timer that's
 /// already there goes on instead: a pause or a break ends.
 struct StartFocusIntent: AppIntent {
-    static let title: LocalizedStringResource = "Start Focus"
-    static let description = IntentDescription("Starts Theo's focus timer: one Power Hour of focus, then a break. Without a task it focuses on the top task of today's plan; a paused timer goes on.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Start Focus", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Starts Theo's focus timer: one Power Hour of focus, then a break. Without a task it focuses on the top task of today's plan; a paused timer goes on.", table: "Intents"))
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Task")
+    @Parameter(title: LocalizedStringResource("Task", table: "Intents"))
     var task: TaskEntity?
 
     static var parameterSummary: some ParameterSummary {
@@ -37,8 +37,8 @@ struct StartFocusIntent: AppIntent {
 
 /// "Stop Focus": ends the timer and books the time focused on its task.
 struct StopFocusIntent: AppIntent {
-    static let title: LocalizedStringResource = "Stop Focus"
-    static let description = IntentDescription("Stops Theo's focus timer and books the time focused on its task.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Stop Focus", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Stops Theo's focus timer and books the time focused on its task.", table: "Intents"))
     static let openAppWhenRun: Bool = false
 
     @MainActor

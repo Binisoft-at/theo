@@ -42,7 +42,7 @@ struct FinishFocusTaskIntent: LiveActivityIntent {
 /// Theo's is also offered to Siri and Shortcuts ("Stop focus in Theo"); this one only stands in
 /// for the Live Activity's Stop button, so it isn't offered twice.
 struct StopFocusIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Stop Focus"
+    static let title: LocalizedStringResource = LocalizedStringResource("Stop Focus", table: "Intents")
     static let openAppWhenRun: Bool = false
     static let isDiscoverable: Bool = false
 

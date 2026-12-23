@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ done today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ heute erledigt"
+          }
+        }
+      }
+    },
     "%@ left" : {
       "localizations" : {
         "de" : {
@@ -31,12 +41,52 @@
         }
       }
     },
+    "%@ waiting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ warten"
+          }
+        }
+      }
+    },
     "1 still open from an earlier day" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 noch offen von einem früheren Tag"
+          }
+        }
+      }
+    },
+    "Add Task" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe hinzufügen"
+          }
+        }
+      }
+    },
+    "Add Task to Group" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe zu Gruppe hinzufügen"
+          }
+        }
+      }
+    },
+    "Add to Group" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Gruppe hinzufügen"
           }
         }
       }
@@ -71,6 +121,46 @@
         }
       }
     },
+    "Adds a task to Theo. Understands !!, dates, #tags, @groups, PH and repeats." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt Theo eine Aufgabe hinzu. Versteht !!, Daten, #Tags, @Gruppen, PH und Wiederholungen."
+          }
+        }
+      }
+    },
+    "Adds a task to a group in Theo. Understands !!, dates, #tags, PH and repeats." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt einer Gruppe in Theo eine Aufgabe hinzu. Versteht !!, Daten, #Tags, PH und Wiederholungen."
+          }
+        }
+      }
+    },
+    "All Tasks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Aufgaben"
+          }
+        }
+      }
+    },
+    "All planned done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles Geplante erledigt"
+          }
+        }
+      }
+    },
     "Already focusing on “%@” until %@." : {
       "localizations" : {
         "de" : {
@@ -97,6 +187,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "„%@“ abgehakt."
+          }
+        }
+      }
+    },
+    "Checks off a task in Theo. An ongoing task is logged and stays on your list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hakt eine Aufgabe in Theo ab. Eine laufende Aufgabe wird eingetragen und bleibt auf deiner Liste."
+          }
+        }
+      }
+    },
+    "Complete Task" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe abhaken"
+          }
+        }
+      }
+    },
+    "Day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag"
+          }
+        }
+      }
+    },
+    "Due" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fällig"
+          }
+        }
+      }
+    },
+    "During this Focus, Theo shows only these groups' tasks (with their subgroups) on Today, Plan and the widgets." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während dieses Fokus zeigt Theo auf Heute, Planung und in den Widgets nur die Aufgaben dieser Gruppen (mit ihren Untergruppen)."
           }
         }
       }
@@ -151,12 +291,62 @@
         }
       }
     },
+    "Get Today's Tasks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heutige Aufgaben abrufen"
+          }
+        }
+      }
+    },
+    "Gives the open tasks on today's plan in Theo, in the order Today shows them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gibt die offenen Aufgaben auf dem Plan für heute in Theo zurück, in der Reihenfolge der Seite Heute."
+          }
+        }
+      }
+    },
+    "Group" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppe"
+          }
+        }
+      }
+    },
     "Group in Theo" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gruppe in Theo"
+          }
+        }
+      }
+    },
+    "Groups" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppen"
+          }
+        }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf"
           }
         }
       }
@@ -181,12 +371,32 @@
         }
       }
     },
+    "On Today's Plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem Plan für heute"
+          }
+        }
+      }
+    },
     "Ongoing" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Laufend"
+          }
+        }
+      }
+    },
+    "Only Their Reminders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur ihre Erinnerungen"
           }
         }
       }
@@ -201,12 +411,142 @@
         }
       }
     },
+    "Open Group" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppe öffnen"
+          }
+        }
+      }
+    },
+    "Open Page" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite öffnen"
+          }
+        }
+      }
+    },
+    "Open Task" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe öffnen"
+          }
+        }
+      }
+    },
     "Open Theo once, then try again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffne Theo einmal und versuch es dann noch mal."
+          }
+        }
+      }
+    },
+    "Opens Theo on a page: Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Theo auf einer Seite: Heute, Planung, Demnächst, Priorität, Matrix, Überblick, Alle Aufgaben oder Verlauf."
+          }
+        }
+      }
+    },
+    "Opens Theo with the cursor in the new-task field." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Theo mit dem Cursor im Feld für neue Aufgaben."
+          }
+        }
+      }
+    },
+    "Opens a group's page in Theo." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Seite einer Gruppe in Theo."
+          }
+        }
+      }
+    },
+    "Opens a task in Theo and shows its details." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet eine Aufgabe in Theo und zeigt ihre Details."
+          }
+        }
+      }
+    },
+    "Overview" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überblick"
+          }
+        }
+      }
+    },
+    "Page" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite"
+          }
+        }
+      }
+    },
+    "Plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planung"
+          }
+        }
+      }
+    },
+    "Plan Task" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe planen"
+          }
+        }
+      }
+    },
+    "Plan Task for Today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe für heute planen"
+          }
+        }
+      }
+    },
+    "Plan for Today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für heute planen"
           }
         }
       }
@@ -221,12 +561,142 @@
         }
       }
     },
+    "Planned done · %@ waiting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplantes erledigt · %@ warten"
+          }
+        }
+      }
+    },
+    "Priority" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorität"
+          }
+        }
+      }
+    },
+    "Puts a task on the plan of a day in Theo: today or a later day." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzt eine Aufgabe in Theo auf den Plan eines Tages: heute oder später."
+          }
+        }
+      }
+    },
+    "Puts a task on today's plan in Theo." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzt eine Aufgabe in Theo auf den Plan für heute."
+          }
+        }
+      }
+    },
+    "Quick Entry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnelleingabe"
+          }
+        }
+      }
+    },
+    "Removed from %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus %@ entfernt"
+          }
+        }
+      }
+    },
+    "Show Only Some Groups" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur bestimmte Gruppen zeigen"
+          }
+        }
+      }
+    },
+    "Start Focus" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus starten"
+          }
+        }
+      }
+    },
+    "Starts Theo's focus timer: one Power Hour of focus, then a break. Without a task it focuses on the top task of today's plan; a paused timer goes on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet Theos Fokus-Timer: eine Power Hour Fokus, dann eine Pause. Ohne Aufgabe gilt der Fokus der obersten Aufgabe auf dem Plan für heute; ein pausierter Timer läuft weiter."
+          }
+        }
+      }
+    },
+    "Stop Focus" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus beenden"
+          }
+        }
+      }
+    },
     "Stopped focusing on “%@”. Today: %@ focused." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fokus auf „%@“ beendet. Heute: %@ fokussiert."
+          }
+        }
+      }
+    },
+    "Stops Theo's focus timer and books the time focused on its task." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beendet Theos Fokus-Timer und bucht die fokussierte Zeit auf seine Aufgabe."
+          }
+        }
+      }
+    },
+    "Task" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe"
+          }
+        }
+      }
+    },
+    "Tells you how many tasks on today's plan are still open, the Power Hours left and what's next." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt dir, wie viele Aufgaben auf dem Plan für heute noch offen sind, wie viele Power Hours übrig sind und was als Nächstes kommt."
           }
         }
       }
@@ -291,12 +761,52 @@
         }
       }
     },
+    "Today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute"
+          }
+        }
+      }
+    },
     "Today's plan" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heute geplant"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widerrufen"
+          }
+        }
+      }
+    },
+    "Upcoming" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demnächst"
+          }
+        }
+      }
+    },
+    "What's Left Today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute noch offen"
           }
         }
       }

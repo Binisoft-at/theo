@@ -215,6 +215,9 @@ struct TodayListView: View {
         let unplanned = Array(page.lines.filter { !$0.isPlanned }.prefix(room))
         let later = planned.isEmpty ? WidgetStyle.tomorrowToShow(page, tomorrow: tomorrow) : nil
         let laterLines = Array((later?.lines ?? []).filter { $0.isPlanned }.prefix(room))
+        // Tomorrow's planned tasks that didn't fit, as the extra-large widget's tomorrow column
+        // counts them (subtasks folded on Today aren't lines that didn't fit).
+        let laterMore = later.map { $0.open - laterLines.count - max(0, $0.folded ?? 0) } ?? 0
         return VStack(alignment: .leading, spacing: size.hasLargeHeader ? 7 : 5) {
             if size.hasLargeHeader {
                 TodayLargeHeader(page: page)
@@ -238,6 +241,13 @@ struct TodayListView: View {
                 // Under tomorrow's heading but worded from today: one due today says "Today",
                 // one due tomorrow "Tomorrow" (or just its time).
                 TodayLineList(lines: laterLines, day: later.dayStart, today: page.dayStart)
+                // So 2 lines of 12 don't look like a light day.
+                if laterMore > 0 {
+                    Text("+\(laterMore) more planned")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .invalidatableContent()
+                }
             }
             // On medium too, so four rows of twelve don't look like the whole plan.
             TodayMoreText(page: page, shown: planned.count)
@@ -518,8 +528,11 @@ struct TodayAddLink: View {
     @Environment(\.theoWidgetAccent) private var accent
     @Environment(\.self) private var environment
     var diameter: CGFloat = 26
+    /// Where it leads instead: the List widget's "+" opens its group (`WidgetLinks.addTask`).
+    var destination: URL? = nil
 
     private var url: URL {
+        if let destination { return destination }
         #if os(macOS)
         return WidgetLinks.quickAdd
         #else
