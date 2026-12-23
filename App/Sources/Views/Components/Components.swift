@@ -357,6 +357,8 @@ struct ToastView: View {
     let toast: Toast
     let dismiss: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: toast.symbol)
@@ -365,7 +367,8 @@ struct ToastView: View {
                 .symbolEffect(.bounce, value: toast.id)
             Text(toast.message)
                 .theoFont(.subheadline, weight: .medium)
-                .lineLimit(1)
+                // Large text: a second line rather than "Planned for Tom…".
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             if let undo = toast.undo {
                 Button("Undo") {
                     // What comes back (a deleted line, a plan, a move) glides into place.

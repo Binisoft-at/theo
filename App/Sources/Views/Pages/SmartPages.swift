@@ -127,6 +127,7 @@ struct GroupPageView: View {
         .safeAreaInset(edge: .bottom) {
             if !app.isSelecting {
                 QuickEntryBar(defaultGroupID: groupID, placeholder: "Add to \(name)")
+                    .stepsAsideWhileEditing()
             }
         }
     }
@@ -334,6 +335,7 @@ struct UpcomingView: View {
         .navigationTitle("Upcoming")
         .safeAreaInset(edge: .bottom) {
             QuickEntryBar(defaultGroupID: nil, placeholder: "Add with a date: fri 3pm")
+                .stepsAsideWhileEditing()
         }
     }
 }
@@ -363,6 +365,7 @@ struct PriorityView: View {
         .navigationTitle("Priority")
         .safeAreaInset(edge: .bottom) {
             QuickEntryBar(defaultGroupID: nil, placeholder: "Add an important task !!")
+                .stepsAsideWhileEditing()
         }
     }
 }
@@ -414,6 +417,7 @@ struct TagView: View {
         // Typed here, a task gets the tag and shows up on this page.
         .safeAreaInset(edge: .bottom) {
             QuickEntryBar(defaultGroupID: nil, placeholder: "Add to #\(tag)", defaultTags: [tag])
+                .stepsAsideWhileEditing()
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

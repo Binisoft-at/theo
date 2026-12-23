@@ -80,8 +80,9 @@ struct RadialLayout: Equatable {
 
 /// Hold, then slide to pick. After a short hold the options fan out on an arc above the control;
 /// the finger points at one (a tick per step), and letting go picks it. Letting go next to the
-/// control picks nothing; a plain tap still runs `onTap`. The arc is drawn above everything and
-/// kept inside the visible area, so the keyboard never covers it.
+/// control picks nothing; a plain tap still runs `onTap`, and so does a short press that opened
+/// the arc but never pointed at an option. The arc is drawn above everything and kept inside the
+/// visible area, so the keyboard never covers it.
 struct HoldSlidePicker<Label: View>: View {
     /// In order around the arc, from the left end to the right end.
     let options: [String]
@@ -94,6 +95,10 @@ struct HoldSlidePicker<Label: View>: View {
     @Environment(AppModel.self) private var app
     @State private var center: CGPoint = .zero
     @State private var pickID: UUID?
+    /// When the arc opened, and whether the finger has pointed at an option since: a press let go
+    /// soon after opening, without pointing anywhere, was meant as a tap.
+    @State private var openedAt: Date?
+    @State private var pointed = false
 
     var body: some View {
         label()
@@ -114,14 +119,24 @@ struct HoldSlidePicker<Label: View>: View {
                     .onEnded { value in
                         let ours = pickID != nil && app.radialPick?.id == pickID
                         let selection = ours ? app.radialPick?.selection : nil
+                        let quick = openedAt.map { Date().timeIntervalSince($0) < 0.3 } ?? false
+                        let wandered = pointed
                         if ours { app.radialPick = nil }
                         pickID = nil
-                        if case .second(true, _) = value, let selection { onPick(selection) }
+                        openedAt = nil
+                        pointed = false
+                        if case .second(true, _) = value, let selection {
+                            onPick(selection)
+                        } else if ours, quick, !wandered {
+                            onTap()
+                        }
                     }
             )
             .onDisappear {
                 if pickID != nil, app.radialPick?.id == pickID { app.radialPick = nil }
                 pickID = nil
+                openedAt = nil
+                pointed = false
             }
     }
 
@@ -139,6 +154,8 @@ struct HoldSlidePicker<Label: View>: View {
         let bounds = app.visibleFrame.isEmpty ? CGRect(x: 0, y: 0, width: 400, height: 800) : app.visibleFrame
         let pick = RadialPick(title: title, options: options, origin: center, location: center, bounds: bounds)
         pickID = pick.id
+        openedAt = Date()
+        pointed = false
         app.radialPick = pick
     }
 
@@ -146,6 +163,7 @@ struct HoldSlidePicker<Label: View>: View {
         guard var pick = app.radialPick, pick.id == pickID else { return }
         pick.location = location
         pick.selection = pick.layout.selection(at: location)
+        if pick.selection != nil { pointed = true }
         if pick != app.radialPick { app.radialPick = pick }
     }
 }
