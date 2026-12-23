@@ -23,8 +23,10 @@ public enum NotesImport {
         }
     }
 
-    private static let openMarkers = ["- [ ] ", "* [ ] ", "[ ] ", "☐ ", "○ ", "◯ ", "◦ ", "• ", "- ", "* ", "– "]
-    private static let doneMarkers = ["- [x] ", "- [X] ", "* [x] ", "[x] ", "[X] ", "☑ ", "☒ ", "✓ ", "✔ ", "✅ ", "● "]
+    private static let openMarkers = ["- [ ] ", "* [ ] ", "[ ] ", "☐ ", "○ ", "◯ ", "◦ ", "• ", "▪ ", "‣ ", "- ", "* ", "+ ", "– "]
+    /// With the emoji forms the iPhone keyboard types ("☑️", "✔️": another character than "☑", "✔").
+    private static let doneMarkers = ["- [x] ", "- [X] ", "* [x] ", "* [X] ", "[x] ", "[X] ", "☑ ", "☑\u{FE0F} ", "☒ ",
+                                      "✓ ", "✔ ", "✔\u{FE0F} ", "✅ ", "● "]
 
     /// Parses pasted text. Headings are lines starting with `#` or ending with `:`; optionally any
     /// line without a checkbox marker is treated as a heading too. Lines starting with `>` are
@@ -42,6 +44,8 @@ public enum NotesImport {
             guard !rawLine.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
             let measured = Indentation.measure(rawLine)
             var line = String(measured.body).trimmingCharacters(in: .whitespaces)
+            // Many apps copy a list as "•<tab>Fix the bike".
+            line = line.replacingOccurrences(of: "\t", with: " ")
 
             if line.hasPrefix(">") {
                 let note = line.dropFirst().trimmingCharacters(in: .whitespaces)

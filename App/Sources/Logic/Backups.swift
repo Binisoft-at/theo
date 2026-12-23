@@ -53,12 +53,15 @@ final class BackupManager {
         /// iCloud hasn't brought this device's data yet: a restore now would come back doubled
         /// once it does.
         case iCloudLoading
+        /// The file picked to restore from isn't a Theo backup (its name).
+        case notABackup(String)
 
         var errorDescription: String? {
             switch self {
             case .storeNotOpen: "Theo couldn't open your tasks, so backups and restores are paused. Quit and reopen Theo."
             case .empty: "Skipped an empty backup: there were no tasks or groups to copy. Empty backups can't be restored either."
             case .iCloudLoading: "iCloud is still loading your tasks on this device. Restore once it's done (Settings shows when it last synced), so nothing comes back twice."
+            case .notABackup(let name): "“\(name)” isn't a Theo backup. Pick a file named “Theo Backup …”."
             }
         }
     }
@@ -318,6 +321,14 @@ final class BackupManager {
     func restore(from url: URL) throws -> Int {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        return try restore(Backup.decode(Data(contentsOf: url)))
+        let data = try Data(contentsOf: url)
+        let backup: Backup
+        do {
+            backup = try Backup.decode(data)
+        } catch is DecodingError {
+            // Some other JSON file: plain words instead of the decoder's.
+            throw Problem.notABackup(url.lastPathComponent)
+        }
+        return try restore(backup)
     }
 }

@@ -76,9 +76,11 @@ struct GroupPageView: View {
                             stats: TaskStats(mine, today: app.dayStart, fullSections: full))
             // Nothing open and no subgroups: the page says so, with Theo, instead of staying blank.
             if rows.isEmpty {
-                EmptyHint(symbol: "checklist", title: "No Open Tasks",
-                          message: "What would you like to note down next? Add one below.", buddy: .neutral)
-                    .transition(.opacity)
+                FirstSyncGate {
+                    EmptyHint(symbol: "checklist", title: "No Open Tasks",
+                              message: "What would you like to note down next? Add one below.", buddy: .neutral)
+                }
+                .transition(.opacity)
             }
         }
         .theoPageBackground()
@@ -348,9 +350,13 @@ struct UpcomingView: View {
         let rows = PageBuilder.labeled(sections, options: PageBuilder.Options(style: RowStyle(showGroup: true, showDeferred: true, hidesDueDay: true), rankDay: app.dayStart))
         Group {
             if rows.isEmpty {
-                PageEmptyState(title: "Nothing Scheduled", symbol: "calendar", color: Tint.deadline,
-                               message: "Tasks with a deadline appear here. Try typing “Pay rent friday” below.",
-                               buddy: .neutral)
+                FirstSyncGate {
+                    PageEmptyState(title: "Nothing Scheduled", symbol: "calendar", color: Tint.deadline,
+                                   message: "Tasks with a deadline appear here. Try typing “Pay rent friday” below.",
+                                   buddy: .neutral)
+                }
+                // The whole page, so its canvas does too while iCloud's note shows.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 TaskListView(rows: rows, allowsReorder: false)
             }
@@ -378,9 +384,13 @@ struct PriorityView: View {
         let rows = PageBuilder.labeled(sections, options: PageBuilder.Options(style: RowStyle(showGroup: true), rankDay: app.dayStart))
         Group {
             if rows.isEmpty {
-                PageEmptyState(title: "No Priorities Set", symbol: "exclamationmark", color: Tint.priority,
-                               message: "Add !, !! or !!! when typing a task, or long-press a task → Priority.",
-                               buddy: .neutral)
+                FirstSyncGate {
+                    PageEmptyState(title: "No Priorities Set", symbol: "exclamationmark", color: Tint.priority,
+                                   message: "Add !, !! or !!! when typing a task, or long-press a task → Priority.",
+                                   buddy: .neutral)
+                }
+                // The whole page, so its canvas does too while iCloud's note shows.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 TaskListView(rows: rows, allowsReorder: false)
             }

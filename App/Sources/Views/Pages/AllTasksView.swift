@@ -262,14 +262,17 @@ struct AllTasksView: View {
         }
     }
 
-    /// Nothing to list: the same calm form as every empty page.
+    /// Nothing to list: the same calm form as every empty page (on a new device, first the note
+    /// that iCloud is still bringing the tasks).
     @ViewBuilder
     private func emptyState(filtered: Bool) -> some View {
         if filtered {
             EmptyHint(symbol: "line.3.horizontal.decrease.circle", title: "No Matches", message: "Nothing matches these filters.")
         } else {
-            EmptyHint(symbol: "checklist", title: "No Tasks Yet",
-                      message: "What would you like to note down next? Add one below.", buddy: .neutral)
+            FirstSyncGate {
+                EmptyHint(symbol: "checklist", title: "No Tasks Yet",
+                          message: "What would you like to note down next? Add one below.", buddy: .neutral)
+            }
         }
     }
 
