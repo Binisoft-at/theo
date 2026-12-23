@@ -7,9 +7,10 @@ import TheoCore
 // The cards Siri, Spotlight and the Shortcuts app show under an answer (while Siri speaks the
 // short dialog). They're drawn outside the app's windows: no AppModel, accent or Theo's fonts,
 // so they use the widgets' fixed colours (`WidgetTint`, `WidgetStyle`) and the rounded design,
-// and they stay still (no timers, no animations). The only thing to tap is the check circle on
-// What's Left Today's card: like a widget's, it runs an intent inside Theo, and the system then
-// asks for the card again (`TodaySnippetIntent`).
+// and they stay still (no timers, no animations). The only things to tap are the check circle
+// on What's Left Today's card and Undo on Add Task's: like a widget's button, each runs an
+// intent inside Theo, and the system then asks for the card again (`TodaySnippetIntent`,
+// `AddedTaskSnippetIntent`).
 
 /// "What's Left Today": the widget's ring with the open count, the next three tasks on the
 /// plan and the Power Hours left, built from the widgets' own pieces (Widgets/Sources/Views).
@@ -29,7 +30,7 @@ struct TodaySnippetView: View {
             TodayCountRing(page: page, diameter: 52)
             VStack(alignment: .leading, spacing: 5) {
                 if planned.isEmpty {
-                    Text(WidgetStyle.emptyTitle(page))
+                    Text(emptyTitle)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(2)
                 } else {
@@ -45,14 +46,73 @@ struct TodaySnippetView: View {
                         .padding(.leading, CGFloat(min(line.depth, 2)) * 12)
                     }
                 }
-                TodayFootnote(page: page)
+                if let footnoteText {
+                    HStack(spacing: 3) {
+                        if let footnoteSymbol {
+                            Image(systemName: footnoteSymbol)
+                                .imageScale(.small)
+                                .accessibilityHidden(true)
+                        }
+                        Text(footnoteText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(footnoteColor)
                     .padding(.top, 1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .fontDesign(.rounded)
         .padding(16)
         .background(WidgetBackdrop())
+    }
+
+    // The widget's texts (`WidgetStyle.emptyTitle`, `TodayFootnote`) are English, as the widgets
+    // are; the card says them in the answers' language (App/Resources/Intents.xcstrings), German
+    // under a German answer.
+
+    /// Nothing planned is open: "All planned done", "3 waiting", ...
+    private var emptyTitle: String {
+        let waiting = page.waiting ?? 0
+        let plannedDone = (page.plannedDone ?? page.done) > 0
+        guard waiting > 0 else {
+            return plannedDone
+                ? String(localized: "All planned done", table: "Intents")
+                : String(localized: "Nothing open on today's plan", table: "Intents")
+        }
+        let count = waiting.formatted()
+        return plannedDone
+            ? String(localized: "Planned done · \(count) waiting", table: "Intents")
+            : String(localized: "\(count) waiting", table: "Intents")
+    }
+
+    /// "5 PH left", else "3 open today", else "4 done today"; nothing on an empty day.
+    private var footnoteText: String? {
+        if page.powerHoursLeft > 0 {
+            let hours = WidgetStyle.powerHours(page.powerHoursLeft)
+            return String(localized: "\(hours) left", table: "Intents")
+        }
+        if page.open > 0 {
+            let count = page.open.formatted()
+            return String(localized: "\(count) open today", table: "Intents")
+        }
+        guard page.done > 0 else { return nil }
+        let count = page.done.formatted()
+        return String(localized: "\(count) done today", table: "Intents")
+    }
+
+    /// Power Hours' timer, or done's check once nothing planned is open.
+    private var footnoteSymbol: String? {
+        if page.powerHoursLeft > 0 { return "timer" }
+        return page.open == 0 && page.done > 0 ? "checkmark" : nil
+    }
+
+    private var footnoteColor: Color {
+        if page.powerHoursLeft > 0 { return WidgetTint.powerHours }
+        return page.open == 0 && page.done > 0 ? WidgetTint.done : .secondary
     }
 }
 
@@ -86,7 +146,9 @@ struct SnippetChip: Identifiable {
 }
 
 /// "Add Task": the new task with its group's symbol and colour, its title (priority marks in
-/// front) and what Theo read from the words (deadline, plan, repeat, Power Hours).
+/// front) and what Theo read from the words (deadline, plan, repeat, Power Hours). On Siri's and
+/// Shortcuts' card, Undo under it moves a misheard task to Recently Deleted; the card then says
+/// so, with the title struck through.
 struct AddedTaskSnippet: View {
     let title: String
     /// 0 = none … 3 = "!!!".
@@ -98,6 +160,10 @@ struct AddedTaskSnippet: View {
     /// The group's colour (grey for Quick Entry).
     let color: Color
     let chips: [SnippetChip]
+    /// The task's ID for Undo (`UndoAddedTaskIntent`); nil: no Undo (the screenshots' gallery).
+    var undoTaskID: String? = nil
+    /// Undone: the task is in Recently Deleted.
+    var removed: Bool = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -107,39 +173,52 @@ struct AddedTaskSnippet: View {
                 .frame(width: 44, height: 44)
                 .background(color.opacity(0.16), in: Circle())
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                // Looked up here, in Theo, as the answer above it is: German beside German.
-                Text(String(localized: "Added to \(place)", table: "Intents"))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    if priority > 0 {
-                        Text(WidgetStyle.marks(priority))
-                            .font(.headline.weight(.heavy))
-                            .foregroundStyle(WidgetStyle.priorityColor(priority))
-                    }
-                    Text(title)
-                        .font(.headline)
-                        .foregroundStyle(Color.primary)
-                        .lineLimit(3)
-                }
-                if !chips.isEmpty {
-                    // One row when it fits (iPad, Mac), else two in the first row and the rest
-                    // in a second, and only when even that's too wide one chip under the other.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 6) { chipViews(chips) }
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) { chipViews(Array(chips.prefix(2))) }
-                            if chips.count > 2 { HStack(spacing: 6) { chipViews(Array(chips.dropFirst(2))) } }
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 6) {
+                    // Looked up here, in Theo, as the answer above it is: German beside German.
+                    Text(removed
+                        ? String(localized: "Removed from \(place)", table: "Intents")
+                        : String(localized: "Added to \(place)", table: "Intents"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        if priority > 0 {
+                            Text(WidgetStyle.marks(priority))
+                                .font(.headline.weight(.heavy))
+                                .foregroundStyle(WidgetStyle.priorityColor(priority))
                         }
-                        VStack(alignment: .leading, spacing: 4) { chipViews(chips) }
+                        Text(title)
+                            .strikethrough(removed)
+                            .font(.headline)
+                            .foregroundStyle(removed ? Color.secondary : Color.primary)
+                            .lineLimit(3)
                     }
-                    .padding(.top, 2)
+                    if !chips.isEmpty {
+                        // One row when it fits (iPad, Mac), else two in the first row and the rest
+                        // in a second, and only when even that's too wide one chip under the other.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) { chipViews(chips) }
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 6) { chipViews(Array(chips.prefix(2))) }
+                                if chips.count > 2 { HStack(spacing: 6) { chipViews(Array(chips.dropFirst(2))) } }
+                            }
+                            VStack(alignment: .leading, spacing: 4) { chipViews(chips) }
+                        }
+                        .padding(.top, 2)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                if !removed, let undoTaskID {
+                    // Runs inside Theo; the system then asks for the card again.
+                    Button(intent: UndoAddedTaskIntent(taskID: undoTaskID)) {
+                        Label(String(localized: "Undo", table: "Intents"), systemImage: "arrow.uturn.backward")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
         }
         .fontDesign(.rounded)
         .padding(16)
@@ -150,6 +229,69 @@ struct AddedTaskSnippet: View {
         ForEach(items) { chip in
             SnippetChipView(chip: chip)
         }
+    }
+}
+
+/// Add Task's card as Siri and Shortcuts show it (`AddTaskIntent`, `AddTaskToGroupIntent`):
+/// drawn afresh each time the system asks, so after its Undo it says the task was removed.
+/// Runs inside Theo on its one model, like every intent.
+struct AddedTaskSnippetIntent: SnippetIntent {
+    static let title: LocalizedStringResource = "Added Task"
+    /// Only for the card; Shortcuts and Siri have Add Task.
+    static let isDiscoverable: Bool = false
+
+    @Parameter(title: "Task ID")
+    var taskID: String
+
+    init() {}
+
+    init(taskID: String) {
+        self.taskID = taskID
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ShowsSnippetView {
+        let app = try theoModel()
+        app.refreshDay()
+        let store = app.store
+        // Also once Undo has moved it to Recently Deleted (the card says so then).
+        guard let id = UUID(uuidString: taskID), let task = store.task(id: id) else { throw TheoIntentError.taskGone }
+        let card = AddTaskIntent.snippet(for: task, groups: store.liveGroups(), today: app.dayStart,
+                                         undoTaskID: taskID, removed: task.deletedAt != nil)
+        return .result(view: card)
+    }
+}
+
+/// Undo on Add Task's card: the task just added goes to Recently Deleted (with any subtasks),
+/// so a misheard one is gone at once; it can be restored from there.
+struct UndoAddedTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Undo Added Task"
+    static let openAppWhenRun: Bool = false
+    /// Only for the card's button.
+    static let isDiscoverable: Bool = false
+
+    @Parameter(title: "Task ID")
+    var taskID: String
+
+    init() {}
+
+    init(taskID: String) {
+        self.taskID = taskID
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let app = try theoModel()
+        guard let id = UUID(uuidString: taskID), let task = app.store.task(id: id), task.deletedAt == nil else {
+            return .result()
+        }
+        app.store.delete([task])
+        app.reminders?.cancelSnooze(taskID: id)
+        #if os(iOS)
+        // As after adding: the deletion reaches iCloud and the reminders are rebuilt.
+        IntentBackgroundHold.begin()
+        #endif
+        return .result()
     }
 }
 

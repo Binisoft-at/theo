@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import TheoCore
 
@@ -39,6 +40,12 @@ struct HandoffActivities: ViewModifier {
                 activity.isEligibleForHandoff = true
                 // Spotlight has the open tasks already (`TaskSpotlight`).
                 activity.isEligibleForSearch = false
+                // Siri and Apple Intelligence know which task is on screen ("check this off"):
+                // the identifier names the `TaskEntity` by its ID, the rest is left empty.
+                activity.appEntityIdentifier = EntityIdentifier(for: TaskEntity(
+                    id: taskID, title: taskTitle, groupPath: "", idLabel: "", tags: [],
+                    due: nil, priority: 0, isPlannedToday: false
+                ))
             }
             .userActivity(AppIdentifiers.pageActivity, isActive: taskID == nil && pagePath != nil) { activity in
                 guard let pagePath else { return }
@@ -47,6 +54,12 @@ struct HandoffActivities: ViewModifier {
                 activity.requiredUserInfoKeys = [HandoffKey.page]
                 activity.isEligibleForHandoff = true
                 activity.isEligibleForSearch = false
+                // A group's page: Siri knows which group is on screen ("add … to this list").
+                if case .group(let id)? = page {
+                    activity.appEntityIdentifier = EntityIdentifier(for: GroupEntity(id: id, name: pageTitle, path: pageTitle, symbol: "folder"))
+                } else {
+                    activity.appEntityIdentifier = nil
+                }
             }
             .onContinueUserActivity(AppIdentifiers.taskActivity) { activity in
                 guard let text = activity.userInfo?[HandoffKey.task] as? String,

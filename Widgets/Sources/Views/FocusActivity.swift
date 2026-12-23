@@ -323,7 +323,8 @@ struct FocusActivityRing: View {
 }
 
 /// Pause (or Resume, or Start for the next round), five minutes more, and Done when the timer
-/// runs on an open task (it stops the timer and checks the task off), otherwise Stop. They run
+/// runs on an open task (it stops the timer and checks the task off) with a small Stop beside
+/// it (it ends the timer and books the time, the task stays open), otherwise Stop. They run
 /// inside Theo (`LiveActivityIntent`s).
 struct FocusActivityButtons: View {
     let state: FocusActivityAttributes.ContentState
@@ -347,6 +348,19 @@ struct FocusActivityButtons: View {
                     FocusActivityButtonLabel(title: "Done", symbol: "checkmark", tint: nil)
                 }
                 .accessibilityLabel("Task done")
+                // A call or a change of plan: end the session without checking the task off.
+                Button(intent: StopFocusIntent()) {
+                    Image(systemName: "stop.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 40, height: 34)
+                        .background {
+                            Capsule()
+                                .fill(Color.primary.opacity(0.1))
+                        }
+                        .contentShape(Capsule())
+                }
+                .accessibilityLabel("Stop focus")
             } else {
                 Button(intent: StopFocusIntent()) {
                     FocusActivityButtonLabel(title: "Stop", symbol: "stop.fill", tint: nil)

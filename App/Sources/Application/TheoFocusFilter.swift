@@ -14,13 +14,14 @@ import TheoCore
 /// in the background for it. Theo only notes the groups (`FocusFilterState`); RootView asks the
 /// system again whenever a window comes to the front (`reconcile(_:)`).
 struct TheoFocusFilter: SetFocusFilterIntent {
-    static let title: LocalizedStringResource = "Show Only Some Groups"
-    static let description = IntentDescription("During this Focus, Theo shows only these groups' tasks (with their subgroups) on Today, Plan and the widgets.")
+    // In the answers' language, as the summary below is (App/Resources/Intents.xcstrings).
+    static let title: LocalizedStringResource = LocalizedStringResource("Show Only Some Groups", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("During this Focus, Theo shows only these groups' tasks (with their subgroups) on Today, Plan and the widgets.", table: "Intents"))
 
-    @Parameter(title: "Groups")
+    @Parameter(title: LocalizedStringResource("Groups", table: "Intents"))
     var groups: [GroupEntity]?
 
-    @Parameter(title: "Only Their Reminders", default: true)
+    @Parameter(title: LocalizedStringResource("Only Their Reminders", table: "Intents"), default: true)
     var filterReminders: Bool
 
     /// How Focus settings show the filter: "Work, Errands", with "Only their reminders" under it.

@@ -16,13 +16,15 @@ import UIKit
 // at build time. Single tasks are `TaskEntity`s and groups `GroupEntity`s: Shortcuts and Siri
 // can complete, plan and open a task, add to and open a group, and Spotlight finds the open
 // tasks and every group (`TaskSpotlight` keeps its index current). The answers are English or
-// German (`IntentText`, App/Resources/Intents.xcstrings).
+// German (`IntentText`, App/Resources/Intents.xcstrings), and so are the names Shortcuts,
+// Spotlight and Settings show (titles, descriptions, parameters: `table: "Intents"`, which keeps
+// the app's own English words out of it).
 
 // MARK: - Tasks as entities
 
 /// One task as Shortcuts, Siri and Spotlight see it: its title, ID ("SL-3") and group path.
 struct TaskEntity: AppEntity, IndexedEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Task")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("Task", table: "Intents"))
     static let defaultQuery = TaskEntityQuery()
 
     let id: UUID
@@ -39,15 +41,15 @@ struct TaskEntity: AppEntity, IndexedEntity {
     // goes into `indexSignature`.
 
     /// The deadline (a day alone is its midnight).
-    @Property(title: "Due")
+    @Property(title: LocalizedStringResource("Due", table: "Intents"))
     var due: Date?
     /// "Work › Admin", or "Quick Entry".
-    @Property(title: "Group")
+    @Property(title: LocalizedStringResource("Group", table: "Intents"))
     var group: String
     /// 0 = none, 1 = "!", 2 = "!!", 3 = "!!!".
-    @Property(title: "Priority")
+    @Property(title: LocalizedStringResource("Priority", table: "Intents"))
     var priority: Int
-    @Property(title: "On Today's Plan")
+    @Property(title: LocalizedStringResource("On Today's Plan", table: "Intents"))
     var isPlannedToday: Bool
 
     init(id: UUID, title: String, groupPath: String, idLabel: String, tags: [String],
@@ -171,7 +173,7 @@ struct TaskEntityQuery: EntityStringQuery {
 /// One group as Shortcuts, Siri and Spotlight see it: "Add a task to Work in Theo", the Group
 /// in Add Task, Open Group, and the group's page in Spotlight.
 struct GroupEntity: AppEntity, IndexedEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Group")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("Group", table: "Intents"))
     static let defaultQuery = GroupEntityQuery()
 
     let id: UUID
@@ -250,8 +252,9 @@ struct GroupEntityQuery: EntityStringQuery {
 
 // MARK: - Pages
 
-/// The pages Siri and Shortcuts can open ("Open Plan in Theo"). The German names are synonyms,
-/// so "Öffne Verlauf in Theo" finds History.
+/// The pages Siri and Shortcuts can open ("Open Plan in Theo"). The names are German on a German
+/// device (the Intents table); the English names, which the app shows, and other German words
+/// are synonyms, so "Öffne Upcoming in Theo" and "Öffne Übersicht in Theo" find their pages too.
 enum TheoPage: String, AppEnum {
     case today
     case plan
@@ -262,16 +265,16 @@ enum TheoPage: String, AppEnum {
     case allTasks
     case history
 
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Page")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("Page", table: "Intents"))
     static let caseDisplayRepresentations: [TheoPage: DisplayRepresentation] = [
-        .today: DisplayRepresentation(title: "Today", image: .init(systemName: "sun.max.fill"), synonyms: ["Heute"]),
-        .plan: DisplayRepresentation(title: "Plan", image: .init(systemName: "calendar.badge.plus"), synonyms: ["Planung"]),
-        .upcoming: DisplayRepresentation(title: "Upcoming", image: .init(systemName: "calendar"), synonyms: ["Demnächst", "Bald"]),
-        .priority: DisplayRepresentation(title: "Priority", image: .init(systemName: "exclamationmark.3"), synonyms: ["Priorität", "Prioritäten"]),
+        .today: DisplayRepresentation(title: LocalizedStringResource("Today", table: "Intents"), image: .init(systemName: "sun.max.fill"), synonyms: ["Today", "Heute"]),
+        .plan: DisplayRepresentation(title: LocalizedStringResource("Plan", table: "Intents"), image: .init(systemName: "calendar.badge.plus"), synonyms: ["Plan", "Planung"]),
+        .upcoming: DisplayRepresentation(title: LocalizedStringResource("Upcoming", table: "Intents"), image: .init(systemName: "calendar"), synonyms: ["Upcoming", "Demnächst", "Bald"]),
+        .priority: DisplayRepresentation(title: LocalizedStringResource("Priority", table: "Intents"), image: .init(systemName: "exclamationmark.3"), synonyms: ["Priority", "Priorität", "Prioritäten"]),
         .matrix: DisplayRepresentation(title: "Matrix", image: .init(systemName: "square.grid.3x3.fill"), synonyms: ["Eisenhower-Matrix"]),
-        .overview: DisplayRepresentation(title: "Overview", image: .init(systemName: "chart.pie.fill"), synonyms: ["Überblick", "Übersicht"]),
-        .allTasks: DisplayRepresentation(title: "All Tasks", image: .init(systemName: "tray.full.fill"), synonyms: ["Alle Aufgaben"]),
-        .history: DisplayRepresentation(title: "History", image: .init(systemName: "clock.arrow.circlepath"), synonyms: ["Verlauf"]),
+        .overview: DisplayRepresentation(title: LocalizedStringResource("Overview", table: "Intents"), image: .init(systemName: "chart.pie.fill"), synonyms: ["Overview", "Überblick", "Übersicht"]),
+        .allTasks: DisplayRepresentation(title: LocalizedStringResource("All Tasks", table: "Intents"), image: .init(systemName: "tray.full.fill"), synonyms: ["All Tasks", "Alle Aufgaben"]),
+        .history: DisplayRepresentation(title: LocalizedStringResource("History", table: "Intents"), image: .init(systemName: "clock.arrow.circlepath"), synonyms: ["History", "Verlauf"]),
     ]
 
     /// The page in the sidebar (and its `theo://` link).
@@ -306,11 +309,11 @@ private func spokenTitle(_ task: TaskItem, entity: TaskEntity) -> String {
 
 /// "Complete Task": checks a task off (an ongoing one is logged and stays).
 struct CompleteTaskIntent: AppIntent {
-    static let title: LocalizedStringResource = "Complete Task"
-    static let description = IntentDescription("Checks off a task in Theo. An ongoing task is logged and stays on your list.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Complete Task", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Checks off a task in Theo. An ongoing task is logged and stays on your list.", table: "Intents"))
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Task", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
     var task: TaskEntity
 
     static var parameterSummary: some ParameterSummary {
@@ -342,11 +345,11 @@ struct CompleteTaskIntent: AppIntent {
 
 /// "Plan Task for Today": puts a task (with its subtasks) on today's plan.
 struct PlanTaskForTodayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Plan Task for Today"
-    static let description = IntentDescription("Puts a task on today's plan in Theo.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Plan Task for Today", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Puts a task on today's plan in Theo.", table: "Intents"))
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Task", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
     var task: TaskEntity
 
     static var parameterSummary: some ParameterSummary {
@@ -365,14 +368,14 @@ struct PlanTaskForTodayIntent: AppIntent {
 /// "Plan Task": puts a task (with its subtasks) on the plan of any day from today on, e.g. in a
 /// Sunday-evening shortcut that plans the week.
 struct PlanTaskIntent: AppIntent {
-    static let title: LocalizedStringResource = "Plan Task"
-    static let description = IntentDescription("Puts a task on the plan of a day in Theo: today or a later day.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Plan Task", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Puts a task on the plan of a day in Theo: today or a later day.", table: "Intents"))
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Task", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
     var task: TaskEntity
 
-    @Parameter(title: "Day", requestValueDialog: IntentDialog(LocalizedStringResource("For which day?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Day", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("For which day?", table: "Intents")))
     var day: Date
 
     static var parameterSummary: some ParameterSummary {
@@ -417,10 +420,10 @@ struct PlanTaskIntent: AppIntent {
 
 /// "Open Task": Theo with the task's details (Spotlight uses it for a tapped task too).
 struct OpenTaskIntent: OpenIntent {
-    static let title: LocalizedStringResource = "Open Task"
-    static let description = IntentDescription("Opens a task in Theo and shows its details.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Open Task", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Opens a task in Theo and shows its details.", table: "Intents"))
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Task", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("Which task?", table: "Intents")))
     var target: TaskEntity
 
     @MainActor
@@ -445,11 +448,11 @@ struct OpenTaskIntent: OpenIntent {
 
 /// "Open Page": Theo on Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History.
 struct OpenPageIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open Page"
-    static let description = IntentDescription("Opens Theo on a page: Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Open Page", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Opens Theo on a page: Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History.", table: "Intents"))
     static let openAppWhenRun: Bool = true
 
-    @Parameter(title: "Page", requestValueDialog: IntentDialog(LocalizedStringResource("Which page?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Page", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("Which page?", table: "Intents")))
     var page: TheoPage
 
     static var parameterSummary: some ParameterSummary {
@@ -468,10 +471,10 @@ struct OpenPageIntent: AppIntent {
 /// "Open Group": the group's page (Spotlight uses it for a tapped group too). Today when the
 /// group was deleted since.
 struct OpenGroupIntent: OpenIntent {
-    static let title: LocalizedStringResource = "Open Group"
-    static let description = IntentDescription("Opens a group's page in Theo.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Open Group", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Opens a group's page in Theo.", table: "Intents"))
 
-    @Parameter(title: "Group", requestValueDialog: IntentDialog(LocalizedStringResource("Which group?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Group", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("Which group?", table: "Intents")))
     var target: GroupEntity
 
     @MainActor
@@ -487,19 +490,19 @@ struct OpenGroupIntent: OpenIntent {
 /// Adds one task, understood like a line typed into the composer:
 /// "Call Anna tomorrow 5pm !! @Work #calls". "@Work" in the words wins over the Group.
 struct AddTaskIntent: AppIntent {
-    static let title: LocalizedStringResource = "Add Task"
-    static let description = IntentDescription("Adds a task to Theo. Understands !!, dates, #tags, @groups, PH and repeats.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Add Task", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Adds a task to Theo. Understands !!, dates, #tags, @groups, PH and repeats.", table: "Intents"))
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("What's the task?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Task", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("What's the task?", table: "Intents")))
     var text: String
 
     /// Where it goes unless the words name a group ("@Work"); none: Quick Entry.
-    @Parameter(title: "Group")
+    @Parameter(title: LocalizedStringResource("Group", table: "Intents"))
     var group: GroupEntity?
 
     /// Also when it's due on a later day (otherwise it goes on today's plan unless it is).
-    @Parameter(title: "Plan for Today", default: false)
+    @Parameter(title: LocalizedStringResource("Plan for Today", table: "Intents"), default: false)
     var planForToday: Bool
 
     static var parameterSummary: some ParameterSummary {
@@ -509,15 +512,16 @@ struct AddTaskIntent: AppIntent {
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
         let added = try Self.add(text: text, groupID: group?.id, planForToday: planForToday)
-        return .result(dialog: added.dialog, view: added.snippet)
+        // The card comes from its own intent, so it can be drawn again after its Undo.
+        return .result(dialog: added.dialog, snippetIntent: AddedTaskSnippetIntent(taskID: added.taskID.uuidString))
     }
 
-    /// What adding said and shows.
+    /// What adding said, and the task the card shows (`AddedTaskSnippetIntent`).
     struct Added {
         let dialog: IntentDialog
-        let snippet: AddedTaskSnippet
+        let taskID: UUID
     }
 
     /// Adds the task the words describe: in the group they name ("@Work"), else in `groupID`'s
@@ -560,8 +564,7 @@ struct AddTaskIntent: AppIntent {
         IntentBackgroundHold.begin()
         #endif
 
-        return Added(dialog: dialog(for: task, groups: groups, today: today),
-                     snippet: snippet(for: task, groups: groups, today: today))
+        return Added(dialog: dialog(for: task, groups: groups, today: today), taskID: task.uuid)
     }
 
     /// Siri says "Added “Call the bank” to Work" on a screen, where the card shows the rest, and
@@ -591,10 +594,12 @@ struct AddTaskIntent: AppIntent {
         return IntentDialog(full: "\(full)", supporting: "\(short)")
     }
 
-    /// The card: the group's symbol and colour, the title and what was read from the words.
-    /// (Also drawn by `SnippetGallery` for the screenshots.)
+    /// The card: the group's symbol and colour, the title and what was read from the words, with
+    /// Undo when `undoTaskID` is given, or, once `removed`, that it was taken back.
+    /// (Also drawn by `SnippetGallery` for the screenshots, without Undo.)
     @MainActor
-    static func snippet(for task: TaskItem, groups: [TaskGroup], today: Date) -> AddedTaskSnippet {
+    static func snippet(for task: TaskItem, groups: [TaskGroup], today: Date,
+                        undoTaskID: String? = nil, removed: Bool = false) -> AddedTaskSnippet {
         let group = task.group.flatMap { $0.deletedAt == nil ? $0 : nil }
         // In the answers' language (`IntentText`): German beside a German answer.
         var chips: [SnippetChip] = []
@@ -627,7 +632,9 @@ struct AddTaskIntent: AppIntent {
             place: group.map { GroupTree.path(of: $0, in: groups) } ?? "Quick Entry",
             symbol: group?.symbol ?? "tray.and.arrow.down.fill",
             color: WidgetStyle.groupColor(group?.colorName),
-            chips: chips
+            chips: chips,
+            undoTaskID: undoTaskID,
+            removed: removed
         )
     }
 }
@@ -635,18 +642,18 @@ struct AddTaskIntent: AppIntent {
 /// "Add a task to Work in Theo": the group is part of the phrase, so Siri only asks for the
 /// task. "@Home" in the words still wins, as everywhere.
 struct AddTaskToGroupIntent: AppIntent {
-    static let title: LocalizedStringResource = "Add Task to Group"
-    static let description = IntentDescription("Adds a task to a group in Theo. Understands !!, dates, #tags, PH and repeats.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Add Task to Group", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Adds a task to a group in Theo. Understands !!, dates, #tags, PH and repeats.", table: "Intents"))
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Group", requestValueDialog: IntentDialog(LocalizedStringResource("Which group?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Group", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("Which group?", table: "Intents")))
     var group: GroupEntity
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog(LocalizedStringResource("What's the task?", table: "Intents")))
+    @Parameter(title: LocalizedStringResource("Task", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("What's the task?", table: "Intents")))
     var text: String
 
     /// Also when it's due on a later day (otherwise it goes on today's plan unless it is).
-    @Parameter(title: "Plan for Today", default: false)
+    @Parameter(title: LocalizedStringResource("Plan for Today", table: "Intents"), default: false)
     var planForToday: Bool
 
     static var parameterSummary: some ParameterSummary {
@@ -656,19 +663,19 @@ struct AddTaskToGroupIntent: AppIntent {
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
         // Deleted since Siri learnt its name: nothing goes to Quick Entry unasked.
         guard let app = AppModel.shared else { throw TheoIntentError.notRunning }
         guard app.store.group(id: group.id) != nil else { throw TheoIntentError.groupGone }
         let added = try AddTaskIntent.add(text: text, groupID: group.id, planForToday: planForToday)
-        return .result(dialog: added.dialog, view: added.snippet)
+        return .result(dialog: added.dialog, snippetIntent: AddedTaskSnippetIntent(taskID: added.taskID.uuidString))
     }
 }
 
 /// Opens Theo with the cursor in the composer (the Action button's "Theo → Quick Entry").
 struct OpenQuickEntryIntent: AppIntent {
-    static let title: LocalizedStringResource = "Quick Entry"
-    static let description = IntentDescription("Opens Theo with the cursor in the new-task field.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Quick Entry", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Opens Theo with the cursor in the new-task field.", table: "Intents"))
     static let openAppWhenRun: Bool = true
 
     @MainActor
@@ -700,8 +707,8 @@ struct OpenQuickEntryIntent: AppIntent {
 /// "7 open today · 3,5 PH left · next: Pay the invoice", read out by Siri, with Today's card
 /// (the widget's ring and the next tasks, each with a check circle) on a screen.
 struct TodaySummaryIntent: AppIntent {
-    static let title: LocalizedStringResource = "What's Left Today"
-    static let description = IntentDescription("Tells you how many tasks on today's plan are still open, the Power Hours left and what's next.")
+    static let title: LocalizedStringResource = LocalizedStringResource("What's Left Today", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Tells you how many tasks on today's plan are still open, the Power Hours left and what's next.", table: "Intents"))
     static let openAppWhenRun: Bool = false
 
     @MainActor
@@ -769,8 +776,8 @@ struct TodaySummaryIntent: AppIntent {
 /// "Get Today's Tasks": the open tasks on today's plan in Today's order (subtasks after their
 /// parents), for a shortcut: a morning note, a message, or a model's summary of the day.
 struct GetTodayTasksIntent: AppIntent {
-    static let title: LocalizedStringResource = "Get Today's Tasks"
-    static let description = IntentDescription("Gives the open tasks on today's plan in Theo, in the order Today shows them.")
+    static let title: LocalizedStringResource = LocalizedStringResource("Get Today's Tasks", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Gives the open tasks on today's plan in Theo, in the order Today shows them.", table: "Intents"))
     static let openAppWhenRun: Bool = false
 
     @MainActor
@@ -802,7 +809,7 @@ struct GetTodayTasksIntent: AppIntent {
 /// parameter (a group, a page), never free text. The German phrases are in
 /// App/Resources/AppShortcuts.xcstrings, under each shortcut's first phrase (written there with
 /// `${applicationName}` and `${group}`); a phrase changed here needs its entry there changed
-/// too. At most 10 App Shortcuts.
+/// too. The short titles' German is in the Intents table. At most 10 App Shortcuts.
 struct TheoShortcuts: AppShortcutsProvider {
     /// Theo's warm orange for its actions in Shortcuts and Spotlight.
     static let shortcutTileColor: ShortcutTileColor = .orange
@@ -815,7 +822,7 @@ struct TheoShortcuts: AppShortcutsProvider {
                 "New \(.applicationName) task",
                 "Add to \(.applicationName)",
             ],
-            shortTitle: "Add Task",
+            shortTitle: LocalizedStringResource("Add Task", table: "Intents"),
             systemImageName: "plus.circle"
         )
         AppShortcut(
@@ -824,7 +831,7 @@ struct TheoShortcuts: AppShortcutsProvider {
                 "Add a task to \(\.$group) in \(.applicationName)",
                 "New \(\.$group) task in \(.applicationName)",
             ],
-            shortTitle: "Add to Group",
+            shortTitle: LocalizedStringResource("Add to Group", table: "Intents"),
             systemImageName: "folder.badge.plus"
         )
         AppShortcut(
@@ -833,7 +840,7 @@ struct TheoShortcuts: AppShortcutsProvider {
                 "What's left in \(.applicationName)",
                 "\(.applicationName) today",
             ],
-            shortTitle: "What's Left Today",
+            shortTitle: LocalizedStringResource("What's Left Today", table: "Intents"),
             systemImageName: "sun.max"
         )
         AppShortcut(
@@ -841,7 +848,7 @@ struct TheoShortcuts: AppShortcutsProvider {
             phrases: [
                 "Quick entry in \(.applicationName)",
             ],
-            shortTitle: "Quick Entry",
+            shortTitle: LocalizedStringResource("Quick Entry", table: "Intents"),
             systemImageName: "square.and.pencil"
         )
         AppShortcut(
@@ -850,7 +857,7 @@ struct TheoShortcuts: AppShortcutsProvider {
                 "Complete a task in \(.applicationName)",
                 "Check off a task in \(.applicationName)",
             ],
-            shortTitle: "Complete Task",
+            shortTitle: LocalizedStringResource("Complete Task", table: "Intents"),
             systemImageName: "checkmark.circle"
         )
         AppShortcut(
@@ -858,7 +865,7 @@ struct TheoShortcuts: AppShortcutsProvider {
             phrases: [
                 "Plan a task for today in \(.applicationName)",
             ],
-            shortTitle: "Plan for Today",
+            shortTitle: LocalizedStringResource("Plan for Today", table: "Intents"),
             systemImageName: "calendar.badge.plus"
         )
         AppShortcut(
@@ -867,7 +874,7 @@ struct TheoShortcuts: AppShortcutsProvider {
                 "Open \(\.$page) in \(.applicationName)",
                 "Show \(\.$page) in \(.applicationName)",
             ],
-            shortTitle: "Open Page",
+            shortTitle: LocalizedStringResource("Open Page", table: "Intents"),
             systemImageName: "rectangle.stack"
         )
         AppShortcut(
@@ -876,7 +883,7 @@ struct TheoShortcuts: AppShortcutsProvider {
                 "Open a task in \(.applicationName)",
                 "Show a task in \(.applicationName)",
             ],
-            shortTitle: "Open Task",
+            shortTitle: LocalizedStringResource("Open Task", table: "Intents"),
             systemImageName: "arrow.up.forward.app"
         )
         AppShortcut(
@@ -885,7 +892,7 @@ struct TheoShortcuts: AppShortcutsProvider {
                 "Start focus in \(.applicationName)",
                 "Focus with \(.applicationName)",
             ],
-            shortTitle: "Start Focus",
+            shortTitle: LocalizedStringResource("Start Focus", table: "Intents"),
             systemImageName: "scope"
         )
         AppShortcut(
@@ -893,7 +900,7 @@ struct TheoShortcuts: AppShortcutsProvider {
             phrases: [
                 "Stop focus in \(.applicationName)",
             ],
-            shortTitle: "Stop Focus",
+            shortTitle: LocalizedStringResource("Stop Focus", table: "Intents"),
             systemImageName: "stop.circle"
         )
     }

@@ -164,6 +164,11 @@ extension AppModel {
                 go(.today)
             }
         case .quickEntry, .quickAdd:
+            // The List widget's "+": that group's page first, so the new task goes into it
+            // (`WidgetLinks.addTask(toGroup:)`). Gone since: the field where it would be anyway.
+            if let id = WidgetLinks.groupToAdd(url), store.group(id: id) != nil {
+                go(.group(id))
+            }
             #if os(iOS)
             // Still on its way to the front: RootView asks again once the scene is active.
             if UIApplication.shared.applicationState != .active {
