@@ -233,6 +233,16 @@ struct WatchGroupView: View {
                 }
             }
             Section {
+                // A long name is cut short in the title between the back button and +: here
+                // once in full (a project's sits on its progress row instead). Not over the
+                // empty page's "No Open Tasks".
+                if let group, !group.isProject, group.displayName.count > Self.longName,
+                   !(rows.isEmpty && subgroups.isEmpty) {
+                    Text(group.displayName)
+                        .font(.headline)
+                        .listRowBackground(Color.clear)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 if offersUndo {
                     WatchUndoRow(showsChecked: false)
                 }
@@ -277,9 +287,14 @@ struct WatchGroupView: View {
         }
     }
 
+    /// A name longer than this may not fit the title on a small watch.
+    private static let longName = 10
+
+    /// The project's whole name (the title cuts a long one short) and its deadline.
     private func projectProgress(_ group: TaskGroup) -> some View {
         let progress = GroupTree.progress(of: group, in: groups)
-        let caption = group.dueDate.map { DateText.due($0, hasTime: false, today: model.dayStart) } ?? String(localized: "Project")
+        let due = group.dueDate.map { DateText.due($0, hasTime: false, today: model.dayStart) }
+        let caption = due.map { group.displayName + " · " + $0 } ?? group.displayName
         return WatchProgressRow(caption: caption, done: progress.done, total: progress.total)
     }
 }

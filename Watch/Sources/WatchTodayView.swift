@@ -9,8 +9,8 @@ import TheoCore
 /// due without a plan) waits below, one tap from today's plan. + in the corner adds a task.
 struct WatchTodayView: View {
     @Environment(WatchModel.self) private var model
-    /// Always On (wrist down): the glow and the sync line step back.
-    @Environment(\.isLuminanceReduced) private var dimmed
+    // Always On (wrist down) is read only by the glow (`WatchPageGlow`) and the sync line, not
+    // here: every raise and lowering of the wrist would rank the whole day again.
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
     private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
@@ -56,6 +56,8 @@ struct WatchTodayView: View {
         // Just added, checked off or deleted: a row at the top for a few seconds.
         let added = model.lastAdded.flatMap { $0.modelContext != nil && $0.deletedAt == nil ? $0 : nil }
         let offersUndo = model.offersUndo
+        // All done: tomorrow's plan one tap away (counted only then, as the face does it).
+        let tomorrowPlanned = rows.isEmpty && !page.isEmpty ? plannedTomorrow(in: active) : 0
         List {
             Section {
                 if showsProgress {
@@ -89,6 +91,9 @@ struct WatchTodayView: View {
             }
             if rows.isEmpty && !page.isEmpty {
                 allDone(waiting: waiting.count)
+                if tomorrowPlanned > 0 {
+                    tomorrowLink(count: tomorrowPlanned)
+                }
             }
             if page.isEmpty && !waiting.isEmpty {
                 nothingPlanned
@@ -101,10 +106,9 @@ struct WatchTodayView: View {
             if !done.isEmpty {
                 WatchDoneSection(tasks: done, isExpanded: $showDone)
             }
-            if !dimmed {
-                Section {
-                    WatchSyncNote()
-                }
+            // Draws nothing in Always On (it reads that itself).
+            Section {
+                WatchSyncNote()
             }
         }
         // Sections close together: on a small watch the first task shows whole at first glance.
@@ -117,14 +121,7 @@ struct WatchTodayView: View {
             }
         }
         // A glow of the accent from the top, like Apple's own watch apps; faint in Always On.
-        .containerBackground(
-            LinearGradient(
-                colors: [(AccentChoice(rawValue: accentRaw) ?? .standard).color.opacity(dimmed ? 0.12 : 0.45), .clear],
-                startPoint: .top,
-                endPoint: .center
-            ),
-            for: .navigation
-        )
+        .modifier(WatchPageGlow(color: (AccentChoice(rawValue: accentRaw) ?? .standard).color))
         .sensoryFeedback(.selection, trigger: plannedCount)
         .onAppear {
             // Screenshots: a timer that has run for a while on the first task.
@@ -224,6 +221,25 @@ struct WatchTodayView: View {
         .listRowBackground(Color.clear)
     }
 
+    /// How many open tasks are on tomorrow's plan, as Tomorrow's page lists them.
+    private func plannedTomorrow(in active: [TaskItem]) -> Int {
+        let day = DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart)
+        return active.filter { !$0.isDone && $0.isPlanned(for: day) }.count
+    }
+
+    /// Under the all-done note: the evening check, one tap away (as the complication shows
+    /// "Tomorrow · 3 planned" then).
+    private func tomorrowLink(count: Int) -> some View {
+        NavigationLink(value: WatchRoute.tomorrow) {
+            Label {
+                Text("Tomorrow · \(count) planned")
+            } icon: {
+                Image(systemName: "moon.zzz.fill")
+                    .foregroundStyle(Tint.tomorrow)
+            }
+        }
+    }
+
     /// Nothing on today's plan yet, but earlier days left something (listed below).
     private var nothingPlanned: some View {
         Label {
@@ -235,6 +251,29 @@ struct WatchTodayView: View {
                 .foregroundStyle(Tint.planned)
         }
         .listRowBackground(Color.clear)
+    }
+}
+
+/// A watch page's glow of `color` from the top, like Apple's own watch apps; faint in Always On.
+/// A modifier of its own, so the wrist going down or up redraws only the background, not the
+/// page's list (Today ranks the whole day for it). The screenshots can force Always On
+/// (`WatchModel.forcesAlwaysOn`).
+struct WatchPageGlow: ViewModifier {
+    let color: Color
+    var strength = 0.45
+    var dimmedStrength = 0.12
+    @Environment(\.isLuminanceReduced) private var systemDimmed
+
+    func body(content: Content) -> some View {
+        let dimmed = systemDimmed || WatchModel.forcesAlwaysOn
+        return content.containerBackground(
+            LinearGradient(
+                colors: [color.opacity(dimmed ? dimmedStrength : strength), .clear],
+                startPoint: .top,
+                endPoint: .center
+            ),
+            for: .navigation
+        )
     }
 }
 
@@ -263,10 +302,13 @@ struct WatchEmptyBuddy: View {
 /// wrong with iCloud (signed out, the account, changes that don't go up), iCloud bringing
 /// changes right now, or when it last did. One line; VoiceOver reads the whole story. Follows
 /// along while Today is on screen (`WatchSyncState`). A view of its own, so iCloud's comings and
-/// goings redraw only this line, not the whole of Today (its ranking and nesting).
+/// goings redraw only this line, not the whole of Today (its ranking and nesting). Nothing in
+/// Always On, which it reads itself for the same reason.
 private struct WatchSyncNote: View {
+    @Environment(\.isLuminanceReduced) private var systemDimmed
+
     var body: some View {
-        if !Persistence.isDemo {
+        if !Persistence.isDemo && !(systemDimmed || WatchModel.forcesAlwaysOn) {
             let sync = WatchSyncState.shared
             let state = sync.state
             Group {

@@ -34,7 +34,8 @@ struct WeekWidgetProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<WeekWidgetEntry>) -> Void) {
         let now = Date()
         let entries = WeekWidgetProvider.entries(for: WidgetSnapshot.load(), now: now)
-        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(3600))))
+        // Its entries already reach the next day; Theo reloads it whenever it writes.
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(3 * 3600))))
     }
 
     static func entries(for snapshot: WidgetSnapshot?, now: Date) -> [WeekWidgetEntry] {

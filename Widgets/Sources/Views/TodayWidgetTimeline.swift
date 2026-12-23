@@ -24,7 +24,8 @@ struct TodayWidgetEntry: TimelineEntry {
 /// after ("open Theo"). In between, entries where what the widget shows or how much it matters
 /// changes: the morning, and an hour before and a quarter of an hour after a task due at a set
 /// time (it comes up as "next" then). Theo reloads the widgets whenever it writes; besides that,
-/// they ask again after an hour.
+/// they ask again after three hours (six on the watch), or when a later timed task needs its
+/// entries (`reloadDate`).
 struct TodayWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> TodayWidgetEntry {
         TodayWidgetEntry(date: Date(), page: WidgetSamples.page(at: Date()))
@@ -43,13 +44,48 @@ struct TodayWidgetProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayWidgetEntry>) -> Void) {
         let now = Date()
-        let entries = TodayWidgetProvider.entries(for: WidgetSnapshot.load(), now: now)
-        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(3600))))
+        let snapshot = WidgetSnapshot.load()
+        let entries = TodayWidgetProvider.entries(for: snapshot, now: now)
+        completion(Timeline(entries: entries, policy: .after(TodayWidgetProvider.reloadDate(for: snapshot, now: now))))
     }
 
     /// At most this many tasks with a time get their own entries (two each), so the timeline
     /// stays short: the watch pays for every reload, not for entries.
     static let timedTasksLimit = 4
+
+    /// How long the widgets go without Theo's own reload before they ask again. The entries
+    /// already run to tomorrow's end, and Theo reloads whenever it writes (on the watch also for
+    /// each snapshot the iPhone hands over), so this is only a safety net: every reload the
+    /// system's daily allowance doesn't spend on it is left for those.
+    #if os(watchOS)
+    static let recheck: TimeInterval = 6 * 3600
+    #else
+    static let recheck: TimeInterval = 3 * 3600
+    #endif
+
+    /// When to ask again without Theo's own reload: after `recheck`, or sooner when a task with a
+    /// time beyond `timedTasksLimit` comes up and needs its own entries (at least a quarter of
+    /// an hour from now). Before Theo has written anything: after an hour.
+    static func reloadDate(for snapshot: WidgetSnapshot?, now: Date) -> Date {
+        guard let snapshot else { return now.addingTimeInterval(3600) }
+        let safety = now.addingTimeInterval(recheck)
+        let coming = comingTimes(in: snapshot, now: now)
+        guard coming.count > timedTasksLimit else { return safety }
+        // Once the next one comes up, and the soonest is over so the next one gets its entries
+        // (asked earlier, a cluster of timed tasks would ask again every quarter of an hour).
+        let next = max(coming[timedTasksLimit].addingTimeInterval(-WidgetStyle.timedLead),
+                       coming[0].addingTimeInterval(WidgetStyle.timedGrace))
+        return max(now.addingTimeInterval(15 * 60), min(safety, next))
+    }
+
+    /// The set times of today's and tomorrow's tasks that still matter at `now` (until a quarter
+    /// of an hour after each), soonest first.
+    private static func comingTimes(in snapshot: WidgetSnapshot, now: Date) -> [Date] {
+        let times = Set((snapshot.today.lines + snapshot.tomorrow.lines).compactMap { line in
+            line.dueHasTime ? line.due : nil
+        })
+        return times.filter { $0.addingTimeInterval(WidgetStyle.timedGrace) > now }.sorted()
+    }
 
     static func entries(for snapshot: WidgetSnapshot?, now: Date) -> [TodayWidgetEntry] {
         guard let snapshot else { return [TodayWidgetEntry(date: now, page: nil)] }
@@ -59,11 +95,7 @@ struct TodayWidgetProvider: TimelineProvider {
             moments += [span.start, span.end]
         }
         // An hour before and a quarter of an hour after each task due at a set time.
-        let times = Set((snapshot.today.lines + snapshot.tomorrow.lines).compactMap { line in
-            line.dueHasTime ? line.due : nil
-        })
-        let coming = times.filter { $0.addingTimeInterval(WidgetStyle.timedGrace) > now }.sorted()
-        for due in coming.prefix(timedTasksLimit) {
+        for due in comingTimes(in: snapshot, now: now).prefix(timedTasksLimit) {
             moments.append(due.addingTimeInterval(-WidgetStyle.timedLead))
             moments.append(due.addingTimeInterval(WidgetStyle.timedGrace))
         }

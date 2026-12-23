@@ -25,6 +25,8 @@ enum PhoneWatchLink {
     private static var waiting: Waiting?
     /// A later transfer, booked while the last one went out a moment ago.
     private static var scheduled: Task<Void, Never>?
+    /// When the booked transfer goes (nil while none is booked).
+    private static var bookedFor: Date?
     private static var lastSent: Date?
     /// The last snapshot handed on: one that only a Focus change rewrote on the iPhone is the
     /// same for the watch and isn't sent again (the day's transfers are few).
@@ -71,11 +73,13 @@ enum PhoneWatchLink {
             transfer(on: session)
             return
         }
+        bookedFor = Date().addingTimeInterval(wait)
         scheduled = Task { @MainActor in
             try? await Task.sleep(for: .seconds(wait))
             // Sent early instead (`sendBeforeSuspension`): a newer booking isn't touched.
             guard !Task.isCancelled else { return }
             PhoneWatchLink.scheduled = nil
+            PhoneWatchLink.bookedFor = nil
             PhoneWatchLink.sendWhenAllowed()
         }
     }
@@ -91,6 +95,27 @@ enum PhoneWatchLink {
               session.remainingComplicationUserInfoTransfers >= WatchFacePush.plentyLeft else { return }
         booked.cancel()
         scheduled = nil
+        bookedFor = nil
+        transfer(on: session)
+    }
+
+    /// iCloud woke Theo in the background with a change, and iOS suspends it once the widgets
+    /// are written: a transfer booked for later would wait for the next wake, and the face
+    /// would keep the older state. One due within 20 seconds is waited for; a later one goes
+    /// now while the day's allowance is far from low (`WidgetBridge`, before it lets go).
+    static func flushInBackground() async {
+        guard waiting != nil, let due = bookedFor else { return }
+        let left = due.timeIntervalSinceNow
+        if left <= 20 {
+            try? await Task.sleep(for: .seconds(max(0, left) + 0.5))
+            return
+        }
+        let session = WCSession.default
+        guard canReachFace(session),
+              session.remainingComplicationUserInfoTransfers >= 2 * WatchFacePush.plentyLeft else { return }
+        scheduled?.cancel()
+        scheduled = nil
+        bookedFor = nil
         transfer(on: session)
     }
 

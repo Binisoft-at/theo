@@ -142,9 +142,12 @@ extension WatchModel {
     func finishFocusIfOver(now: Date = Date()) -> Bool {
         guard let session = focus, !session.isPaused, session.remaining(at: now) <= 0 else { return false }
         book(session.duration, on: session.taskID)
-        // With the wrist down the "Focus done" notification taps it instead (one tap, not two),
-        // unless notifications are turned off for Theo.
-        if WKApplication.shared().applicationState == .active || !Self.notificationsAllowed {
+        // Only when it ran out just now with Theo in front. With the wrist down, or when it ran
+        // out while Theo was away (Theo opened later, or by tapping it), the "Focus done"
+        // notification has tapped the wrist instead (one tap, not two), unless notifications
+        // are turned off for Theo: then this late tap is the only one.
+        let justNow = now.timeIntervalSince(session.end) < 5
+        if (justNow && WKApplication.shared().applicationState == .active) || !Self.notificationsAllowed {
             WKInterfaceDevice.current().play(.notification)
         }
         focus = nil
@@ -260,11 +263,13 @@ private final class WatchPresentationAnswer: @unchecked Sendable {
 struct WatchFocusView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.modelContext) private var context
-    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.isLuminanceReduced) private var systemDimmed
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Prefs.accent) private var accentRaw = AccentChoice.standard.rawValue
 
     private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
+    /// Always On (wrist down), or forced by the screenshots (`WatchModel.forcesAlwaysOn`).
+    private var dimmed: Bool { systemDimmed || WatchModel.forcesAlwaysOn }
 
     var body: some View {
         Group {
@@ -281,27 +286,41 @@ struct WatchFocusView: View {
 
     private func timer(_ session: WatchFocusSession) -> some View {
         VStack(spacing: 6) {
-            ZStack {
-                ring(session)
-                VStack(spacing: 0) {
-                    time(session)
-                        .font(.system(.title2, design: .rounded).weight(.semibold))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    if !dimmed {
-                        // The title says Focus already: when it ends, as on iPhone.
-                        (session.isPaused ? Text("Paused") : Text("Ends \(session.end.formatted(date: .omitted, time: .shortened))"))
+            // The time over the ring, held inside it (beside it, "Ends 12:17 AM" ran into the
+            // stroke).
+            ring(session)
+                .overlay {
+                    VStack(spacing: 0) {
+                        time(session)
+                            .font(.system(.title2, design: .rounded).weight(.semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        if !dimmed {
+                            // The title says Focus already: when it ends, as on iPhone (just the
+                            // time where "Ends 12:17 AM" doesn't fit inside the ring).
+                            Group {
+                                if session.isPaused {
+                                    Text("Paused")
+                                } else {
+                                    let end = session.end.formatted(date: .omitted, time: .shortened)
+                                    ViewThatFits(in: .horizontal) {
+                                        Text("Ends \(end)")
+                                        Text(end)
+                                    }
+                                    .accessibilityLabel(Text("Ends \(end)"))
+                                }
+                            }
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
+                        }
                     }
+                    .padding(.horizontal, 18)
                 }
-                .padding(.horizontal, 14)
-            }
-            .frame(maxWidth: .infinity)
-            .layoutPriority(1)
+                .frame(maxWidth: .infinity)
+                .layoutPriority(1)
             if !dimmed {
                 Text(session.title)
                     .font(.footnote)

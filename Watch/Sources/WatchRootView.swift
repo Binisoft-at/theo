@@ -28,11 +28,9 @@ struct WatchRootView: View {
                     destination(for: route)
                 }
         }
-        // The screenshots can force Always On (`WatchModel.forcesAlwaysOn`); otherwise the
-        // system's value passes through untouched, without this view reading it on every raise.
-        .transformEnvironment(\.isLuminanceReduced) { [forced = WatchModel.forcesAlwaysOn] dimmed in
-            if forced { dimmed = true }
-        }
+        // Always On is read where it shows (the pages' glow, the sync line, the focus timer),
+        // never here: the root would redraw every page on each raise. The screenshots force it
+        // there (`WatchModel.forcesAlwaysOn`): set here, it didn't reach the stack's pages.
         .tint((AccentChoice(rawValue: accentRaw) ?? .standard).color)
         // A tap on a complication: Today, not whatever page was open last. The face's focus
         // countdown goes straight to the timer while it still runs.

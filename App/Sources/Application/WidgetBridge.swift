@@ -64,6 +64,8 @@ enum WidgetBridge {
                 try? await Task.sleep(for: .milliseconds(800))
                 WidgetBridge.writeNow()
                 try? await Task.sleep(for: .seconds(SettleTiming.quiet + 0.5))
+                // The face's snapshot, if it was only booked for later (a change a moment ago).
+                await PhoneWatchLink.flushInBackground()
                 work.end()
             }
         })

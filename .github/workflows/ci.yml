@@ -304,21 +304,40 @@ jobs:
           wshoot watch-aod-focus -TheoScreen focus -TheoAlwaysOn
           xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "TheoWatch"' --style compact > shots/watch-log.txt 2>&1 || true
           xcrun simctl shutdown "$UDID" || true
-          # The small watch (41 or 42 mm): what doesn't fit there.
-          SMALL_TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; t=[x for x in json.load(sys.stdin)['devicetypes'] if x.get('productFamily')=='Apple Watch' and 'Series' in x['name'] and ('42mm' in x['name'] or '41mm' in x['name'])]; print(t[-1]['identifier'] if t else '')")
+          # The small watch (41 or 42 mm): what doesn't fit there. A type the runtime supports;
+          # each step's result goes to shots/watch-small-status.txt (no step stops the rest).
+          set +e
+          SMALL_LOG=shots/watch-small-status.txt
+          { echo "runtime: $RUNTIME"; echo "watch device types:"; xcrun simctl list devicetypes | grep -i watch; } > "$SMALL_LOG" 2>&1
+          SMALL_TYPE=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x.get('identifier')=='$RUNTIME']; t=[d for d in (r[0].get('supportedDeviceTypes') or [] if r else []) if '41mm' in d.get('name','') or '42mm' in d.get('name','')]; print(t[-1]['identifier'] if t else '')" 2>>"$SMALL_LOG")
+          if [ -z "$SMALL_TYPE" ]; then
+            echo "the runtime lists no 41/42 mm type: from all device types instead" >> "$SMALL_LOG"
+            SMALL_TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; t=[x for x in json.load(sys.stdin)['devicetypes'] if x.get('productFamily')=='Apple Watch' and 'Series' in x['name'] and ('42mm' in x['name'] or '41mm' in x['name'])]; print(t[-1]['identifier'] if t else '')" 2>>"$SMALL_LOG")
+          fi
+          echo "small type: $SMALL_TYPE" >> "$SMALL_LOG"
           if [ -n "$SMALL_TYPE" ] && [ -n "$RUNTIME" ]; then
-            SMALL_UDID=$(xcrun simctl create "CI Watch Small" "$SMALL_TYPE" "$RUNTIME" || true)
+            SMALL_UDID=$(xcrun simctl create "CI Watch Small" "$SMALL_TYPE" "$RUNTIME" 2>>"$SMALL_LOG")
+            echo "create: exit $? udid '$SMALL_UDID'" >> "$SMALL_LOG"
             if [ -n "$SMALL_UDID" ]; then
               UDID=$SMALL_UDID
-              xcrun simctl boot "$UDID" || true
-              xcrun simctl bootstatus "$UDID" -b
-              xcrun simctl install "$UDID" "$APP"
+              xcrun simctl boot "$UDID" >> "$SMALL_LOG" 2>&1
+              echo "boot: exit $?" >> "$SMALL_LOG"
+              xcrun simctl bootstatus "$UDID" -b >> "$SMALL_LOG" 2>&1
+              echo "bootstatus: exit $?" >> "$SMALL_LOG"
+              xcrun simctl install "$UDID" "$APP" >> "$SMALL_LOG" 2>&1
+              echo "install: exit $?" >> "$SMALL_LOG"
               wshoot watch-small-today
               wshoot watch-small-detail -TheoScreen detail
               wshoot watch-small-focus -TheoScreen focus
-              xcrun simctl shutdown "$UDID" || true
-              xcrun simctl delete "$UDID" || true
+              wshoot watch-small-group -TheoScreen group
+              wshoot watch-small-project -TheoScreen project
+              ls -l shots/watch-small-*.png >> "$SMALL_LOG" 2>&1
+              xcrun simctl shutdown "$UDID"
+              xcrun simctl delete "$UDID"
+              echo "deleted: exit $?" >> "$SMALL_LOG"
             fi
+          else
+            echo "skipped: no small type or no runtime" >> "$SMALL_LOG"
           fi
 
       # Only on GitHub's Macs: on a self-hosted Mac, screencapture would grab that Mac's screen.
