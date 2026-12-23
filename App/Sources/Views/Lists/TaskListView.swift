@@ -224,6 +224,7 @@ struct TaskListView<Header: View>: View {
             listedIDs.ids = newIDs
         }
         .onChange(of: focusedID) { oldValue, newValue in
+            if newValue != nil { ShotLog.note("line typed in") }
             if let newValue, newValue == pendingEditID { pendingEditID = nil }
             // The editing shape follows the cursor (also a click straight into a title); with no
             // cursor and no line waiting for it, every line is back to its plain shape.

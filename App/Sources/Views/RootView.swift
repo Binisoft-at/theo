@@ -324,6 +324,7 @@ struct RootView: View {
         .fullScreenCover(item: $app.tour) { request in
             TutorialView(steps: request.steps) { app.finishTour() }
                 .preferredColorScheme(appearance.colorScheme)
+                .onAppear { ShotLog.note("tour up") }
         }
         #else
         .sheet(item: $app.tour) { request in
@@ -550,6 +551,7 @@ struct AppChrome: ViewModifier {
                 StandSheet(task: task)
                     .tint(accent)
                     .theoStoredTextSize()
+                    .onAppear { ShotLog.note("stand up") }
             }
             .sheet(item: $app.standOverview) { scope in
                 StandOverviewView(groupID: scope.groupID)
@@ -608,6 +610,7 @@ struct AppChrome: ViewModifier {
                 NavigationStack {
                     DayReviewView(day: day.start)
                 }
+                .onAppear { ShotLog.note("review up") }
                 .sheetToast()
                 .tint(accent)
                 .theoStoredTextSize()
@@ -745,6 +748,7 @@ private struct LandingToast: View {
     var body: some View {
         ToastView(toast: toast, dismiss: dismiss)
             .symbolEffect(.bounce, value: landed)
+            .onAppear { ShotLog.note("toast up") }
             .task {
                 // After the spring has carried it up, not while it's still rising.
                 try? await Task.sleep(for: .milliseconds(180))

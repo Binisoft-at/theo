@@ -119,7 +119,21 @@ jobs:
             xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
             SHOT_START=$(date "+%Y-%m-%d %H:%M:%S")
             xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
-            sleep "${WAIT:-9}"
+            # A sheet, the tour, a toast or a line being typed in comes up a few seconds after
+            # Theo; on an Intel Mac late enough to miss a fixed wait. With UNTIL=… the shot waits
+            # for Theo's own note that it's on screen (at most 60 s), then 2 s for it to settle.
+            if [ -n "${UNTIL:-}" ]; then
+              local waited=0
+              sleep 5
+              until xcrun simctl spawn "$UDID" log show --start "$SHOT_START" --predicate 'process == "Theo"' --style compact 2>/dev/null | grep -q "TheoShot: $UNTIL"; do
+                waited=$((waited + 3))
+                if [ "$waited" -ge 60 ]; then echo "::warning::$name: no '$UNTIL' after 60 s"; break; fi
+                sleep 3
+              done
+              sleep 2
+            else
+              sleep "${WAIT:-9}"
+            fi
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
             # Every real page is over 200 KB; a frame far smaller is blank (Theo wasn't drawn
             # yet), so it's taken once more instead of passing as a page.
@@ -160,7 +174,7 @@ jobs:
           shoot today-empty-quiet-light -TheoScreen today -TheoTodayOffset 5 -TheoBuddyQuiet
           shoot upcoming-empty-light -TheoScreen upcoming -TheoFirstSync
           shoot alltasks-empty-light -TheoScreen alltasks -TheoFirstSync
-          shoot tour-meet-light -TheoTour -TheoTourStep meet-theo
+          UNTIL="tour up" shoot tour-meet-light -TheoTour -TheoTourStep meet-theo
           sshoot settings-appearance-light -TheoScreen settings-appearance
           # A subtask planned without its task, with its place opened from "↳ Task".
           shoot today-peek-light -TheoScreen today -TheoPeek
@@ -175,7 +189,7 @@ jobs:
           shoot plan-light -TheoScreen plan
           shoot plan-tree-light -TheoScreen plan -TheoPlanTree
           shoot planfor-light -TheoScreen planfor
-          shoot review-light -TheoScreen review
+          UNTIL="review up" shoot review-light -TheoScreen review
           shoot overview-light -TheoScreen overview
           shoot alltasks-light -TheoScreen alltasks
           shoot work-light -TheoScreen work
@@ -185,19 +199,19 @@ jobs:
           shoot reminders-custom-light -TheoScreen today -TheoDetailFirst -TheoRemindersOpen
           shoot radial-light -TheoScreen today -TheoRadialDemo
           # A line being typed in (the keyboard's bar), Select with three tasks, an Undo toast.
-          shoot edit-line-light -TheoScreen edit-line
+          UNTIL="line typed in" shoot edit-line-light -TheoScreen edit-line
           shoot select-light -TheoScreen select
-          shoot toast-light -TheoScreen toast
-          shoot select-toast-light -TheoScreen select-toast
-          shoot tour-light -TheoTour
-          shoot tour-subtask-light -TheoTour -TheoTourStep subtask
-          shoot tour-copy-light -TheoTour -TheoTourStep copy-lines
+          UNTIL="toast up" shoot toast-light -TheoScreen toast
+          UNTIL="toast up" shoot select-toast-light -TheoScreen select-toast
+          UNTIL="tour up" shoot tour-light -TheoTour
+          UNTIL="tour up" shoot tour-subtask-light -TheoTour -TheoTourStep subtask
+          UNTIL="tour up" shoot tour-copy-light -TheoTour -TheoTourStep copy-lines
           shoot widgets-light -TheoWidgetGallery
           # Thalia: the group editor's "Thalia-Kategorie" (with a sample catalog) and Settings → Thalia.
           shoot group-thalia-light -TheoScreen group-thalia -TheoThaliaCatalogDemo
           sshoot settings-thalia-light -TheoScreen settings-thalia
-          shoot stand-light -TheoScreen stand
-          shoot stand-chips-light -TheoScreen stand -TheoNoAutoFocus
+          UNTIL="stand up" shoot stand-light -TheoScreen stand
+          UNTIL="stand up" shoot stand-chips-light -TheoScreen stand -TheoNoAutoFocus
           shoot stand-overview-light -TheoScreen stand-overview
           shoot focus-light -TheoScreen focus
           shoot focus-running-light -TheoScreen focus-running
@@ -209,7 +223,7 @@ jobs:
           shoot alltasks-ax-light -TheoScreen alltasks -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot overview-ax-light -TheoScreen overview -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot plan-ax-light -TheoScreen plan -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
-          shoot review-ax-light -TheoScreen review -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          UNTIL="review up" shoot review-ax-light -TheoScreen review -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot focus-ax-light -TheoScreen focus -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           sshoot settings-light -TheoScreen settings
           sshoot settings-tips-light -TheoScreen settings-tips
@@ -221,7 +235,7 @@ jobs:
           # English). The widget gallery draws the widgets' own views in the device's language.
           shoot today-de-light -TheoScreen today -AppleLanguages "(de)" -AppleLocale de_DE
           shoot plan-de-light -TheoScreen plan -AppleLanguages "(de)" -AppleLocale de_DE
-          shoot review-de-light -TheoScreen review -AppleLanguages "(de)" -AppleLocale de_DE
+          UNTIL="review up" shoot review-de-light -TheoScreen review -AppleLanguages "(de)" -AppleLocale de_DE
           shoot widgets-de-light -TheoWidgetGallery -AppleLanguages "(de)" -AppleLocale de_DE
           shoot widgets-evening-light -TheoWidgetGallery -TheoWidgetEvening
           shoot widgets-timed-light -TheoWidgetGallery -TheoWidgetTimed
@@ -244,10 +258,10 @@ jobs:
           shoot today-dark -TheoScreen today
           shoot today-done-dark -TheoScreen today -TheoDayDone
           shoot today-focus-filter-dark -TheoScreen today -TheoFocusFilter
-          shoot edit-line-dark -TheoScreen edit-line
+          UNTIL="line typed in" shoot edit-line-dark -TheoScreen edit-line
           shoot widgets-dark -TheoWidgetGallery
           shoot priority-dark -TheoScreen priority
-          shoot tour-priority-dark -TheoTour -TheoTourStep priority
+          UNTIL="tour up" shoot tour-priority-dark -TheoTour -TheoTourStep priority
           shoot snippets-dark -TheoSnippetGallery
           shoot widgets-focus-dark -TheoWidgetGallery -TheoFocusActivity
           shoot widgets-kinds-dark -TheoWidgetGallery -TheoWidgetKinds
