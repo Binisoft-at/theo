@@ -1749,15 +1749,22 @@ private struct ComposerHoverFill<S: Shape>: ViewModifier {
 
 /// iPhone: while a line of the page's list is typed in, the page's bottom bar steps aside, so
 /// the keyboard's own bar is the only one above the keyboard and a stray tap can't jump into the
-/// bar. What was typed in it stays (`composerDrafts`). iPad and Mac keep the bar.
+/// bar. iPad and Mac keep the bar.
 struct ComposerStepsAside: ViewModifier {
     @Environment(AppModel.self) private var app
 
-    @ViewBuilder
+    /// Folded away rather than removed: the bar keeps what was typed in it and the chips picked
+    /// for it (priority, date, estimate, group), its confirmation of the last task added, and
+    /// where its "- step" lines go. Removed, all of that went with it and only the text came
+    /// back. Folded to no height, it takes no taps and VoiceOver skips it.
     func body(content: Content) -> some View {
-        if !hides {
-            content
-        }
+        let hidden = hides
+        return content
+            .frame(height: hidden ? 0 : nil, alignment: .top)
+            .clipped()
+            .opacity(hidden ? 0 : 1)
+            .allowsHitTesting(!hidden)
+            .accessibilityHidden(hidden)
     }
 
     /// ⌘N or New Task while a line is typed in brings the bar back for the cursor.

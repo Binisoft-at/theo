@@ -717,6 +717,9 @@ private struct ToastLift: ViewModifier {
     private var lift: CGFloat {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .phone {
+            // A line is typed in: the bar is folded away (`ComposerStepsAside`) but still
+            // reports its height, which doesn't count then.
+            if app.editingTaskID != nil && !app.wantsQuickEntryFocus { return 84 }
             return 84 + (app.composerHeights.values.max() ?? 0)
         }
         #endif
