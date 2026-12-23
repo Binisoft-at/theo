@@ -214,6 +214,24 @@ struct RootView: View {
                 // clears it.
                 .searchable(text: $app.searchText, placement: .toolbar, prompt: "Search all tasks")
                 .searchFocused($searchFocused)
+                // iPad: a task's details in a column beside the list, as on the Mac, so the
+                // list stays in view. (A narrow window shows the sheet instead: see
+                // `AppChrome`.) Inside the stack, at the page's trailing edge, under the page's
+                // bar: the split view takes the stack as its column whatever is put around it
+                // (a column beside the stack stayed out of sight, and its Done landed in the
+                // page's bar), and an inspector here hid the page's whole bar.
+                .safeAreaInset(edge: .trailing, spacing: 0) {
+                    if padDetailsInColumn {
+                        HStack(spacing: 0) {
+                            Divider()
+                                .ignoresSafeArea(edges: .bottom)
+                            PadDetailsColumn()
+                                .frame(width: 380)
+                        }
+                        .transition(.move(edge: .trailing))
+                    }
+                }
+                .animation(Motion.resolved(Motion.layout), value: padDetailsInColumn)
                 #endif
         }
         #if os(macOS)
@@ -239,22 +257,7 @@ struct RootView: View {
                 UserDefaults.standard.set(shown, forKey: "inspector.shown")
             }
         #else
-        // iPad: a task's details in a column beside the list, as on the Mac, so the list stays
-        // in view. (A narrow window shows the sheet instead: see `AppChrome`.) A column of its
-        // own next to the page's stack, each with its own bar: as an inspector on the stack's
-        // page it hid the page's whole bar (title, Focus, Select, ⋯, search), and around the
-        // stack it never showed.
-        return HStack(spacing: 0) {
-            page
-            if padDetailsInColumn {
-                Divider()
-                    .ignoresSafeArea()
-                PadDetailsColumn()
-                    .frame(width: 380)
-                    .transition(.move(edge: .trailing))
-            }
-        }
-        .animation(Motion.resolved(Motion.layout), value: padDetailsInColumn)
+        return page
         #endif
     }
 

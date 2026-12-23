@@ -12,26 +12,33 @@ struct PadDetailsColumn: View {
 
     var body: some View {
         if let task = app.detailTask {
-            NavigationStack {
+            VStack(spacing: 0) {
+                // The column's own head: its title and Done. Not a navigation stack of its own:
+                // inside the split view's column SwiftUI merges that with the page's, so its
+                // Done ended up in the page's bar.
+                HStack {
+                    Text("Details")
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button("Done") { close(task) }
+                        .fontWeight(.semibold)
+                        .tint((AccentChoice(rawValue: accentRaw) ?? .standard).ink)
+                }
+                .padding(.horizontal, 20)
+                .frame(minHeight: 48)
                 TaskDetailView(task: task, embedded: true)
-                    .navigationTitle("Details")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { close(task) }
-                                .tint((AccentChoice(rawValue: accentRaw) ?? .standard).ink)
-                        }
-                    }
-                    // Esc on the keyboard closes the column, as it closes the details sheet.
-                    // Not while a line beside it is typed in: there Esc ends typing in the line.
-                    // Not on the bar's Done, so it doesn't hang on how the bar is drawn.
-                    .background {
-                        Button("Close Details") { close(task) }
-                            .keyboardShortcut(app.editingTaskID == nil ? KeyboardShortcut.cancelAction : nil)
-                            .opacity(0)
-                            .frame(width: 0, height: 0)
-                            .accessibilityHidden(true)
-                    }
+            }
+            // The form's own grey, also behind the head and down to the bottom edge.
+            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea(edges: .bottom))
+            // Esc on the keyboard closes the column, as it closes the details sheet. Not while a
+            // line beside it is typed in: there Esc ends typing in the line.
+            .background {
+                Button("Close Details") { close(task) }
+                    .keyboardShortcut(app.editingTaskID == nil ? KeyboardShortcut.cancelAction : nil)
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
             }
             // Another task: new details (and a new query for its group), not the old ones reused.
             .id(task.uuid)
