@@ -430,10 +430,14 @@ struct TagView: View {
         .theoPageBackground()
         .animation(Motion.resolved(Motion.layout), value: rows.isEmpty)
         .navigationTitle("#" + tag)
-        // Typed here, a task gets the tag and shows up on this page.
+        // Typed here, a task gets the tag and shows up on this page. In Select mode the bar of
+        // bulk actions takes its place, as on the other pages (and the Undo toast rises above
+        // that bar alone, instead of landing on it).
         .safeAreaInset(edge: .bottom) {
-            QuickEntryBar(defaultGroupID: nil, placeholder: "Add to #\(tag)", defaultTags: [tag])
-                .stepsAsideWhileEditing()
+            if !app.isSelecting {
+                QuickEntryBar(defaultGroupID: nil, placeholder: "Add to #\(tag)", defaultTags: [tag])
+                    .stepsAsideWhileEditing()
+            }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
