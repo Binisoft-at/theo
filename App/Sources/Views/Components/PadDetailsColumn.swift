@@ -31,11 +31,11 @@ struct PadDetailsColumn: View {
             }
             // The form's own grey, also behind the head and down to the bottom edge.
             .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea(edges: .bottom))
-            // Esc on the keyboard closes the column, as it closes the details sheet. Not while a
-            // line beside it is typed in: there Esc ends typing in the line.
+            // Esc on the keyboard closes the column, as it closes the details sheet. Not while
+            // something else takes Esc (`escClosesDetails`).
             .background {
                 Button("Close Details") { close(task) }
-                    .keyboardShortcut(app.editingTaskID == nil ? KeyboardShortcut.cancelAction : nil)
+                    .keyboardShortcut(escClosesDetails ? KeyboardShortcut.cancelAction : nil)
                     .opacity(0)
                     .frame(width: 0, height: 0)
                     .accessibilityHidden(true)
@@ -60,6 +60,16 @@ struct PadDetailsColumn: View {
                 }
             }
         }
+    }
+
+    /// Whether Esc is free to close the column. Not while a line beside it, the bottom bar or
+    /// the search field is typed in: there Esc ends typing. Not while a sheet is up on top of
+    /// the page either (Plan…, Deadline, Move, Tags, a stand): Esc there would close the
+    /// details behind it.
+    private var escClosesDetails: Bool {
+        guard app.editingTaskID == nil, !app.composerFocused, !app.searchFieldFocused else { return false }
+        return app.planBatch == nil && app.dateBatch == nil && app.moveBatch == nil
+            && app.tagBatch == nil && app.standTask == nil
     }
 
     /// As the sheet's Done. What's still typed in the subtask and tag fields is added as the

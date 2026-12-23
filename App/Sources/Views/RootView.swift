@@ -214,6 +214,11 @@ struct RootView: View {
                 // clears it.
                 .searchable(text: $app.searchText, placement: .toolbar, prompt: "Search all tasks")
                 .searchFocused($searchFocused)
+                // While the field has the cursor, the Task menu's keys and Esc stay with it
+                // instead of reaching the open Details task.
+                .onChange(of: searchFocused) { _, isFocused in
+                    app.searchFieldFocused = isFocused
+                }
                 // iPad: a task's details in a column beside the list, as on the Mac, so the
                 // list stays in view. (A narrow window shows the sheet instead: see
                 // `AppChrome`.) Inside the stack, at the page's trailing edge, under the page's

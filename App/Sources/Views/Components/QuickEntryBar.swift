@@ -348,7 +348,12 @@ struct QuickEntryBar: View {
         .onAppear {
             if liftHeight > 0, UIDevice.current.userInterfaceIdiom == .phone { app.composerHeights[liftID] = liftHeight }
         }
-        .onDisappear { app.composerHeights[liftID] = nil }
+        .onDisappear {
+            app.composerHeights[liftID] = nil
+            // Whatever the field reads by now: a view on its way out may not report losing
+            // the cursor, and a stuck flag would keep the Task menu dimmed.
+            app.composerFocused = false
+        }
         // iPad at regular width: as wide as the list's lines above it, centred (see
         // `ReadableWidth`); the frosted fade below still spans the page.
         .frame(maxWidth: sizeClass == .regular ? ReadableWidth.pad : .infinity)
@@ -411,6 +416,7 @@ struct QuickEntryBar: View {
             if app.wantsQuickEntryFocus { focusNow() }
         }
         .onChange(of: focused) { _, isFocused in
+            app.composerFocused = isFocused
             if !isFocused && text.isEmpty { groupChoice = .fromText }
         }
         .alert("Estimate", isPresented: $showCustomEstimate) {
