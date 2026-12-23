@@ -1970,12 +1970,15 @@ private struct ReadableListMargins: ViewModifier {
                     ListSpan(width: proxy.size.width, leading: proxy.safeAreaInsets.leading,
                              trailing: proxy.safeAreaInsets.trailing)
                 } action: { span in
-                    // The width the lines can use. The leading inset doesn't count: iPadOS 26
-                    // reports the sidebar there although the page already starts beside it,
-                    // so taking it off measured the sidebar twice and left the lines running
-                    // about 1030 points wide in landscape. (The trailing one was for the
-                    // details column 1.18 had beside the list.)
-                    let newWidth = span.width - span.trailing
+                    // The width the lines can use. On iPad the leading inset doesn't count:
+                    // iPadOS 26 reports the sidebar there although the page already starts
+                    // beside it, so taking it off measured the sidebar twice and left the lines
+                    // running about 1030 points wide in landscape. (The trailing one was for
+                    // the details column 1.18 had beside the list.) A big iPhone turned
+                    // sideways keeps both off, as before: there they're the camera's side and
+                    // the other, and the lines stay clear of both.
+                    let leading = UIDevice.current.userInterfaceIdiom == .phone ? span.leading : 0
+                    let newWidth = span.width - leading - span.trailing
                     width = newWidth
                     ShotLog.note("list width \(Int(newWidth)) (frame \(Int(span.width)), insets \(Int(span.leading)) | \(Int(span.trailing)))")
                 }

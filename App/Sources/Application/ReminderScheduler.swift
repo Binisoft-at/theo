@@ -1042,7 +1042,8 @@ extension AppModel {
     /// A new task from outside Theo (a widget's "+", the New Task control, the icon's Quick
     /// Entry, Quick Entry from Siri or the Action button). iPhone and iPad: an open sheet closes
     /// first, as for a link to a page, so the bar that takes the cursor is the one in sight, not
-    /// one behind the sheet. ⌘N and the buttons inside Theo keep `requestQuickEntry()`.
+    /// one behind the sheet. The buttons inside Theo keep `requestQuickEntry()`; ⌘N closes only
+    /// Details (`TheoCommands.newTask()`).
     func requestQuickEntryFromOutside() {
         #if os(iOS)
         guard hasOpenSheet else {
