@@ -1756,12 +1756,13 @@ struct ComposerStepsAside: ViewModifier {
     /// Folded away rather than removed: the bar keeps what was typed in it and the chips picked
     /// for it (priority, date, estimate, group), its confirmation of the last task added, and
     /// where its "- step" lines go. Removed, all of that went with it and only the text came
-    /// back. Folded to no height, it takes no taps and VoiceOver skips it.
+    /// back. Folded to no height, it takes no taps and VoiceOver skips it. Not clipped: the bar's
+    /// frosted fade reaches above it (and on iPad and the Mac down to the window's edge), and a
+    /// clip would cut that off all the time; folded, it's invisible anyway.
     func body(content: Content) -> some View {
         let hidden = hides
         return content
             .frame(height: hidden ? 0 : nil, alignment: .top)
-            .clipped()
             .opacity(hidden ? 0 : 1)
             .allowsHitTesting(!hidden)
             .accessibilityHidden(hidden)
