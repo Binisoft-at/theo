@@ -86,7 +86,10 @@ struct TaskRowView: View {
                 TaskMetaLine(task: task, style: style, today: today, showAge: showAge, editsEstimate: true)
                     #if os(iOS)
                     // The small line opens the details in one tap (the title above still edits).
-                    // Its own menus (a passed deadline, the Power Hours, Suggested) keep their taps.
+                    // Its own menus (a passed deadline, the Power Hours, Suggested) keep their taps,
+                    // so the line takes the row's width: one that shows only "0,25 PH" still has
+                    // room beside it for the details.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { if !isEditing && !app.isSelecting { onInfo() } }
                     #endif
