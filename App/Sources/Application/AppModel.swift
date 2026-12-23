@@ -658,8 +658,11 @@ final class AppModel {
         #if os(iOS)
         return hasOpenSheet
         #else
-        return standTask != nil || standOverview != nil || moveBatch != nil || dateBatch != nil || tagBatch != nil
-            || planBatch != nil || groupEditor != nil || reviewDay != nil || showImport || showFocus || showCalendar
+        // The details are a sheet on the Mac only when opened from History (`detailTask`); the
+        // inspector column needs no wait.
+        return detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil || dateBatch != nil
+            || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil || showImport || showFocus
+            || showCalendar
         #endif
     }
 

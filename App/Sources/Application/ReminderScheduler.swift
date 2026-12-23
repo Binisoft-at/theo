@@ -413,12 +413,14 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         #endif
         var allowed = false
         if needsPermission {
-            // Settings shows its own note when asked there: only this ask's answer counts.
+            // Settings shows its own note when asked there: only this ask's answer counts. The
+            // toast is one line (a longer one is cut short on iPhone); the crossed-out bells and
+            // Settings → Reminders & Focus say the rest.
             NotificationAccess.shared.refusedJustNow = false
             allowed = await NotificationAccess.shared.isAllowed(asking: mayAsk)
             if NotificationAccess.shared.refusedJustNow {
                 NotificationAccess.shared.refusedJustNow = false
-                AppModel.shared?.show("Notifications are off, so reminders won't ring. Turn them on in Settings → Reminders & Focus.", symbol: "bell.slash.fill")
+                AppModel.shared?.show("Notifications off: reminders won't ring", symbol: "bell.slash.fill")
             }
         } else {
             await NotificationAccess.shared.refresh()
