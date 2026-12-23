@@ -73,7 +73,7 @@ struct TodayWidgetEntryView: View {
         #if os(iOS)
         if TodayWidgetEntryView.isAccessory(family) {
             accessory
-                .widgetURL(WidgetLinks.today)
+                .widgetURL(accessoryLink)
         } else {
             system
         }
@@ -104,9 +104,18 @@ struct TodayWidgetEntryView: View {
     private var accessory: some View {
         switch family {
         case .accessoryCircular: TodayCircularView(page: entry.page)
-        case .accessoryRectangular: TodayRectangularView(page: entry.page, now: entry.date)
+        case .accessoryRectangular: TodayRectangularView(page: entry.page, tomorrow: entry.tomorrow, now: entry.date)
         default: TodayInlineView(page: entry.page)
         }
+    }
+
+    /// Where a tap on the Lock Screen leads: the rectangular one, in the hour before a task due
+    /// at a set time, opens that task (as on the watch); otherwise Today.
+    private var accessoryLink: URL {
+        if family == .accessoryRectangular, let page = entry.page, let line = WidgetStyle.timedNext(page, at: entry.date) {
+            return WidgetLinks.task(line.id)
+        }
+        return WidgetLinks.today
     }
     #endif
 }

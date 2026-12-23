@@ -89,6 +89,9 @@ struct WeekWidgetHeader: View {
 /// count when they have no estimates, as on Plan's day strip. The dashed line is a usual day.
 struct WeekWidgetChart: View {
     @Environment(\.theoWidgetAccent) private var accent
+    /// On tinted and clear Home Screens every bar takes the one tint, so orange can't mark a
+    /// fuller day there: the usual days' bars step back instead and its figure is bold.
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let days: [WidgetSnapshot.WeekDay]
     let usual: Double
 
@@ -145,6 +148,7 @@ struct WeekWidgetChart: View {
                         Capsule()
                             .fill(color(day))
                             .frame(width: 12, height: barHeight(day, in: height))
+                            .opacity(renderingMode == .accented && !day.isOver && day.powerHours > 0 ? 0.4 : 1)
                             .widgetAccentable()
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     }
@@ -190,6 +194,7 @@ struct WeekWidgetChart: View {
                 }
             Text(figure(day))
                 .font(.caption2)
+                .fontWeight(renderingMode == .accented && day.isOver ? Font.Weight.bold : nil)
                 .fontDesign(.rounded)
                 .monospacedDigit()
                 .foregroundStyle(day.isOver ? Color.orange : Color.secondary)

@@ -99,6 +99,9 @@ struct ListWidgetContent: View {
         let lines = Array(source.prefix(limit))
         // Subtasks the small widget leaves out aren't tasks that didn't fit.
         let more = max(0, list.open - lines.count - (list.lines.count - source.count))
+        // Their tasks get a steps mark instead of a ring there: checking one off would close
+        // steps the widget doesn't show.
+        let stepped: Set<UUID> = size == .small ? WidgetStyle.withSteps(list.lines) : []
         return VStack(alignment: .leading, spacing: size == .small ? 4 : (size == .medium ? 5 : 7)) {
             // "+" where the header has room for it, as on the Today widget.
             ListWidgetHeader(list: list, compact: size == .small, showsAdd: size != .small)
@@ -106,7 +109,7 @@ struct ListWidgetContent: View {
                 ListWidgetAllDone(name: list.name, buddySide: size == .large || size == .extraLarge ? 44 : 36)
             } else {
                 // Narrow: titles only, without the deadline at the end.
-                TodayLineList(lines: lines, day: day, showsDetail: size != .small)
+                TodayLineList(lines: lines, day: day, showsDetail: size != .small, withHiddenSteps: stepped)
             }
             if more > 0 {
                 Text("+\(more) more")

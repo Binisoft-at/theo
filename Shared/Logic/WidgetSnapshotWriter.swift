@@ -158,7 +158,8 @@ extension WidgetSnapshot {
             powerHours: task.estimate,
             isOngoing: task.isOngoing,
             isPlanned: planned,
-            depth: depth
+            depth: depth,
+            loggedAt: task.isOngoing ? task.lastDoneAt : nil
         )
     }
 
@@ -451,6 +452,13 @@ final class WidgetSnapshotWriter {
     #if os(macOS)
     /// The Mac looks for widget check-offs now and then, in case their signal didn't arrive.
     private var checkOffPoll: Task<Void, Never>?
+    /// When this Theo started, and whether iCloud has delivered since. The Mac's desktop widgets
+    /// note a check-off while Theo is quit, and nothing reaches iCloud until Theo runs: it's
+    /// applied once the first delivery is in (at most 45 seconds after the start,
+    /// `WidgetCheckOffWait`), so a task logged or finished on another device meanwhile isn't
+    /// checked off a second time.
+    private let launchedAt = Date()
+    private var importedSinceLaunch = false
     #endif
 
     init(container: ModelContainer) {
@@ -471,6 +479,9 @@ final class WidgetSnapshotWriter {
         })
         #if os(iOS) || os(macOS)
         listenForWidgetCheckOffs()
+        #endif
+        #if os(macOS)
+        observers.append(CloudImports.observe(in: container) { [weak self] in self?.importFinished() })
         #endif
         // Every save of Theo's store, from any part of the app (lists, the Mac's Quick Add
         // panel, Siri and Shortcuts, notification actions, which change nothing on screen, so
@@ -556,6 +567,16 @@ final class WidgetSnapshotWriter {
     func writeNow() {
         pending?.cancel()
         pending = nil
+        #if os(macOS)
+        // A widget's check-off from while Theo was quit waits for iCloud's first delivery (see
+        // `launchedAt`). Nothing is written meanwhile: the widgets keep the extension's own
+        // edit, which a snapshot of the store as it is would undo.
+        if WidgetCheckOffWait.waits(hasPending: WidgetCheckOffs.hasPending, syncs: Persistence.storeKind == .cloud,
+                                    imported: importedSinceLaunch, since: launchedAt, now: Date()) {
+            scheduleSoon(after: 3)
+            return
+        }
+        #endif
         #if os(iOS) || os(macOS)
         applyWidgetCheckOffs()
         #endif
@@ -727,8 +748,8 @@ final class WidgetSnapshotWriter {
     // MARK: Checked off in a widget
 
     /// Checks off what a widget noted (only Theo itself opens the store). An ongoing task
-    /// logged since then, here or on another device, isn't logged twice; a task finished or
-    /// deleted meanwhile is left alone.
+    /// logged since then (or just before: a second tap), here or on another device, isn't logged
+    /// twice; a task finished or deleted meanwhile is left alone.
     private func applyWidgetCheckOffs() {
         let entries = WidgetCheckOffs.pending()
         guard !entries.isEmpty else { return }
@@ -738,7 +759,8 @@ final class WidgetSnapshotWriter {
         store.withoutUndo {
             for entry in entries.sorted(by: { $0.at < $1.at }) {
                 guard let task = store.task(id: entry.id), task.deletedAt == nil, !task.isDone else { continue }
-                if task.isOngoing, let last = task.lastDoneAt, last >= entry.at { continue }
+                if task.isOngoing, let last = task.lastDoneAt,
+                   last >= entry.at.addingTimeInterval(-WidgetCheckOffs.repeatTapWindow) { continue }
                 store.setDone([task], true, at: entry.at)
             }
         }
@@ -747,6 +769,21 @@ final class WidgetSnapshotWriter {
         written = nil
         writtenLists = nil
     }
+
+    #if os(macOS)
+    /// An iCloud import finished. The first since the start ends the wait for a widget's
+    /// check-offs (`launchedAt`) a second later, once it's merged into the main context, so no
+    /// poll or activation in between checks one off on the tasks as they were.
+    private func importFinished() {
+        guard !importedSinceLaunch else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, !self.importedSinceLaunch else { return }
+            self.importedSinceLaunch = true
+            if WidgetCheckOffs.hasPending { self.scheduleSoon(after: 0) }
+        }
+    }
+    #endif
 
     /// A widget's check-off reaches a running Theo at once (a Darwin notification, which works
     /// across the app and its extension), and the Mac also looks every half minute.
