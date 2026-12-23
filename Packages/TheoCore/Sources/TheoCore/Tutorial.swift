@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 27
+    public static let version = 28
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -323,7 +323,7 @@ public enum TutorialCatalog {
             goal: .startFocus
         ),
         TutorialStep(
-            id: "focus-pick", since: 13, symbol: "timer",
+            id: "focus-pick", since: 13, symbol: "scope",
             title: "Focus on the right task",
             body: "Opened without a task, the focus timer offers today's top tasks, so the time is booked on one; a running timer can still be given a task (Choose Task). The ring keeps its progress after a pause or +5 min, and \u{201C}Break's over\u{201D} comes also while the phone stays locked.",
             macBody: "Opened without a task, the focus timer offers today's top tasks, so the time is booked on one. While it runs, the menu bar and every page show the time left. Theo also keeps its window where you put it, even partly off the screen.",
@@ -625,6 +625,13 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "widgets-keys", since: 28, symbol: "widget.small",
+            title: "Widgets that keep up",
+            body: "When the next task on the small widget or the Lock Screen has steps, the widget names the first step and its ring checks off just that step. An ongoing task shows a green check once it's logged today. In the evening the Lock Screen shows tomorrow's plan, the small widget counts what's overdue, and in the hour before a task's time a tap opens that task. Restore All in Recently Deleted asks first.",
+            macBody: "In Plan for… (⌥⌘K) type the day, like “fri”, “2.1.” or “in 3 days”, and press Return. ⌃⌘↑ and ⌃⌘↓ give a task more or fewer Power Hours, and ⇧⌥⌘F pauses or resumes the focus timer. Move to… (⇧⌘M) finds a group you already have by its name. After adding from the bottom bar, Esc selects the new task, so the next key acts on it.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "ways-in", since: 27, symbol: "square.grid.2x2",
             title: "From the icon, Shortcuts and the watch",
             body: "Touch and hold Theo's icon for Focus Timer and Plan. In Shortcuts, Add Task takes a due date and notes and hands back the task it added, and Get Planned Tasks reads any day's plan. On the watch, Double Tap checks off the first open step, a tapped reminder opens its task, and Siri answers in German on a German watch. Recently Deleted has Restore All, and a long swipe there no longer deletes for good.",
@@ -770,6 +777,8 @@ public enum TutorialCatalog {
         "plan-many": .planning,
         // Version 27.
         "ways-in": .connections,
+        // Version 28.
+        "widgets-keys": .connections,
     ]
 }
 

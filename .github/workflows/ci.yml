@@ -306,9 +306,18 @@ jobs:
               sleep "${WAIT:-18}"
             fi
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            # A frame far under 200 KB is blank (Theo wasn't drawn yet, as on a slow Intel
+            # runner): taken once more after 10 s instead of passing as a page.
+            local size
+            size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
+            if [ "$size" -lt 200000 ]; then
+              echo "retaking $name (looked blank: $size bytes)"
+              sleep 10
+              xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            fi
             # Each launch's own notes (TheoShot lines and the system's), so a shot that shows
             # the wrong thing can be told apart from the others.
-            xcrun simctl spawn "$UDID" log show --last 25s --predicate 'process == "Theo"' --style compact > "shots/$name-log.txt" 2>&1 || true
+            xcrun simctl spawn "$UDID" log show --start "$started" --predicate 'process == "Theo"' --style compact > "shots/$name-log.txt" 2>&1 || true
           }
           xcrun simctl ui "$UDID" appearance light
           pshoot ipad-today-light -TheoScreen today

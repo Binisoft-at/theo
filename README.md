@@ -15,6 +15,36 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.20: widgets that keep up, a Mac for the keyboard, calmer pages
+
+- **Widgets**: when the next task on the small widget or the Lock Screen has steps, the widget
+  names the first step and its ring checks off just that step, not steps you can't see. An
+  ongoing task shows a green check once it's logged today, so you can see the tap counted (another
+  tap logs one more). In the evening the iPhone Lock Screen shows tomorrow's plan like the other
+  widgets, the small widget counts what's overdue, and in the hour before a task's time a tap on
+  "At 16:00" opens that task. Rings and colours stay readable in tinted and one-colour modes.
+- **Mac**: Plan for… (⌥⌘K) takes a typed day, like "fri", "2.1." or "in 3 days", and Return.
+  ⌃⌘↑ and ⌃⌘↓ give a task more or fewer Power Hours, ⇧⌥⌘F pauses or resumes the focus timer,
+  and ⌘C copies on Plan too. Move to… (⇧⌘M) finds a group you already have by its name instead
+  of making a second one. Clicking a reminder, a menu bar line or the Dock's Today goes to the
+  real today, also when Today was stepped to another day. After adding from the bottom bar, Esc
+  selects the new task. The Quick Add panel lets ⌃⌘Space (Emoji & Symbols) through.
+- **Calmer pages on iPhone**: the list softens under the bottom bar instead of reading through
+  its glass. Warnings and good news use deeper orange and green that read on white cards. A
+  finished day no longer warns "above usual", finished lines step back with their marks and
+  icons, and Select marks picked lines in Theo's colours. Details sit on the warm page with
+  white cards, show a task's priority in its own colour, and the focus timer has its own icon
+  (a scope) apart from Power Hours. Chips on Today's lines are easier to tap, and Today So Far,
+  Plan and Focus hold together at the largest text sizes.
+- **Two devices at once**: a step moved right after iCloud brought changes stays where you put
+  it, Theo's cleanup of empty lines and the trash waits for iCloud's first delivery after a
+  break, and the watch face only counts a fresh delivery as caught up. Remembered calendar
+  answers no longer undo each other between devices.
+- **After 1.19**: calendar access allowed in System Settings is noticed when you come back to
+  Theo. The Plan quick action, widgets and Siri close an open sheet first so the page shows.
+  Restore All in Recently Deleted asks first. Search keeps "Show N Finished" open across tab
+  switches. Siri on iPhone and Mac says "Schnelleingabe" in German like the watch.
+
 ## New in 1.19: more ways in, fewer surprises
 
 - **From the icon and the Dock**: touch and hold Theo's icon for Focus Timer and Plan besides
@@ -34,7 +64,7 @@
 - **Safer**: Recently Deleted has Restore All, and a long swipe there no longer deletes for
   good. A restored task says where it went. Backups are listed by date and time, and before a
   restore Theo says how many tasks and groups the backup holds. Import from Notes drops ✔️, ☑️,
-  numbers and other bullets from the titles.
+  list numbers (“1.” with a tab, “2)”) and other bullets from the titles.
 - **Clearer**: on a new device, every page says "Bringing your tasks from iCloud…" instead of
   "No Tasks Yet" while the first sync runs. Signed out of iCloud, the banner says just that.
   After "Don't Allow" for notifications, the bells on timed tasks are crossed out and Theo says

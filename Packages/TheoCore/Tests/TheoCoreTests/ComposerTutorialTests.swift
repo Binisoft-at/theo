@@ -353,12 +353,23 @@ struct TutorialTests {
     }
 
     /// 1.19: one step on the icon menus, Shortcuts, the watch and Recently Deleted.
-    @Test func whatsNewInVersion27() {
-        let steps = TutorialCatalog.steps(newerThan: 26)
-        #expect(TutorialCatalog.version == 27)
+    @Test func whatsNewInVersion28() {
+        let steps = TutorialCatalog.steps(newerThan: 27)
+        #expect(TutorialCatalog.version == 28)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["ways-in"])
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["widgets-keys"])
+        #expect(TutorialCatalog.chapter(for: "widgets-keys") == .connections)
+        let step = TutorialCatalog.steps.first { $0.id == "widgets-keys" }
+        #expect(step?.body.contains("Lock Screen") == true)
+        #expect(step?.macBody.contains("⌥⌘K") == true)
+    }
+
+    @Test func whatsNewInVersion27() {
+        let steps = TutorialCatalog.steps(newerThan: 26)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("ways-in"))
         #expect(TutorialCatalog.chapter(for: "ways-in") == .connections)
         let step = TutorialCatalog.steps.first { $0.id == "ways-in" }
         #expect(step?.body.contains("Restore All") == true)
