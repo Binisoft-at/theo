@@ -317,9 +317,15 @@ struct RootView: View {
                 SettingsView()
             }
             .tint(accent.color)
+            // The screenshots wait for this, not for the flag.
+            .onAppear { ShotLog.note("settings on screen") }
         }
         .onChange(of: app.showSettings) { _, shown in
             ShotLog.note("settings \(shown ? "up" : "closed")")
+        }
+        // The tour's wait: the iPad's details column is no sheet in its way.
+        .onChange(of: padDetailsInColumn, initial: true) { _, inColumn in
+            app.detailsInColumn = inColumn
         }
         .fullScreenCover(item: $app.tour) { request in
             TutorialView(steps: request.steps) { app.finishTour() }
@@ -800,13 +806,15 @@ struct DetailRouter: View {
     var search = ""
 
     @Environment(AppModel.self) private var app
+    /// The search's "Show N Finished".
+    @State private var searchShowsFinished = false
 
     var body: some View {
         if search.trimmingCharacters(in: .whitespaces).isEmpty {
             page
         } else {
             // A task list like any page: selection, the details column and right-click work.
-            SearchResultsView(query: search)
+            SearchResultsView(query: search, showsFinished: $searchShowsFinished)
                 .navigationTitle("Search")
         }
     }
@@ -855,6 +863,8 @@ struct SearchPage: View {
     @State private var typed = ""
     /// What the results show: `typed` once typing pauses, an emptied field at once.
     @State private var query = ""
+    /// "Show N Finished", here so it stays while the results are away behind another tab.
+    @State private var showsFinished = false
 
     var body: some View {
         Group {
@@ -865,7 +875,7 @@ struct SearchPage: View {
                 // change; the field keeps its words, so they come back with the tab.
                 Color.clear
             } else {
-                SearchResultsView(query: query)
+                SearchResultsView(query: query, showsFinished: $showsFinished)
             }
         }
         .navigationTitle("Search")

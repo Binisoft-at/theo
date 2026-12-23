@@ -1530,13 +1530,14 @@ struct FirstSyncWaitPrompt: View {
 /// open matches). An ongoing task's logs stay out; the task itself is the match.
 struct SearchResultsView: View {
     let query: String
+    /// "Show N Finished": kept by the page around it, so a tab switch doesn't fold them away.
+    @Binding var showsFinished: Bool
 
     @Environment(AppModel.self) private var app
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil }, sort: \TaskItem.sortOrder)
     private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
-    @State private var showsFinished = false
 
     var body: some View {
         // The cheap text match first: reading `loggedFor` decodes the task's extras.

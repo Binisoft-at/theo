@@ -185,11 +185,13 @@ final class CalendarExporter {
         }
     }
 
-    /// The calendar permission was just answered (`CalendarBridge.requestAccess`).
+    /// The calendar permission was just answered (`CalendarBridge.requestAccess`), or changed in
+    /// the system's settings while Theo ran.
     func accessChanged() {
+        // Settings redraws either way: the "Allow Calendar Access…" row comes or goes.
+        ticks += 1
         guard isEnabled, Self.hasAccess else { return }
         pickDefaultCalendarIfNeeded()
-        ticks += 1
         syncSoon()
     }
 
