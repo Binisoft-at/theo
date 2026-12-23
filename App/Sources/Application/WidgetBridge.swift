@@ -37,6 +37,11 @@ enum WidgetBridge {
         }
         #endif
         writer = WidgetSnapshotWriter(container: app.container)
+        // The focus timer's task checked off, renamed or deleted (in a list, a widget, a banner
+        // or on another device): the Lock Screen and the Mac's menu bar follow.
+        observers.append(StoreSettled.observe(.widgets, in: app.container) { [weak app] _ in
+            app?.focusTaskMayHaveChanged()
+        })
         let center = NotificationCenter.default
         #if os(iOS)
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in

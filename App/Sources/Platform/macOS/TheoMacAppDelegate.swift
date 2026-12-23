@@ -3,6 +3,7 @@ import AppKit
 import CoreServices
 import SwiftData
 import SwiftUI
+import TheoCore
 
 /// Theo's main window, the one with the pages, told apart from Settings, the Quick Add panel and
 /// the menu bar panel: "Open Theo", the Dock menu, banner clicks and links open it even while only
@@ -365,6 +366,12 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
         let today = NSMenuItem(title: "Today", action: #selector(dockToday), keyEquivalent: "")
         today.target = self
         menu.addItem(today)
+        // The focus timer: opened, or stopped while it runs (the time is booked, as with the
+        // menu bar's Stop Focus).
+        let running = MainActor.assumeIsolated { AppModel.shared?.focus != nil }
+        let focus = NSMenuItem(title: running ? "Stop Focus" : "Focus Timer…", action: #selector(dockFocus), keyEquivalent: "")
+        focus.target = self
+        menu.addItem(focus)
         return menu
     }
 
@@ -380,6 +387,17 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             MainWindow.reopen()
             AppModel.shared?.go(.today)
+        }
+    }
+
+    @objc private func dockFocus() {
+        MainActor.assumeIsolated {
+            guard let app = AppModel.shared else { return }
+            if app.focus != nil {
+                app.stopFocus()
+            } else if let url = TheoLink.focus.url {
+                app.openLink(url)
+            }
         }
     }
 }

@@ -392,6 +392,11 @@ struct RootView: View {
                     app.stepToday(by: 0)
                     app.requestQuickEntry()
                 }
+                // The icon's Focus Timer or Plan, chosen as Theo launched.
+                if let url = QuickActions.pendingLink {
+                    QuickActions.pendingLink = nil
+                    app.openLink(url)
+                }
             }
         }
         .onChange(of: app.selection) { _, _ in
@@ -867,4 +872,7 @@ struct SearchPage: View {
 /// Bridges UIKit-only entry points (Home Screen quick actions) into SwiftUI.
 enum QuickActions {
     nonisolated(unsafe) static var pendingQuickEntry = false
+    /// The Focus Timer or Plan quick action, chosen as Theo launched: opened once it's active
+    /// (`QuickActions.link(for:)`, TheoAppDelegate.swift).
+    nonisolated(unsafe) static var pendingLink: URL?
 }
