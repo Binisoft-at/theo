@@ -109,6 +109,12 @@ struct FocusView: View {
         }
         .task(id: app.focus) { await endPhaseOnTime() }
         .modifier(FocusHaptics(state: runState, rounds: app.focus?.rounds ?? 0))
+        #if os(iOS)
+        // VoiceOver's two-finger double-tap (Magic Tap) pauses and resumes, as the big button does.
+        .accessibilityAction(.magicTap) {
+            Motion.animate(Motion.tap) { app.togglePauseFocus() }
+        }
+        #endif
         #if os(macOS)
         .frame(minWidth: 400, idealWidth: 460, minHeight: 460, idealHeight: 640)
         #else
@@ -539,6 +545,9 @@ private struct FocusDialClock: View {
         let seconds = Int(remaining.rounded(.up))
         let time = FocusView.clockText(remaining)
         let figures: Color = session.isPaused ? Color.secondary : Color.primary
+        // A duration ("48 minutes, 5 seconds left"), not the figures, which sound like a time
+        // of day; then paused, or when it ends.
+        let spoken: String = FocusSpoken.timeLeft(seconds) + (session.isPaused ? ", paused" : ", ends " + endTime)
         return ZStack {
             FocusDialArc(
                 progress: FocusView.progress(of: session, length: length, at: date),
@@ -559,22 +568,37 @@ private struct FocusDialClock: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(isRest ? "Break" : "Focus")
-            .accessibilityValue("\(time) left")
+            .accessibilityValue(spoken)
         }
     }
 
-    /// "Ends 11:13" (the end doesn't move while the phase runs), or "Paused".
+    /// When the phase runs out ("11:13"; it doesn't move while the phase runs).
+    private var endTime: String {
+        session.startedAt.addingTimeInterval(session.duration).formatted(date: .omitted, time: .shortened)
+    }
+
+    /// "Ends 11:13", or "Paused". Part of the fixed dial, like the figures: it stops growing at
+    /// the first accessibility size and keeps inside the ring (only the time once "Ends" and the
+    /// bell no longer fit).
     private var status: some View {
-        let ends = session.startedAt.addingTimeInterval(session.duration).formatted(date: .omitted, time: .shortened)
+        let ends = endTime
         return Group {
             if session.isPaused {
                 Label("Paused", systemImage: "pause.fill")
             } else {
-                Label("Ends \(ends)", systemImage: isRest ? "cup.and.saucer" : "bell")
+                ViewThatFits(in: .horizontal) {
+                    Label("Ends \(ends)", systemImage: isRest ? "cup.and.saucer" : "bell")
+                    Text(ends)
+                }
+                .accessibilityLabel("Ends \(ends)")
             }
         }
         .labelStyle(.titleAndIcon)
         .theoFont(.subheadline, weight: .medium)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: 170)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .foregroundStyle(.secondary)
         .contentTransition(.opacity)
     }
@@ -692,6 +716,7 @@ struct FocusPill: View {
     private func pill(remaining: TimeInterval) -> some View {
         let isRest = session.phase == .rest
         let seconds = Int(remaining.rounded(.up))
+        let spoken: String = FocusSpoken.timeLeft(seconds) + (session.isPaused ? ", paused" : "")
         return Button {
             app.showFocus = true
         } label: {
@@ -728,6 +753,9 @@ struct FocusPill: View {
         .padding(.vertical, -9)
         #endif
         .accessibilityLabel(isRest ? "Break running" : "Focus running")
+        .accessibilityValue(spoken)
+        // Voice Control: the word on the pill, or the timer's name.
+        .accessibilityInputLabels([Text(isRest ? "Break" : "Focus"), Text("Focus Timer")])
     }
 }
 

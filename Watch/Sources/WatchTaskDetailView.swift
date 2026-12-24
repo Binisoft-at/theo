@@ -97,7 +97,7 @@ struct WatchTaskDetailView: View {
                         Label {
                             Text(isFocusing ? "Focus Timer" : "Focus")
                         } icon: {
-                            Image(systemName: "timer")
+                            Image(systemName: "scope")
                                 .foregroundStyle(Tint.powerHours)
                         }
                     }

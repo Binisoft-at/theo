@@ -1143,6 +1143,8 @@ struct QuickEntryBar: View {
 
     private var dueChip: some View {
         let due = effectiveDue
+        // What Voice Control answers to: the day the chip shows ("Tomorrow"), then its name.
+        let spokenDay: String = due.map { DateText.due($0.date, hasTime: $0.hasTime, today: app.dayStart) } ?? "Date"
         return Menu {
             ForEach(QuickDate.allCases) { quick in
                 Button {
@@ -1182,6 +1184,7 @@ struct QuickEntryBar: View {
         // What the chip shows ("bis Freitag, Fri 13 Nov"), so what the words were read as can be
         // checked before adding.
         .accessibilityValue(due == nil ? "None" : dueTitle.replacingOccurrences(of: "→", with: ","))
+        .accessibilityInputLabels([Text(spokenDay), Text("Deadline")])
     }
 
     /// "Date", "Tomorrow", or for a date read from the text the words it took and the day they
@@ -1230,6 +1233,7 @@ struct QuickEntryBar: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Group")
         .accessibilityValue(groupName(id))
+        .accessibilityInputLabels([Text(groupName(id)), Text("Group")])
     }
 
     private var estimateChip: some View {
@@ -1273,6 +1277,7 @@ struct QuickEntryBar: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Estimate in Power Hours")
         .accessibilityValue(value > 0 ? PowerHours.spoken(PowerHours.format(value, witl: effectiveWITL)) : "None")
+        .accessibilityInputLabels([Text("Power Hours"), Text("Estimate")])
     }
 
     private var repeatChip: some View {

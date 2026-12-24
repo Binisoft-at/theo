@@ -836,6 +836,8 @@ struct TaskDetailView: View {
         .glanceMenu()
         .accessibilityLabel("Deadline")
         .accessibilityValue(due == nil ? "None" : title)
+        // Voice Control: the words on the pill first ("Tomorrow"), then its name.
+        .accessibilityInputLabels([Text(title), Text("Deadline")])
     }
 
     private var estimateMenu: some View {
@@ -870,7 +872,8 @@ struct TaskDetailView: View {
         }
         .glanceMenu()
         .accessibilityLabel("Estimate in Power Hours")
-        .accessibilityValue(value > 0 ? title : "None")
+        .accessibilityValue(value > 0 ? PowerHours.spoken(title) : "None")
+        .accessibilityInputLabels([Text("Power Hours"), Text("Estimate")])
     }
 
     private func setEstimate(_ value: Double) {
@@ -902,6 +905,7 @@ struct TaskDetailView: View {
         .glanceMenu()
         .accessibilityLabel("Priority")
         .accessibilityValue(level.title)
+        .accessibilityInputLabels([Text(level == .normal ? "Priority" : level.title), Text("Priority")])
     }
 
     private var groupMenu: some View {
@@ -932,6 +936,7 @@ struct TaskDetailView: View {
         .glanceMenu()
         .accessibilityLabel("Group")
         .accessibilityValue(title)
+        .accessibilityInputLabels([Text(title), Text("Group")])
     }
 }
 

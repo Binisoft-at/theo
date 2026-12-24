@@ -147,7 +147,7 @@ struct WatchFocusFaceView: View {
     }
 
     private var symbol: String {
-        focus.pausedRemaining == nil ? "timer" : "pause.fill"
+        focus.pausedRemaining == nil ? "scope" : "pause.fill"
     }
 
     /// For VoiceOver, where the ring and the corner only draw the time: "Focus, ends 16:30",
@@ -163,7 +163,7 @@ struct WatchFocusFaceView: View {
         switch family {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Label("Focus", systemImage: "timer")
+                Label("Focus", systemImage: "scope")
                     .font(.headline)
                     .widgetAccentable()
                 time
@@ -181,7 +181,7 @@ struct WatchFocusFaceView: View {
             Label {
                 time
             } icon: {
-                Image(systemName: "timer")
+                Image(systemName: "scope")
             }
         case .accessoryCorner:
             ZStack {
@@ -207,7 +207,7 @@ struct WatchFocusFaceView: View {
     private var circular: some View {
         if let left = focus.pausedRemaining {
             Gauge(value: focus.total > 0 ? min(1, max(0, left / focus.total)) : 0) {
-                Image(systemName: "timer")
+                Image(systemName: "scope")
             } currentValueLabel: {
                 Image(systemName: "pause.fill")
             }
@@ -222,7 +222,7 @@ struct WatchFocusFaceView: View {
                 }
                 .progressViewStyle(.circular)
                 .widgetAccentable()
-                Image(systemName: "timer")
+                Image(systemName: "scope")
                     .font(.title3.weight(.semibold))
             }
         }
