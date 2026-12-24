@@ -46,6 +46,10 @@ struct CalendarAssignSheet: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Done") { dismiss() }
+                            #if os(iOS)
+                            // Esc on an iPad's keyboard closes it, as on the Mac.
+                            .keyboardShortcut(.cancelAction)
+                            #endif
                     }
                     if !bridge.pending.isEmpty {
                         ToolbarItem(placement: .primaryAction) {

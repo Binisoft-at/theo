@@ -268,7 +268,39 @@ struct TheoCommands: Commands {
                 && scene.keyWindow?.rootViewController?.presentedViewController?.presentedViewController != nil
         })
     }
+
+    /// A sheet other than Details is up (a stand, Move…, the group editor, Import, Settings, the
+    /// timer): the items that would open a sheet are dimmed. SwiftUI can't show one over it, and
+    /// closing it from a key could throw away what it holds. Over Details they work
+    /// (`openSheet(on:_:)`).
+    private func sheetBlocksKeys(_ model: AppModel) -> Bool {
+        model.hasOpenSheet && model.detailTask == nil
+    }
     #endif
+
+    /// Opens a sheet (or the Matrix grid) from a key or a menu item. iPhone and iPad: SwiftUI
+    /// can't put a sheet over another one (it does nothing, and the sheet pops up later, when the
+    /// one in front closes), so open Details close first (they keep what was typed as they go)
+    /// and the sheet follows once they're gone, as for ⌘N. Over a stand or an alert in Details,
+    /// or over any other sheet, nothing happens. Mac: at once, as before (its details are a
+    /// column).
+    private func openSheet(on target: AppModel, _ show: @escaping @MainActor (AppModel) -> Void) {
+        #if os(iOS)
+        guard target.hasOpenSheet else {
+            show(target)
+            return
+        }
+        guard target.detailTask != nil, !target.sheetHoldsWork, !Self.sheetOverDetails else { return }
+        target.detailTask = nil
+        Task { @MainActor in
+            // Long enough for the sheet's closing animation.
+            try? await Task.sleep(for: .milliseconds(600))
+            show(target)
+        }
+        #else
+        show(target)
+        #endif
+    }
 
     /// A page from the Go menu, in the main window (brought forward first on the Mac).
     private func goTo(_ item: SidebarItem) {
@@ -372,20 +404,28 @@ struct TheoCommands: Commands {
                 // must never throw it away. Details close for it (see `newTask()`).
                 .disabled(app.commandTarget.hasOpenSheet && app.commandTarget.detailTask == nil)
                 #endif
-            Button("New Group…") { inMainWindow { app.commandTarget.groupEditor = .new } }
+            Button("New Group…") { inMainWindow { openSheet(on: app.commandTarget) { $0.groupEditor = .new } } }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+                #if os(iOS)
+                .disabled(sheetBlocksKeys(app.commandTarget))
+                #endif
             Divider()
-            Button("Import from Notes…") { inMainWindow { app.showImport = true } }
+            Button("Import from Notes…") { inMainWindow { openSheet(on: app) { $0.showImport = true } } }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
+                #if os(iOS)
+                // Not behind the tour either (Import is the main window's), as Settings.
+                .disabled(app.tour != nil || sheetBlocksKeys(app))
+                #endif
         }
 
         #if os(iOS)
         // ⌘, opens Settings on the iPad too, as on every Apple keyboard (the Mac's Settings
-        // window has it already). Not while the tour covers the window.
+        // window has it already). Not while the tour covers the window, nor over another sheet
+        // (over Details, they close first).
         CommandGroup(replacing: .appSettings) {
-            Button("Settings…") { app.showSettings = true }
+            Button("Settings…") { openSheet(on: app) { $0.showSettings = true } }
                 .keyboardShortcut(",")
-                .disabled(app.tour != nil)
+                .disabled(app.tour != nil || sheetBlocksKeys(app))
         }
         #endif
 
@@ -455,9 +495,12 @@ struct TheoCommands: Commands {
             Button("Priority") { goTo(.priority) }
                 .keyboardShortcut("8")
             Button("Day Review") {
-                inMainWindow { app.commandTarget.reviewDay = DayRef(start: app.commandTarget.dayStart) }
+                inMainWindow { openSheet(on: app.commandTarget) { $0.reviewDay = DayRef(start: $0.dayStart) } }
             }
                 .keyboardShortcut("9")
+                #if os(iOS)
+                .disabled(sheetBlocksKeys(app.commandTarget))
+                #endif
             Divider()
             Button("Overview") { goTo(.overview) }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
@@ -475,8 +518,11 @@ struct TheoCommands: Commands {
                 .disabled(app.tourModel != nil)
             }
             Divider()
-            Button("Focus Timer") { inMainWindow { app.commandTarget.showFocus = true } }
+            Button("Focus Timer") { inMainWindow { openSheet(on: app.commandTarget) { $0.showFocus = true } } }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
+                #if os(iOS)
+                .disabled(sheetBlocksKeys(app.commandTarget))
+                #endif
         }
 
         CommandGroup(replacing: .help) {
@@ -493,6 +539,10 @@ struct TheoCommands: Commands {
         CommandMenu("Task") {
             // Read once for all the commands below.
             let noSelection = nothingSelected
+            #if os(iOS)
+            // A sheet other than Details is up: what would open a sheet is dimmed.
+            let sheetUp = sheetBlocksKeys(target)
+            #endif
             Button("Mark as Done / Not Done") {
                 run { target in
                     let tasks = target.commandTasks
@@ -538,6 +588,9 @@ struct TheoCommands: Commands {
             }
             .keyboardShortcut("i")
             .disabled(noSelection)
+            #if os(iOS)
+            .disabled(sheetUp)
+            #endif
             Button("Duplicate") {
                 run { target in
                     for task in target.commandTasks { target.store.duplicate(task) }
@@ -589,9 +642,23 @@ struct TheoCommands: Commands {
             .disabled(noSelection)
             // Also without a task: the timer then offers today's top tasks.
             Button("Start Focus") {
-                run { target in target.startFocus(on: target.commandTasks.first) }
+                run { target in
+                    let task = target.commandTasks.first
+                    #if os(iOS)
+                    // Over the timer itself it starts there, in sight.
+                    if target.showFocus && !target.sheetHoldsWork {
+                        target.startFocus(on: task)
+                        return
+                    }
+                    #endif
+                    // The timer starts once it can be seen (over Details: once they've closed).
+                    openSheet(on: target) { $0.startFocus(on: task) }
+                }
             }
             .keyboardShortcut("f", modifiers: [.command, .option])
+            #if os(iOS)
+            .disabled(sheetUp && !target.showFocus)
+            #endif
             // The running timer, without opening it.
             let focusPaused = target.focus?.isPaused == true
             Button(focusPaused ? "Resume Focus" : "Pause Focus") {
@@ -610,18 +677,24 @@ struct TheoCommands: Commands {
             .disabled(target.focus == nil)
             Button("Record Stand…") {
                 run { target in
-                    if let task = target.commandTasks.first, !task.isDone { target.standTask = task }
+                    if let task = target.commandTasks.first, !task.isDone { openSheet(on: target) { $0.standTask = task } }
                 }
             }
             .keyboardShortcut("s", modifiers: [.command, .option])
             .disabled(noSelection)
+            #if os(iOS)
+            .disabled(sheetUp)
+            #endif
             Button("Place in Matrix…") {
                 run { target in
-                    if let task = target.commandTasks.first { target.matrixTask = task }
+                    if let task = target.commandTasks.first { openSheet(on: target) { $0.matrixTask = task } }
                 }
             }
             .keyboardShortcut("m", modifiers: [.command, .option])
             .disabled(noSelection)
+            #if os(iOS)
+            .disabled(sheetUp)
+            #endif
             Menu("Estimate") {
                 ForEach(PowerHours.presets, id: \.self) { value in
                     Button(PowerHours.format(value)) {
@@ -678,10 +751,13 @@ struct TheoCommands: Commands {
             Button("Deadline…") {
                 run { target in
                     let tasks = target.commandTasks
-                    if !tasks.isEmpty { target.dateBatch = TaskBatch(tasks: tasks) }
+                    if !tasks.isEmpty { openSheet(on: target) { $0.dateBatch = TaskBatch(tasks: tasks) } }
                 }
             }
             .disabled(noSelection)
+            #if os(iOS)
+            .disabled(sheetUp)
+            #endif
             Button("Plan for Today") {
                 run { target in target.plan(target.commandTasks, for: target.dayStart) }
             }
@@ -696,26 +772,35 @@ struct TheoCommands: Commands {
             Button("Plan for…") {
                 run { target in
                     let tasks = target.commandTasks.filter { !$0.isDone }
-                    if !tasks.isEmpty { target.planBatch = TaskBatch(tasks: tasks) }
+                    if !tasks.isEmpty { openSheet(on: target) { $0.planBatch = TaskBatch(tasks: tasks) } }
                 }
             }
             .keyboardShortcut("k", modifiers: [.command, .option])
             .disabled(noSelection)
+            #if os(iOS)
+            .disabled(sheetUp)
+            #endif
             Button("Move to…") {
                 run { target in
                     let tasks = target.commandTasks
-                    if !tasks.isEmpty { target.moveBatch = TaskBatch(tasks: tasks) }
+                    if !tasks.isEmpty { openSheet(on: target) { $0.moveBatch = TaskBatch(tasks: tasks) } }
                 }
             }
             .keyboardShortcut("m", modifiers: [.command, .shift])
             .disabled(noSelection)
+            #if os(iOS)
+            .disabled(sheetUp)
+            #endif
             Button("Tags…") {
                 run { target in
                     let tasks = target.commandTasks
-                    if !tasks.isEmpty { target.tagBatch = TaskBatch(tasks: tasks) }
+                    if !tasks.isEmpty { openSheet(on: target) { $0.tagBatch = TaskBatch(tasks: tasks) } }
                 }
             }
             .disabled(noSelection)
+            #if os(iOS)
+            .disabled(sheetUp)
+            #endif
             Divider()
             // Dimmed with nothing selected, ⌘⌫ reaches the field being typed in by itself.
             Button("Delete") {

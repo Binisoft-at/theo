@@ -1,6 +1,9 @@
 import SwiftUI
 import SwiftData
 import TheoCore
+#if os(iOS)
+import GameController
+#endif
 
 /// "Plan…" from any task (its menu, the quick actions, ⌥⌘K on the Mac): which day it's for,
 /// picked with an eye on what each day holds already. Today, Tomorrow, Next Week and Off Plan
@@ -17,13 +20,26 @@ struct PlanForSheet: View {
 
     @State private var otherDay = Date()
     @State private var showsCalendar = false
-    #if os(macOS)
-    /// A day typed on the Mac ("Friday", "2.1.", "in 3 days"): Return plans for it, no mouse needed.
+    /// A day typed ("Friday", "2.1.", "in 3 days"): Return plans for it, no mouse needed. On the
+    /// Mac, and on an iPad or iPhone with a keyboard attached.
     @State private var typedDay = ""
     @FocusState private var typing: Bool
     /// The field took the cursor once: the row scrolled back into view doesn't take it again.
     @State private var typingStarted = false
+    #if os(iOS)
+    /// A keyboard turned up after the sheet opened (right after launch it can take a moment).
+    @State private var keyboardSeen = false
     #endif
+
+    /// The typed day is offered: always on the Mac; on an iPad or iPhone only with a keyboard
+    /// attached (⌥⌘K), so the on-screen keyboard never covers the days on its own.
+    private var offersTypedDay: Bool {
+        #if os(iOS)
+        return keyboardSeen || GCKeyboard.coalesced != nil
+        #else
+        return true
+        #endif
+    }
 
     init(batch: TaskBatch) {
         self.batch = batch
@@ -57,12 +73,12 @@ struct PlanForSheet: View {
                     header
                 }
                 .theoRows()
-                #if os(macOS)
-                Section {
-                    typedDayField
+                if offersTypedDay {
+                    Section {
+                        typedDayField
+                    }
+                    .theoRows()
                 }
-                .theoRows()
-                #endif
                 Section {
                     quickRow
                         .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
@@ -94,6 +110,20 @@ struct PlanForSheet: View {
             }
             .formStyle(.grouped)
             .theoGroupedBackground()
+            #if os(iOS)
+            // A keyboard attached right after launch can take a moment to be seen.
+            .task {
+                guard GCKeyboard.coalesced == nil else { return }
+                for _ in 0..<4 {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard !Task.isCancelled else { return }
+                    if GCKeyboard.coalesced != nil {
+                        keyboardSeen = true
+                        return
+                    }
+                }
+            }
+            #endif
             .navigationTitle("Plan")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -101,6 +131,10 @@ struct PlanForSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        #if os(iOS)
+                        // Esc on an iPad's keyboard closes it, as on the Mac.
+                        .keyboardShortcut(.cancelAction)
+                        #endif
                 }
             }
         }
@@ -132,19 +166,25 @@ struct PlanForSheet: View {
         }
     }
 
-    #if os(macOS)
     /// The day the typed text names, from today on (nil: none yet).
     private var typedPick: Date? {
         TypedDay.day(in: typedDay, today: app.dayStart)
     }
 
     /// Type a day, Return: the keyboard way through the sheet (Tab doesn't reach the tiles
-    /// without Full Keyboard Access). Under it, the day Return plans for.
+    /// without Full Keyboard Access). Under it, the day Return plans for. (Shown on iPhone and
+    /// iPad only with a keyboard attached: `offersTypedDay`.)
     private var typedDayField: some View {
         VStack(alignment: .leading, spacing: 4) {
             TextField("Day", text: $typedDay, prompt: Text("Type a day: Friday, 2.1., in 3 days"))
                 .textFieldStyle(.plain)
                 .noteField()
+                #if os(iOS)
+                // A short weekday ("fr", "di") stays as typed: no autocorrection to "für" or
+                // "die" when Return is pressed.
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                #endif
                 .focused($typing)
                 .onSubmit {
                     if let day = typedPick { pick(day) }
@@ -166,7 +206,6 @@ struct PlanForSheet: View {
             Task { @MainActor in typing = true }
         }
     }
-    #endif
 
     /// The tasks with every open line below them (what planning takes along).
     private var blockLines: [TaskItem] {
