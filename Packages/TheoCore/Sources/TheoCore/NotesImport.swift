@@ -209,14 +209,15 @@ extension NotesImport {
 extension NotesImport {
     /// A note's line as Import reads it (`parseOptions`); the preview and the import both use
     /// this. A deadline written as a day and month with no year ("bis 20.12.", "bis 3. Dezember")
-    /// is the nearer of this year's and next year's: in a note carried over from day to day, a
-    /// day that has passed is overdue, not next year's. Typed entry still reads such a day as
-    /// next year's.
+    /// is the nearest such day: in a note carried over from day to day, a day that has passed is
+    /// overdue, not next year's, also over New Year ("bis 20.12." on 3 January is last
+    /// December's). Typed entry still reads such a day as next year's.
     public static func read(_ title: String, now: Date, clock: Date = Date(), calendar: Calendar = .current) -> ParsedEntry {
         var entry = QuickParser.parse(title, groups: [], options: parseOptions, now: now, clock: clock, calendar: calendar)
         let today = calendar.startOfDay(for: now)
+        // The date reader gives this year's day, or next year's once it has passed; the one a
+        // year before is the only other that can be nearer.
         guard let due = entry.due, let text = entry.dueText, namesDayWithoutYear(text),
-              calendar.component(.year, from: due) > calendar.component(.year, from: today),
               let earlier = calendar.date(byAdding: .year, value: -1, to: due),
               today.timeIntervalSince(earlier) < due.timeIntervalSince(today) else { return entry }
         entry.due = earlier

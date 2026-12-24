@@ -169,6 +169,20 @@ struct ImportOptionsTests {
         #expect(entry.due == CaptureFixture.date(2027, 11, 5))
     }
 
+    // Over New Year (3 January 2027): last December's deadline is overdue, not next December's.
+    @Test func lastDecembersDeadlineStaysOverdue() {
+        let entry = NotesImport.read("Steuer abgeben bis 20.12.", now: CaptureFixture.date(2027, 1, 3, 4),
+                                     clock: CaptureFixture.date(2027, 1, 3, 8), calendar: CaptureFixture.calendar)
+        #expect(entry.title == "Steuer abgeben")
+        #expect(entry.due == CaptureFixture.date(2026, 12, 20))
+    }
+
+    @Test func aDeadlineThisSpringStaysAfterNewYear() {
+        let entry = NotesImport.read("Urlaub buchen bis 20.5.", now: CaptureFixture.date(2027, 1, 3, 4),
+                                     clock: CaptureFixture.date(2027, 1, 3, 8), calendar: CaptureFixture.calendar)
+        #expect(entry.due == CaptureFixture.date(2027, 5, 20))
+    }
+
     @Test(arguments: ["bis 20.12.", "bis 20.12", "bis 20. Dezember", "bis 15.Dez", "by 15th of December", "by Dec 20"])
     func dayWithoutAYear(_ text: String) {
         #expect(NotesImport.namesDayWithoutYear(text))
