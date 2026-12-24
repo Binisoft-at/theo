@@ -168,6 +168,29 @@ struct CaptureParsingTests {
         #expect(CaptureFixture.stamp(soon.due, hasTime: soon.dueHasTime) == "2026-11-11 02:00")
     }
 
+    /// On Sunday 27 December (the week starts on Monday): this week's Friday has passed, so the
+    /// end of the week is the coming Friday, which is also next week's ("Ende nächster Woche");
+    /// "übernächste Woche" is the Monday after next week's, across New Year. A bare "2.1." typed
+    /// on the 28th is next year's.
+    @Test func weekWordsOnASundayAtTheYearEnd() {
+        let sunday = CaptureFixture.date(2026, 12, 27, 4)
+        let clock = CaptureFixture.date(2026, 12, 27, 10)
+        let cases: [(text: String, title: String, due: String)] = [
+            ("Bericht bis Ende der Woche", "Bericht", "2027-01-01"),
+            ("Angebot Ende nächster Woche", "Angebot", "2027-01-01"),
+            ("Steuer übernächste Woche", "Steuer", "2027-01-04"),
+            ("Report next week", "Report", "2026-12-28"),
+        ]
+        for item in cases {
+            let entry = CaptureFixture.parse(item.text, now: sunday, clock: clock)
+            #expect(entry.title == item.title)
+            #expect(CaptureFixture.stamp(entry.due, hasTime: entry.dueHasTime) == item.due)
+        }
+        let monday = CaptureFixture.parse("Abgabe 2.1.", now: CaptureFixture.date(2026, 12, 28, 4), clock: CaptureFixture.date(2026, 12, 28, 10))
+        #expect(monday.title == "Abgabe")
+        #expect(CaptureFixture.stamp(monday.due, hasTime: monday.dueHasTime) == "2027-01-02")
+    }
+
     @Test func turningDatesOffKeepsTheWords() {
         let entry = CaptureFixture.parse("Meet Anna friday", options: QuickParser.Options.all.subtracting([.dates, .exactDates]))
         #expect(entry.title == "Meet Anna friday")

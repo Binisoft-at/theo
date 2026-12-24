@@ -159,6 +159,20 @@ public enum PowerHours {
         return result
     }
 
+    /// For each line of a whole group (in manual order, finished lines too): whether its own
+    /// estimate is set aside because a subtask under it, open or finished on any day, has one.
+    /// Then the subtasks are the plan, also in a total over only some of the group's lines (the
+    /// open ones, one day's finished ones): a task whose steps are done doesn't count its own
+    /// number again.
+    public static func ownEstimateSetAside<Item: ChecklistItem & Estimated>(_ sorted: [Item]) -> [Bool] {
+        let depths = Checklist.depths(of: sorted)
+        return sorted.indices.map { index in
+            guard sorted[index].estimate > 0 else { return false }
+            let end = Checklist.blockEnd(after: index, depths: depths)
+            return (index + 1 ..< end).contains { sorted[$0].estimate > 0 }
+        }
+    }
+
     /// For each line of `sorted` (one section, in manual order): whether its own estimate counts
     /// towards a total, by the rule of `total` (it has one, and none of its subtasks has one).
     public static func countsOwnEstimate<Item: ChecklistItem & Estimated>(_ sorted: [Item]) -> [Bool] {

@@ -101,11 +101,14 @@ enum PageBuilder {
         let indent: Int
         /// Its parent, when that isn't on the page.
         var hiddenParent: TaskItem?
+        /// A subtask in the whole group (open or finished, on any day) has Power Hours of its
+        /// own, so this line's own don't count (`PowerHours.ownEstimateSetAside`).
+        var setAside = false
 
         var sortOrder: Double { task.sortOrder }
         var isDone: Bool { task.isDone }
         var completedAt: Date? { task.completedAt }
-        var estimate: Double { task.estimate }
+        var estimate: Double { setAside ? 0 : task.estimate }
         var isWITL: Bool { task.isWITL }
         var tieKey: String { task.uuid.uuidString }
     }
@@ -117,6 +120,10 @@ enum PageBuilder {
         let sectionID = first.groupID
         guard tasks.allSatisfy({ $0.groupID == sectionID }) else { return stored }
         let ordered = full.inManualOrder()
+        // Totals over some of the group's lines (the open ones, a day's finished ones) leave out
+        // the own Power Hours of a task whose subtasks have some, also once those are done.
+        let aside = PowerHours.ownEstimateSetAside(ordered)
+        let asideIDs = Set(ordered.indices.filter { aside[$0] }.map { ordered[$0].uuid })
         let shown = Set(tasks.map(\.uuid))
         let depths = Checklist.visibleDepths(ordered: ordered) { shown.contains(ordered[$0].uuid) }
         let parents = Checklist.parents(depths: Checklist.depths(of: ordered))
@@ -133,7 +140,8 @@ enum PageBuilder {
         guard tasks.allSatisfy({ placed[$0.uuid] != nil }) else { return stored }
         return tasks.map { task in
             let place = placed[task.uuid]
-            return DisplayLine(task: task, indent: place?.depth ?? task.indent, hiddenParent: place?.hiddenParent)
+            return DisplayLine(task: task, indent: place?.depth ?? task.indent, hiddenParent: place?.hiddenParent,
+                               setAside: asideIDs.contains(task.uuid))
         }
     }
 

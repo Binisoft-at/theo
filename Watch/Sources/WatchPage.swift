@@ -22,10 +22,12 @@ enum WatchPage {
     private struct PageLine: ChecklistItem, Estimated {
         let task: TaskItem
         let indent: Int
+        /// Its own Power Hours don't count: a subtask has some (`PowerHours.ownEstimateSetAside`).
+        var setAside = false
         var sortOrder: Double { task.sortOrder }
         var isDone: Bool { task.isDone }
         var completedAt: Date? { task.completedAt }
-        var estimate: Double { task.estimate }
+        var estimate: Double { setAside ? 0 : task.estimate }
         var tieKey: String { task.uuid.uuidString }
     }
 
@@ -44,7 +46,11 @@ enum WatchPage {
         let ordered = full.inManualOrder()
         let ids = Set(shown.map(\.uuid))
         let depths = Checklist.visibleDepths(ordered: ordered) { ids.contains(ordered[$0].uuid) }
-        let lines = ordered.indices.compactMap { index in depths[index].map { PageLine(task: ordered[index], indent: $0) } }
+        // A task whose subtasks have Power Hours (open or finished) doesn't count its own, as on iPhone.
+        let aside = PowerHours.ownEstimateSetAside(ordered)
+        let lines = ordered.indices.compactMap { index in
+            depths[index].map { PageLine(task: ordered[index], indent: $0, setAside: aside[index]) }
+        }
         // A line missing from the group's list: keep the stored nesting rather than guess.
         guard lines.count == shown.count else { return shown.map { PageLine(task: $0, indent: $0.indent) } }
         return lines

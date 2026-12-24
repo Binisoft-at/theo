@@ -5,8 +5,8 @@ import Foundation
 /// - `task.done`: every finished task (subtasks and the logged copies of ongoing tasks too), on the
 ///   calendar day it was finished in the device's time zone.
 /// - `ph`: the Power Hours of every finished task that has some, counted like the day review
-///   (`PowerHours.total`): when a subtask finished the same day has its own estimate, the line above
-///   it doesn't count again.
+///   (`PowerHours.total`): when a subtask (finished that day, another day or not yet) has its own
+///   estimate, the line above it doesn't count again.
 /// - Each fact names its group (`ref` "grp-<uuid>", `refTitle` "Work/Clients") and, when the group
 ///   (or, unless it chose "Keine", a group it sits in) is mapped to a Thalia category, carries `thalia`.
 /// - Finished tasks of switched-off groups count too, as in the day review.
@@ -252,6 +252,14 @@ public enum TheoExchange {
                 for (line, counts) in zip(shown, PowerHours.countsOwnEstimate(shown)) where counts {
                     counting.insert(line.task.id)
                 }
+            }
+        }
+        // A line whose subtask has Power Hours of its own (finished on any day, or still open)
+        // never counts its own: the subtasks are the plan, as in Theo's day review.
+        for all in sectionsAll.values {
+            let lines = all.map { DayLine(task: $0, indent: $0.indent) }
+            for (line, aside) in zip(lines, PowerHours.ownEstimateSetAside(lines)) where aside {
+                counting.remove(line.task.id)
             }
         }
         var result: [String: [ExchangeFact]] = [:]

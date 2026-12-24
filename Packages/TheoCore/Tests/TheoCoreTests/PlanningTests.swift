@@ -59,6 +59,24 @@ struct PowerHoursTests {
         #expect(PowerHours.total(lines) == 5.25)
     }
 
+    /// "Write report" (2 PH) with two finished steps of 0,25 PH: its own 2 PH stay aside, also
+    /// in a total over the open lines alone (where its steps aren't among the lines).
+    @Test func parentEstimateStaysAsideOnceAStepHasOne() {
+        let lines = [
+            PlanLine(sortOrder: 0, indent: 0, estimate: 2),
+            PlanLine(sortOrder: 1, indent: 1, isDone: true, estimate: 0.25),
+            PlanLine(sortOrder: 2, indent: 1, isDone: true, estimate: 0.25),
+            PlanLine(sortOrder: 3, indent: 0, estimate: 1),
+        ]
+        #expect(PowerHours.ownEstimateSetAside(lines) == [true, false, false, false])
+        // A parent whose steps have no Power Hours keeps its own.
+        let plain = [
+            PlanLine(sortOrder: 0, indent: 0, estimate: 3),
+            PlanLine(sortOrder: 1, indent: 1, isDone: true, estimate: 0),
+        ]
+        #expect(PowerHours.ownEstimateSetAside(plain) == [false, false])
+    }
+
     @Test func totalCanBeFiltered() {
         let lines = [
             PlanLine(sortOrder: 0, indent: 0, isDone: true, estimate: 0.5),

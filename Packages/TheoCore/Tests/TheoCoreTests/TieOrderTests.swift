@@ -33,4 +33,20 @@ struct TieOrderTests {
         #expect(PowerHours.total([parent, step]) == 0.5)
         #expect(PowerHours.total([step, parent]) == 0.5)
     }
+
+    /// Equal scores (every task at the default importance without a deadline has one) come out
+    /// in one fixed order on every page and device: the group's place, then the line's own,
+    /// then the ids; finished ones last.
+    @Test func equalScoresGoByGroupThenPlaceThenID() {
+        let keys: [(id: String, key: Matrix.RankKey)] = [
+            ("B", Matrix.RankKey(score: 0.18, groupOrder: 2, order: 1, tieBreak: "B")),
+            ("C", Matrix.RankKey(score: 0.18, groupOrder: 0, order: 5, tieBreak: "C")),
+            ("A", Matrix.RankKey(score: 0.18, groupOrder: 0, order: 5, tieBreak: "A")),
+            ("D", Matrix.RankKey(score: 0.9, done: true, tieBreak: "D")),
+        ]
+        let order = keys.sorted { Matrix.ranksBefore($0.key, $1.key) }.map(\.id)
+        #expect(order == ["A", "C", "B", "D"])
+        let reversed = keys.reversed().sorted { Matrix.ranksBefore($0.key, $1.key) }.map(\.id)
+        #expect(reversed == order)
+    }
 }

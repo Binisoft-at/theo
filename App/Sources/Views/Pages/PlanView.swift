@@ -106,6 +106,8 @@ struct PlanView: View {
         /// Power Hours planned for the day (open), and with what's already done on it.
         let plannedHours: Double
         let dayHours: Double
+        /// Power Hours already finished today (the day strip's Today counts them with its plan).
+        let doneToday: Double
         /// A usual day's Power Hours (0 until there's enough history).
         let usual: Double
     }
@@ -280,6 +282,7 @@ struct PlanView: View {
         let importantBlocks = PlanBlocks.make(important, layouts: layouts)
         let others = rest.filter { !shownAbove.contains($0.uuid) }
         let plannedHours = PageBuilder.estimateTotals(planned, fullSections: full).open
+        let doneToday = doneHours(on: app.dayStart, full: full)
         return PageLists(
             day: day,
             delta: delta,
@@ -294,7 +297,8 @@ struct PlanView: View {
             others: others,
             full: full,
             plannedHours: plannedHours,
-            dayHours: plannedHours + doneHours(on: day, full: full),
+            dayHours: plannedHours + (delta == 0 ? doneToday : 0),
+            doneToday: doneToday,
             usual: Self.usualDay(live, today: app.dayStart, fullSections: full)
         )
     }
@@ -307,7 +311,8 @@ struct PlanView: View {
         // Power Hours on the day: what's planned, and (today) what's already done.
         let hours = lists.dayHours
         return VStack(spacing: 0) {
-            DayStrip(selected: lists.day, tasks: lists.openTasks, onSelect: { selected = $0 }, fullSections: lists.full)
+            DayStrip(selected: lists.day, tasks: lists.openTasks, onSelect: { selected = $0 }, fullSections: lists.full,
+                     usual: lists.usual, doneToday: lists.doneToday)
                 #if os(iOS)
                 // The list's canvas, up behind the title too: strip and list read as one page.
                 .background(Palette.canvas)
@@ -611,7 +616,7 @@ struct PlanView: View {
         VStack(spacing: 0) {
             DayStrip(selected: lists.day, tasks: lists.openTasks, onSelect: { selected = $0 }, onDrop: { day, items in
                 dropOnPlan(items, day: day)
-            }, fullSections: lists.full)
+            }, fullSections: lists.full, usual: lists.usual, doneToday: lists.doneToday)
             #if os(iOS)
             .background(Palette.canvas)
             #endif
@@ -1195,13 +1200,12 @@ struct PlanView: View {
         .accessibilityHint(isOpen ? "Folds them away" : "Shows them")
     }
 
-    /// Highest score first.
+    /// Highest score first; equal scores in Today's fixed order (group, place, ID), the same on
+    /// every device whatever order the store hands the tasks out in.
     private func rankedTop(_ tasks: [TaskItem], day: Date) -> [TaskItem] {
-        // Each score once, not twice per comparison. Equal scores keep the order they came in.
-        let keyed = tasks.enumerated().map { (task: $0.element, index: $0.offset, score: $0.element.matrixScore(today: day)) }
-        return keyed.sorted { a, b in
-            a.score != b.score ? a.score > b.score : a.index < b.index
-        }.map(\.task)
+        // Each key once, not twice per comparison.
+        let keyed = tasks.map { (task: $0, key: $0.rankKey(today: day)) }
+        return keyed.sorted { Matrix.ranksBefore($0.key, $1.key) }.map(\.task)
     }
 
     private func dayTitle(_ day: Date) -> String {
@@ -1349,6 +1353,14 @@ struct DayStrip: View {
     var onDrop: ((Date, [String]) -> Bool)?
     /// Every live line by group, when the page has them at hand (else they're read here).
     var fullSections: [UUID?: [TaskItem]]?
+    /// A usual day's Power Hours (0: not known yet). A day clearly above it shows its figure in
+    /// Today's orange, as the This Week widget does.
+    var usual: Double = 0
+    /// Power Hours already finished today: Today's figure is its plan, they count with it.
+    var doneToday: Double = 0
+    /// Power Hours about to be planned (Plan for…): every day but the selected one (where they
+    /// are already) counts them.
+    var adding: Double = 0
 
     @Environment(AppModel.self) private var app
     @Environment(\.self) private var environment
@@ -1488,6 +1500,9 @@ struct DayStrip: View {
         let estimate: Double = PageBuilder.estimateTotals(planned, fullSections: full).open
         let dueCount: Int = byDay.due[key] ?? 0
         let isSelected: Bool = Calendar.current.isDate(day, inSameDayAs: selected)
+        // Clearly more than a usual day, with what's done today and what's being planned.
+        let load: Double = estimate + (offset == 0 ? doneToday : 0) + (isSelected ? 0 : adding)
+        let over: Bool = !planned.isEmpty && DayReview.isOverplanned(planned: load, average: usual)
         let spokenDay: String = (offset == 0 ? "Today, " : "") + day.formatted(date: .complete, time: .omitted)
         // Unselected days sit on a soft fill, a little deeper under the pointer; the selected
         // one shows the accent fill behind it.
@@ -1498,7 +1513,7 @@ struct DayStrip: View {
             Motion.animate(Motion.tap) { onSelect(day) }
         } label: {
             chipLabel(offset: offset, day: day, planned: planned.count, estimate: estimate, due: dueCount > 0,
-                      isSelected: isSelected, onFill: onFill)
+                      over: over, isSelected: isSelected, onFill: onFill)
                 .frame(width: chipWidth * grow, height: chipHeight * grow)
                 .background {
                     shape.fill(Color.secondary.opacity(wash))
@@ -1510,19 +1525,21 @@ struct DayStrip: View {
             hover(day, inside)
         }
         .accessibilityLabel(spokenDay)
-        .accessibilityValue(PowerHours.spoken(Self.spokenSummary(planned: planned.count, estimate: estimate, due: dueCount)))
+        .accessibilityValue(PowerHours.spoken(Self.spokenSummary(planned: planned.count, estimate: estimate, due: dueCount, over: over)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     /// "Today" (in Today's orange until it's selected), the date in rounded figures, and the
     /// day's planned Power Hours, which roll as tasks are planned. `due`: something open is due
     /// that day, a small dot at the date's top corner (clear of "Today" and the chip's corner).
-    private func chipLabel(offset: Int, day: Date, planned: Int, estimate: Double, due: Bool, isSelected: Bool, onFill: Color) -> some View {
+    /// `over`: clearly more than a usual day, the Power Hours in Today's orange.
+    private func chipLabel(offset: Int, day: Date, planned: Int, estimate: Double, due: Bool, over: Bool,
+                           isSelected: Bool, onFill: Color) -> some View {
         let weekday: String = offset == 0 ? "Today" : day.formatted(.dateTime.weekday(.abbreviated))
         let figure: String = planned == 0 ? " " : (estimate > 0 ? PowerHours.format(estimate) : "\(planned)")
         let weekdayColor: Color = isSelected ? onFill : (offset == 0 ? Tint.today : Color.primary)
         let dateColor: Color = isSelected ? onFill : Color.primary
-        let figureColor: Color = isSelected ? onFill.opacity(0.9) : Color.secondary
+        let figureColor: Color = isSelected ? onFill.opacity(0.9) : (over ? Tint.todayInk : Color.secondary)
         return VStack(spacing: 2) {
             Text(weekday)
                 .theoFont(.caption, weight: .semibold)
@@ -1617,11 +1634,12 @@ struct DayStrip: View {
         return (planned, due)
     }
 
-    /// "12 planned, 5 PH, 1 due".
-    private static func spokenSummary(planned: Int, estimate: Double, due: Int) -> String {
+    /// "12 planned, 5 PH, 1 due, more than a usual day".
+    private static func spokenSummary(planned: Int, estimate: Double, due: Int, over: Bool = false) -> String {
         var parts = [planned == 0 ? "Nothing planned" : "\(planned) planned"]
         if estimate > 0 { parts.append(PowerHours.format(estimate)) }
         if due > 0 { parts.append("\(due) due") }
+        if over { parts.append("more than a usual day") }
         return parts.joined(separator: ", ")
     }
 }
@@ -1792,7 +1810,33 @@ struct PlanRow: View {
         .onHover { inside in
             hover(inside)
         }
+        // VoiceOver reads a sentence, not the symbols: the title (with its priority), then
+        // whether it's on the day, its parent, the line's facts in words and its other day.
+        .accessibilityLabel(spokenTitle)
+        .accessibilityValue(spokenValue)
         .accessibilityHint(isPlanned ? "Takes it off this day" : "Plans it for this day")
+    }
+
+    /// "Finish Q4 roadmap draft, high priority".
+    private var spokenTitle: String {
+        guard task.priority != .normal else { return title }
+        return title + ", " + task.priority.title.lowercased() + " priority"
+    }
+
+    /// "Planned for today, Subtask of Write report, Work, 2 Power Hours, 2 of 3 subtasks open".
+    private var spokenValue: String {
+        let today = app.dayStart
+        let dayText = DateText.dueInline(day, hasTime: false, today: today)
+        var parts: [String] = [(isPlanned ? "Planned for " : "Not planned for ") + dayText]
+        if let parentTitle { parts.append("Subtask of " + parentTitle) }
+        parts += TaskMetaLine(task: task, style: rowStyle, today: today, showAge: false).spokenParts
+        if let plannedDay = task.plannedDayLocal, !isPlanned {
+            parts.append("Planned for " + DateText.dueInline(plannedDay, hasTime: false, today: today))
+        }
+        if let style, style.subtaskCount > 0, treeCount == 0 {
+            parts.append("\(style.subtaskCount - style.subtasksDone) of \(style.subtaskCount) subtasks open")
+        }
+        return parts.joined(separator: ", ")
     }
 
     /// Two panes: the line can be dragged to the other pane, carrying its task's ID; the system

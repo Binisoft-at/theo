@@ -47,7 +47,7 @@ enum MatrixGeometry {
 
     static func dayLabel(_ days: Int?) -> String {
         switch days {
-        case nil: "No date"
+        case nil: "No deadline"
         case 0?: "Today"
         case 1?: "Tomorrow"
         case let days?: "In \(days) days"
@@ -116,12 +116,12 @@ struct MatrixBoard<Content: View>: View {
                 }
             }
             if !compact {
-                // Each label under its own column (today, in 7 days, in 14 days); "No date" ends
-                // flush with the grid. On a narrow grid "2 weeks" would run into it, so it waits
-                // for room (the iPhone shows Today, 1 week and No date).
+                // Each label under its own column (today, in 7 days, in 14 days); "No deadline"
+                // ends flush with the grid. On a narrow grid "2 weeks" would run into it, so it
+                // waits for room (the iPhone shows Today, 1 week and No deadline).
                 GeometryReader { geo in
                     let width = geo.size.width / CGFloat(Matrix.columns)
-                    let roomForTwoWeeks = width * CGFloat(Matrix.columns - 1 - 14) >= 64 * max(1, textScale)
+                    let roomForTwoWeeks = width * CGFloat(Matrix.columns - 1 - 14) >= 80 * max(1, textScale)
                     let columns = roomForTwoWeeks ? [0, 7, 14] : [0, 7]
                     let titles = ["Today", "1 week", "2 weeks"]
                     let row = labelRow * max(1, textScale) / 2
@@ -131,7 +131,7 @@ struct MatrixBoard<Content: View>: View {
                                 .fixedSize()
                                 .position(x: max((CGFloat(columns[index]) + 0.5) * width, 18), y: row)
                         }
-                        Text("No date")
+                        Text("No deadline")
                             .fixedSize()
                             .frame(width: geo.size.width, alignment: .trailing)
                             .position(x: geo.size.width / 2, y: row)
@@ -271,6 +271,8 @@ struct MatrixPlacementOverlay: View {
     // The app's own defaults, also inside the tour (its practice page has a store of its own).
     @AppStorage(Prefs.accent, store: UserDefaults.standard) private var accentRaw = AccentChoice.standard.rawValue
     @State private var cell: MatrixGeometry.Cell?
+    /// The grid takes the keys while it's open: arrows move the dot, Return places it.
+    @FocusState private var boardFocused: Bool
 
     /// The chosen accent, like every other picked thing on the grid and in its strip.
     private var accent: Color { (AccentChoice(rawValue: accentRaw) ?? .standard).color }
@@ -312,6 +314,15 @@ struct MatrixPlacementOverlay: View {
                 .sensoryFeedback(.selection, trigger: cell?.key)
                 .aspectRatio(1.1, contentMode: .fit)
                 .frame(maxWidth: 620)
+                // A keyboard (Mac, iPad): ↑ ↓ importance, ← → sooner or later, Return places it.
+                .focusable()
+                .focused($boardFocused)
+                .focusEffectDisabled()
+                .onKeyPress(.upArrow) { adjust(.increment, from: current); return .handled }
+                .onKeyPress(.downArrow) { adjust(.decrement, from: current); return .handled }
+                .onKeyPress(.leftArrow) { cell = moved(current, by: -1); return .handled }
+                .onKeyPress(.rightArrow) { cell = moved(current, by: 1); return .handled }
+                .onKeyPress(.return) { place(at: current); return .handled }
                 // VoiceOver, Switch Control and a keyboard can't drag: the grid is one element
                 // whose importance goes up and down (swipe up / down), with Sooner and Later as
                 // actions and activating it placing the task.
@@ -325,9 +336,12 @@ struct MatrixPlacementOverlay: View {
                 .accessibilityAction { place(at: current) }
                 Button("Cancel") { close() }
                     .buttonStyle(.glass)
+                    // Esc, with or without the grid holding the keys.
+                    .keyboardShortcut(.cancelAction)
             }
             .padding(20)
         }
+        .onAppear { Task { @MainActor in boardFocused = true } }
         // Over the page: VoiceOver stays on the grid and Cancel, not the lines behind it (one
         // container holding both, marked modal).
         .accessibilityElement(children: .contain)
@@ -407,10 +421,11 @@ struct MatrixPageView: View {
     }
 
     var body: some View {
-        // Each score once (a sort would work it out again for every comparison, on every drag step).
+        // Each key once (a sort would work it out again for every comparison, on every drag step);
+        // equal scores in Today's fixed order.
         let today = app.dayStart
-        let tasks = scoped.map { (task: $0, score: $0.matrixScore(today: today)) }
-            .sorted { $0.score > $1.score }
+        let tasks = scoped.map { (task: $0, key: $0.rankKey(today: today)) }
+            .sorted { Matrix.ranksBefore($0.key, $1.key) }
             .map(\.task)
         let rows = listRows(tasks)
         VStack(spacing: 0) {
@@ -579,6 +594,10 @@ struct MatrixPageView: View {
             .accessibilityElement()
             .accessibilityLabel(task.trimmedTitle)
             .accessibilityValue(MatrixGeometry.describe(cell))
+            // VoiceOver can't drag a dot: this places it one step at a time.
+            .accessibilityAction(named: "Place in Matrix…") {
+                Motion.animate(Motion.layout) { app.matrixTask = task }
+            }
     }
 
     /// The dot under a finger keeps up with it (a quick spring, cell by cell); a dot that moves
@@ -627,6 +646,10 @@ struct MatrixPageView: View {
                         TaskMetaLine(task: task, style: RowStyle(showGroup: true), today: app.dayStart, showAge: false)
                     }
                 }
+                // Read as a sentence: the title, then the line's facts in words ("2 Power Hours").
+                .accessibilityLabel(Self.title(of: task))
+                .accessibilityValue(TaskMetaLine(task: task, style: RowStyle(showGroup: true), today: app.dayStart, showAge: false)
+                    .spokenParts.joined(separator: ", "))
             }
             .navigationTitle(MatrixGeometry.describe(cluster.cell))
             #if os(iOS)
@@ -797,6 +820,9 @@ struct MatrixPageView: View {
         .buttonStyle(.pressable)
         .draggable(dragItem)
         .accessibilityAddTraits(isPicked ? .isSelected : [])
+        .accessibilityAction(named: "Place in Matrix…") {
+            Motion.animate(Motion.layout) { app.matrixTask = task }
+        }
     }
 
     @ViewBuilder
@@ -864,7 +890,15 @@ extension AppModel {
             store.save()
         }
         let title = task.trimmedTitle.isEmpty ? String(localized: "Task") : task.trimmedTitle
-        show("Moved “\(title)”", symbol: "square.grid.3x3.fill") {
+        // What changed, in words: a move sideways sets, moves or clears the deadline.
+        var parts: [String] = []
+        if current.column != target.column {
+            parts.append(task.dueLocal.map { "deadline " + DateText.dueInline($0, hasTime: task.dueHasTime, today: today) } ?? "no deadline")
+        }
+        if current.level != target.level {
+            parts.append("importance \(target.level)")
+        }
+        show("“\(title)”: " + parts.joined(separator: " · "), symbol: "square.grid.3x3.fill") {
             Motion.animate(Motion.list) {
                 task.dueDate = before.due
                 task.dueHasTime = before.hasTime
