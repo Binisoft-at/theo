@@ -135,6 +135,27 @@ struct DayBoundaryTests {
         #expect(boundary.dayStart(byAdding: -1, to: start) == date(2026, 10, 29, 4))
     }
 
+    /// With the day starting at 2:00, the spring-forward day (29 March 2026: 2:00 → 3:00) starts
+    /// at 3:00 and ends when the next one starts, at 2:00 (not 3:00): a line finished at 2:30 on
+    /// the 30th is on one day's page, not on both.
+    @Test func theDayStartsAtTwoAlsoWhenTheClocksSkipIt() {
+        let boundary = DayBoundary(startHour: 2, calendar: calendar)
+        let start = boundary.start(of: date(2026, 3, 29, 12))
+        #expect(start == date(2026, 3, 29, 3))
+        #expect(boundary.end(ofDayStarting: start) == date(2026, 3, 30, 2))
+        #expect(boundary.end(ofDayStarting: start) == boundary.start(of: date(2026, 3, 30, 12)))
+    }
+
+    /// Across the year's end: "Next Week" on a Sunday is the next day (the week starts on
+    /// Monday), on a Thursday the first Monday of the new year; a deadline's days and urgency
+    /// count across New Year.
+    @Test func nextWeekAndDeadlinesAcrossTheYearEnd() {
+        #expect(QuickDate.nextWeek.date(from: date(2026, 12, 27, 12), calendar: calendar) == date(2026, 12, 28, 0))
+        #expect(QuickDate.nextWeek.date(from: date(2026, 12, 31, 12), calendar: calendar) == date(2027, 1, 4, 0))
+        #expect(Matrix.daysUntil(date(2027, 1, 3, 0), today: date(2026, 12, 28, 4), calendar: calendar) == 6)
+        #expect(Matrix.urgency(daysUntilDue: 6) == 1 - 6.0 / 15.0)
+    }
+
     @Test func quickDates() {
         // Friday, 30 October 2026.
         let friday = date(2026, 10, 30, 12)

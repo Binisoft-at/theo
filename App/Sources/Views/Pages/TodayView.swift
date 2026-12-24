@@ -38,7 +38,10 @@ struct TodayView: View {
 
     init(dayStart: Date) {
         self.dayStart = dayStart
-        let since = DayBoundary.current.dayStart(byAdding: -14, to: dayStart)
+        // A later day's usual day is read from the weeks before today, as on Plan.
+        let boundary = DayBoundary.current
+        let anchor = min(dayStart, boundary.start(of: Date()))
+        let since = boundary.dayStart(byAdding: -14, to: anchor)
         let past = Date.distantPast
         _tasks = Query(filter: #Predicate<TaskItem> { task in
             task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
@@ -83,22 +86,29 @@ struct TodayView: View {
         }
     }
 
-    /// Finished in the seven days before today, by the (logical) day they were finished.
-    private func finishedLastWeek() -> [Date: [TaskItem]] {
+    /// Finished in the seven days before `anchor`, by the (logical) day they were finished.
+    private func finishedLastWeek(before anchor: Date) -> [Date: [TaskItem]] {
         let boundary = DayBoundary.current
-        let weekStart = boundary.dayStart(byAdding: -7, to: dayStart)
+        let weekStart = boundary.dayStart(byAdding: -7, to: anchor)
         var result: [Date: [TaskItem]] = [:]
         for task in tasks where task.isDone {
-            guard let finishedAt = task.completedAt, finishedAt >= weekStart, finishedAt < dayStart else { continue }
+            guard let finishedAt = task.completedAt, finishedAt >= weekStart, finishedAt < anchor else { continue }
             result[boundary.start(of: finishedAt), default: []].append(task)
         }
         return result
     }
 
+    /// Where "a usual day" is read up to: the page's day, or today for a day still ahead (so the
+    /// days ahead compare with the same usual day as Plan and the widget, not with a week that
+    /// holds today's half-done day, and a day a week or more ahead still has one).
+    private var usualAnchor: Date { min(dayStart, app.dayStart) }
+
     /// What the week's figures are read from: the page's day and the finished lines the query
     /// holds (how many, the latest, their Power Hours). Cheap to take on every render.
     private struct DoneSignature: Hashable {
         var day: Date
+        /// Where the usual day is read up to (`usualAnchor`): a new day recounts it.
+        var anchor = Date.distantPast
         var count = 0
         var latest = Date.distantPast
         var estimates = 0.0
@@ -114,7 +124,7 @@ struct TodayView: View {
     }
 
     private func doneSignature() -> DoneSignature {
-        var signature = DoneSignature(day: dayStart)
+        var signature = DoneSignature(day: dayStart, anchor: usualAnchor)
         for task in tasks where task.isDone {
             signature.count += 1
             signature.estimates += task.estimate
@@ -126,7 +136,8 @@ struct TodayView: View {
     /// The kept figures while they're current, else counted afresh (`body` then keeps them).
     private func weekFigures(_ signature: DoneSignature, sections: [UUID?: [TaskItem]]) -> WeekFigures {
         if let weekCache, weekCache.signature == signature { return weekCache }
-        let lastWeek = finishedLastWeek()
+        let anchor = signature.anchor
+        let lastWeek = finishedLastWeek(before: anchor)
         // What a usual day gets done, the way the Day Review counts a day (the page's own
         // sections hold those lines: no second fetch).
         let usual = DayReview.activeAverage(lastWeek.map {
@@ -134,7 +145,17 @@ struct TodayView: View {
                           done: $0.value.count)
         })
         let dayBefore = DayBoundary.current.dayStart(byAdding: -1, to: dayStart)
-        return WeekFigures(signature: signature, usual: usual, doneDayBefore: lastWeek[dayBefore] ?? [])
+        let doneDayBefore: [TaskItem]
+        if anchor == dayStart {
+            doneDayBefore = lastWeek[dayBefore] ?? []
+        } else {
+            // A day ahead: its day before isn't in that week (tomorrow's is today).
+            doneDayBefore = tasks.filter { task in
+                guard task.isDone, let finishedAt = task.completedAt else { return false }
+                return finishedAt >= dayBefore && finishedAt < dayStart
+            }
+        }
+        return WeekFigures(signature: signature, usual: usual, doneDayBefore: doneDayBefore)
     }
 
     var body: some View {
@@ -155,9 +176,9 @@ struct TodayView: View {
         let rows = self.rows(for: visible, sections: sections, focus: focus)
         let open = visible.filter { !$0.isDone }.count
         // The ring and "all done" count the day's plan; tasks finished without a plan show apart.
-        let done = visible.filter {
-            $0.isDone && (kind == .past ? $0.wasPlanned(on: dayStart) : $0.isPlanned(for: dayStart))
-        }.count
+        // On the plan at any point counts: a finished step that moved on with its open task (Move
+        // Open Tasks to Tomorrow) was done on this day's plan.
+        let done = visible.filter { $0.isDone && $0.wasPlanned(on: dayStart) }.count
         let extraDone = visible.count - open - done
         // The day's Power Hours left and done in one pass, with their tutoring (WITL) part.
         let splits = PageBuilder.estimateSplits(visible, fullSections: sections)

@@ -126,4 +126,14 @@ struct DayCloseTests {
                             DayClose.Line(index: 1, depth: 1, finished: true, counts: true)]])
         #expect(DayClose.blocks(ordered: items, finished: []).isEmpty)
     }
+
+    /// A main task finished the day after its subtask, which has Power Hours of its own: on its
+    /// day the main task's own 2 PH don't count either (the subtasks are the plan).
+    @Test func aMainTaskFinishedAfterItsStepCountsNothingOfItsOwn() {
+        let items = [
+            DayCloseItem(sortOrder: 1, indent: 0, isDone: true, estimate: 2),
+            DayCloseItem(sortOrder: 2, indent: 1, isDone: true, estimate: 0.5),
+        ]
+        #expect(DayClose.blocks(ordered: items, finished: [0]) == [[DayClose.Line(index: 0, depth: 0, finished: true, counts: false)]])
+    }
 }

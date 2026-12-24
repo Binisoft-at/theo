@@ -66,7 +66,7 @@ struct ShortcutLegend: View {
                 LegendItem(action: "Pause / resume focus", keys: "⇧⌥⌘F"),
                 LegendItem(action: "Record stand", keys: "⌥⌘S"),
                 LegendItem(action: "Details column", keys: "⌥⌘I"),
-            ]),
+            ], note: "In Place in Matrix: ↑ ↓ importance, ← → sooner or later, Return places it, Esc cancels."),
             LegendSection(title: "Editing", items: [
                 LegendItem(action: "Copy / cut / paste lines", keys: "⌘C  ⌘X  ⌘V"),
                 LegendItem(action: "Undo / redo", keys: "⌘Z  ⇧⌘Z"),

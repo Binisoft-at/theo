@@ -45,8 +45,9 @@ struct WatchTodayView: View {
         // Double Tap goes to the first open step, not the task above it (`DoubleTapTarget`).
         let doubleTapID = DoubleTapTarget.index(depths: rows.map(\.depth)).map { rows[$0].id }
         let done = WatchPage.completed(page)
-        // The ring counts the day's plan; something finished without a plan doesn't fill it.
-        let plannedDone = done.filter { $0.isPlanned(for: model.dayStart) }.count
+        // The ring counts the day's plan; something finished without a plan doesn't fill it. A
+        // finished step moved on with its open task was on the plan all the same.
+        let plannedDone = done.filter { $0.wasPlanned(on: model.dayStart) }.count
         let total = page.count - done.count + plannedDone
         let hours = today.hours
         let caption = dayCaption

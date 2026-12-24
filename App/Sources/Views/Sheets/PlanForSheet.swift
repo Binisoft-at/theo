@@ -46,7 +46,12 @@ struct PlanForSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        let usual = PlanView.usualDay(recentlyDone, today: app.dayStart)
+        // What planning adds to a day it isn't on yet. Tasks on different days: 0, so no day
+        // counts its own tasks twice.
+        let adding: Double = commonDay != nil || tasks.allSatisfy({ $0.plannedDay == nil })
+            ? PowerHours.total(blockLines, where: { !$0.isDone }) : 0
+        return NavigationStack {
             Form {
                 Section {
                     header
@@ -64,14 +69,14 @@ struct PlanForSheet: View {
                 }
                 .theoRows()
                 Section {
-                    PlanDayPicker(selected: commonDay) { day in
+                    PlanDayPicker(selected: commonDay, usual: usual, adding: adding) { day in
                         pick(day)
                     }
                     .listRowInsets(EdgeInsets())
                 } header: {
                     SectionHeading("Next Two Weeks", symbol: "calendar", color: Tint.planned)
                 } footer: {
-                    Text(loadFooter)
+                    Text(loadFooter(usual: usual, adding: adding))
                 }
                 .theoRows()
                 Section {
@@ -205,11 +210,13 @@ struct PlanForSheet: View {
         return Calendar.current.isDate(commonDay, inSameDayAs: day)
     }
 
-    /// "A usual day of yours: ~4 PH": what the figures are measured against.
-    private var loadFooter: String {
-        let usual = PlanView.usualDay(recentlyDone, today: app.dayStart)
+    /// "A usual day of yours: ~4 PH": what the figures are measured against, and what their
+    /// orange means.
+    private func loadFooter(usual: Double, adding: Double) -> String {
         let base = "Each day shows the Power Hours planned for it already; a blue dot means something is due."
-        return usual > 0 ? base + " A usual day of yours: " + PowerHours.usualDay(usual) + "." : base
+        guard usual > 0 else { return base }
+        let counted = adding > 0 ? (tasks.count == 1 ? " with this task" : " with these tasks") : ""
+        return base + " A usual day of yours: " + PowerHours.usualDay(usual) + "; orange: clearly more than that" + counted + "."
     }
 
     private func pick(_ day: Date?) {
@@ -256,14 +263,22 @@ private struct PlanQuickTile: View {
 struct PlanDayPicker: View {
     /// The day it's planned for now (filled), nil for none.
     let selected: Date?
+    /// A usual day's Power Hours (0: not known): a day clearly above it shows in orange.
+    var usual: Double = 0
+    /// Power Hours being planned: they count on every day but the one they're on.
+    var adding: Double = 0
     let onPick: (Date) -> Void
 
+    @Environment(AppModel.self) private var app
     @Query(filter: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false }, sort: \TaskItem.sortOrder)
     private var open: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
 
     var body: some View {
-        DayStrip(selected: selected ?? .distantPast, tasks: open.activeOnly(groups), onSelect: onPick)
+        // The same days and figures as Plan's strip, with the Focus filter too.
+        DayStrip(selected: selected ?? .distantPast,
+                 tasks: open.activeOnly(groups).focusFiltered(groups, ids: app.focusFilterShown),
+                 onSelect: onPick, usual: usual, adding: adding)
     }
 }

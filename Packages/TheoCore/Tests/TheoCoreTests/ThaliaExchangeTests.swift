@@ -505,9 +505,23 @@ struct ThaliaExchangeTests {
         let facts = TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-11-22", timeZone: vienna, dayStartHour: 4)
         #expect(facts["2026-11-21"]?.map(\.id).sorted() == ["ph-S", "task-S"])
         #expect(facts["2026-11-22"]?.map(\.id) == ["task-P"])
-        // Calendar days alone (the old rule) counted both.
+        // Calendar days alone count it once too: the step has Power Hours of its own, so the
+        // task's own stay aside on any day.
         let calendarOnly = TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-11-22", timeZone: vienna)
-        #expect(calendarOnly["2026-11-22"]?.contains { $0.id == "ph-P" } == true)
+        #expect(calendarOnly["2026-11-22"]?.contains { $0.id == "ph-P" } == false)
+    }
+
+    /// A task finished the day after its step (which has Power Hours of its own): the step
+    /// counts on its day, the task's own 2 PH on none, as Theo's day review counts them.
+    @Test func parentFinishedTheDayAfterItsStepAddsNoPowerHours() throws {
+        let tasks = [
+            done("P", "Projekt", group: "22CD", at: "2026-11-23T10:00:00+01:00", estimate: 2, order: 1, indent: 0),
+            done("S", "Schritt", group: "22CD", at: "2026-11-22T10:00:00+01:00", estimate: 0.5, order: 2, indent: 1),
+        ]
+        let facts = TheoExchange.facts(tasks: tasks, groups: groups, today: "2026-11-23", timeZone: vienna, dayStartHour: 4)
+        #expect(facts["2026-11-23"]?.map(\.id) == ["task-P"])
+        let step = try #require(facts["2026-11-22"]?.first { $0.id == "ph-S" })
+        #expect(step.value == 0.5)
     }
 
     /// Checked off in Haushalt with 3.2 Kunden; the group was renamed, remapped or deleted later:

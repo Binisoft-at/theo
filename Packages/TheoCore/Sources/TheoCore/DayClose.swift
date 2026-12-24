@@ -40,7 +40,10 @@ public enum DayClose {
         let visible = Checklist.visibleDepths(ordered: items) { finished.contains($0) }
         let finishedLines = items.indices.compactMap { index in visible[index].map { (index: index, depth: $0) } }
         let counted = PowerHours.countsOwnEstimate(finishedLines.map { Nested(item: items[$0.index], indent: $0.depth) })
-        let counting = Set(zip(finishedLines, counted).compactMap { $1 ? $0.index : nil })
+        // A line whose subtask has Power Hours (finished another day, or still open) never counts
+        // its own: the subtasks are the plan.
+        let aside = PowerHours.ownEstimateSetAside(items)
+        let counting = Set(zip(finishedLines, counted).compactMap { $1 && !aside[$0.index] ? $0.index : nil })
         var blocks: [[Line]] = []
         for index in items.indices where shown.contains(index) {
             let line = Line(index: index, depth: depths[index], finished: finished.contains(index), counts: counting.contains(index))

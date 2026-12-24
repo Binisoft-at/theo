@@ -138,6 +138,38 @@ public enum Matrix {
         return Rank(importance: importance(toReach: target, urgency: urgency(daysUntilDue: days)), days: days)
     }
 
+    /// Where a line goes in a ranked list. Equal scores keep one fixed order, the same on every
+    /// page and every device (Today's): by the group's place, then the line's own place, last
+    /// by the ids.
+    public struct RankKey: Sendable {
+        public var score: Double
+        public var done: Bool
+        /// The group's place in the sidebar (no group, or a group that's gone: before them all).
+        public var groupOrder: Double
+        /// The line's own place in its group.
+        public var order: Double
+        /// The group's id and then the line's, for two groups at the same place.
+        public var tieBreak: String
+
+        public init(score: Double, done: Bool = false, groupOrder: Double = 0, order: Double = 0, tieBreak: String = "") {
+            self.score = score
+            self.done = done
+            self.groupOrder = groupOrder
+            self.order = order
+            self.tieBreak = tieBreak
+        }
+    }
+
+    /// Whether `a` ranks above `b`: open before finished, the higher score first, then
+    /// `RankKey`'s fixed order for equal scores.
+    public static func ranksBefore(_ a: RankKey, _ b: RankKey) -> Bool {
+        if a.done != b.done { return !a.done }
+        if abs(a.score - b.score) > 1e-9 { return a.score > b.score }
+        if a.groupOrder != b.groupOrder { return a.groupOrder < b.groupOrder }
+        if a.order != b.order { return a.order < b.order }
+        return a.tieBreak < b.tieBreak
+    }
+
     // MARK: - Grid
 
     /// Columns: today ... +14 days, then one "no date" column.

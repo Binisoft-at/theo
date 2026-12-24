@@ -83,7 +83,8 @@ extension WidgetSnapshot {
                 open = visible.filter { !$0.isDone }.count
                 hours = totals.open + totals.done
             }
-            days.append(WeekDay(dayStart: day, open: open, powerHours: hours, isOver: DayReview.isOverplanned(planned: hours, average: usual)))
+            // A day whose plan is done stays calm, as on Today: beyond usual and finished is done.
+            days.append(WeekDay(dayStart: day, open: open, powerHours: hours, isOver: open > 0 && DayReview.isOverplanned(planned: hours, average: usual)))
         }
         return days
     }
@@ -154,7 +155,8 @@ extension WidgetSnapshot {
             dayEnd: end,
             open: openCount,
             done: visible.count - openCount,
-            plannedDone: visible.filter { $0.isDone && $0.isPlanned(for: day) }.count,
+            // On the day's plan at any point: a finished step moved on with its open task stays.
+            plannedDone: visible.filter { $0.isDone && $0.wasPlanned(on: day) }.count,
             waiting: carry.leftOver.count + carry.dueUnplanned.count,
             folded: ranked.folded,
             powerHoursLeft: totals.open,
@@ -301,6 +303,9 @@ extension WidgetSnapshot {
         let sectionID = first.groupID
         guard tasks.allSatisfy({ $0.groupID == sectionID }) else { return stored }
         let ordered = full.inManualOrder()
+        // A task whose subtasks have Power Hours (open or finished) doesn't count its own, as on Today.
+        let aside = PowerHours.ownEstimateSetAside(ordered)
+        let asideIDs = Set(ordered.indices.filter { aside[$0] }.map { ordered[$0].uuid })
         let shown = Set(tasks.map(\.uuid))
         let depths = Checklist.visibleDepths(ordered: ordered) { shown.contains(ordered[$0].uuid) }
         var placed: [UUID: Int] = [:]
@@ -309,7 +314,7 @@ extension WidgetSnapshot {
         }
         // A line missing from the full section: keep the stored nesting rather than guess.
         guard tasks.allSatisfy({ placed[$0.uuid] != nil }) else { return stored }
-        return tasks.map { SnapshotLine(task: $0, indent: placed[$0.uuid] ?? $0.indent) }
+        return tasks.map { SnapshotLine(task: $0, indent: placed[$0.uuid] ?? $0.indent, setAside: asideIDs.contains($0.uuid)) }
     }
 }
 
@@ -382,11 +387,13 @@ extension WidgetLists {
 private struct SnapshotLine: ChecklistItem, Estimated {
     let task: TaskItem
     let indent: Int
+    /// Its own Power Hours don't count: a subtask has some (`PowerHours.ownEstimateSetAside`).
+    var setAside = false
 
     var sortOrder: Double { task.sortOrder }
     var isDone: Bool { task.isDone }
     var completedAt: Date? { task.completedAt }
-    var estimate: Double { task.estimate }
+    var estimate: Double { setAside ? 0 : task.estimate }
     var tieKey: String { task.uuid.uuidString }
 }
 

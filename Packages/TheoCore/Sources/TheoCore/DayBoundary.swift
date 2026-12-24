@@ -26,8 +26,15 @@ public struct DayBoundary: Sendable {
             ?? calendar.date(byAdding: .hour, value: hour, to: midnight) ?? midnight
     }
 
+    /// When the next logical day starts. Almost always a calendar day later at the same hour;
+    /// on a day whose start hour the clocks skipped (2:00 on the spring-forward day, so it
+    /// started at 3:00) the next day still starts at 2:00, not at 3:00.
     public func end(ofDayStarting start: Date) -> Date {
-        calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        let next = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        // Cheap check first: this runs for every finished line a page looks at. A moment that
+        // isn't a day's start (a midnight key) keeps "a calendar day later", as before.
+        guard calendar.component(.hour, from: next) != startHour, self.start(of: start) == start else { return next }
+        return self.start(of: next)
     }
 
     public func dayStart(byAdding days: Int, to start: Date) -> Date {

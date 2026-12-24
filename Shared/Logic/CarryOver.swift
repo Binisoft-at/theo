@@ -56,14 +56,11 @@ enum CarryOver {
         return result
     }
 
-    /// Highest score first; equal scores keep their order.
+    /// Highest score first; equal scores in Today's fixed order (group, place, ID), whatever
+    /// order the store hands the tasks out in.
     private static func ranked(_ tasks: [TaskItem], dayStart: Date) -> [TaskItem] {
-        tasks.enumerated()
-            .map { (task: $0.element, score: $0.element.matrixScore(today: dayStart), order: $0.offset) }
-            .sorted { a, b in
-                if abs(a.score - b.score) > 1e-9 { return a.score > b.score }
-                return a.order < b.order
-            }
+        tasks.map { (task: $0, key: $0.rankKey(today: dayStart)) }
+            .sorted { Matrix.ranksBefore($0.key, $1.key) }
             .map(\.task)
     }
 }
