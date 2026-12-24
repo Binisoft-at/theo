@@ -1007,8 +1007,12 @@ extension AppModel {
             reveal(task)
             return
         }
-        // Never over half-written work (a stand, a group being edited, Import).
-        guard !sheetHoldsWork else { return }
+        // Never over half-written work (a stand, a group being edited, Import): the task opens
+        // once that sheet has closed.
+        guard !sheetHoldsWork else {
+            holdFromOutside(.task(task.uuid))
+            return
+        }
         closeSheets()
         Task { @MainActor [weak self] in
             // Long enough for the sheet's closing animation.
@@ -1030,8 +1034,12 @@ extension AppModel {
             showFocus = true
             return
         }
-        // Never over half-written work (a stand, a group being edited, Import).
-        guard !sheetHoldsWork else { return }
+        // Never over half-written work (a stand, a group being edited, Import): the timer opens
+        // once that sheet has closed.
+        guard !sheetHoldsWork else {
+            holdFromOutside(.focus)
+            return
+        }
         closeSheets()
         Task { @MainActor [weak self] in
             // Long enough for the sheet's closing animation.
@@ -1062,8 +1070,8 @@ extension AppModel {
     /// Entry, Quick Entry from Siri or the Action button). iPhone and iPad: an open sheet closes
     /// first, as for a link to a page, so the bar that takes the cursor is the one in sight, not
     /// one behind the sheet. A sheet holding typed work (`sheetHoldsWork`) stays, and the request
-    /// is dropped. The buttons inside Theo keep `requestQuickEntry()`; ⌘N closes only
-    /// Details (`TheoCommands.newTask()`).
+    /// waits until it has closed. The buttons inside Theo keep `requestQuickEntry()`; ⌘N closes
+    /// only Details (`TheoCommands.newTask()`).
     func requestQuickEntryFromOutside() {
         #if os(iOS)
         guard hasOpenSheet else {
@@ -1071,7 +1079,10 @@ extension AppModel {
             return
         }
         // Half-written work stays in front; the new task waits until it's saved or closed.
-        guard !sheetHoldsWork else { return }
+        guard !sheetHoldsWork else {
+            holdFromOutside(.quickEntry)
+            return
+        }
         closeSheets()
         Task { @MainActor [weak self] in
             // Long enough for the sheet's closing animation.
@@ -1091,11 +1102,17 @@ extension AppModel {
             || showImport || showFocus || showSettings || showCalendar
     }
 
+    /// A stand being written, a group being edited or Import is up (RootView carries out a
+    /// request from outside once it has closed).
+    var workSheetOpen: Bool {
+        standTask != nil || groupEditor != nil || showImport
+    }
+
     /// A sheet whose typed work a close from code would throw away (it keeps it only on Save or
     /// Done): a stand being written, a group being edited, Import, or anything presented over
     /// another sheet (a stand over Details or the focus timer, an alert).
     var sheetHoldsWork: Bool {
-        if standTask != nil || groupEditor != nil || showImport { return true }
+        if workSheetOpen { return true }
         return UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap { $0.windows }
@@ -1107,6 +1124,54 @@ extension AppModel {
     var sheetShowsToast: Bool {
         detailTask != nil || standOverview != nil || planBatch != nil || groupEditor != nil
             || showCalendar || showFocus || reviewDay != nil
+    }
+
+    /// Keeps a request from outside that a sheet holding typed work turned away (a newer one
+    /// takes its place); it's carried out once that sheet has closed (`runPendingFromOutside()`).
+    func holdFromOutside(_ request: OutsideRequest) {
+        pendingFromOutside = request
+        pendingFromOutsideAt = Date()
+    }
+
+    /// A sheet closed (RootView): a request from outside that waited for it is carried out once
+    /// the sheet's closing animation is over.
+    func runPendingFromOutsideSoon() {
+        guard pendingFromOutside != nil else { return }
+        Task { @MainActor [weak self] in
+            // Long enough for the sheet's closing animation.
+            try? await Task.sleep(for: .milliseconds(700))
+            self?.runPendingFromOutside()
+        }
+    }
+
+    /// The request from outside that waited for a sheet holding typed work, through the same
+    /// steps as when it came (they check again). One older than ten minutes is dropped: a task
+    /// shouldn't open long after its reminder was tapped. Still held back while such a sheet is
+    /// up (another window may have opened one, or this one still shows another over Details).
+    func runPendingFromOutside() {
+        guard let request = pendingFromOutside, !sheetHoldsWork else { return }
+        let heldSince = pendingFromOutsideAt ?? .distantPast
+        pendingFromOutside = nil
+        pendingFromOutsideAt = nil
+        guard Date().timeIntervalSince(heldSince) < 600 else { return }
+        switch request {
+        case .task(let id):
+            // Theo may have slept meanwhile: reveal picks Today or the group page by the current day.
+            refreshDay()
+            if let task = store.task(id: id), task.deletedAt == nil {
+                presentFromOutside(task)
+            }
+        case .focus:
+            // A phase that ran out meanwhile is caught up first, as for the banner itself.
+            tickFocus()
+            presentFocusFromOutside()
+        case .quickEntry:
+            // A new task from outside Theo is for today.
+            stepToday(by: 0)
+            requestQuickEntryFromOutside()
+        case .link(let url):
+            openLink(url)
+        }
     }
 
     /// Closes every sheet the window presents (a link or banner from outside wants the page).
@@ -1130,6 +1195,19 @@ extension AppModel {
 }
 
 #if os(iOS)
+/// Something from outside Theo that came while a sheet held typed work (`sheetHoldsWork`): kept
+/// in `AppModel.pendingFromOutside` and carried out once that sheet has closed.
+enum OutsideRequest: Equatable {
+    /// A reminder tapped, Siri's or Spotlight's Open Task.
+    case task(UUID)
+    /// A focus banner tapped.
+    case focus
+    /// A new task from outside (the icon's Quick Entry, Siri, the Action button).
+    case quickEntry
+    /// A `theo://` link to a task, the new-task field or the focus timer (`openLink(_:)`).
+    case link(URL)
+}
+
 /// Time iOS grants to finish a piece of work after Theo leaves the screen.
 @MainActor
 final class BackgroundWork {

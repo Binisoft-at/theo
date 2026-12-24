@@ -54,7 +54,10 @@ struct MenuBarView: View {
         let today = openTasks.activeOnly(groups).focusFiltered(groups, ids: app.focusFilterShown)
             .filter { !$0.isDone && PageBuilder.isOnToday($0, dayStart: app.dayStart) }
         let tickedHere = ticked.filter { $0.modelContext != nil && !$0.isDeleted && $0.deletedAt == nil && $0.isDone }
-        let all = blocks(today + tickedHere, groupedFrom: openTasks + tickedHere)
+        // Each group's whole list (open and finished), as the summary counts it: the rows then
+        // leave out a task's own Power Hours where the header's "PH left" does.
+        let nesting = PageBuilder.sections(containing: today + tickedHere)
+        let all = blocks(today + tickedHere, nesting: nesting)
         let openBlocks = all.filter { !$0.isDone }
         // The lines ↓ ↑ walk through, in the order shown: the open ones listed before "+N more".
         let keyLines: [String] = openBlocks.prefix(Self.shownBlocks).flatMap { block in
@@ -65,7 +68,7 @@ struct MenuBarView: View {
                 Text(DateText.pageTitle(app.dayStart))
                     .theoFont(.headline)
                 // The numbers roll as tasks are ticked off here.
-                summary(today)
+                summary(today, nesting: nesting)
                     .theoFont(.subheadline)
                     .foregroundStyle(.secondary)
                     .rollingNumber(today.count)
@@ -241,16 +244,17 @@ struct MenuBarView: View {
 
     // MARK: - Rows
 
-    /// Today's tasks the way Today ranks them, cut into top-level blocks. `context`: the open
-    /// tasks (and the ones ticked here), whose groups say who is whose parent.
-    private func blocks(_ tasks: [TaskItem], groupedFrom context: [TaskItem]) -> [MenuBarBlock] {
+    /// Today's tasks the way Today ranks them, cut into top-level blocks. `nesting`: each of
+    /// their groups' whole list (`PageBuilder.sections(containing:)`), which says who is whose
+    /// parent.
+    private func blocks(_ tasks: [TaskItem], nesting: [UUID?: [TaskItem]]) -> [MenuBarBlock] {
         var options = PageBuilder.Options()
         options.rankDay = app.dayStart
         options.collapsedTasks = app.collapsedTaskIDs
         // Nest by the real parents, so a subtask planned without its parent stands on its own.
-        // From the open tasks the panel already has, not a fetch of every task ever made on
-        // each redraw (only a subtask whose task is already finished then stands on its own).
-        options.fullSections = Dictionary(grouping: context, by: \.groupID)
+        // From the whole lists the summary reads anyway (no extra fetch on each redraw), so a
+        // task whose steps with Power Hours are all finished leaves its own out, as Today does.
+        options.fullSections = nesting
         var result: [MenuBarBlock] = []
         for row in PageBuilder.rankedRows(tasks, options: options) {
             guard case .task(let task, let depth, let style) = row else { continue }
@@ -354,9 +358,9 @@ struct MenuBarView: View {
     }
 
     /// "7 open · 3,5 PH left · 1 overdue".
-    private func summary(_ today: [TaskItem]) -> Text {
+    private func summary(_ today: [TaskItem], nesting: [UUID?: [TaskItem]]) -> Text {
         var line = Text("\(today.count) open")
-        let hours = PageBuilder.estimateTotals(today).open
+        let hours = PageBuilder.estimateTotals(today, fullSections: nesting).open
         if hours > 0 {
             let left: String = PowerHours.number(hours) + " PH left"
             line = Text("\(line) · \(Text(left).accessibilityLabel(Text(PowerHours.spoken(left))))")

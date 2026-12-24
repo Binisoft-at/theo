@@ -615,6 +615,16 @@ struct AppChrome: ViewModifier {
                 .frame(minWidth: 520, minHeight: 480, idealHeight: 640)
                 #endif
             }
+            #if os(iOS)
+            // A reminder, Siri, a link or a focus banner that came while a stand, the group
+            // editor or Import was open: carried out once that sheet (or the last one) has closed.
+            .onChange(of: app.workSheetOpen) { _, open in
+                if !open { app.runPendingFromOutsideSoon() }
+            }
+            .onChange(of: app.hasOpenSheet) { _, open in
+                if !open { app.runPendingFromOutsideSoon() }
+            }
+            #endif
             .overlay {
                 if let drag = app.matrixDrag {
                     MatrixDropOverlay(drag: drag)

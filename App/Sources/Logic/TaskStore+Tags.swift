@@ -6,20 +6,30 @@ import TheoCore
 struct TagChange {
     var tasks: [(task: TaskItem, tagsRaw: String)] = []
     var groups: [(group: TaskGroup, tagsRaw: String)] = []
-    var views: [(view: SavedView, queryRaw: String)] = []
+    var views: [(view: SavedView, queryRaw: String, name: String)] = []
 }
 
 /// A tag renamed, merged into another one or removed, on every task that has it at once.
 extension TaskStore {
-    /// Every live task carrying `tag`, open and finished. Only lines whose tags mention it are
-    /// read, then checked properly. In stored order.
-    func tasks(taggedWith tag: String) -> [TaskItem] {
+    /// Every live task carrying `tag`, open and finished; with `includingDeleted` also those in
+    /// Recently Deleted. Only lines whose tags mention it are read, then checked properly. In
+    /// stored order.
+    func tasks(taggedWith tag: String, includingDeleted: Bool = false) -> [TaskItem] {
         let key = Tags.clean(tag)
         guard !key.isEmpty else { return [] }
-        let descriptor = FetchDescriptor<TaskItem>(
-            predicate: #Predicate<TaskItem> { task in
+        // One literal predicate each: a Bool captured inside one isn't reliably translated.
+        let predicate: Predicate<TaskItem>
+        if includingDeleted {
+            predicate = #Predicate<TaskItem> { task in
+                task.tagsRaw.localizedStandardContains(key)
+            }
+        } else {
+            predicate = #Predicate<TaskItem> { task in
                 task.deletedAt == nil && task.tagsRaw.localizedStandardContains(key)
-            },
+            }
+        }
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: predicate,
             sortBy: [SortDescriptor(\TaskItem.sortOrder)]
         )
         let candidates = (try? context.fetch(descriptor)) ?? liveTasks()
@@ -27,7 +37,8 @@ extension TaskStore {
     }
 
     /// Gives `old` the name `new` on every task (finished ones too, so History and the tag's
-    /// page stay together), in every group's tags for new tasks and in every saved view. A name
+    /// page stay together, and those in Recently Deleted, so a restored one doesn't bring the
+    /// old name back), in every group's tags for new tasks and in every saved view. A name
     /// already in use merges the two. With `new` nil the tag goes from all of them. Returns what
     /// was there before, for `undoTagChange`.
     func replaceTag(_ old: String, with new: String?) -> TagChange {
@@ -41,7 +52,7 @@ extension TaskStore {
         func mentions(_ tags: [String]) -> Bool {
             tags.contains { Tags.clean($0) == from }
         }
-        for task in tasks(taggedWith: from) {
+        for task in tasks(taggedWith: from, includingDeleted: true) {
             let before = task.tagsRaw
             task.tags = replaced(task.tags)
             guard task.tagsRaw != before else { continue }
@@ -65,10 +76,15 @@ extension TaskStore {
             // every task under the old name: it keeps the tag, and shows nothing until a task has it.
             if new == nil && tags.isEmpty { continue }
             let before = view.queryRaw
+            let name = view.name
             query.tags = tags
             view.query = query
+            // "Save as View" on the tag's page named it "#tag": the name follows the tag.
+            if let new, view.name.trimmingCharacters(in: .whitespaces).hasPrefix("#"), Tags.clean(view.name) == from {
+                view.name = "#" + Tags.clean(new)
+            }
             view.touch()
-            change.views.append((view: view, queryRaw: before))
+            change.views.append((view: view, queryRaw: before, name: name))
         }
         save()
         return change
@@ -86,6 +102,7 @@ extension TaskStore {
         }
         for item in change.views {
             item.view.queryRaw = item.queryRaw
+            item.view.name = item.name
             item.view.touch()
         }
         save()

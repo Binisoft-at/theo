@@ -13,7 +13,8 @@ extension AppModel {
         let change = store.replaceTag(from, with: to)
         let allTasks = replaceTagInAllTasksQuery(from, with: to)
         if follow { go(.tag(to)) }
-        let what = Self.taskCount(change.tasks.count)
+        // Those in Recently Deleted follow too, but aren't counted.
+        let what = Self.taskCount(change.tasks.filter { $0.task.deletedAt == nil }.count)
         let message = merges ? "Merged #\(from) into #\(to) · \(what)" : "Renamed #\(from) to #\(to) · \(what)"
         show(message, symbol: "number") { [weak self] in
             guard let self else { return }
@@ -38,7 +39,8 @@ extension AppModel {
         if phonePath == NavigationPath([SidebarItem.tag(gone)]) { phonePath = NavigationPath() }
         #endif
         if follow { leaveTagPage() }
-        show("Removed #\(gone) from \(Self.taskCount(change.tasks.count))", symbol: "number") { [weak self] in
+        let what = Self.taskCount(change.tasks.filter { $0.task.deletedAt == nil }.count)
+        show("Removed #\(gone) from \(what)", symbol: "number") { [weak self] in
             guard let self else { return }
             self.store.undoTagChange(change)
             if let allTasks { UserDefaults.standard.set(allTasks, forKey: Prefs.allTasksQuery) }

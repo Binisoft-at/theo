@@ -260,10 +260,17 @@ enum TaskClipboardBridge {
     static func copyLink(_ task: TaskItem, app: AppModel) {
         guard let url = TheoLink.task(task.uuid).url else { return }
         #if os(iOS)
-        UIPasteboard.general.items = [[
+        // One item: Notes and Mail take the title as the link, plain-text places the address.
+        var item: [String: Any] = [
             UTType.url.identifier: url,
             UTType.utf8PlainText.identifier: url.absoluteString,
-        ]]
+        ]
+        let linked = NSAttributedString(string: task.trimmedTitle.isEmpty ? "Task" : task.trimmedTitle, attributes: [.link: url])
+        if let rtf = try? linked.data(from: NSRange(location: 0, length: linked.length),
+                                      documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]) {
+            item[UTType.rtf.identifier] = rtf
+        }
+        UIPasteboard.general.items = [item]
         #else
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()

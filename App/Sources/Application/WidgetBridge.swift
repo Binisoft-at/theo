@@ -130,9 +130,10 @@ enum WidgetBridge {
 extension AppModel {
     /// The `theo://` links (`TheoLink`) the widgets, Control Center, Shortcuts, Handoff and the
     /// calendar's appointments open (RootView's `onOpenURL`): a page (`theo://plan`,
-    /// `theo://group/<id>`; Today when it's gone), a task (`theo://task/<id>`; Today when it's
-    /// gone), the new-task field (`theo://quick-entry`), the Mac's Quick Add panel
-    /// (`theo://quick-add`) and the focus timer (`theo://focus`). Anything else opens Today.
+    /// `theo://group/<id>`; Today when it's gone), a task (`theo://task/<id>`; Recently Deleted
+    /// or Today, with a word, when it's gone), the new-task field (`theo://quick-entry`), the
+    /// Mac's Quick Add panel (`theo://quick-add`) and the focus timer (`theo://focus`). Anything
+    /// else opens Today.
     func openLink(_ url: URL) {
         guard url.scheme?.lowercased() == TheoLink.scheme else { return }
         // Theo may have slept overnight: the links mean the current day.
@@ -153,8 +154,17 @@ extension AppModel {
         #endif
         #if os(iOS)
         // A sheet holding typed work (a stand, a group being edited, Import) stays, and so does the
-        // page behind it: every kind of link below would be dropped there anyway, so nothing moves first.
-        if hasOpenSheet && sheetHoldsWork { return }
+        // page behind it, so nothing moves first. A task, a new task or the focus timer waits
+        // until that sheet has closed (`runPendingFromOutside()`); a page is dropped.
+        if hasOpenSheet && sheetHoldsWork {
+            switch link {
+            case .task, .quickEntry, .quickAdd, .focus:
+                holdFromOutside(.link(url))
+            case .page, .group, .savedView, .tag:
+                break
+            }
+            return
+        }
         #endif
         // From outside Theo (widgets, Control Center, Siri, Handoff), Today and a new task mean
         // today, as Go → Today does on the Mac, not a day stepped to earlier. A This Week
@@ -171,7 +181,7 @@ extension AppModel {
                 // Also while a sheet is open on the iPhone (it's closed first).
                 presentFromOutside(task)
             } else {
-                go(.today)
+                showMissingTask(store.task(id: id))
             }
         case .quickEntry, .quickAdd:
             // The List widget's "+": that group's page first, so the new task goes into it
@@ -214,6 +224,25 @@ extension AppModel {
             MainWindow.reopen()
         }
         #endif
+    }
+
+    /// A link to a task that's no longer among the lists says why, instead of opening Today
+    /// without a word: one in Recently Deleted opens that page, one gone for good (or not on
+    /// this device yet) opens Today.
+    private func showMissingTask(_ task: TaskItem?) {
+        #if os(iOS)
+        // The page and its word in front, as for a link to a page.
+        if hasOpenSheet { closeSheets() }
+        #endif
+        if let task {
+            go(.trash)
+            let title = task.trimmedTitle
+            show(title.isEmpty ? "That task is in Recently Deleted" : "“\(title)” is in Recently Deleted", symbol: "trash")
+        } else {
+            go(.today)
+            let arriving = Persistence.storeKind == .cloud && !sync.firstImportDone
+            show(arriving ? "That task hasn't arrived from iCloud yet" : "That task isn't in Theo anymore", symbol: "link")
+        }
     }
 
     /// The page, if what it shows is still there: a group or saved view deleted since the link

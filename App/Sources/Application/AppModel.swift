@@ -131,6 +131,12 @@ final class AppModel {
     var phoneTab: PhoneTab = .today
 
     var detailTask: TaskItem?
+    #if os(iOS)
+    /// A reminder, Siri, a link or a focus banner that came while a sheet held typed work, and
+    /// when: carried out once that sheet has closed (`runPendingFromOutside()`).
+    @ObservationIgnored var pendingFromOutside: OutsideRequest?
+    @ObservationIgnored var pendingFromOutsideAt: Date?
+    #endif
     /// The task whose stand is open (what was worked on, what's still open).
     var standTask: TaskItem?
     /// What's typed in each page's bottom bar and not added yet, so switching pages (or Select
