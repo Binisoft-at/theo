@@ -562,13 +562,15 @@ struct TrashView: View {
                             }
                             .tint(.green)
                         }
-                        // No full swipe: deleting here is for good, without Undo.
+                        // No full swipe: deleting here is for good, without Undo. It asks first,
+                        // so no destructive role: that would slide the row away before the answer.
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) {
+                            Button {
                                 groupToPurge = group
                             } label: {
                                 Label("Delete for Good", systemImage: "trash")
                             }
+                            .tint(.red)
                         }
                         .contextMenu {
                             Button("Restore") { app.store.restoreGroup(group) }
@@ -668,18 +670,30 @@ struct TrashView: View {
         // A group for good takes every task deleted from it, also those listed on their own.
         .sensoryFeedback(.warning, trigger: groupToPurge != nil) { _, asking in asking }
         .confirmationDialog(
-            "Delete “\(groupToPurge?.displayName ?? "")” for good?",
-            isPresented: Binding(get: { groupToPurge != nil }, set: { if !$0 { groupToPurge = nil } }),
+            purgeTitle,
+            isPresented: purgeAsked,
             titleVisibility: .visible,
             presenting: groupToPurge
         ) { group in
             Button(purgeButtonTitle(group), role: .destructive) {
+                // Let go of it first: nothing reads the group once it's gone for good.
+                groupToPurge = nil
                 app.store.purge([group])
             }
             Button("Cancel", role: .cancel) {}
         } message: { group in
             Text(purgeMessage(group))
         }
+    }
+
+    /// The question before a group is deleted for good.
+    private var purgeTitle: String {
+        "Delete “\(groupToPurge?.displayName ?? "")” for good?"
+    }
+
+    /// Whether that question is up (a group is waiting for the answer).
+    private var purgeAsked: Binding<Bool> {
+        Binding(get: { groupToPurge != nil }, set: { if !$0 { groupToPurge = nil } })
     }
 
     /// The deleted tasks a group takes with it when it's deleted for good (`TaskStore.purge`),
