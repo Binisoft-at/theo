@@ -1810,8 +1810,13 @@ struct TaskStore {
     static let tightGap = 0.000_001
 
     /// Saves the context. A failure is posted as "TheoSaveFailed" (with `message`) so the app
-    /// can say so instead of losing changes silently.
+    /// can say so instead of losing changes silently. Inside `holdingSaves` it waits for the end.
     func save() {
+        let key = ObjectIdentifier(context)
+        if let waiting = Self.heldSaves[key] {
+            if !waiting { Self.heldSaves[key] = true }
+            return
+        }
         do {
             try context.save()
         } catch {
@@ -1822,5 +1827,27 @@ struct TaskStore {
                 userInfo: ["message": error.localizedDescription]
             )
         }
+    }
+
+    /// Per context: true once a save was asked for while saves are held. (A store is made
+    /// afresh for each use, `app.store`; the context is what they share.)
+    private static var heldSaves: [ObjectIdentifier: Bool] = [:]
+
+    /// Runs `body` with one save at its end instead of one per change: a long pasted list adds
+    /// hundreds of lines, each of which would save on its own. Fetches inside still see the
+    /// unsaved lines. Not for anything that has to reach iCloud before it returns.
+    @discardableResult
+    func holdingSaves<T>(_ body: () -> T) -> T {
+        let key = ObjectIdentifier(context)
+        let outer = Self.heldSaves[key] == nil
+        if outer { Self.heldSaves[key] = false }
+        defer {
+            if outer {
+                let waiting = Self.heldSaves[key] ?? false
+                Self.heldSaves[key] = nil
+                if waiting { save() }
+            }
+        }
+        return body()
     }
 }

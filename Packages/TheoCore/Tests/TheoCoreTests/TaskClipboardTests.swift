@@ -36,4 +36,16 @@ struct TaskClipboardTests {
         #expect(text == "Call the bank about the card #phone\nFix the bike #home")
         #expect(TaskClipboard.text([]) == "")
     }
+
+    /// One line of a drag of several on the Mac keeps its nesting under the top dragged line.
+    @Test func aLineKeepsItsDepthBelowTheTopOfTheDrag() {
+        #expect(TaskClipboard.text([.init(title: "Book the train", depth: 2)], baseDepth: 1) == "\tBook the train")
+        #expect(TaskClipboard.text([.init(title: "Book the train", depth: 2)]) == "Book the train")
+    }
+
+    /// Theo knows its own Cut when it's pasted back, also with other line endings or edges.
+    @Test func sameTextIgnoresLineEndingsAndEdges() {
+        #expect(TaskClipboard.sameText("Plan the trip\r\n\tBook the train\r\n", "Plan the trip\n\tBook the train"))
+        #expect(!TaskClipboard.sameText("Plan the trip", "Plan the trip\n\tBook the train"))
+    }
 }

@@ -98,13 +98,37 @@ enum TaskDrag {
         items.map(\.payload)
     }
 
-    /// Lines of these tasks as text (`TaskClipboard`): depths as listed, finished ones marked.
+    /// Lines of these tasks as text (`TaskClipboard`): depths as listed (from `baseDepth` when
+    /// given), finished ones marked.
     @MainActor
-    static func text(_ tasks: [(task: TaskItem, depth: Int)]) -> String {
+    static func text(_ tasks: [(task: TaskItem, depth: Int)], baseDepth: Int? = nil) -> String {
         TaskClipboard.text(tasks.map { entry in
             TaskClipboard.Line(title: entry.task.trimmedTitle, depth: entry.depth, isDone: entry.task.isDone,
                                priority: entry.task.priority, tags: entry.task.tags)
-        })
+        }, baseDepth: baseDepth)
+    }
+
+    /// Each task with every line nested under it (folded and finished ones too), as Copy and
+    /// Cut take them: the task at its depth as given, the lines below at theirs under it, each
+    /// line once. `heads` are the tasks that start a block (a selected step under a selected
+    /// task goes with that task's block).
+    @MainActor
+    static func blocks(_ tasks: [(task: TaskItem, depth: Int)], store: TaskStore) -> (lines: [(task: TaskItem, depth: Int)], heads: [TaskItem]) {
+        var layouts: [UUID?: SectionLayout] = [:]
+        var seen = Set<ObjectIdentifier>()
+        var lines: [(task: TaskItem, depth: Int)] = []
+        var heads: [TaskItem] = []
+        for entry in tasks where !seen.contains(ObjectIdentifier(entry.task)) {
+            let layout = layouts[entry.task.groupID] ?? store.layout(for: entry.task.groupID)
+            layouts[entry.task.groupID] = layout
+            heads.append(entry.task)
+            let base = layout.depth(of: entry.task)
+            for item in layout.block(of: entry.task) where !seen.contains(ObjectIdentifier(item)) {
+                seen.insert(ObjectIdentifier(item))
+                lines.append((item, entry.depth + max(0, layout.depth(of: item) - base)))
+            }
+        }
+        return (lines, heads)
     }
 
     /// Lines can be dragged out where the sidebar sits next to the list: on the Mac and iPad.
@@ -194,23 +218,26 @@ enum TaskDrag {
         var created: [TaskItem] = []
         var toPlan: [TaskItem] = []
         Motion.animate(Motion.list) {
-            for line in ordered {
-                var entry = QuickParser.parse(line.title, groups: refs, now: app.dayStart)
-                guard !entry.title.isEmpty else { continue }
-                let task: TaskItem
-                if line.level > 0, line.level <= parents.count {
-                    task = store.addSubtask(entry, to: parents[line.level - 1])
-                } else {
-                    if filesInRow { entry.groupID = groupID }
-                    task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
-                    // "plan Monday" in the text put it there already.
-                    if day != nil, entry.plannedDay == nil { toPlan.append(task) }
+            // One save for the whole drop.
+            store.holdingSaves {
+                for line in ordered {
+                    var entry = QuickParser.parseListLine(line.title, groups: refs, now: app.dayStart)
+                    guard !entry.title.isEmpty else { continue }
+                    let task: TaskItem
+                    if line.level > 0, line.level <= parents.count {
+                        task = store.addSubtask(entry, to: parents[line.level - 1])
+                    } else {
+                        if filesInRow { entry.groupID = groupID }
+                        task = store.addTask(entry, defaultGroupID: groupID, placement: placement)
+                        // "plan Monday" in the text put it there already.
+                        if day != nil, entry.plannedDay == nil { toPlan.append(task) }
+                    }
+                    parents = Array(parents.prefix(line.level)) + [task]
+                    created.append(task)
                 }
-                parents = Array(parents.prefix(line.level)) + [task]
-                created.append(task)
+                // Each with its subtasks.
+                if let day, !toPlan.isEmpty { store.plan(toPlan, for: day) }
             }
-            // Each with its subtasks.
-            if let day, !toPlan.isEmpty { store.plan(toPlan, for: day) }
         }
         let added = created
         guard !added.isEmpty else { return false }

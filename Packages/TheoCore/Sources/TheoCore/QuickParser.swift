@@ -402,6 +402,23 @@ public enum QuickParser {
         return entry
     }
 
+    /// A line of a pasted or dropped list, read as the bottom bar reads a line, except that a
+    /// day that doesn't say it's the deadline ("Montag", "morgen" without "bis" or a time) stays
+    /// in the title, as in a line typed into a list: a list shows no chips to undo a guess.
+    public static func parseListLine(
+        _ text: String,
+        groups: [GroupRef],
+        options: Options = .all,
+        now: Date = Date(),
+        clock: Date = Date(),
+        calendar: Calendar = .current
+    ) -> ParsedEntry {
+        let entry = parse(text, groups: groups, options: options, now: now, clock: clock, calendar: calendar)
+        guard entry.dueIsUnclear, options.contains(.dates) else { return entry }
+        return parse(text, groups: groups, options: options.subtracting(.dates).union(.markedDates),
+                     now: now, clock: clock, calendar: calendar)
+    }
+
     /// A day right next to a plan word: after it ("plan Monday", "plan for Friday", "plan auf
     /// morgen", "einplanen am 15.12.") or before it ("Montag planen", "für Freitag einplanen").
     /// One with "bis", "until" or "by" stays a deadline ("Urlaub planen bis Freitag"), and a plan

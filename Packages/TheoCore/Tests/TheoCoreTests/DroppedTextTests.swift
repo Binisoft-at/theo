@@ -11,11 +11,12 @@ struct DroppedTextTests {
         #expect(!dropped.cut)
     }
 
-    @Test func tickedLinesAndTheirSubtasksStayOut() {
+    /// As Import reads a note: a ticked line stays out, the open lines under it come in a level higher.
+    @Test func tickedLinesStayOutTheirOpenStepsComeIn() {
         let text = "- Plan a hike\n    - Check the weather\n- [x] Buy flowers\n    - Pick a vase\n- Pack snacks"
         let dropped = Composer.openLines(text, limit: 50)
-        #expect(dropped.lines.map(\.title) == ["Plan a hike", "Check the weather", "Pack snacks"])
-        #expect(dropped.lines.map(\.level) == [0, 1, 0])
+        #expect(dropped.lines.map(\.title) == ["Plan a hike", "Check the weather", "Pick a vase", "Pack snacks"])
+        #expect(dropped.lines.map(\.level) == [0, 1, 0, 0])
     }
 
     @Test func emptyLinesAndBlankTextGiveNothing() {

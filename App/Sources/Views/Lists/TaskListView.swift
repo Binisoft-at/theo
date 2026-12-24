@@ -435,29 +435,34 @@ struct TaskListView<Header: View>: View {
         }
     }
 
-    /// What another app (Notes, Mail) gets from the drag: the dragged lines as text. On the Mac
-    /// each selected line hands over its own line (the system collects one item per line); on
-    /// the iPad one drag carries them all.
+    /// What another app (Notes, Mail) gets from the drag: the dragged lines as text, a line
+    /// dragged on its own with its subtasks, as Copy gives them. On the Mac each of several
+    /// selected lines hands over its own line (the system collects one item per line), nested
+    /// under the shallowest dragged one; on the iPad one drag carries them all.
     private func draggedText(_ task: TaskItem) -> String {
-        #if os(macOS)
-        let ids: Set<UUID> = [task.uuid]
-        #else
         let ids = Set(draggedIDs(task))
-        #endif
-        return TaskDrag.text(rows.compactMap { row -> (task: TaskItem, depth: Int)? in
+        let dragged = rows.compactMap { row -> (task: TaskItem, depth: Int)? in
             guard case .task(let listed, let depth, _) = row, ids.contains(listed.uuid) else { return nil }
             return (listed, depth)
-        })
+        }
+        #if os(macOS)
+        if ids.count > 1 {
+            guard let own = dragged.first(where: { $0.task.uuid == task.uuid }) else { return "" }
+            return TaskDrag.text([own], baseDepth: dragged.map(\.depth).min())
+        }
+        #endif
+        return TaskDrag.text(TaskDrag.blocks(dragged, store: app.store).lines)
     }
 
-    /// ⌘C on the list (no line being edited): the selected lines as text, nested as shown.
+    /// ⌘C on the list (no line being edited): the selected lines as text, nested as shown, each
+    /// with the lines nested under it (as Cut takes them).
     private func selectionText() -> String {
         let selected = app.selectedRowIDs
         guard focusedID == nil, !selected.isEmpty else { return "" }
-        return TaskDrag.text(rows.compactMap { row -> (task: TaskItem, depth: Int)? in
+        return TaskDrag.text(TaskDrag.blocks(rows.compactMap { row -> (task: TaskItem, depth: Int)? in
             guard case .task(let listed, let depth, _) = row, selected.contains(listed.rowID) else { return nil }
             return (listed, depth)
-        })
+        }, store: app.store).lines)
     }
 
     /// Where pasted or dropped lines go (see `paste`).
@@ -480,25 +485,17 @@ struct TaskListView<Header: View>: View {
     private func cutSelection() -> String {
         let selected = app.selectedRowIDs
         guard focusedID == nil, !selected.isEmpty else { return "" }
-        let store = app.store
-        var layouts: [UUID?: SectionLayout] = [:]
-        var seen = Set<ObjectIdentifier>()
-        var lines: [(task: TaskItem, depth: Int)] = []
-        for row in rows {
-            guard case .task(let task, let depth, _) = row, selected.contains(task.rowID),
-                  !seen.contains(ObjectIdentifier(task)) else { continue }
-            let layout = layouts[task.groupID] ?? store.layout(for: task.groupID)
-            layouts[task.groupID] = layout
-            // Depths as listed, the nested lines below at their depth under it.
-            let base = layout.depth(of: task)
-            for item in layout.block(of: task) where !seen.contains(ObjectIdentifier(item)) {
-                seen.insert(ObjectIdentifier(item))
-                lines.append((item, depth + max(0, layout.depth(of: item) - base)))
-            }
-        }
+        // Depths as listed, the nested lines below at their depth under it.
+        let cut = TaskDrag.blocks(rows.compactMap { row -> (task: TaskItem, depth: Int)? in
+            guard case .task(let task, let depth, _) = row, selected.contains(task.rowID) else { return nil }
+            return (task, depth)
+        }, store: app.store)
+        let lines = cut.lines
         guard !lines.isEmpty else { return "" }
         let text = TaskDrag.text(lines)
         let tasks = lines.map(\.task)
+        // ⌘V with this text brings these lines back (`paste`).
+        app.lastCut = CutMark(text: text, rootIDs: cut.heads.map(\.uuid), lineIDs: tasks.map(\.uuid))
         let model = app
         // Once the clipboard has the text.
         Task { @MainActor in
@@ -508,11 +505,10 @@ struct TaskListView<Header: View>: View {
     }
 
     /// Lines pasted (⌘V) or dropped on the list, read as the bottom bar reads a pasted list: they
-    /// go where `target` says. Indented lines become subtasks; marks, tags and dates typed in a
-    /// line count; ticked-off lines are left out. The toast offers Undo.
+    /// go where `target` says. Indented lines become subtasks; marks, tags and deadlines typed in
+    /// a line count (a day alone stays text, `parseListLine`); ticked-off lines are left out. The
+    /// toast offers Undo. ⌘V of what ⌘X just cut brings those lines themselves back instead.
     private func paste(_ text: String, below target: PasteTarget) {
-        let lines = QuickEntryBar.openLines(Composer.lines(text))
-        guard !lines.isEmpty else { return }
         var anchor: TaskItem?
         // Dropped under a heading or above the first line: the first line goes to the top of
         // that section (`topGroupID`), the others follow it.
@@ -541,35 +537,45 @@ struct TaskListView<Header: View>: View {
                 topGroupID = rows.first(where: { $0.task != nil })?.task?.groupID ?? defaultGroupID
             }
         }
+        // ⌘V goes below the selected line, so into its group (none selected: the page's own).
+        if case .selection = target, pasteCut(text, toGroup: anchor != nil ? anchor?.groupID : defaultGroupID) {
+            return
+        }
+        let lines = QuickEntryBar.openLines(Composer.lines(text))
+        guard !lines.isEmpty else { return }
         let refs = GroupTree.ordered(app.store.liveGroups()).map { item in
             QuickParser.GroupRef(id: item.group.uuid, name: item.group.displayName, parentID: item.group.parentUUID)
         }
         var parents: [TaskItem] = []
         var created: [TaskItem] = []
+        let store = app.store
         Motion.animate(Motion.list) {
-            for line in lines {
-                var entry = QuickParser.parse(line.title, groups: refs, now: app.dayStart)
-                guard !entry.title.isEmpty else { continue }
-                let new: TaskItem
-                if line.level > 0, line.level <= parents.count {
-                    new = app.store.addSubtask(entry, to: parents[line.level - 1])
-                } else if let above = anchor, entry.groupID == nil || entry.groupID == above.groupID {
-                    new = app.store.insertSibling(after: above, title: entry.title)
-                    applyTyped(entry, to: new)
-                    anchor = new
-                } else if startsAtTop, entry.groupID == nil || entry.groupID == topGroupID {
-                    entry.groupID = topGroupID
-                    new = app.store.addTask(entry, defaultGroupID: topGroupID, placement: .top)
-                    anchor = new
-                } else {
-                    if entry.groupID == nil { entry.groupID = defaultGroupID }
-                    new = app.store.addTask(entry, defaultGroupID: defaultGroupID, placement: .bottom)
+            // One save for the whole list, not several for each line.
+            store.holdingSaves {
+                for line in lines {
+                    var entry = QuickParser.parseListLine(line.title, groups: refs, now: app.dayStart)
+                    guard !entry.title.isEmpty else { continue }
+                    let new: TaskItem
+                    if line.level > 0, line.level <= parents.count {
+                        new = store.addSubtask(entry, to: parents[line.level - 1])
+                    } else if let above = anchor, entry.groupID == nil || entry.groupID == above.groupID {
+                        new = store.insertSibling(after: above, title: entry.title)
+                        applyTyped(entry, to: new)
+                        anchor = new
+                    } else if startsAtTop, entry.groupID == nil || entry.groupID == topGroupID {
+                        entry.groupID = topGroupID
+                        new = store.addTask(entry, defaultGroupID: topGroupID, placement: .top)
+                        anchor = new
+                    } else {
+                        if entry.groupID == nil { entry.groupID = defaultGroupID }
+                        new = store.addTask(entry, defaultGroupID: defaultGroupID, placement: .bottom)
+                    }
+                    if line.level == 0, let plansFor, entry.plannedDay == nil { store.plan([new], for: plansFor) }
+                    parents = Array(parents.prefix(line.level)) + [new]
+                    created.append(new)
                 }
-                if line.level == 0, let plansFor, entry.plannedDay == nil { app.store.plan([new], for: plansFor) }
-                parents = Array(parents.prefix(line.level)) + [new]
-                created.append(new)
+                store.save()
             }
-            app.store.save()
         }
         guard !created.isEmpty else { return }
         let pasted = Set(created.filter { $0.indent == 0 || created.count == 1 }.map(\.rowID))
@@ -579,10 +585,47 @@ struct TaskListView<Header: View>: View {
         #else
         app.selectedRowIDs = pasted
         #endif
-        let store = app.store
         app.show(created.count == 1 ? "Pasted 1 line" : "Pasted \(created.count) lines", symbol: "doc.on.clipboard") {
             Motion.animate(Motion.list) { store.purge(created) }
         }
+    }
+
+    /// ⌘V of the text the last ⌘X put on the clipboard, while every cut line is still in Recently
+    /// Deleted: the lines themselves come back (finished steps, Power Hours, deadlines,
+    /// descriptions, reminders and numbers as they were), filed at the bottom of `groupID`, or
+    /// where they were when that's their group. False when the text is anything else (another
+    /// app's, edited, a second ⌘V): then it's pasted as new lines.
+    private func pasteCut(_ text: String, toGroup groupID: UUID?) -> Bool {
+        guard let mark = app.lastCut, TaskClipboard.sameText(text, mark.text) else { return false }
+        let store = app.store
+        let lines = mark.lineIDs.compactMap { store.task(id: $0) }
+        guard lines.count == mark.lineIDs.count, lines.allSatisfy({ $0.deletedAt != nil }) else { return false }
+        app.lastCut = nil
+        let roots = mark.rootIDs.compactMap { store.task(id: $0) }
+        var moved = false
+        Motion.animate(Motion.list) {
+            store.restore(lines)
+            // Pasted on a day's page: on that day's plan, as pasted lines are.
+            if let plansFor {
+                let unplanned = roots.filter { !$0.isDone && !$0.isPlanned(for: plansFor) }
+                if !unplanned.isEmpty { store.plan(unplanned, for: plansFor) }
+            }
+            // Its toast offers Undo (back where they were before the cut).
+            let moving = roots.filter { $0.groupID != groupID }
+            if !moving.isEmpty {
+                app.move(moving, toGroup: groupID)
+                moved = true
+            }
+        }
+        if !moved {
+            app.show(Counted.text(roots.count, "task") + " back", symbol: "arrow.uturn.backward")
+        }
+        #if os(iOS)
+        if app.isSelecting { app.selectedRowIDs = Set(roots.map(\.rowID)) }
+        #else
+        app.selectedRowIDs = Set(roots.map(\.rowID))
+        #endif
+        return true
     }
 
     /// The tasks a drag of `task` takes, read when the drag starts: the selected lines on this
@@ -1156,14 +1199,22 @@ struct TaskListView<Header: View>: View {
         }
     }
 
-    /// A list pasted into a line, as the bottom bar reads one: list marks ("- [ ] ", "• ") go,
-    /// indentation nests lines under the one above, ticked-off lines (and what's under them)
-    /// and empty lines are left out. The first line stays this task's title.
+    /// A list pasted into a line, read as a list pasted on the list (`paste`): list marks go,
+    /// indentation nests lines under the one above, ticked-off lines and empty lines are left
+    /// out, "(0,5PH)", "!!", "#tag" and deadlines count, and the toast offers Undo. The first
+    /// line stays this task's title (what it says counts too).
     private func pasteLines(into task: TaskItem, _ rest: [String]) {
         if let first = Composer.lines(task.title).first, first.title != task.trimmedTitle, !first.done {
             task.title = first.title
             task.touch()
         }
+        app.store.applyInlineShortcuts(task)
+        if let row = rows.first(where: { $0.task?.rowID == task.rowID }) {
+            paste(rest.joined(separator: "\n"), below: .below(row))
+            focusedID = nil
+            return
+        }
+        // Not on this page's rows: line by line after it, as before.
         let lines = QuickEntryBar.openLines(Composer.lines(rest.joined(separator: "\n")))
         guard !lines.isEmpty else { return }
         Motion.animate(Motion.list) {

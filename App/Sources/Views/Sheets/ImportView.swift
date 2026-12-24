@@ -75,7 +75,7 @@ struct ImportView: View {
                 } header: {
                     Text("Paste your note")
                 } footer: {
-                    Text("In Notes: select all in your daily note, copy, and paste here. Checklist items become tasks, indented items become subtasks, “#” lines become groups and “##” lines subgroups inside them. “(0,5PH)” sets the estimate, “📅 2026-11-04” the deadline, “!!” the priority, “∞” makes a task ongoing, and a line starting with “>” is a note for the task above.")
+                    Text("In Notes: select all in your daily note, copy, and paste here. Checklist items become tasks, indented items become subtasks, “#” lines become groups and “##” lines subgroups inside them. “(0,5PH)” sets the estimate, “bis 23.12.”, “deadline Freitag” or “📅 2026-11-04” the deadline, “!!” the priority, “∞” makes a task ongoing, and a line starting with “>” is a note for the task above. A line that is only a date, like the note's title, is left out.")
                 }
                 .theoRows()
 
@@ -101,7 +101,7 @@ struct ImportView: View {
                 }
             }
             .confirmationDialog("Replace your open tasks?", isPresented: $confirmReplace, titleVisibility: .visible) {
-                Button("Replace with \(tasks) Tasks", role: .destructive) { runImport(parsed, replacing: true) }
+                Button("Replace with \(Counted.text(tasks, "Task"))", role: .destructive) { runImport(parsed, replacing: true) }
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Your open tasks move to Recently Deleted, then these are imported into your groups by name. They come in as new tasks: the plans, repeats, reminders and descriptions of the replaced ones stay with those in Recently Deleted. Finished tasks, History and your groups (colours, icons, Thalia categories) stay. A backup is made first; you can also undo right after, or restore from Recently Deleted for 30 days.")
@@ -136,7 +136,31 @@ struct ImportView: View {
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 620)
         #endif
+        .onAppear { fillInDemoNote() }
     }
+
+    /// Screenshots only ("-TheoScreen import"): a made-up note pasted in, so the preview shows
+    /// what Theo makes of it.
+    private func fillInDemoNote() {
+        let args = ProcessInfo.processInfo.arguments
+        guard Persistence.isDemo, text.isEmpty, let index = args.firstIndex(of: "-TheoScreen"), index + 1 < args.count,
+              args[index + 1] == "import" else { return }
+        text = Self.demoNote
+        ShotLog.note("import up")
+    }
+
+    private static let demoNote = """
+    Mittwoch, 23. Dezember
+    # Home
+    - [ ] Order the birthday cake bis Freitag (0,5PH) !!
+        - [ ] Pick a flavour
+    - [x] Water the plants
+    - [ ] Call the plumber #house
+    # Work
+    1.\tSend the quarterly report deadline 30.12. (1,5PH)
+    2.\tBook the meeting room
+        > for the team lunch
+    """
 
     /// How the note is read, and whether it replaces what's there (red: it clears everything).
     private var optionsSection: some View {
@@ -206,7 +230,8 @@ struct ImportView: View {
     }
 
     /// One line as it will be imported: groups in bold with a folder, tasks with their
-    /// checkbox, notes small under the task they belong to.
+    /// checkbox and title as Theo makes it, with what was read from the line ("due Friday ·
+    /// !! · 1,5 PH") small below, notes small under the task they belong to.
     @ViewBuilder
     private func previewLine(_ line: NotesImport.Line) -> some View {
         if line.isHeading {
@@ -225,13 +250,45 @@ struct ImportView: View {
                 .lineLimit(2)
                 .padding(.leading, CGFloat(line.indent) * 20 + 26)
         } else {
-            HStack(spacing: 8) {
+            // Read as the import reads it (only the lines shown, at most `previewLimit`).
+            let entry = QuickParser.parse(line.title, groups: [], options: NotesImport.parseOptions, now: app.dayStart)
+            let understood = Self.understood(entry, done: line.done, today: app.dayStart)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: line.done ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(line.done ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.secondary))
-                Text(line.title)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(entry.title)
+                    if !understood.isEmpty {
+                        Text(understood)
+                            .theoFont(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             .padding(.leading, CGFloat(line.indent) * 20)
         }
+    }
+
+    /// What the import takes from a line besides its title, worded as the bottom bar's
+    /// confirmation words it: "due Friday · !! · 1,5 PH · ∞ · #home". A ticked line brings no
+    /// Power Hours.
+    private static func understood(_ entry: ParsedEntry, done: Bool, today: Date) -> String {
+        var text = CaptureSummary.describe(
+            groupName: nil,
+            due: entry.due,
+            dueHasTime: entry.dueHasTime,
+            today: today,
+            priority: entry.priority,
+            estimate: done ? nil : entry.estimate,
+            defaultEstimate: PowerHours.defaultForNewTasks,
+            recurrence: nil,
+            ongoing: entry.ongoing,
+            witl: entry.witl && !done
+        )
+        for tag in entry.tags {
+            text += (text.isEmpty ? "#" : " · #") + tag
+        }
+        return text
     }
 
     private func runImport(_ lines: [NotesImport.Line], replacing: Bool) {
@@ -254,12 +311,15 @@ struct ImportView: View {
             }
         }
         let cleared = replacing ? store.clearEverything() : nil
-        let count = store.importLines(lines, skipDone: skipDone)
+        let result = store.importLines(lines, skipDone: skipDone)
+        let count = result.created
+        // Lines left out because those tasks are open already (the same note imported again).
+        let alreadyThere = result.alreadyThere > 0 ? " · \(result.alreadyThere) already there" : ""
         if let cleared {
             // The groups stay, as the question promises, even those nothing was imported into.
             let imported = store.liveTasks().filter { $0.createdAt >= start }
             let newGroups = store.liveGroups().filter { $0.createdAt >= start }
-            app.show("Replaced open tasks · \(Counted.text(count, "task")) imported", symbol: "square.and.arrow.down.fill") {
+            app.show("Replaced open tasks · \(Counted.text(count, "task")) imported" + alreadyThere, symbol: "square.and.arrow.down.fill") {
                 // Undo: the import goes, what was there before comes back.
                 for task in imported { task.deletedAt = Date(); task.touch() }
                 for group in newGroups { group.deletedAt = Date(); group.touch() }
@@ -268,7 +328,7 @@ struct ImportView: View {
         } else {
             let imported = store.liveTasks().filter { $0.createdAt >= start }
             let newGroups = store.liveGroups().filter { $0.createdAt >= start }
-            app.show("Imported \(Counted.text(count, "task"))", symbol: "square.and.arrow.down.fill") {
+            app.show("Imported \(Counted.text(count, "task"))" + alreadyThere, symbol: "square.and.arrow.down.fill") {
                 // Undo: what the import added goes again.
                 for task in imported { task.deletedAt = Date(); task.touch() }
                 for group in newGroups { group.deletedAt = Date(); group.touch() }

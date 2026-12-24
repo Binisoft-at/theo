@@ -303,9 +303,10 @@ struct TaskMenuItems: View {
             }
         }
 
-        // As text lines, for Notes, Mail or another Theo list (⌘V there adds them).
+        // As text lines, for Notes, Mail or another Theo list (⌘V there adds them), each with
+        // its subtasks.
         Button {
-            TaskClipboardBridge.copy(tasks.map { ($0, $0.indent) }, app: app)
+            TaskClipboardBridge.copy(TaskDrag.blocks(tasks.map { ($0, $0.indent) }, store: app.store).lines, app: app)
         } label: {
             Label(tasks.count > 1 ? "Copy \(tasks.count) Lines" : "Copy", systemImage: "doc.on.doc")
         }

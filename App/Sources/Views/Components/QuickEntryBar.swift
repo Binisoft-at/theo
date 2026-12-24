@@ -188,23 +188,10 @@ struct QuickEntryBar: View {
     /// show only what's picked for every line.
     private var chipEntry: ParsedEntry { isMultiline ? ParsedEntry(title: "") : parsed }
 
-    /// The pasted lines that become tasks: ticked-off lines ("- [x] ") are left out together
-    /// with the lines under them.
+    /// The pasted lines that become tasks: ticked-off lines ("- [x] ") are left out, and the
+    /// open lines under one come in a level higher, as Import reads a note (`Composer.openLines`).
     static func openLines(_ lines: [Composer.Line]) -> [Composer.Line] {
-        var result: [Composer.Line] = []
-        var skipBelow: Int?
-        for line in lines {
-            if let level = skipBelow {
-                if line.level > level { continue }
-                skipBelow = nil
-            }
-            if line.done {
-                skipBelow = line.level
-                continue
-            }
-            result.append(line)
-        }
-        return result
+        Composer.openLines(lines)
     }
 
     private var effectivePriority: Priority { priorityChoice ?? chipEntry.priority }
@@ -1547,16 +1534,19 @@ struct QuickEntryBar: View {
             app.store.save()
         }
         // In the same glide as the add: on Today a new task shows once it's planned, and a picked
-        // rank puts it straight where it belongs instead of jumping there after.
+        // rank puts it straight where it belongs instead of jumping there after. One save for a
+        // whole pasted list.
         Motion.animate(Motion.list) {
-            for task in created {
-                if let group = task.group, group.isCollapsed { app.store.setCollapsed(group, false) }
-                if let matrixChoice {
-                    app.store.placeOnMatrix(task, days: matrixChoice.days, level: matrixChoice.level, today: app.dayStart)
-                } else if let importanceChoice {
-                    app.store.setImportance([task], Matrix.importance(forLevel: importanceChoice))
+            app.store.holdingSaves {
+                for task in created {
+                    if let group = task.group, group.isCollapsed { app.store.setCollapsed(group, false) }
+                    if let matrixChoice {
+                        app.store.placeOnMatrix(task, days: matrixChoice.days, level: matrixChoice.level, today: app.dayStart)
+                    } else if let importanceChoice {
+                        app.store.setImportance([task], Matrix.importance(forLevel: importanceChoice))
+                    }
+                    if let plansFor, !ownPlan.contains(ObjectIdentifier(task)) { app.store.plan([task], for: plansFor) }
                 }
-                if let plansFor, !ownPlan.contains(ObjectIdentifier(task)) { app.store.plan([task], for: plansFor) }
             }
         }
         var confirmation = makeConfirmation(for: created, under: parent)
@@ -1633,44 +1623,49 @@ struct QuickEntryBar: View {
     private func addLines(_ lines: [Composer.Line], ownPlan: inout Set<ObjectIdentifier>) -> [TaskItem] {
         var created: [TaskItem] = []
         var parents: [TaskItem] = []
+        let store = app.store
         Motion.animate(Motion.list) {
-            for line in lines {
-                var entry = QuickParser.parse(line.title, groups: groupRefs, options: options, now: app.dayStart)
-                guard !entry.title.isEmpty else { continue }
-                if let priorityChoice { entry.priority = priorityChoice }
-                // 0 stays "no estimate" instead of falling back to the default. The picked
-                // Power Hours and repeat go to the tasks, not to each of their subtasks.
-                if let estimateChoice, line.level == 0 { entry.estimate = estimateChoice }
-                switch dueChoice {
-                case .fromText:
-                    break
-                case .cleared:
-                    entry.due = nil
-                    entry.dueHasTime = false
-                case .date(let date):
-                    entry.due = date
-                    entry.dueHasTime = false
+            // One save for the whole list, not several for each line.
+            store.holdingSaves {
+                for line in lines {
+                    // A day alone stays text: a list shows no chips to undo a guess.
+                    var entry = QuickParser.parseListLine(line.title, groups: groupRefs, options: options, now: app.dayStart)
+                    guard !entry.title.isEmpty else { continue }
+                    if let priorityChoice { entry.priority = priorityChoice }
+                    // 0 stays "no estimate" instead of falling back to the default. The picked
+                    // Power Hours and repeat go to the tasks, not to each of their subtasks.
+                    if let estimateChoice, line.level == 0 { entry.estimate = estimateChoice }
+                    switch dueChoice {
+                    case .fromText:
+                        break
+                    case .cleared:
+                        entry.due = nil
+                        entry.dueHasTime = false
+                    case .date(let date):
+                        entry.due = date
+                        entry.dueHasTime = false
+                    }
+                    switch recurrenceChoice {
+                    case .fromText: break
+                    case .never: entry.recurrence = nil
+                    case .set(let recurrence): if line.level == 0 { entry.recurrence = recurrence }
+                    }
+                    // Something that repeats needs a first date: today.
+                    if entry.recurrence != nil && entry.due == nil {
+                        entry.due = Calendar.current.startOfDay(for: app.dayStart)
+                    }
+                    let task: TaskItem
+                    if line.level > 0, line.level <= parents.count {
+                        task = store.addSubtask(entry, to: parents[line.level - 1])
+                    } else {
+                        let groupID = entry.groupID ?? baseGroupID
+                        entry.groupID = groupID
+                        task = store.addTask(entry, defaultGroupID: groupID, placement: .bottom)
+                    }
+                    parents = Array(parents.prefix(line.level)) + [task]
+                    created.append(task)
+                    if entry.plannedDay != nil { ownPlan.insert(ObjectIdentifier(task)) }
                 }
-                switch recurrenceChoice {
-                case .fromText: break
-                case .never: entry.recurrence = nil
-                case .set(let recurrence): if line.level == 0 { entry.recurrence = recurrence }
-                }
-                // Something that repeats needs a first date: today.
-                if entry.recurrence != nil && entry.due == nil {
-                    entry.due = Calendar.current.startOfDay(for: app.dayStart)
-                }
-                let task: TaskItem
-                if line.level > 0, line.level <= parents.count {
-                    task = app.store.addSubtask(entry, to: parents[line.level - 1])
-                } else {
-                    let groupID = entry.groupID ?? baseGroupID
-                    entry.groupID = groupID
-                    task = app.store.addTask(entry, defaultGroupID: groupID, placement: .bottom)
-                }
-                parents = Array(parents.prefix(line.level)) + [task]
-                created.append(task)
-                if entry.plannedDay != nil { ownPlan.insert(ObjectIdentifier(task)) }
             }
         }
         // "- " lines typed next go under the last top-level task of the list.

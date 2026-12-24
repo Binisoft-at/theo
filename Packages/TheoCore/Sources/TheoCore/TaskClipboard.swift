@@ -6,7 +6,8 @@ import Foundation
 /// copied line), the priority marks and #tags after the title as they're typed in the bottom
 /// bar. Finished lines start with "✓ ". Pasted back into Theo (⌘V on a list, the bottom bar),
 /// `Composer.lines` reads the same nesting, the marks and tags come back, and finished lines
-/// are left out, as with any ticked-off line pasted from Notes.
+/// are left out as with any ticked-off line pasted from Notes (the open lines under one come
+/// in a level higher, `Composer.openLines`).
 public enum TaskClipboard {
     public struct Line: Equatable, Sendable {
         public var title: String
@@ -24,10 +25,12 @@ public enum TaskClipboard {
         }
     }
 
-    /// The text for these lines, in the order given. Empty titles are skipped.
-    public static func text(_ lines: [Line]) -> String {
+    /// The text for these lines, in the order given. Empty titles are skipped. Depths count from
+    /// `baseDepth` (a line of a drag of several, under the shallowest dragged one), else from
+    /// the shallowest line given.
+    public static func text(_ lines: [Line], baseDepth: Int? = nil) -> String {
         let kept = lines.filter { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        guard let base = kept.map(\.depth).min() else { return "" }
+        guard let base = baseDepth ?? kept.map(\.depth).min() else { return "" }
         return kept.map { line in
             var text = String(repeating: "\t", count: max(0, line.depth - base))
             if line.isDone { text += "✓ " }
@@ -45,5 +48,14 @@ public enum TaskClipboard {
             return text
         }
         .joined(separator: "\n")
+    }
+
+    /// Pasted text that is the text Theo put on the clipboard: the same apart from line endings
+    /// ("\r\n") and blank space at either end, which other apps may add or take away.
+    public static func sameText(_ pasted: String, _ copied: String) -> Bool {
+        func tidy(_ text: String) -> String {
+            text.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return tidy(pasted) == tidy(copied)
     }
 }

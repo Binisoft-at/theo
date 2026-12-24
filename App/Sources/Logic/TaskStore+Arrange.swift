@@ -207,19 +207,33 @@ extension TaskStore {
 
     /// Creates groups and tasks from pasted Apple Notes / Markdown checklist text. `#` headings
     /// are groups, `##` headings subgroups inside the group above, and so on. Estimates
-    /// ("(0,25PH)"), exact deadlines ("📅 2026-11-04"), priorities and tags are picked up.
+    /// ("(0,25PH)"), exact deadlines ("📅 2026-11-04") and written ones ("bis 23.12."),
+    /// priorities and tags are picked up (`NotesImport.parseOptions`). Returns how many tasks
+    /// came in and how many were left out as already there (with the lines under them).
     @discardableResult
-    func importLines(_ lines: [NotesImport.Line], skipDone: Bool) -> Int {
+    func importLines(_ lines: [NotesImport.Line], skipDone: Bool) -> (created: Int, alreadyThere: Int) {
         func lookupKey(_ parent: UUID?, _ name: String) -> String {
             (parent?.uuidString ?? "-") + "/" + name.lowercased()
         }
+        let groupsThere = liveGroups()
         var groupsByKey: [String: TaskGroup] = [:]
-        for group in liveGroups() { groupsByKey[lookupKey(group.parentUUID, group.displayName)] = group }
-        // The open tasks already there, by group and title. A finished one (or an ongoing
-        // task's logged copy) with the same title doesn't keep an open line from coming in.
-        let existingTitles = Set(liveTasks().filter { !$0.isDone && $0.loggedFor == nil }.map {
-            ($0.groupID?.uuidString ?? "-") + "|" + TaskSearch.fold($0.trimmedTitle)
-        })
+        for group in groupsThere { groupsByKey[lookupKey(group.parentUUID, group.displayName)] = group }
+        // The open top-level tasks already there, by group and title: a top-level line with the
+        // same title is the same note imported again. A step with that title somewhere in the
+        // group doesn't keep a new task from coming in, nor do a finished task or an ongoing
+        // task's logged copy.
+        var existingTitles = Set<String>()
+        let sections: [UUID?] = [nil] + groupsThere.map { Optional($0.uuid) }
+        for id in sections {
+            let layout = self.layout(for: id)
+            for (index, task) in layout.items.enumerated() where layout.depths[index] == 0 && !task.isDone && task.loggedFor == nil {
+                existingTitles.insert((id?.uuidString ?? "-") + "|" + TaskSearch.fold(task.trimmedTitle))
+            }
+        }
+        let today = DayBoundary.current.start(of: Date())
+        var alreadyThere = 0
+        // The line left out is already there: what's under it is too.
+        var skippingDuplicate = false
         var headings: [TaskGroup] = []
         var skippedBelow: Int?
         var currentGroup: TaskGroup?
@@ -274,20 +288,24 @@ extension TaskStore {
             // lines: there a finished line is already gone and its open subtasks stay.)
             if let skippedBelow, line.indent > skippedBelow {
                 droppingNotes = true
+                if skippingDuplicate { alreadyThere += 1 }
                 continue
             }
             skippedBelow = nil
+            skippingDuplicate = false
             if skipDone && line.done {
                 skippedBelow = line.indent
                 droppingNotes = true
                 continue
             }
-            let parsed = QuickParser.parse(line.title, groups: [], options: [.priority, .tags, .estimate, .exactDates, .ongoing])
+            let parsed = QuickParser.parse(line.title, groups: [], options: NotesImport.parseOptions, now: today)
             // Already there (the same note imported twice): left out, with what's under it.
             let titleKey = (currentGroup?.uuid.uuidString ?? "-") + "|" + TaskSearch.fold(parsed.title.trimmingCharacters(in: .whitespaces))
-            if existingTitles.contains(titleKey) {
+            if line.indent == 0, existingTitles.contains(titleKey) {
                 skippedBelow = line.indent
+                skippingDuplicate = true
                 droppingNotes = true
+                alreadyThere += 1
                 continue
             }
             let task = TaskItem(title: parsed.title, sortOrder: nextOrder(currentGroup?.uuid), indent: line.indent)
@@ -306,6 +324,7 @@ extension TaskStore {
             droppingNotes = false
             task.importance = Matrix.importance(for: parsed.priority, current: Matrix.defaultImportance)
             task.dueDate = parsed.due
+            task.dueHasTime = parsed.dueHasTime
             if !line.done { applyTraits(to: task, values: Self.typedValues(parsed, task), propose: false) }
             if line.done {
                 task.isDone = true
@@ -314,6 +333,6 @@ extension TaskStore {
             created += 1
         }
         save()
-        return created
+        return (created, alreadyThere)
     }
 }

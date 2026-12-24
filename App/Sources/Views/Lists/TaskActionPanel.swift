@@ -102,7 +102,8 @@ struct TaskActionPanel: View {
                 }
             }
             Button {
-                TaskClipboardBridge.copy(tasks.map { ($0, $0.indent) }, app: app)
+                // Each with its subtasks, as the tour says.
+                TaskClipboardBridge.copy(TaskDrag.blocks(tasks.map { ($0, $0.indent) }, store: app.store).lines, app: app)
                 onClose()
             } label: {
                 Label("Copy", systemImage: "doc.on.doc")
