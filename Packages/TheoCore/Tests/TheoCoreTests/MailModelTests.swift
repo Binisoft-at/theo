@@ -76,6 +76,32 @@ struct MailModelTests {
         #expect(MailMessage.withoutTwins([lone]).map(\.key) == [lone.key])
     }
 
+    @Test func aDecisionOnTheOtherCopyHoldsForTheKeptOne() {
+        // This device kept a's copy; another device listed only b's and the owner added its task.
+        let a = MailMessage(key: "a|x@example.com", accountID: "a", messageID: "<X@example.com>", date: F.now, receivedAt: "")
+        let lone = MailMessage(key: "a|uid:1:2", accountID: "a", date: F.now, receivedAt: "")
+        let added = MailDecision(key: "b|x@example.com", task: .added, taskID: "T1", updatedAt: F.now)
+        let filled = MailMessage.decisionsWithTwins([added.key: added], messages: [a, lone], accountIDs: ["a", "b"])
+        #expect(filled[a.key]?.task == .added && filled[a.key]?.taskID == "T1")
+        #expect(filled[lone.key] == nil)
+        let analyses = [a.key: F.analysis(a, .important, task: TaskSuggestion(title: "Pay the invoice"))]
+        // Matched by key alone, the kept copy would still offer the task.
+        let byKey = MailSections.build(messages: [a], analyses: analyses, decisions: [added.key: added], rules: [], accounts: [], group: nil)
+        #expect(byKey.important.first?.suggestion != nil)
+        let sections = MailSections.build(messages: [a], analyses: analyses, decisions: filled, rules: [], accounts: [], group: nil)
+        #expect(sections.important.map(\.message.key) == [a.key])
+        #expect(sections.important.first?.suggestion == nil && sections.important.first?.decision?.task == .added)
+        #expect(sections.unseenImportantCount(seenUntil: .distantPast) == 0)
+        // Its own choice wins field by field; the other copy's fills what it left open.
+        let moved = MailDecision(key: a.key, category: .other, updatedAt: F.now)
+        let both = MailMessage.decisionsWithTwins([added.key: added, moved.key: moved], messages: [a], accountIDs: ["a", "b"])
+        #expect(both[a.key]?.category == .other && both[a.key]?.task == .added)
+        // A taken-back decision on the other copy counts for nothing.
+        var undone = added
+        undone.deleted = true
+        #expect(MailMessage.decisionsWithTwins([added.key: undone], messages: [a], accountIDs: ["a", "b"])[a.key] == nil)
+    }
+
     @Test func replyGoesToReplyToButTheSenderIsFrom() {
         let m = F.mail("a", from: "calendar@example.com", replyTo: "person@example.com")
         #expect(m.sender?.address == "calendar@example.com")

@@ -131,6 +131,8 @@ final class MailCenter {
     static let noPasswordRowText = "No password on this device yet: click to type it, or wait for iCloud Keychain to bring it from your other devices."
     /// Added to the message of a password the server turned down: the clock leaves it alone.
     static let refusedPasswordNote = " Theo tries again when you press Check Mail (⌘R) or type a new password."
+    /// Added to the message of any other refusal: the clock tries again after `refusalRetry`.
+    static let refusedLaterNote = " Theo tries again in a few hours, or when you press Check Mail (⌘R)."
     #else
     static let unreadableProblem = "Claude's answers couldn't be read, so sorting has stopped for now. Pull down on Mail to try again."
     /// What a mailbox shows while this device has no password for it.
@@ -139,8 +141,12 @@ final class MailCenter {
     static let noPasswordRowText = "No password on this device yet: tap to type it, or wait for iCloud Keychain to bring it from your other devices."
     /// Added to the message of a password the server turned down: the clock leaves it alone.
     static let refusedPasswordNote = " Theo tries again when you pull down on Mail or type a new password."
+    /// Added to the message of any other refusal: the clock tries again after `refusalRetry`.
+    static let refusedLaterNote = " Theo tries again in a few hours, or when you pull down on Mail."
     #endif
     private static let day: TimeInterval = 86_400
+    /// How long the clock leaves a refusal that doesn't say the password is wrong.
+    private static let refusalRetry: TimeInterval = 3 * 3600
     /// As long as the live copies it cancels can last: a device away that long brings nothing back.
     private static let tombstoneAge: TimeInterval = 45 * day
     /// Tombstones of what never ages out (accounts, groups, rules): a device away longer than
@@ -190,11 +196,18 @@ final class MailCenter {
     @ObservationIgnored private var lastAttempt: Date?
     /// The models list is loaded once per launch when the chosen model isn't in it.
     @ObservationIgnored private var triedModels = false
-    /// Per account: the hash of a login the server refused (`loginHash`). The clock doesn't try
-    /// it again: many failed logins can get the account locked, also for the owner's other mail
+    /// A login the server refused: its `loginHash`, and when the clock may try it again (nil:
+    /// only once the owner asks or the login changes; see `IMAPFailure.triedAgainLater`).
+    private struct Refusal {
+        var login: String
+        var retryAfter: Date?
+    }
+
+    /// Per account: the login the server refused. The clock doesn't try a refused password
+    /// again: many failed logins can get the account locked, also for the owner's other mail
     /// apps. Check Mail does; a new password (typed, or from iCloud Keychain) or changed login
     /// fields (server, port, user name) hash differently.
-    @ObservationIgnored private var refusedPasswords: [String: String] = [:]
+    @ObservationIgnored private var refusedPasswords: [String: Refusal] = [:]
     /// Unreadable answers in a row, and whether that stopped sorting until the owner checks mail
     /// himself (or Theo starts again): every answer failing alike points at a lasting problem, and
     /// splitting each batch down to single mails would pay for some 30 requests per 8 mails.
@@ -295,7 +308,10 @@ final class MailCenter {
     private func sections(for group: MailGroup?) -> MailSectionsResult {
         let cacheKey = group?.id ?? ""
         if let hit = built[cacheKey], hit.revision == revision { return hit.result }
-        var result = MailSections.build(messages: messages, analyses: analyses, decisions: decisions, rules: rules,
+        // What the owner chose for another account's copy of a mail (on a device that listed only
+        // that one) holds for the copy kept here: a suggestion he dealt with isn't offered again.
+        let decided = MailMessage.decisionsWithTwins(decisions, messages: messages, accountIDs: settings.accounts.map(\.id))
+        var result = MailSections.build(messages: messages, analyses: analyses, decisions: decided, rules: rules,
                                         accounts: settings.accounts, group: group)
         // Only the newest `analysisWindow` mails are ever sent to Claude: an older one without an
         // analysis would stay "Not Sorted Yet" until it leaves the cache.
@@ -472,8 +488,10 @@ final class MailCenter {
                 problems[account.id] = Self.noPasswordText
                 continue
             }
-            // A password the server turned down isn't tried again by the clock; its message stays.
-            if !manual, refusedPasswords[account.id] == Self.loginHash(account, password) { continue }
+            // A password the server turned down isn't tried again by the clock (any other refusal
+            // only after a few hours); its message stays.
+            if !manual, let refusal = refusedPasswords[account.id], refusal.login == Self.loginHash(account, password),
+               refusal.retryAfter.map({ now < $0 }) ?? true { continue }
             let cursor = cursors[account.id]
             // The first fetch looks a week back; later ones two weeks, keeping what's newer than the last.
             let days: TimeInterval = cursor == nil ? 7 : Self.cacheDays
@@ -503,8 +521,10 @@ final class MailCenter {
             case .failure(let failure):
                 problems[account.id] = failure.message
                 if failure.isLogin, let job = jobs.first(where: { $0.account.id == account.id }) {
-                    refusedPasswords[account.id] = Self.loginHash(job.account, job.password)
-                    problems[account.id] = failure.message + Self.refusedPasswordNote
+                    let later = failure.triedAgainLater
+                    refusedPasswords[account.id] = Refusal(login: Self.loginHash(job.account, job.password),
+                                                           retryAfter: later ? Date().addingTimeInterval(Self.refusalRetry) : nil)
+                    problems[account.id] = failure.message + (later ? Self.refusedLaterNote : Self.refusedPasswordNote)
                 }
                 print("Theo: mail: \(account.label) failed\(failure.isLogin ? " (login)" : "")")
             }
@@ -555,7 +575,7 @@ final class MailCenter {
             print("Theo: mail: another device is sorting")
             return
         }
-        holdSorting(for: Self.leaseSeconds)
+        holdSorting(for: Self.leaseSeconds, full: everything)
         defer { if !otherDeviceSorts() { releaseSorting() } }
         let todo = everything ? pending : Array(pending.prefix(Self.mailsPerRun))
         if pending.count > todo.count { print("Theo: mail: \(pending.count - todo.count) mails wait for the next run") }
@@ -579,9 +599,10 @@ final class MailCenter {
                 break
             }
             #endif
-            // Another device took over: what's left stays pending.
-            if otherDeviceSorts() { break }
-            holdSorting(for: Self.leaseSeconds)
+            // Another device took over: what's left stays pending. A run the owner started gives
+            // way only to another such run.
+            if otherDeviceSorts(fullOnly: everything) { break }
+            holdSorting(for: Self.leaseSeconds, full: everything)
             let next = queue.removeFirst()
             // Analyses that came from another device meanwhile aren't bought again.
             let batch = next.filter { analyses[$0.key].map(\.deleted) ?? true }
@@ -590,7 +611,7 @@ final class MailCenter {
                 phase = .analyzing(done: min(done, todo.count), total: todo.count)
                 continue
             }
-            let outcome = await analyse(batch, client: client, model: model, openTasks: madeFromMail)
+            let outcome = await analyse(batch, client: client, model: model, openTasks: madeFromMail, full: everything)
             switch outcome {
             case .analysed(let result):
                 let answered = Set(result.analyses.map(\.key))
@@ -625,14 +646,15 @@ final class MailCenter {
         }
     }
 
+    /// `full`: a run the owner started (see `otherDeviceSorts`).
     private func analyse(_ batch: [MailMessage], client: ClaudeClient, model: ClaudeModel,
-                         openTasks: [String]) async -> BatchOutcome {
+                         openTasks: [String], full: Bool) async -> BatchOutcome {
         var tries = 0
         while true {
             tries += 1
             // A second try can take as long as the first: the hold is renewed for it, unless
             // another device has taken over meanwhile (the batch loop renews before the first).
-            if tries > 1, !otherDeviceSorts() { holdSorting(for: Self.leaseSeconds) }
+            if tries > 1, !otherDeviceSorts(fullOnly: full) { holdSorting(for: Self.leaseSeconds, full: full) }
             // Claude reads and writes yyyy-MM-dd as Gregorian days (as addTask and the strip read
             // them), in this device's time zone, also on a device set to another calendar.
             let request = MailBrain.request(model: model, settings: settings, rules: allRules, memory: allMemory, mails: batch,
@@ -727,23 +749,30 @@ final class MailCenter {
         return id
     }
 
-    /// Another device holds sorting now: "<device id> <until, seconds since 1970>" in iCloud,
-    /// not yet run out. Two devices that start within the same few seconds can still both sort.
-    private func otherDeviceSorts() -> Bool {
+    /// Another device holds sorting now: "<device id> <until, seconds since 1970>[ full]" in
+    /// iCloud, not yet run out. Two devices that start within the same few seconds can still both
+    /// sort. `fullOnly`: only the hold of a run the owner started there counts, so an automatic
+    /// run that missed this device's hold (those few seconds, or a clock that is off) never stops
+    /// a run the owner started here.
+    private func otherDeviceSorts(fullOnly: Bool = false) -> Bool {
         guard persists else { return false }
         let parts = (NSUbiquitousKeyValueStore.default.string(forKey: MailCloudKeys.sorting) ?? "").split(separator: " ")
-        guard parts.count == 2, String(parts[0]) != Self.deviceID, let until = Double(parts[1]) else { return false }
-        // A lease far beyond one renewal comes from a clock that is off: not honoured.
+        guard parts.count == 2 || parts.count == 3, String(parts[0]) != Self.deviceID,
+              let until = Double(parts[1]) else { return false }
+        if fullOnly && (parts.count < 3 || parts[2] != "full") { return false }
+        // A clock some minutes off is honoured both ways. Only a hold that ends more than an hour
+        // beyond one renewal comes from a clock that is badly off and isn't honoured: after a
+        // crash there, it would keep the others waiting for as long.
         let now = Date().timeIntervalSince1970
-        return until > now && until < now + Self.leaseSeconds + 120
+        return until > now && until < now + Self.leaseSeconds + 3600
     }
 
-    /// Holds sorting for this device for `seconds`.
-    private func holdSorting(for seconds: TimeInterval) {
+    /// Holds sorting for this device for `seconds`; `full`: for a run the owner started.
+    private func holdSorting(for seconds: TimeInterval, full: Bool = false) {
         guard persists else { return }
         let until = Date().addingTimeInterval(seconds).timeIntervalSince1970
         let cloud = NSUbiquitousKeyValueStore.default
-        cloud.set(Self.deviceID + " " + String(until), forKey: MailCloudKeys.sorting)
+        cloud.set(Self.deviceID + " " + String(until) + (full ? " full" : ""), forKey: MailCloudKeys.sorting)
         cloud.synchronize()
     }
 

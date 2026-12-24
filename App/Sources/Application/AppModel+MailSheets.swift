@@ -56,9 +56,13 @@ extension AppModel {
     /// The task added from a mail, shown where it lives; from the details sheet once that is
     /// down (on iPhone and iPad the task's sheet can't go up over it).
     func revealMailTask(_ key: String) {
-        let byID = mail.decisions[key]?.taskID.flatMap(UUID.init(uuidString:)).flatMap { store.task(id: $0) }
+        // The page's decision, which can be the one made on another account's copy of the mail
+        // (`MailMessage.decisionsWithTwins`): its task carries that copy's key.
+        let decision = mail.entry(key: key)?.decision ?? mail.decisions[key]
+        let byID = decision?.taskID.flatMap(UUID.init(uuidString:)).flatMap { store.task(id: $0) }
         let live = byID?.deletedAt == nil ? byID : nil
-        guard let task = live ?? store.task(withMailKey: MailKey.hash(key)) else {
+        let byKey = store.task(withMailKey: MailKey.hash(key)) ?? decision.flatMap { store.task(withMailKey: MailKey.hash($0.key)) }
+        guard let task = live ?? byKey else {
             show("That task was deleted.", symbol: "exclamationmark.triangle.fill")
             return
         }

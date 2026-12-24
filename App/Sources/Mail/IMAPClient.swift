@@ -8,12 +8,17 @@ struct IMAPFailure: Error, Sendable, Equatable {
     let message: String
     /// The server turned the login down (a wrong password, IMAP switched off at GMX/web.de,
     /// which looks the same, or any other NO that isn't a "not now"). The clock doesn't try that
-    /// login again (see MailCenter).
+    /// login again (see MailCenter), or only after a few hours (`triedAgainLater`).
     let isLogin: Bool
+    /// A refusal that doesn't say the password is wrong (Gmail's ALERT about too many
+    /// connections or a sign-in in the browser, an account blocked, a server's own code): it may
+    /// pass, and trying it now and then can't get the account locked.
+    let triedAgainLater: Bool
 
-    init(_ message: String, isLogin: Bool = false) {
+    init(_ message: String, isLogin: Bool = false, triedAgainLater: Bool = false) {
         self.message = message
         self.isLogin = isLogin
+        self.triedAgainLater = triedAgainLater
     }
 }
 
@@ -215,8 +220,10 @@ fileprivate final class IMAPSession {
     /// every login until IMAP is switched on, the usual cause on a first setup.
     private func loginFailure(_ result: IMAPResponse) -> IMAPFailure {
         // RFC 5530: these say "not now", not "not this password". Every other NO is a refusal
-        // the clock doesn't repeat.
+        // the clock doesn't repeat (or only after a few hours).
         let temporary: Set<String> = ["UNAVAILABLE", "INUSE", "LIMIT", "SERVERBUG"]
+        // Only these (and no code at all) are about the password itself.
+        let credentials: Set<String> = ["", "AUTHENTICATIONFAILED", "AUTHORIZATIONFAILED", "EXPIRED"]
         let code = result.code ?? ""
         let wrongPassword = result.status == .no && !temporary.contains(code)
         let webmail = account.provider == .gmx || account.provider == .webDe
@@ -226,13 +233,14 @@ fileprivate final class IMAPSession {
         let said: String = words.isEmpty ? "." : ": " + words
         let switchedOn: String = webmail ? " Is IMAP switched on? In " + imapSteps : ""
         if wrongPassword {
-            // ALERT and WEBALERT carry words meant for the owner (Gmail: too many connections, a
-            // web sign-in); only Gmail's "Application-specific password required" is the
-            // app-password case below.
+            // A code not about the password says why in the server's own words, meant for the
+            // owner (Gmail's ALERT: too many connections, a sign-in in the browser; CONTACTADMIN:
+            // an account blocked), and it may pass: the clock tries again after a few hours. Only
+            // Gmail's ALERT "Application-specific password required" is the app-password case below.
             let appPasswordAsked = account.provider == .gmail
                 && words.localizedCaseInsensitiveContains("application-specific password")
-            if (code == "ALERT" || code == "WEBALERT") && !appPasswordAsked {
-                return IMAPFailure("The server refused the login" + said + switchedOn, isLogin: true)
+            if !credentials.contains(code) && !appPasswordAsked {
+                return IMAPFailure("The server refused the login" + said + switchedOn, isLogin: true, triedAgainLater: true)
             }
             switch account.provider {
             case .gmail:

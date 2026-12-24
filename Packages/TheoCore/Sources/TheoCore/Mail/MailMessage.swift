@@ -171,6 +171,39 @@ extension MailMessage {
         }
         return list.filter { m in twinID(m).map { kept[$0]?.key == m.key } ?? true }
     }
+
+    /// The owner's decisions (by mail key), with what he chose for a copy of the same mail in
+    /// another of `accountIDs` filled in for each of `messages`. A device keeps one copy
+    /// (`withoutTwins`) and never fetches the other again, while a device that had only the
+    /// other account's password listed and decided on that one. The message's own choice wins
+    /// field by field; of several copies' decisions the newest counts.
+    public static func decisionsWithTwins(_ decisions: [String: MailDecision], messages: [MailMessage],
+                                          accountIDs: [String]) -> [String: MailDecision] {
+        guard !decisions.isEmpty else { return decisions }
+        let others = Array(Set(accountIDs)).sorted()
+        var result = decisions
+        for m in messages {
+            guard let id = m.messageID.map(MailKey.normalizedMessageID), !id.isEmpty else { continue }
+            let twins = others.filter { $0 != m.accountID }.compactMap { account -> MailDecision? in
+                guard let d = decisions[MailKey.make(accountID: account, messageID: m.messageID, uidValidity: 0, uid: 0)],
+                      !d.deleted else { return nil }
+                return d
+            }
+            guard let twin = twins.max(by: { $0.updatedAt != $1.updatedAt ? $0.updatedAt < $1.updatedAt : $0.key < $1.key })
+            else { continue }
+            guard var own = decisions[m.key], !own.deleted else {
+                result[m.key] = twin
+                continue
+            }
+            if own.category == nil { own.category = twin.category }
+            if own.task == nil {
+                own.task = twin.task
+                own.taskID = twin.taskID
+            }
+            result[m.key] = own
+        }
+        return result
+    }
 }
 
 /// Small text helpers shared by the mail and AI code. Dates are written by hand (not with a

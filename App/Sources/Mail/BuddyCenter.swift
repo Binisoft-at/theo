@@ -168,7 +168,10 @@ final class BuddyCenter {
         switch failure {
         case .truncated: return "Claude's answer ran too long and was cut off. Try again in a moment."
         case .timedOut: return "Claude took too long to answer. Try again in a moment."
-        case .overloaded, .rateLimited: return "Claude is busy right now. Try again in a moment."
+        case .overloaded: return "Claude is busy right now. Try again in a moment."
+        // A 429 is the owner's own account over its limit, not Claude being busy; Mail sorting
+        // with the same key at the same time is the usual reason.
+        case .rateLimited: return "Your Claude account got more requests than its limit allows (Mail may be sorting with the same key). Try again in a minute."
         case .server(let status): return "Claude had a problem (error \(status)). Try again in a moment."
         case .schemaFailed, .unparseable: return "Claude's answer couldn't be read. Try again."
         default: break
