@@ -18,10 +18,40 @@ public enum MailRules {
     /// important beats other beats normal: hiding is what the owner asked for most explicitly,
     /// and an important mail must never end up quietly under Other.
     public static func verdict(for m: MailMessage, rules: [MailRule]) -> Verdict {
-        let actions = Set(matching(m, rules: rules).map(\.action))
-        let order: [MailRule.Action] = [.ignore, .important, .other, .normal]
-        let forced = order.first(where: actions.contains)?.category
-        return Verdict(forced: forced, noTasks: actions.contains(.noTasks))
+        Prepared(rules).verdict(for: m)
+    }
+
+    /// The live rules made ready once for many mails (a page of 500 mails against every rule):
+    /// each matcher normalized and each subject rule's words folded once, a mail's subject
+    /// folded once for all subject rules.
+    public struct Prepared: Sendable {
+        private let entries: [(action: MailRule.Action, matcher: MailMatcher, words: [String])]
+
+        public init(_ rules: [MailRule]) {
+            entries = rules.filter { !$0.deleted }.map { rule in
+                let matcher = rule.matcher.normalized
+                if case .subject(let keyword) = matcher { return (rule.action, matcher, CalendarAssign.words(keyword)) }
+                return (rule.action, matcher, [])
+            }
+        }
+
+        public func verdict(for m: MailMessage) -> Verdict {
+            var subjectWords: [String]?
+            var actions = Set<MailRule.Action>()
+            for entry in entries {
+                let hit: Bool
+                if case .subject = entry.matcher {
+                    let words = subjectWords ?? CalendarAssign.words(m.subject)
+                    subjectWords = words
+                    hit = CalendarAssign.contains(words, entry.words)
+                } else {
+                    hit = entry.matcher.matchesNormalized(m)
+                }
+                if hit { actions.insert(entry.action) }
+            }
+            let order: [MailRule.Action] = [.ignore, .important, .other, .normal]
+            return Verdict(forced: order.first(where: actions.contains)?.category, noTasks: actions.contains(.noTasks))
+        }
     }
 
     /// The live rules that match a mail.

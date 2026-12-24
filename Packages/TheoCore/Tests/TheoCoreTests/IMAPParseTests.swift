@@ -138,6 +138,21 @@ struct IMAPParseTests {
         #expect(mail?.text == "Hi")
     }
 
+    @Test func aDateHeaderFarFromTheArrivalGivesWay() {
+        func date(_ header: String) -> Date? {
+            let fetch = ImapFixture.fetch(sequence: 2, items: "UID 8 INTERNALDATE \"23-Dec-2026 10:00:00 +0000\"",
+                                          header: "From: alex@example.com\r\nDate: " + header + "\r\n\r\n", body: "Hi\r\n")
+            return IMAPParse.fetchedMails(ImapFixture.responses(fetch), bodyLimit: 100).first?.date
+        }
+        // A sender's clock years ahead, or one never set: the server's arrival counts.
+        #expect(date("Mon, 01 Jan 2035 10:00:00 +0000") == utc("2026-12-23T10:00:00Z"))
+        #expect(date("Thu, 01 Jan 1970 00:00:00 +0000") == utc("2026-12-23T10:00:00Z"))
+        // Mail collected from another account arrives late and keeps its own date.
+        #expect(date("Tue, 12 Mar 2019 08:30:00 +0000") == utc("2019-03-12T08:30:00Z"))
+        // A clock a few hours fast is still within the day.
+        #expect(date("Wed, 23 Dec 2026 15:00:00 +0000") == utc("2026-12-23T15:00:00Z"))
+    }
+
     @Test func sectionsAsQuotedStringsOrNil() {
         // A one-line section may come as a quoted string, an empty body as NIL.
         let text = "* 1 FETCH (UID 11 BODY[HEADER.FIELDS (FROM)] \"From: bo@example.com\" BODY[TEXT]<0> NIL)\r\n"

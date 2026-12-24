@@ -77,8 +77,9 @@ public enum MailSections {
             if accountsByID[m.accountID]?.deleted == true { return false }
             return group.map { $0.contains(m) } ?? true
         }
+        let prepared = MailRules.Prepared(rules)
         for m in shown.sorted(by: newestFirst) {
-            let verdict = MailRules.verdict(for: m, rules: rules)
+            let verdict = prepared.verdict(for: m)
             let decision = decisions[m.key].flatMap { $0.deleted ? nil : $0 }
             let analysis = analyses[m.key].flatMap { $0.deleted ? nil : $0 }
             // Claude is never asked to ignore; should an answer say so anyway, it counts as Other.

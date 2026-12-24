@@ -72,10 +72,13 @@ struct BuddyBrainTests {
         #expect(F.schemaProblems(BuddyBrain.reportSchemaJSON()).isEmpty)
         #expect(F.schemaProblems(BuddyBrain.answerSchemaJSON()).isEmpty)
         let report = F.json(BuddyBrain.reportSchemaJSON())
-        #expect(report["required"] as? [String] == ["headline", "startHere", "watchOut", "themes", "tidyUp"])
+        #expect(report["required"] as? [String] == ["headline", "startHere", "watchOut", "themes", "tidyUp", "answer", "refs"])
         let theme = (((report["properties"] as? [String: Any])?["themes"] as? [String: Any])?["items"] as? [String: Any])
-        #expect(theme?["required"] as? [String] == ["name", "count", "summary", "refs"])
-        #expect(F.json(BuddyBrain.answerSchemaJSON())["required"] as? [String] == ["answer", "refs"])
+        #expect(theme?["required"] as? [String] == ["name", "summary", "refs", "count"])
+        // A theme's tasks come before their count, in the order Claude writes them.
+        #expect(BuddyBrain.reportSchemaJSON().contains(#""properties":{"name":{"type":"string"},"summary":{"#))
+        // One schema for both: another output format would start the prompt cache over.
+        #expect(BuddyBrain.answerSchemaJSON() == BuddyBrain.reportSchemaJSON())
     }
 
     @Test func requestsPutTheListBehindTheCacheBreakpoint() {
@@ -85,16 +88,26 @@ struct BuddyBrainTests {
         #expect(report.system[0].text == BuddyBrain.systemPrompt(language: .german))
         #expect(report.system[1].text == "The owner's open tasks:\nT-1 | One")
         #expect(report.user.hasPrefix("Give me your take on my open tasks"))
+        #expect(report.user.contains("Leave a part empty when there is nothing worth saying, and leave answer empty.\nEach item names"))
+        #expect(report.user.contains("- startHere: ") && report.user.contains("- tidyUp: ") && report.user.contains("No general advice."))
         #expect(!report.user.contains("JSON"))
         #expect(report.jsonSchema == BuddyBrain.reportSchemaJSON())
         #expect(report.effort == "high")
 
+        // A question right after the look reads the cached list: same system prompt, same schema.
+        let structuredAsk = BuddyBrain.askRequest(model: model, language: .german, digest: "T-1 | One", question: "Was zuerst?", fallbacks: true)
+        #expect(structuredAsk.jsonSchema == report.jsonSchema && structuredAsk.system == report.system)
+        #expect(structuredAsk.user.hasSuffix("say so when the list can't answer it. Leave the parts of a look empty."))
+
         let ask = BuddyBrain.askRequest(model: older, language: .english, digest: "T-1 | One", question: "  What first? ", fallbacks: false)
-        #expect(ask.user.hasPrefix("My question about these tasks:\nWhat first?"))
+        #expect(ask.user.hasPrefix("My question about these tasks:\nWhat first?\n\nAnswer in at most five short sentences"))
+        #expect(!ask.user.contains("Leave the parts of a look empty"))
         #expect(ask.user.contains(#"{"answer":"…","refs":["T-1"]}"#))
         #expect(ask.jsonSchema == nil && ask.effort == nil && !ask.fallbacks)
         #expect(ask.system[1] == report.system[1])
-        #expect(BuddyBrain.reportRequest(model: older, language: .german, digest: "", fallbacks: false).user.contains(#""headline":"…""#))
+        let plainLook = BuddyBrain.reportRequest(model: older, language: .german, digest: "", fallbacks: false).user
+        #expect(plainLook.contains(#""headline":"…""#))
+        #expect(plainLook.contains("nothing worth saying.\nEach item") && !plainLook.contains("leave answer empty"))
     }
 
     let known: Set<String> = ["T-1", "T-2", "SL-12", "T-57"]

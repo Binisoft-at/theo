@@ -219,6 +219,11 @@ struct MailSetupCard: View {
         case .account:
             return "Add your Gmail, GMX, web.de or own address in Settings → Connections → Mail. Theo only reads: he never deletes, moves or marks a mail. Gmail needs an app password; the form says where to make one."
         case .claudeKey:
+            // A model was chosen on another device, so the key was added there too: it's on its
+            // way through iCloud Keychain (often after the settings), not something to make again.
+            if app.mail.settings.modelID != nil {
+                return "Theo was set up on another device: the Claude key comes from there through iCloud Keychain, usually within a few minutes. If it doesn't, check that Passwords is on under iCloud (Settings → your name → iCloud; on the Mac, System Settings), or add a key in Settings → Connections → Claude."
+            }
             return place == .mail
                 ? "To sort, summarize and suggest tasks, Theo needs your Claude API key: Settings → Connections → Claude. Until then your mail is listed newest first."
                 : "Theo's take on your tasks needs your Claude API key: Settings → Connections → Claude."

@@ -36,6 +36,8 @@ struct MailSettingsSection: View {
                 .theoFont(.footnote)
         }
         .id(SettingsView.mailSectionID)
+        // A password that came through iCloud Keychain since launch shows (and sorts) right away.
+        .onAppear { app.mail.recheckKeychain() }
         .confirmationDialog(
             "Remove this account?",
             isPresented: Binding(get: { deleteCandidate != nil }, set: { if !$0 { deleteCandidate = nil } }),
@@ -71,7 +73,7 @@ struct MailSettingsSection: View {
                                 .foregroundStyle(Tint.todayInk)
                         } else if !app.mail.isDemo && !app.mail.hasPassword(accountID: account.id) {
                             // The demo's accounts have no keychain item to look for.
-                            Text("No password on this device yet: tap to add it.")
+                            Text(verbatim: MailCenter.noPasswordText)
                                 .theoFont(.footnote)
                                 .foregroundStyle(Tint.todayInk)
                         }

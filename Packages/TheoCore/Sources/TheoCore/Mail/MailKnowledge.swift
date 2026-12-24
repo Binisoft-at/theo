@@ -204,7 +204,12 @@ public enum MailMatcher: Codable, Sendable, Equatable, Hashable {
     }
 
     public func matches(_ m: MailMessage) -> Bool {
-        switch normalized {
+        normalized.matchesNormalized(m)
+    }
+
+    /// `matches` for a matcher that is already `normalized`.
+    func matchesNormalized(_ m: MailMessage) -> Bool {
+        switch self {
         case .sender(let address):
             return !address.isEmpty && [m.from, m.replyTo].contains { $0?.address == address }
         case .domain(let domain):
@@ -420,7 +425,7 @@ public struct MailQuestion: Codable, Sendable, Identifiable, Equatable {
     public var mailKey: String?
     public var options: [MailQuestionOption]
     public var askedAt: Date
-    /// Set once answered (also by "Not now").
+    /// Set once answered (also by "No Thanks").
     public var answeredAt: Date?
     public var updatedAt: Date
     public var deleted: Bool
@@ -577,7 +582,12 @@ public struct MailMemoryItem: Codable, Sendable, Identifiable, Equatable {
     public var promptLine: String {
         var about: [String] = []
         if let from, !from.isEmpty { about.append("from " + from) }
-        if let subject = subject.map({ MailText.oneLine($0, limit: 90) }), !subject.isEmpty { about.append("subject \"" + subject + "\"") }
+        // The sender wrote the subject: no quote in it may end the quoted part and make the
+        // rest read like one of the owner's decisions.
+        if let subject = subject.map({ MailText.oneLine($0.replacingOccurrences(of: "[\"“”„]", with: "'", options: .regularExpression), limit: 90) }),
+           !subject.isEmpty {
+            about.append("subject \"" + subject + "\"")
+        }
         let what = about.joined(separator: ", ")
         let note = text.map { MailText.oneLine($0, limit: 200) } ?? ""
         var line: String

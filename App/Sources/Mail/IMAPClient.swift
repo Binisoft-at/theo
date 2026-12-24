@@ -6,7 +6,8 @@ import TheoCore
 /// line and next to the account in Settings; the other accounts carry on.
 struct IMAPFailure: Error, Sendable, Equatable {
     let message: String
-    /// The server refused the login (a wrong app password, or IMAP switched off at GMX/web.de).
+    /// The server turned the password down (a wrong one, or IMAP switched off at GMX/web.de,
+    /// which looks the same). The clock doesn't try that password again (see MailCenter).
     let isLogin: Bool
 
     init(_ message: String, isLogin: Bool = false) {
@@ -77,7 +78,7 @@ enum IMAPClient {
         } catch let failure as IMAPFailure {
             return MailFetchOutcome(accountID: job.account.id, result: .failure(failure))
         } catch {
-            return MailFetchOutcome(accountID: job.account.id, result: .failure(IMAPFailure("Couldn't read mail from " + job.account.label + ".")))
+            return MailFetchOutcome(accountID: job.account.id, result: .failure(IMAPFailure("Couldn't read the mail.")))
         }
     }
 
@@ -118,7 +119,7 @@ enum IMAPClient {
     private static func withSession<T>(account: MailAccount, password: String,
                                        _ work: (IMAPSession) async throws -> T) async throws -> T {
         guard let session = IMAPSession(account: account) else {
-            throw IMAPFailure(account.label + ": the server address isn't complete. Check it in Settings → Connections → Mail.")
+            throw IMAPFailure("The server address isn't complete. Check it in Settings → Connections → Mail.")
         }
         defer { session.close() }
         do {
@@ -207,19 +208,32 @@ fileprivate final class IMAPSession {
         return responses
     }
 
+    /// What a refused login says. No account label in front: the page, the Settings row and the
+    /// Add Account form already show which account it is. Each provider gets its own way out:
+    /// Gmail takes only an app password, while GMX and web.de take the normal one but refuse
+    /// every login until IMAP is switched on, the usual cause on a first setup.
     private func loginFailure(_ result: IMAPResponse) -> IMAPFailure {
         let wrongPassword = result.status == .no
             && (result.code == nil || ["AUTHENTICATIONFAILED", "AUTHORIZATIONFAILED", "EXPIRED"].contains(result.code ?? ""))
-        // GMX and web.de refuse every login until IMAP is switched on in their webmail.
-        let imapSwitch = account.provider == .gmx || account.provider == .webDe
-            ? " Also check that POP3/IMAP access is switched on in " + account.label + "'s webmail settings."
-            : ""
+        let webmail = account.provider == .gmx || account.provider == .webDe
+        // Where IMAP is switched on, in the webmail's own (German) words.
+        let imapSteps = account.provider.title + " webmail, E-Mail → Einstellungen → POP3/IMAP Abruf → tick „POP3 und IMAP Zugriff erlauben“ → Speichern."
         if wrongPassword {
-            return IMAPFailure(account.label + " didn't accept the password. Check the app password in Settings → Connections → Mail."
-                               + imapSwitch, isLogin: true)
+            switch account.provider {
+            case .gmail:
+                return IMAPFailure("The app password wasn't accepted. Make a new one at myaccount.google.com/apppasswords and paste all 16 letters.", isLogin: true)
+            case .gmx, .webDe:
+                return IMAPFailure("Couldn't sign in. Most often IMAP is still off: in " + imapSteps
+                                   + " Otherwise check the password (with two-factor sign-in, an app password).", isLogin: true)
+            case .custom:
+                return IMAPFailure("The server didn't accept the password.", isLogin: true)
+            }
         }
+        // Not about the password (busy, blocked for a while…): the clock may try again later.
         let words = result.textWithoutCode
-        return IMAPFailure(account.label + " refused the login" + (words.isEmpty ? "." : ": " + words) + imapSwitch, isLogin: true)
+        let said: String = words.isEmpty ? "." : ": " + words
+        let switchedOn: String = webmail ? " Is IMAP switched on? In " + imapSteps : ""
+        return IMAPFailure("The server refused the login" + said + switchedOn, isLogin: false)
     }
 
     /// EXAMINE "INBOX": read-only, with its UIDVALIDITY and size.
@@ -264,7 +278,7 @@ fileprivate final class IMAPSession {
         guard let result = responses.last, result.tag == tag else { throw IMAPLink.closed }
         guard result.status == .ok else {
             let words = result.textWithoutCode
-            throw IMAPFailure(account.label + " couldn't " + doing + (words.isEmpty ? "." : ": " + words))
+            throw IMAPFailure("Couldn't " + doing + (words.isEmpty ? "." : ": " + words))
         }
     }
 
@@ -280,7 +294,7 @@ fileprivate final class IMAPSession {
         case .closed:
             return IMAPFailure(host + " closed the connection.")
         case .bye(let words):
-            return IMAPFailure(account.label + " ended the connection" + (words.isEmpty ? "." : ": " + words))
+            return IMAPFailure("The server ended the connection" + (words.isEmpty ? "." : ": " + words))
         }
     }
 }

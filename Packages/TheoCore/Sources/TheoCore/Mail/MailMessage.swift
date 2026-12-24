@@ -82,11 +82,13 @@ public struct MailMessage: Codable, Sendable, Identifiable, Equatable {
         self.text = text
     }
 
-    /// A fetched mail of an account. `now` stands in for a mail without any usable date.
+    /// A fetched mail of an account. `now` stands in for a mail without any usable date, and no
+    /// date lies more than a day ahead of it: a mail dated in the future would sit on top for good.
     public init(fetched: FetchedMail, account: MailAccount, uidValidity: UInt32, now: Date = Date()) {
         self.init(key: MailKey.make(accountID: account.id, messageID: fetched.messageID, uidValidity: uidValidity, uid: fetched.uid),
                   accountID: account.id, uid: fetched.uid, uidValidity: uidValidity, messageID: fetched.messageID,
-                  gmailMessageID: fetched.gmailMessageID, gmailThreadID: fetched.gmailThreadID, date: fetched.date ?? now,
+                  gmailMessageID: fetched.gmailMessageID, gmailThreadID: fetched.gmailThreadID,
+                  date: min(fetched.date ?? now, now.addingTimeInterval(86_400)),
                   from: fetched.from, replyTo: fetched.replyTo, to: fetched.to, cc: fetched.cc,
                   receivedAt: MailMessage.receivedAddress(fetched: fetched, account: account), subject: fetched.subject,
                   listID: fetched.listID, isAutomated: fetched.isAutomated, text: fetched.text)
@@ -140,6 +142,33 @@ public struct MailMessage: Codable, Sendable, Identifiable, Equatable {
         origin.append("Received: " + MailText.dayAndTime(date, calendar: calendar))
         parts.append(origin.joined(separator: " · "))
         return parts.joined(separator: "\n")
+    }
+}
+
+extension MailMessage {
+    /// One copy of a mail that reached several of the owner's accounts (sent to two of his
+    /// addresses, or forwarded from one to another): the same Message-ID. Without this each copy
+    /// is listed, paid for and suggested on its own. A copy Theo already analysed or the owner
+    /// decided on stays (`known`), so a twin arriving a run later never brings a handled
+    /// suggestion back; else the one of the account whose id sorts first, the same on every
+    /// device. Mails without a Message-ID all stay; the order is kept.
+    public static func withoutTwins(_ list: [MailMessage], known: (String) -> Bool = { _ in false }) -> [MailMessage] {
+        func twinID(_ m: MailMessage) -> String? {
+            guard let id = m.messageID.map(MailKey.normalizedMessageID), !id.isEmpty else { return nil }
+            return id
+        }
+        var kept: [String: MailMessage] = [:]
+        for m in list {
+            guard let id = twinID(m) else { continue }
+            guard let other = kept[id] else {
+                kept[id] = m
+                continue
+            }
+            let otherKnown = known(other.key), mKnown = known(m.key)
+            let keepOther = otherKnown != mKnown ? otherKnown : (other.accountID, other.key) <= (m.accountID, m.key)
+            if !keepOther { kept[id] = m }
+        }
+        return list.filter { m in twinID(m).map { kept[$0]?.key == m.key } ?? true }
     }
 }
 

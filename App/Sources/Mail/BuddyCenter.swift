@@ -18,7 +18,10 @@ final class BuddyCenter {
     private(set) var working = false
     /// A question is running.
     private(set) var asking = false
+    /// What stopped the last look (shown at the top of the page).
     private(set) var problem: String?
+    /// What stopped the last question: shown next to the question, which stays to send again.
+    private(set) var askProblem: String?
     private(set) var isDemo = false
 
     private let inert: Bool
@@ -67,6 +70,12 @@ final class BuddyCenter {
         working = true
         problem = nil
         defer { working = false }
+        #if os(iOS)
+        // A look can take minutes, and the owner may switch apps meanwhile: the answer, paid for,
+        // still arrives (iOS would otherwise cut the connection a few seconds after he leaves).
+        let work = BackgroundWork.begin("Theo buddy")
+        defer { work.end() }
+        #endif
         let digest = makeDigest(app: app)
         guard !digest.refs.isEmpty else {
             problem = "There are no open tasks to look at."
@@ -96,7 +105,7 @@ final class BuddyCenter {
             report = found
             keep(digest.map)
         } catch let failure as ClaudeFailure {
-            problem = failure.message
+            problem = await message(for: failure, app: app)
         } catch {
             problem = ClaudeFailure.network(error.localizedDescription).message
         }
@@ -108,11 +117,15 @@ final class BuddyCenter {
         guard !inert, !working, !text.isEmpty, let app else { return }
         working = true
         asking = true
-        problem = nil
+        askProblem = nil
         defer {
             working = false
             asking = false
         }
+        #if os(iOS)
+        let work = BackgroundWork.begin("Theo buddy question")
+        defer { work.end() }
+        #endif
         let digest = makeDigest(app: app)
         if isDemo {
             try? await Task.sleep(for: .milliseconds(700))
@@ -123,11 +136,11 @@ final class BuddyCenter {
             return
         }
         guard let client = app.mail.claudeClient() else {
-            problem = "Connect Claude in Settings → Connections → Claude."
+            askProblem = "Connect Claude in Settings → Connections → Claude."
             return
         }
         guard let model = await app.mail.resolvedModel() else {
-            problem = ClaudeFailure.noModel.message
+            askProblem = ClaudeFailure.noModel.message
             return
         }
         let language = app.mail.settings.language
@@ -140,14 +153,23 @@ final class BuddyCenter {
             answer = found
             keep(digest.map)
         } catch let failure as ClaudeFailure {
-            problem = failure.message
+            askProblem = await message(for: failure, app: app)
         } catch {
-            problem = ClaudeFailure.network(error.localizedDescription).message
+            askProblem = ClaudeFailure.network(error.localizedDescription).message
         }
     }
 
-    /// One request, read with `read`. An answer that came out wrong (cut off, not in the
-    /// expected form) is asked for once more.
+    /// What the owner reads about a failed look or question. Buddy asks again only for an
+    /// answer it couldn't read, so "Theo tries again with less" (Mail's words) doesn't fit a
+    /// cut-off one. A retired model reloads the list (free), so Settings offers what works now.
+    private func message(for failure: ClaudeFailure, app: AppModel) async -> String {
+        if failure == .modelGone { _ = await app.mail.loadModels() }
+        if failure == .truncated { return "Claude's answer ran too long and was cut off. Try again in a moment." }
+        return failure.message
+    }
+
+    /// One request, read with `read`. An answer that came out in the wrong form is asked for
+    /// once more; a cut-off one isn't: the same request would buy the same cut-off answer.
     private func askClaude<T>(client: ClaudeClient, model: ClaudeModel, request: (Bool) -> ClaudeRequest,
                               read: (String) throws -> T) async throws -> T {
         var tries = 0
@@ -159,7 +181,7 @@ final class BuddyCenter {
                 if let failure = reply.failure { throw failure }
                 return try read(reply.text)
             } catch let failure as ClaudeFailure {
-                let readAgain = failure == .schemaFailed || failure == .truncated || failure == .unparseable
+                let readAgain = failure == .schemaFailed || failure == .unparseable
                 if readAgain && tries < 2 { continue }
                 throw failure
             }
@@ -242,12 +264,16 @@ final class BuddyCenter {
         let overdue = open.filter { (Matrix.daysUntil($0.dueLocal, today: today) ?? 0) < 0 }.count
         let plannedToday = open.filter { $0.isPlanned(for: today) }
         let doneToday = store.recentTasks(days: 0).filter(\.isDone)
+        // "A plan that is too full" needs something to compare with: the usual day Today, Plan
+        // and Plan For show.
         let context = TaskDigestContext(today: today,
                                         plannedTodayPH: PageBuilder.estimateTotals(plannedToday, fullSections: sections).open,
                                         doneTodayPH: PageBuilder.estimateTotals(doneToday).done,
+                                        usualDayPH: PlanView.usualDay(store.recentTasks(days: 7), today: today),
                                         openPH: PageBuilder.estimateTotals(open, fullSections: sections).open,
                                         overdue: overdue)
-        let text = BuddyBrain.digest(lines, context: context, calendar: .current)
+        // "Today is …" in the Gregorian calendar, as Claude counts days, also on a device set to another one.
+        let text = BuddyBrain.digest(lines, context: context, calendar: MailLook.dayCalendar)
         return Digest(text: text, refs: refList, map: map)
     }
 

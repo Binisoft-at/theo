@@ -37,6 +37,12 @@ struct MailDetailSheet: View {
                 sortSection(entry)
                 if let suggestion = entry.suggestion {
                     suggestionSection(suggestion)
+                } else if entry.decision?.task == .added {
+                    Section {
+                        Button("Show the Task") { app.revealMailTask(mailKey) }
+                    } header: {
+                        Text("Task")
+                    }
                 }
                 teachSection(entry)
                 respondSection

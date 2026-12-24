@@ -8,8 +8,9 @@ import TheoCore
 struct ClaudeClient {
     let apiKey: String
 
-    /// A whole batch of mail can take a while to answer.
-    static let messagesTimeout: TimeInterval = 240
+    /// A non-streaming answer sends nothing until it's done, so this is the whole answer's time
+    /// (the official SDKs allow 10 minutes). Cut off sooner, a long answer is paid for and lost.
+    static let messagesTimeout: TimeInterval = 600
     static let modelsTimeout: TimeInterval = 30
     /// The waits before the tries after a busy answer, when Claude doesn't say how long.
     static let retryWaits: [Double] = [2, 8, 20]

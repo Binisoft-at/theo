@@ -26,6 +26,30 @@ enum ClaudeJSON {
         String(decoding: data(value), as: UTF8.self)
     }
 
+    /// A schema as text with each object's "properties" in the order of its "required" list
+    /// (JSON outputs write required properties in the schema's order) and every other key
+    /// sorted: the same value always gives the same bytes.
+    static func schemaText(_ value: Any) -> String {
+        if let dict = value as? [String: Any] {
+            let order = dict["required"] as? [String] ?? []
+            let parts = dict.keys.sorted().map { key -> String in
+                guard key == "properties", let props = dict[key] as? [String: Any] else {
+                    return scalar(key) + ":" + schemaText(dict[key] ?? NSNull())
+                }
+                let names = order.filter { props[$0] != nil } + props.keys.filter { !order.contains($0) }.sorted()
+                return scalar(key) + ":{" + names.map { scalar($0) + ":" + schemaText(props[$0] ?? NSNull()) }.joined(separator: ",") + "}"
+            }
+            return "{" + parts.joined(separator: ",") + "}"
+        }
+        if let list = value as? [Any] { return "[" + list.map(schemaText).joined(separator: ",") + "]" }
+        return scalar(value)
+    }
+
+    /// One string, number, boolean or null as JSON text.
+    static func scalar(_ value: Any) -> String {
+        String(text([value]).dropFirst().dropLast())
+    }
+
     static func string(_ value: Any?) -> String? {
         if let text = value as? String { return text }
         return nil

@@ -30,9 +30,11 @@
   webmail, or starts a reply.
 - **Task suggestions**: when a mail needs doing, Theo suggests a task with a deadline and Power
   Hours. **Add** puts it in a "Mails" group of its own, **Edit…** changes it first, **✕** drops
-  it. Nothing becomes a task without your tap. The task links back to its mail.
+  it. Nothing becomes a task without your tap. The task links back to its mail, and the mail
+  shows **Task added to Mails**, which opens the task.
 - **Theo learns**: touch and hold (right-click on the Mac) a mail to say it's more or less
-  important or to ignore mails like it, and add a word on why. Theo keeps your corrections and
+  important or to ignore mails like it (**Undo** in the message that follows takes it back),
+  and add a word on why. Theo keeps your corrections and
   what you add or drop, notices patterns ("You've moved 3 mails from this sender to Other.
   Always?") and now and then asks a short question, so it needs you less over time.
 - **Buddy** (Lists → Buddy; ⇧⌘B): Theo reads your open tasks and says where to start, what to

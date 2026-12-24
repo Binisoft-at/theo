@@ -167,8 +167,8 @@ struct MailEntryHeader: View {
     }
 }
 
-/// Under an important mail: Respond, Not Important (to Normal or Other) and Ignore Mails Like
-/// This. They wrap onto a second line when the text is large.
+/// Under an important mail: Respond, Not Important (to Normal or Other, optionally saying why) and
+/// Ignore Mails Like This. They wrap onto a second line when the text is large.
 struct MailEntryActions: View {
     let entry: MailEntry
 
@@ -180,10 +180,13 @@ struct MailEntryActions: View {
             Menu {
                 MailEntryMenu.moves(entry, app: app)
                 Divider()
+                // Moves it first (that's the correction Theo learns from), then the details sheet
+                // takes the "why", which goes next to it.
                 Button {
+                    Motion.animate(Motion.list) { app.mail.setCategory(.normal, for: entry.id, note: nil) }
                     app.openMailDetail(entry.id)
                 } label: {
-                    Label("Tell Theo Why…", systemImage: "text.bubble")
+                    Label("Move to Normal and Say Why…", systemImage: "text.bubble")
                 }
             } label: {
                 MailActionLabel(title: "Not Important", symbol: "arrow.down.circle", color: .secondary)
@@ -263,8 +266,13 @@ enum MailEntryMenu {
     static func ignoreItems(_ matchers: [MailMatcher], app: AppModel) -> some View {
         ForEach(matchers, id: \.self) { matcher in
             Button {
-                Motion.animate(Motion.list) {
-                    app.mail.addRule(.ignore, matcher)
+                // One tap hides every such mail from now on (and keeps it from Claude): the toast
+                // says so and can take it back, as Add's does.
+                let undo = Motion.animate(Motion.list) { app.mail.addRule(.ignore, matcher) }
+                if let undo {
+                    app.show("Ignoring from now on: " + matcher.title, symbol: "eye.slash") {
+                        Motion.animate(Motion.list) { undo() }
+                    }
                 }
             } label: {
                 Text(verbatim: matcher.title)
@@ -299,6 +307,17 @@ struct MailSuggestionArea: View {
                 Motion.animate(Motion.list) { asksWhy = false }
             }
             .transition(.opacity)
+        } else if entry.decision?.task == .added {
+            // Which mails are dealt with, and the way to their task (looked up on the tap only).
+            Button {
+                app.revealMailTask(entry.id)
+            } label: {
+                Label("Task added to Mails", systemImage: "checkmark.circle")
+                    .theoFont(.subheadline)
+                    .foregroundStyle(Tint.mailInk)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the task")
         }
     }
 

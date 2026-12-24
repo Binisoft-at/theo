@@ -17,8 +17,8 @@ struct MailAskCards: View {
     }
 }
 
-/// "Theo asks": the question, the mail it's about, an answer button for each option and "Not
-/// now". An answer becomes a rule or an instruction.
+/// "Theo asks": the question, the mail it's about, an answer button for each option and "No
+/// Thanks" (the same words as on "Theo noticed"). An answer becomes a rule or an instruction.
 struct MailQuestionCard: View {
     let question: MailQuestion
 
@@ -47,7 +47,8 @@ struct MailQuestionCard: View {
                     .buttonStyle(.glass)
                     .controlSize(.small)
                 }
-                Button("Not Now") {
+                // Closes the question for good (it isn't asked again), so not "Not Now".
+                Button("No Thanks") {
                     answer(nil)
                 }
                 .buttonStyle(.plain)

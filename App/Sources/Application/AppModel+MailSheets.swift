@@ -53,6 +53,26 @@ extension AppModel {
         mailDetailKey = MailSheetKey(key)
     }
 
+    /// The task added from a mail, shown where it lives; from the details sheet once that is
+    /// down (on iPhone and iPad the task's sheet can't go up over it).
+    func revealMailTask(_ key: String) {
+        let byID = mail.decisions[key]?.taskID.flatMap(UUID.init(uuidString:)).flatMap { store.task(id: $0) }
+        let live = byID?.deletedAt == nil ? byID : nil
+        guard let task = live ?? store.task(withMailKey: MailKey.hash(key)) else {
+            show("That task was deleted.", symbol: "exclamationmark.triangle.fill")
+            return
+        }
+        guard mailDetailKey != nil else {
+            reveal(task)
+            return
+        }
+        mailDetailKey = nil
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(450))
+            self?.reveal(task)
+        }
+    }
+
     /// The suggested task of a mail, to change before it's added. From the details sheet it
     /// opens once that sheet is down: on iPhone and iPad a sheet can't go up over another.
     func editMailSuggestion(_ key: String) {

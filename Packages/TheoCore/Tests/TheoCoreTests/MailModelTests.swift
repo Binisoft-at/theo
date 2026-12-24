@@ -36,6 +36,10 @@ struct MailModelTests {
 
         let undated = MailMessage(fetched: FetchedMail(uid: 1), account: F.gmail, uidValidity: 5, now: F.now)
         #expect(undated.date == F.now)
+        // A mail dated years ahead would sit on top of its section for good: a day ahead at most.
+        let ahead = MailMessage(fetched: FetchedMail(uid: 2, date: F.now.addingTimeInterval(400 * 86_400)), account: F.gmail,
+                                uidValidity: 5, now: F.now)
+        #expect(ahead.date == F.now.addingTimeInterval(86_400))
         #expect(undated.key == "acc-g|uid:5:1")
         #expect(undated.sender == nil)
     }
@@ -55,6 +59,19 @@ struct MailModelTests {
         #expect(received(FetchedMail(uid: 1, to: [MailAddress(address: "list@example.net"), MailAddress(address: "tutor@example.org")])) == "tutor@example.org")
         #expect(received(FetchedMail(uid: 1, to: [MailAddress(address: "list@example.net")])) == "hello@example.org")
         #expect(received(FetchedMail(uid: 1)) == "hello@example.org")
+    }
+
+    @Test func aMailInTwoAccountsIsKeptOnce() {
+        // Sent to two of the owner's addresses, or forwarded from one to the other.
+        let a = MailMessage(key: "a|x@example.com", accountID: "a", messageID: "<X@example.com>", date: F.now, receivedAt: "")
+        let b = MailMessage(key: "b|x@example.com", accountID: "b", messageID: "x@example.com", date: F.now, receivedAt: "")
+        let lone = MailMessage(key: "b|uid:1:2", accountID: "b", date: F.now, receivedAt: "")
+        #expect(MailMessage.withoutTwins([b, lone, a]).map(\.key) == [lone.key, a.key])
+        #expect(MailMessage.withoutTwins([a, b]).map(\.key) == [a.key])
+        #expect(MailBrain.pending(messages: MailMessage.withoutTwins([b, a]), analyses: [:], rules: []).map(\.key) == [a.key])
+        // The copy already analysed (or decided on) stays, whichever account it is in.
+        #expect(MailMessage.withoutTwins([a, b], known: { $0 == b.key }).map(\.key) == [b.key])
+        #expect(MailMessage.withoutTwins([lone]).map(\.key) == [lone.key])
     }
 
     @Test func replyGoesToReplyToButTheSenderIsFrom() {

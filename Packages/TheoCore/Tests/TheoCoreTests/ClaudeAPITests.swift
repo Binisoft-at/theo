@@ -69,6 +69,19 @@ struct ClaudeRequestTests {
         #expect(text.contains(#""text":"a/b""#))
     }
 
+    @Test func aSchemasPropertiesKeepTheirOrder() {
+        // JSON outputs write the properties in the schema's order, so the body must not sort them.
+        let ordered = #"{"type":"object","properties":{"zeta":{"type":"string"},"alpha":{"type":"number"}},"required":["zeta","alpha"],"additionalProperties":false}"#
+        let request = ClaudeRequest(model: "model-a", system: [ClaudeSystemBlock(text: "Fixed")], user: "x", jsonSchema: ordered)
+        let text = String(decoding: request.body(), as: UTF8.self)
+        #expect(text.contains(#""properties":{"zeta":{"type":"string"},"alpha":{"type":"number"}}"#))
+        #expect(text.contains(#""required":["zeta","alpha"]"#))
+        #expect(!F.json(request.body()).isEmpty)
+        #expect(request.body() == request.body())
+        // Everything else is sorted as before.
+        #expect(text.hasPrefix(#"{"max_tokens":16000,"messages":[{"content":"x","role":"user"}],"model":"model-a","output_config":{"format":{"schema":{"additionalProperties":false,"properties":"#))
+    }
+
     @Test func headersCarryKeyVersionAndTheBetaOnlyWithFallbacks() {
         let with = ClaudeRequest(model: "m", system: [], user: "x", fallbacks: true).headers(apiKey: " sk-test ")
         #expect(with == ["content-type": "application/json", "x-api-key": "sk-test", "anthropic-version": "2026-10-21",
@@ -180,7 +193,10 @@ struct ClaudeFailureTests {
         #expect(classify(500, "api_error", "oops") == .server(500))
         #expect(classify(502) == .server(502))
         #expect(classify(504) == .server(504))
-        #expect(classify(404, "not_found_error", "model: model-x") == .badRequest("model: model-x"))
+        // A retired model points at the picker; anything else not found stays a bad request.
+        #expect(classify(404, "not_found_error", "model: model-x") == .modelGone)
+        #expect(classify(404, "not_found_error", "nothing here") == .badRequest("nothing here"))
+        #expect(classify(400, "invalid_request_error", "model: model-x is not supported") == .badRequest("model: model-x is not supported"))
         #expect(classify(413, "request_too_large", "") == .badRequest("HTTP 413"))
         #expect(ClaudeFailure.classify(status: 500, body: Data("<html>".utf8), retryAfter: nil) == .server(500))
         #expect(ClaudeFailure.classify(status: 400, body: Data(), retryAfter: nil) == .badRequest("HTTP 400"))
@@ -189,7 +205,7 @@ struct ClaudeFailureTests {
     @Test func onlyPassingTroubleIsRetried() {
         let retried: [ClaudeFailure] = [.rateLimited(retryAfter: nil), .overloaded(retryAfter: 2), .server(503), .network("offline")]
         let final: [ClaudeFailure] = [.badKey, .noCredit, .badRequest("x"), .fallbacksUnsupported, .timedOut, .refusal, .schemaFailed,
-                                      .truncated, .unparseable, .noModel]
+                                      .truncated, .unparseable, .noModel, .modelGone]
         #expect(retried.allSatisfy { $0.isRetryable })
         #expect(!final.contains { $0.isRetryable })
     }
@@ -201,8 +217,9 @@ struct ClaudeFailureTests {
         #expect(ClaudeFailure.badRequest(String(repeating: "x", count: 500)).message.count < 220)
         let all: [ClaudeFailure] = [.badKey, .noCredit, .rateLimited(retryAfter: 1), .overloaded(retryAfter: nil), .server(500), .badRequest("b"),
                                     .fallbacksUnsupported, .network("n"), .timedOut, .refusal, .schemaFailed, .truncated, .unparseable,
-                                    .noModel]
+                                    .noModel, .modelGone]
         #expect(all.allSatisfy { !$0.message.isEmpty })
+        #expect(ClaudeFailure.modelGone.message.contains("Settings → Connections → Claude"))
     }
 }
 

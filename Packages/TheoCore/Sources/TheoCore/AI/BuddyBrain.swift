@@ -258,6 +258,8 @@ public enum BuddyBrain {
         """ + "\n\n" + languageLine(language)
     }
 
+    /// The schema of the look, and of a question too (see `answerSchemaJSON`). Properties are
+    /// in the order Claude writes them: a theme's tasks before their count.
     public static func reportSchemaJSON() -> String {
         typealias S = ClaudeSchema
         let item = S.object([
@@ -267,37 +269,46 @@ public enum BuddyBrain {
         ])
         let theme = S.object([
             ("name", S.string()),
-            ("count", S.integer("How many open tasks belong to it")),
             ("summary", S.string("One sentence")),
-            ("refs", S.array(S.string()))
+            ("refs", S.array(S.string())),
+            ("count", S.integer("How many open tasks belong to it"))
         ])
         let root = S.object([
             ("headline", S.string("One or two sentences on the state of things")),
             ("startHere", S.array(item, "Up to 3 places to start today")),
             ("watchOut", S.array(item, "Up to 5 risks: deadlines, overdue tasks, a plan too full")),
             ("themes", S.array(theme, "Up to 6 clusters")),
-            ("tidyUp", S.array(item, "Up to 6 suggestions: duplicates, vague titles, big tasks to split, old tasks to drop or park"))
+            ("tidyUp", S.array(item, "Up to 6 suggestions: duplicates, vague titles, big tasks to split, old tasks to drop or park")),
+            ("answer", S.string("Only for a question; empty for the look at all tasks")),
+            ("refs", S.array(S.string(), "Only for a question: the refs of the tasks the answer is about"))
         ])
-        return ClaudeJSON.text(root)
+        return ClaudeJSON.schemaText(root)
     }
 
-    public static func answerSchemaJSON() -> String {
-        typealias S = ClaudeSchema
-        return ClaudeJSON.text(S.object([
-            ("answer", S.string()),
-            ("refs", S.array(S.string(), "The refs of the tasks the answer is about"))
-        ]))
-    }
+    /// The same schema as the look's: a different output format would start the prompt cache
+    /// over, and the question right after a look is meant to read the list from it.
+    public static func answerSchemaJSON() -> String { reportSchemaJSON() }
 
     /// The look at all tasks. The list sits in the system prompt behind a cache breakpoint, so
     /// a question asked right after reads it from the cache.
     public static func reportRequest(model: ClaudeModel, language: MailLanguage, digest: String, fallbacks: Bool) -> ClaudeRequest {
+        // With structured outputs the look and a question share one schema (see answerSchemaJSON),
+        // so the look leaves the question's part empty.
         let ask = """
-        Give me your take on my open tasks: a headline; up to 3 places to start today, each with \
-        its reason; up to 5 things to watch out for (deadline risks, overdue tasks, a plan that is \
-        too full); up to 6 themes with how many tasks each has; and up to 6 tidy-up suggestions \
-        (possible duplicates, vague titles to sharpen, big tasks to split, old tasks to drop or \
-        park). Leave a part empty when there is nothing worth saying.
+        Give me your take on my open tasks: a headline; up to 3 places to start today; up to 5 \
+        things to watch out for; up to 6 themes with how many tasks each has; and up to 6 tidy-up \
+        suggestions. Leave a part empty when there is nothing worth saying
+        """ + (model.structuredOutputs ? ", and leave answer empty." : ".") + "\n" + """
+        Each item names its tasks in refs and says what to do next and why, with the facts from their \
+        lines (overdue 3d, carried over 9d, 3 PH, steps 0/5). No general advice.
+        - startHere: what matters most today (overdue or due soon, a high rank score, planned today), \
+        with a quick win if one fits; together no more than what is left of today.
+        - watchOut: real risks only: a deadline the estimate can't meet in time, overdue tasks, a \
+        day planned well beyond a usual day, tasks carried over again and again.
+        - themes: what tasks have in common (a project, a person, errands), also across groups; not \
+        just the group names.
+        - tidyUp: only what the lines show: near-identical titles (name both refs), titles that don't \
+        say what to do, tasks of 2 PH or more without steps, tasks unchanged for weeks.
         """ + (model.structuredOutputs ? "" : "\n\n" + reportShape)
         return request(model: model, language: language, digest: digest, user: ask,
                        schema: model.structuredOutputs ? reportSchemaJSON() : nil, fallbacks: fallbacks)
@@ -307,14 +318,17 @@ public enum BuddyBrain {
     public static func askRequest(model: ClaudeModel, language: MailLanguage, digest: String, question: String,
                                   fallbacks: Bool) -> ClaudeRequest {
         let ask = "My question about these tasks:\n" + question.trimmingCharacters(in: .whitespacesAndNewlines)
-            + (model.structuredOutputs ? "" : "\n\n" + answerShape)
+            + "\n\nAnswer in at most five short sentences or a short list; name the tasks by title and put their refs in refs; "
+            + "say so when the list can't answer it."
+            // The schema is the look's (one output format keeps the cached list): its parts stay empty.
+            + (model.structuredOutputs ? " Leave the parts of a look empty." : "\n\n" + answerShape)
         return request(model: model, language: language, digest: digest, user: ask,
                        schema: model.structuredOutputs ? answerSchemaJSON() : nil, fallbacks: fallbacks)
     }
 
     static let reportShape = """
     Answer with one JSON object only: {"headline":"…","startHere":[{"title":"…","detail":"…","refs":["T-1"]}],\
-    "watchOut":[…],"themes":[{"name":"…","count":3,"summary":"…","refs":["T-2"]}],"tidyUp":[…]}
+    "watchOut":[…],"themes":[{"name":"…","summary":"…","refs":["T-2"],"count":3}],"tidyUp":[…]}
     """
 
     static let answerShape = """

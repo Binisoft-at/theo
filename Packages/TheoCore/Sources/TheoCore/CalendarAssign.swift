@@ -108,11 +108,14 @@ public enum CalendarAssign {
 
     /// Whether `title` contains the rule's words, in order and next to each other.
     public static func matches(_ title: String, keyword: String) -> Bool {
-        let needle = words(keyword)
-        guard !needle.isEmpty else { return false }
-        let haystack = words(title)
-        guard haystack.count >= needle.count else { return false }
-        for start in 0...(haystack.count - needle.count) where Array(haystack[start..<(start + needle.count)]) == needle {
+        contains(words(title), words(keyword))
+    }
+
+    /// Whether `needle` (folded words) stands in `haystack` (folded words), in order and next
+    /// to each other; never for no words.
+    public static func contains(_ haystack: [String], _ needle: [String]) -> Bool {
+        guard !needle.isEmpty, haystack.count >= needle.count else { return false }
+        for start in 0...(haystack.count - needle.count) where haystack[start..<(start + needle.count)].elementsEqual(needle) {
             return true
         }
         return false

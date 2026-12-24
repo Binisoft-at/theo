@@ -138,7 +138,8 @@ public struct ClaudeRequest: Sendable, Equatable {
     }
 
     /// The JSON body. Keys are sorted so the same request is the same bytes (the prompt cache
-    /// matches by prefix). No temperature and no thinking settings: the model's defaults.
+    /// matches by prefix); a schema's properties keep their order, which is the order Claude
+    /// writes them in. No temperature and no thinking settings: the model's defaults.
     public func body() -> Data {
         var root: [String: Any] = ["model": model, "max_tokens": maxTokens]
         let blocks: [[String: Any]] = system.filter { !$0.text.isEmpty }.map { block in
@@ -155,7 +156,8 @@ public struct ClaudeRequest: Sendable, Equatable {
         }
         if !output.isEmpty { root["output_config"] = output }
         if fallbacks { root["fallbacks"] = "default" }
-        return ClaudeJSON.data(root)
+        // Only the schema has "properties"; everything else comes out sorted as before.
+        return Data(ClaudeJSON.schemaText(root).utf8)
     }
 
     public func headers(apiKey: String) -> [String: String] {
@@ -294,6 +296,8 @@ public enum ClaudeFailure: Error, Sendable, Equatable {
     case truncated
     case unparseable
     case noModel
+    /// The chosen model isn't offered any more (retired).
+    case modelGone
 
     /// What an HTTP status and error body mean; nil for success. The error type and code are
     /// read where the API gives them; the message text only where nothing else tells.
@@ -307,6 +311,9 @@ public enum ClaudeFailure: Error, Sendable, Equatable {
         let lower = message.lowercased()
 
         if status == 402 || type == "billing_error" || code == "enforced_spend_limit_reached" { return .noCredit }
+        // A retired model (or one that never existed): "model: …". Other things not found stay
+        // a bad request, so only this one points at the model picker.
+        if status == 404 || type == "not_found_error", lower.hasPrefix("model") { return .modelGone }
         switch status {
         case 400:
             if lower.contains("fallback") { return .fallbacksUnsupported }
@@ -369,6 +376,7 @@ public enum ClaudeFailure: Error, Sendable, Equatable {
         case .truncated: "Claude's answer was cut off. Theo tries again with less at once."
         case .unparseable: "Claude's answer couldn't be read."
         case .noModel: "Choose the Claude model Theo uses in Settings → Connections → Claude."
+        case .modelGone: "The Claude model chosen in Settings → Connections → Claude is no longer offered. Choose another one there."
         }
     }
 }

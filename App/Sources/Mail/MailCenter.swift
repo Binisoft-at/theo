@@ -115,6 +115,15 @@ final class MailCenter {
     static let analysisWindow = 150
     /// The shortest time between two automatic fetches.
     static let fetchFloor: TimeInterval = 10 * 60
+    /// How long a device's hold on sorting lasts without being renewed: longer than one request
+    /// can take, so it never runs out while a batch is on its way.
+    private static var leaseSeconds: TimeInterval { ClaudeClient.messagesTimeout + 60 }
+    /// Unreadable answers in a row before sorting pauses: more than isolating two bad mails of
+    /// one batch takes (10 requests in a row), so only a lasting problem gets there.
+    private static let unreadableLimit = 12
+    static let unreadableProblem = "Claude's answers couldn't be read, so sorting has stopped for now. Press Check Mail to try again."
+    /// What a mailbox shows while this device has no password for it.
+    static let noPasswordText = "No password on this device yet. It comes from your other devices through iCloud Keychain (Settings → your name → iCloud → Passwords), or type it in Settings → Connections → Mail."
     private static let day: TimeInterval = 86_400
     private static let tombstoneAge: TimeInterval = 30 * day
     private static let keepAge: TimeInterval = 45 * day
@@ -157,6 +166,15 @@ final class MailCenter {
     @ObservationIgnored private var lastAttempt: Date?
     /// The models list is loaded once per launch when the chosen model isn't in it.
     @ObservationIgnored private var triedModels = false
+    /// Per account: the hash of a password the server refused. The clock doesn't try it again:
+    /// many failed logins can get the account locked, also for the owner's other mail apps.
+    /// Check Mail does; a new password (typed, or from iCloud Keychain) hashes differently.
+    @ObservationIgnored private var refusedPasswords: [String: String] = [:]
+    /// Unreadable answers in a row, and whether that stopped sorting until the owner checks mail
+    /// himself (or Theo starts again): every answer failing alike points at a lasting problem, and
+    /// splitting each batch down to single mails would pay for some 30 requests per 8 mails.
+    @ObservationIgnored private var unreadableInARow = 0
+    @ObservationIgnored private var unreadablePause = false
 
     init(inert: Bool) {
         self.inert = inert
@@ -316,6 +334,19 @@ final class MailCenter {
         await task.value
     }
 
+    /// Pull to refresh: starts a run unless one is going, and returns once the mail is in. The
+    /// status line shows the sorting after that, so the spinner doesn't stay up for minutes.
+    func refreshFromPull() async {
+        guard !inert else { return }
+        if running == nil { Task { @MainActor [weak self] in await self?.refresh() } }
+        // The run reaches the fetch within a moment. A cancelled pull returns at once (a sleep
+        // that throws right away would otherwise spin here).
+        try? await Task.sleep(for: .milliseconds(300))
+        while case .fetching = phase, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+    }
+
     /// The Mail page appeared: a fetch when the last try is 10 minutes old, whatever the interval
     /// in Settings ("Only when I open Mail" too). Never while one runs, and not offline.
     func refreshIfDue() {
@@ -333,6 +364,13 @@ final class MailCenter {
         guard loaded else {
             // The page's trigger waits less, so it wins over the clock's.
             if triggerWhenLoaded != .page { triggerWhenLoaded = trigger }
+            return
+        }
+        // On a second device the key and the passwords come through iCloud Keychain, often after
+        // the settings: look again (before the accounts check, so a Buddy-only device gets its
+        // key too), and sort right away when that completed the setup.
+        if waitsForKeychain, refreshKeychainState() {
+            runSoon()
             return
         }
         guard settings.liveAccounts.contains(where: \.enabled) else { return }
@@ -367,16 +405,24 @@ final class MailCenter {
     private func run(everything: Bool) async {
         await loading?.value
         lastAttempt = Date()
+        #if os(iOS)
+        // The request in flight may finish after Theo leaves the screen (iOS would cut it off,
+        // paid for); no new one starts then (see analyseNew).
+        let work = BackgroundWork.begin("Theo mail")
+        defer { work.end() }
+        #endif
         problem = nil
         refreshKeychainState()
-        await fetchAll()
+        await fetchAll(manual: everything)
         await analyseNew(everything: everything)
         phase = .idle
     }
 
     // MARK: Fetching
 
-    private func fetchAll() async {
+    /// `manual`: the owner asked (Check Mail, pull down, a mended setup): a password the server
+    /// refused before is tried again too.
+    private func fetchAll(manual: Bool) async {
         let accounts = settings.liveAccounts.filter(\.enabled)
         guard !accounts.isEmpty else { return }
         let now = Date()
@@ -384,9 +430,12 @@ final class MailCenter {
         var jobs: [MailFetchJob] = []
         for account in accounts {
             guard let password = MailKeychain.password(accountID: account.id) else {
-                problems[account.id] = "No password for " + account.label + " on this device. Add the app password in Settings → Connections → Mail."
+                // No label: the page and the Settings row put the account in front.
+                problems[account.id] = Self.noPasswordText
                 continue
             }
+            // A password the server turned down isn't tried again by the clock; its message stays.
+            if !manual, refusedPasswords[account.id] == MailKey.hash(password) { continue }
             let cursor = cursors[account.id]
             // The first fetch looks a week back; later ones two weeks, keeping what's newer than the last.
             let days: TimeInterval = cursor == nil ? 7 : Self.cacheDays
@@ -412,8 +461,13 @@ final class MailCenter {
                 anyFetched = true
                 cursors[account.id] = MailCacheFile.Cursor(uidValidity: result.uidValidity, lastUID: result.highestUID)
                 problems[account.id] = nil
+                refusedPasswords[account.id] = nil
             case .failure(let failure):
                 problems[account.id] = failure.message
+                if failure.isLogin, let job = jobs.first(where: { $0.account.id == account.id }) {
+                    refusedPasswords[account.id] = MailKey.hash(job.password)
+                    problems[account.id] = failure.message + " Theo tries again when you press Check Mail."
+                }
                 print("Theo: mail: \(account.label) failed\(failure.isLogin ? " (login)" : "")")
             }
         }
@@ -441,21 +495,59 @@ final class MailCenter {
     private func analyseNew(everything: Bool) async {
         let pending = MailBrain.pending(messages: Array(messages.prefix(Self.analysisWindow)), analyses: analyses, rules: allRules)
         guard !pending.isEmpty else { return }
+        if everything { unreadablePause = false }
+        if unreadablePause {
+            problem = Self.unreadableProblem
+            return
+        }
         // Without a key the mails are listed unsorted; the page shows the "Connect Claude" card.
         guard let client = claudeClient() else { return }
         guard let model = await resolvedModel() else {
             problem = ClaudeFailure.noModel.message
             return
         }
+        // Another device is sorting the same mails: an automatic run leaves them to it, so two
+        // devices don't pay for the same batches. A run the owner started takes over.
+        if !everything && otherDeviceSorts() {
+            print("Theo: mail: another device is sorting")
+            return
+        }
+        holdSorting(for: Self.leaseSeconds)
+        defer { if !otherDeviceSorts() { holdSorting(for: 0) } }
         let todo = everything ? pending : Array(pending.prefix(Self.mailsPerRun))
         if pending.count > todo.count { print("Theo: mail: \(pending.count - todo.count) mails wait for the next run") }
+        // Tasks already made from mail: a reminder or a reply about the same matter suggests
+        // nothing new. Once per run and in a fixed order, so the cached context stays the same
+        // from batch to batch.
+        let madeFromMail = (app?.store.openTasks() ?? [])
+            .filter { $0.mailKey != nil && $0.loggedFor == nil }
+            .sorted { $0.createdAt != $1.createdAt ? $0.createdAt > $1.createdAt : $0.uuid.uuidString < $1.uuid.uuidString }
+            .map(\.trimmedTitle)
         var queue = MailBrain.batches(todo)
         var done = 0
         var askedAgain: Set<String> = []
         phase = .analyzing(done: 0, total: todo.count)
         while !queue.isEmpty {
-            let batch = queue.removeFirst()
-            let outcome = await analyse(batch, client: client, model: model)
+            #if os(iOS)
+            // In the background no new request starts: iOS would suspend Theo before the answer
+            // comes. The rest waits under "Not Sorted Yet" for the next run.
+            if UIApplication.shared.applicationState == .background {
+                print("Theo: mail: in the background; the rest waits for the next run")
+                break
+            }
+            #endif
+            // Another device took over: what's left stays pending.
+            if otherDeviceSorts() { break }
+            holdSorting(for: Self.leaseSeconds)
+            let next = queue.removeFirst()
+            // Analyses that came from another device meanwhile aren't bought again.
+            let batch = next.filter { analyses[$0.key].map(\.deleted) ?? true }
+            done += next.count - batch.count
+            if batch.isEmpty {
+                phase = .analyzing(done: min(done, todo.count), total: todo.count)
+                continue
+            }
+            let outcome = await analyse(batch, client: client, model: model, openTasks: madeFromMail)
             switch outcome {
             case .analysed(let result):
                 let answered = Set(result.analyses.map(\.key))
@@ -479,27 +571,34 @@ final class MailCenter {
                 queue.insert(Array(batch[half...]), at: 0)
                 queue.insert(Array(batch[..<half]), at: 0)
             case .failed(let failure):
-                problem = failure.message
+                problem = unreadablePause ? Self.unreadableProblem : failure.message
                 print("Theo: mail: the run stopped: \(failure.message)")
+                // The rest stays pending (not marked "not analysed").
                 queue.removeAll()
+                // A retired model: the list is reloaded (free), so Settings offers what works now.
+                if failure == .modelGone { _ = await loadModels() }
             }
             phase = .analyzing(done: min(done, todo.count), total: todo.count)
         }
     }
 
-    private func analyse(_ batch: [MailMessage], client: ClaudeClient, model: ClaudeModel) async -> BatchOutcome {
+    private func analyse(_ batch: [MailMessage], client: ClaudeClient, model: ClaudeModel,
+                         openTasks: [String]) async -> BatchOutcome {
         var tries = 0
         while true {
             tries += 1
+            // Claude reads and writes yyyy-MM-dd as Gregorian days (as addTask and the strip read
+            // them), in this device's time zone, also on a device set to another calendar.
             let request = MailBrain.request(model: model, settings: settings, rules: allRules, memory: allMemory, mails: batch,
-                                            today: Date(), calendar: .current,
-                                            fallbacks: ClaudeClient.fallbacksAllowed(for: model.id))
+                                            today: Date(), calendar: MailLook.dayCalendar,
+                                            fallbacks: ClaudeClient.fallbacksAllowed(for: model.id), openTasks: openTasks)
             do {
                 let reply = try await client.send(request)
                 countUsage(reply)
                 if let failure = reply.failure { throw failure }
                 let seed = MailKey.hash(batch.map(\.key).joined(separator: "\n"))
                 let result = try MailBrain.parse(reply.text, keys: batch.map(\.key), now: Date(), idSeed: seed)
+                unreadableInARow = 0
                 return .analysed(result)
             } catch let failure as ClaudeFailure {
                 switch failure {
@@ -517,6 +616,12 @@ final class MailCenter {
                     return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
                                                       question: nil))
                 case .schemaFailed, .unparseable:
+                    unreadableInARow += 1
+                    if unreadableInARow >= Self.unreadableLimit {
+                        unreadableInARow = 0
+                        unreadablePause = true
+                        return .failed(failure)
+                    }
                     if tries < 2 { continue }
                     if batch.count > 1 { return .split }
                     return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
@@ -563,6 +668,35 @@ final class MailCenter {
             if case .rule(_, let matcher) = option.effect { return matcher }
             return nil
         }
+    }
+
+    // MARK: Which device sorts
+
+    /// This device's id: the one CalendarExporter keeps (the same UserDefaults key).
+    private static var deviceID: String {
+        let key = "device.id"
+        if let id = UserDefaults.standard.string(forKey: key) { return id }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: key)
+        return id
+    }
+
+    /// Another device holds sorting now: "<device id> <until, seconds since 1970>" in iCloud,
+    /// not yet run out. Two devices that start within the same few seconds can still both sort.
+    private func otherDeviceSorts() -> Bool {
+        guard persists else { return false }
+        let parts = (NSUbiquitousKeyValueStore.default.string(forKey: MailCloudKeys.sorting) ?? "").split(separator: " ")
+        guard parts.count == 2, String(parts[0]) != Self.deviceID, let until = Double(parts[1]) else { return false }
+        return until > Date().timeIntervalSince1970
+    }
+
+    /// Holds sorting for this device for `seconds` (0 lets go).
+    private func holdSorting(for seconds: TimeInterval) {
+        guard persists else { return }
+        let until = Date().addingTimeInterval(seconds).timeIntervalSince1970
+        let cloud = NSUbiquitousKeyValueStore.default
+        cloud.set(Self.deviceID + " " + String(until), forKey: MailCloudKeys.sorting)
+        cloud.synchronize()
     }
 
     // MARK: Claude
@@ -641,8 +775,7 @@ final class MailCenter {
         guard let group = store.mailGroup(creating: true) else { return nil }
         // The suggestion's day is Gregorian (as Claude writes it and the strip and the Edit sheet
         // read it), in this device's time zone, also on a device set to another calendar.
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
+        let calendar = MailLook.dayCalendar
         let due = suggestion.deadlineDate(calendar: calendar).map { calendar.startOfDay(for: $0) }
         let notes = m.taskNotes(summary: analysis?.summary, suggestionNotes: suggestion.notes, calendar: calendar)
         let entry = ParsedEntry(title: title, due: due, dueHasTime: false, groupID: group.uuid,
@@ -735,10 +868,30 @@ final class MailCenter {
 
     // MARK: Rules
 
-    func addRule(_ action: MailRule.Action, _ matcher: MailMatcher) {
-        guard !inert, matcher.canMatch else { return }
+    /// Adds the rule. Returns what takes it back (a category rule it replaced comes back too);
+    /// nil when nothing changed (it existed already, or can't match), so an undo never deletes
+    /// a rule the owner had before.
+    @discardableResult
+    func addRule(_ action: MailRule.Action, _ matcher: MailMatcher) -> (() -> Void)? {
+        guard !inert, matcher.canMatch else { return nil }
         let now = Date()
-        allRules = MailRules.adding(MailRule(action: action, matcher: matcher, now: now), to: allRules, now: now)
+        let rule = MailRule(action: action, matcher: matcher, now: now)
+        guard !MailRules.hasEquivalent(rule, in: allRules) else { return nil }
+        let liveBefore = Set(allRules.filter { !$0.deleted }.map(\.id))
+        allRules = MailRules.adding(rule, to: allRules, now: now)
+        let replaced = allRules.filter { $0.deleted && liveBefore.contains($0.id) }.map(\.id)
+        pushRules()
+        return { [weak self] in
+            guard let self else { return }
+            self.deleteRule(id: rule.id)
+            for id in replaced { self.restoreRule(id: id) }
+        }
+    }
+
+    private func restoreRule(id: String) {
+        guard let index = allRules.firstIndex(where: { $0.id == id }) else { return }
+        allRules[index].deleted = false
+        allRules[index].updatedAt = Self.after(allRules[index].updatedAt, Date())
         pushRules()
     }
 
@@ -753,7 +906,7 @@ final class MailCenter {
 
     // MARK: Questions and notices
 
-    /// An answer to a "Theo asks" card; nil is "Not now". Either way the question is closed and
+    /// An answer to a "Theo asks" card; nil is "No Thanks". Either way the question is closed and
     /// never asked again.
     func answer(_ question: MailQuestion, with option: MailQuestionOption?) {
         guard !inert else { return }
@@ -822,6 +975,7 @@ final class MailCenter {
                 storedPasswords.insert(account.id)
             }
             accountProblems[account.id] = nil
+            refusedPasswords[account.id] = nil
             // A new or mended password: no need to wait for the next interval.
             runSoon()
         }
@@ -860,6 +1014,10 @@ final class MailCenter {
         do {
             let count = try await IMAPClient.check(account: account, password: secret)
             accountProblems[account.id] = nil
+            refusedPasswords[account.id] = nil
+            // Checked with the stored password (none typed): it's on this device, whether or not
+            // the row knew yet (it may have come through iCloud Keychain).
+            if typed.isEmpty { storedPasswords.insert(account.id) }
             return .success(Self.worksText(count))
         } catch let failure as IMAPFailure {
             return .failure(MailCheckFailure(message: failure.message))
@@ -1014,13 +1172,31 @@ final class MailCenter {
         }
     }
 
-    /// The key or a password may have arrived through iCloud Keychain since the last look.
-    private func refreshKeychainState() {
-        guard persists else { return }
+    /// The key or a password may have arrived through iCloud Keychain since the last look. True
+    /// when something arrived that a run can use now.
+    @discardableResult
+    private func refreshKeychainState() -> Bool {
+        guard persists else { return false }
+        let hadKey = hasClaudeKey
         let key = MailKeychain.claudeKey()
         hasClaudeKey = key != nil
         claudeKeyHint = key.map { MailKeychain.hint(for: $0) }
+        let before = storedPasswords
         storedPasswords = Set(settings.liveAccounts.map(\.id).filter { MailKeychain.password(accountID: $0) != nil })
+        let arrived = storedPasswords.subtracting(before)
+        for id in arrived where accountProblems[id] == Self.noPasswordText { accountProblems[id] = nil }
+        return (!hadKey && hasClaudeKey) || !arrived.isEmpty
+    }
+
+    /// Something is still missing on this device (the key, a password).
+    private var waitsForKeychain: Bool {
+        !hasClaudeKey || settings.liveAccounts.contains { !storedPasswords.contains($0.id) }
+    }
+
+    /// Settings appeared: shows what iCloud Keychain brought, and sorts when that completed the setup.
+    func recheckKeychain() {
+        guard persists, loaded else { return }
+        if waitsForKeychain, refreshKeychainState() { runSoon() }
     }
 
     // MARK: - Respond
@@ -1217,8 +1393,10 @@ final class MailCenter {
     private func setMessages(_ list: [MailMessage]) {
         let live = Set(settings.liveAccounts.map(\.id))
         let oldest = Date().addingTimeInterval(-Self.cacheDays * Self.day)
-        let kept = list
-            .filter { (isDemo || live.contains($0.accountID)) && $0.date >= oldest }
+        let current = list.filter { (isDemo || live.contains($0.accountID)) && $0.date >= oldest }
+        // One mail that reached two of the owner's accounts is listed, paid for and suggested once.
+        let analysed = analyses, decided = decisions
+        let kept = MailMessage.withoutTwins(current, known: { analysed[$0] != nil || decided[$0] != nil })
             .sorted { $0.date != $1.date ? $0.date > $1.date : $0.key < $1.key }
         messages = Array(kept.prefix(Self.cacheLimit))
         revision += 1

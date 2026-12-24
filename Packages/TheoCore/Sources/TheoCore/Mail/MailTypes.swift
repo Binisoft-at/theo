@@ -32,7 +32,8 @@ public struct FetchedMail: Sendable, Equatable {
     /// Gmail's X-GM-MSGID and X-GM-THRID (only when the server offers X-GM-EXT-1).
     public var gmailMessageID: UInt64?
     public var gmailThreadID: UInt64?
-    /// The Date header; the server's INTERNALDATE when the header is missing or unreadable.
+    /// The Date header; the server's INTERNALDATE when the header is missing, unreadable, more
+    /// than a day after the INTERNALDATE or before 2001.
     public var date: Date?
     public var from: MailAddress?
     public var replyTo: MailAddress?

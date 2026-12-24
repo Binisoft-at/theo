@@ -46,6 +46,8 @@ struct ClaudeSettingsSection: View {
                 .theoFont(.footnote)
         }
         .id(SettingsView.claudeSectionID)
+        // A key that came through iCloud Keychain since launch shows here at once.
+        .onAppear { app.mail.recheckKeychain() }
         .confirmationDialog("Remove the Claude key?", isPresented: $confirmsRemove, titleVisibility: .visible) {
             Button("Remove Key", role: .destructive) {
                 app.mail.removeClaudeKey()

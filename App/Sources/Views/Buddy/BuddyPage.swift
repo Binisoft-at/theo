@@ -324,6 +324,10 @@ struct BuddyAskCard: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            // Here, not at the top of the page: with a take on screen the top is out of sight.
+            if let problem = buddy.askProblem, !buddy.asking {
+                MailProblemLine(text: problem)
+            }
         }
         .mailCard(padding: 16)
     }
@@ -335,8 +339,11 @@ struct BuddyAskCard: View {
     private func ask() {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canAsk else { return }
-        question = ""
-        Task { await app.buddy.ask(text) }
+        Task {
+            await app.buddy.ask(text)
+            // Kept when it failed (no credit, offline), to send again.
+            if app.buddy.askProblem == nil { question = "" }
+        }
     }
 }
 

@@ -125,7 +125,17 @@ public enum IMAPParse {
         mail.messageID = field("message-id").flatMap(messageID)
         mail.gmailMessageID = attributes["X-GM-MSGID"]?.number
         mail.gmailThreadID = attributes["X-GM-THRID"]?.number
-        mail.date = field("date").flatMap(MIME.date) ?? attributes["INTERNALDATE"]?.text.flatMap(MIME.date)
+        let written = field("date").flatMap(MIME.date)
+        let arrival = attributes["INTERNALDATE"]?.text.flatMap(MIME.date)
+        // The sender's clock writes the Date header. One more than a day after the server got the
+        // mail, or before 2001 (a clock that was never set), is wrong: the server's time counts
+        // then. An older header with a new arrival stays (mail collected or imported from elsewhere).
+        if let written, let arrival,
+           written > arrival.addingTimeInterval(86_400) || written < Date(timeIntervalSince1970: 978_307_200) {
+            mail.date = arrival
+        } else {
+            mail.date = written ?? arrival
+        }
         mail.from = field("from").flatMap { MIME.addresses($0).first }
         mail.replyTo = field("reply-to").flatMap { MIME.addresses($0).first }
         mail.to = MIME.fields("to", in: headers).flatMap(MIME.addresses)

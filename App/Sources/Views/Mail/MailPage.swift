@@ -32,8 +32,11 @@ struct MailPage: View {
         let sections = empty ? MailSectionsResult() : mail.sections
         let need: MailSetupNeed? = empty ? .account : mail.needsSetup
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                if !empty {
+            // Lazy, also the sections inside: over two weeks there are often 200 mails, and only
+            // the rows on screen need to exist (each rebuilds whenever new mail comes in).
+            LazyVStack(alignment: .leading, spacing: 18) {
+                // Without an account there's no mail to show or put into groups yet.
+                if !empty && need != .account {
                     MailStatusHeader(openMailSettings: openMailSettings)
                     MailGroupChips()
                 }
@@ -58,7 +61,7 @@ struct MailPage: View {
             .frame(maxWidth: .infinity)
         }
         #if os(iOS)
-        .refreshable { await app.mail.refresh() }
+        .refreshable { await app.mail.refreshFromPull() }
         #endif
         .theoPageBackground()
         .navigationTitle("Mail")
@@ -94,7 +97,15 @@ struct MailPage: View {
     @ViewBuilder
     private var calmHint: some View {
         let mail = app.mail
-        if let id = mail.selectedGroupID, let group = mail.settings.liveGroups.first(where: { $0.id == id }) {
+        if let id = mail.selectedGroupID, let group = mail.settings.liveGroups.first(where: { $0.id == id }), group.members.isEmpty {
+            // A group is made with a name only: say so, not "no mail came".
+            EmptyHint(symbol: "person.2", title: group.name + " has no one yet",
+                      message: "Add the addresses (or @domain) whose mail belongs here, or open a mail and use Add Sender to Group.",
+                      buddy: .neutral)
+            Button("Add Senders…") { app.showMailGroups = true }
+                .buttonStyle(.glass)
+                .frame(maxWidth: .infinity)
+        } else if let id = mail.selectedGroupID, let group = mail.settings.liveGroups.first(where: { $0.id == id }) {
             EmptyHint(symbol: "person.2", title: "Nothing from " + group.name,
                       message: "No recent mail from anyone in this group. Pick All to see everything.",
                       buddy: .resting)
@@ -274,7 +285,7 @@ struct MailSectionList: View {
 
     var body: some View {
         if !sections.important.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            LazyVStack(alignment: .leading, spacing: 10) {
                 heading("Important", symbol: "star.fill", color: Tint.mailImportant, count: sections.important.count)
                 ForEach(sections.important) { entry in
                     MailEntryCard(entry: entry)
@@ -304,7 +315,7 @@ struct MailSectionList: View {
     }
 
     private func rows(_ title: String, symbol: String, color: Color, entries: [MailEntry]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        LazyVStack(alignment: .leading, spacing: 8) {
             heading(title, symbol: symbol, color: color, count: entries.count)
             ForEach(entries) { entry in
                 MailEntryRow(entry: entry)
@@ -314,7 +325,7 @@ struct MailSectionList: View {
 
     /// "Other · 23" and who they're from, opened on a tap.
     private var otherSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        LazyVStack(alignment: .leading, spacing: 8) {
             Button {
                 Motion.animate(Motion.list) { showsOther.toggle() }
             } label: {
@@ -345,7 +356,7 @@ struct MailSectionList: View {
 
     /// "5 ignored · Show", and the ignored mail once shown.
     private var ignoredSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        LazyVStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(verbatim: String(sections.ignored.count) + " ignored")
                     .foregroundStyle(.secondary)

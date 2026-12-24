@@ -71,6 +71,9 @@ enum MailCloudKeys {
     static let analyses = "mail.analyses"
     static let questions = "mail.questions"
     static let all: Set<String> = [settings, rules, memory, decisions, analyses, questions]
+    /// Which device sorts right now (see `MailCenter.otherDeviceSorts`). Not in `all`: it isn't a
+    /// list, and `pull` has nothing to merge for it.
+    static let sorting = "mail.sorting"
 
     /// An iCloud key-value change that brought only mail lists or other devices' focus time.
     /// Mail writes come with every analysis batch and every Add, ✕ or correction elsewhere: the
