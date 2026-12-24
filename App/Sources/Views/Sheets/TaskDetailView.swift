@@ -124,7 +124,7 @@ struct TaskDetailView: View {
             #if os(macOS)
             .frame(minWidth: 460, minHeight: 560)
             #else
-            .presentationDetents([.medium, .large])
+            .theoSheetDetents()
             .presentationDragIndicator(.visible)
             .theoSheetBackground()
             // On iPhone and iPad the sheet covers the page's toast, so the Undo of a change made

@@ -105,7 +105,7 @@ struct PlanForSheet: View {
             }
         }
         #if os(iOS)
-        .presentationDetents([.medium, .large])
+        .theoSheetDetents()
         .theoSheetBackground()
         #else
         .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 620)

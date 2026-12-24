@@ -871,7 +871,8 @@ struct PlanView: View {
     /// day or its plan changes.
     private func summary(planned: [TaskItem], estimate: Double, lines: Int, day: Date) -> some View {
         let count: String = lines < planned.count ? "\(lines) planned (\(planned.count) with subtasks)" : "\(planned.count) planned"
-        let detail: String = planned.isEmpty ? "Nothing planned" : count + (estimate > 0 ? " · " + PowerHours.format(estimate) : "")
+        // The figure and its unit on one line (`formatUnbroken`): "· 5" with "PH" alone under it.
+        let detail: String = planned.isEmpty ? "Nothing planned" : count + (estimate > 0 ? " · " + PowerHours.formatUnbroken(estimate) : "")
         let isToday: Bool = Calendar.current.isDate(day, inSameDayAs: app.dayStart)
         // At the largest text sizes the decorative tile stays away and the date is the short
         // one ("Wed, 23 Dec"), so the card leaves room for the first tasks.

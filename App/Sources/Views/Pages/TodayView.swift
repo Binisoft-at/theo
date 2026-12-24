@@ -241,10 +241,12 @@ struct TodayView: View {
         #endif
         .toolbar {
             #if os(iOS)
-            ToolbarItem(placement: .primaryAction) {
-                focusButton
-            }
+            // While selecting, Select's own items have the bar: beside the Focus Timer and the
+            // page's ⋯, at large text sizes iOS folded its Done into a second ⋯.
             if !app.isSelecting {
+                ToolbarItem(placement: .primaryAction) {
+                    focusButton
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         app.isSelecting = true
@@ -259,8 +261,11 @@ struct TodayView: View {
                     .help("Focus Timer (⇧⌘F)")
             }
             #endif
-            ToolbarItem(placement: .primaryAction) {
-                pageMenu(rows: rows, visible: visible)
+            // Away while selecting too (the Mac doesn't select this way).
+            if !app.isSelecting {
+                ToolbarItem(placement: .primaryAction) {
+                    pageMenu(rows: rows, visible: visible)
+                }
             }
         }
         .composerBar {
@@ -628,6 +633,12 @@ struct TodayHeader: View {
             }
         }
         .animation(Motion.resolved(Motion.list), value: app.calendar.pending.isEmpty)
+        // The screenshots' log: the header's width, to hold against the list's ("list width").
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { width in
+            ShotLog.note("today header width \(Int(width))")
+        }
         .padding(.vertical, Space.xs)
         // Only the day being finished bounces, not one stepped to that's already done.
         .onChange(of: DayCompletion(date: date, complete: dayComplete)) { before, now in
@@ -1163,7 +1174,13 @@ struct TodayInbox: View {
             .foregroundStyle(Color.primary)
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .modifier(RollingFigures(text: text))
-        let counts = HStack(spacing: 6) {
+        // At the largest sizes the counts wrap where they don't fit beside one another (each
+        // icon stays with its digit): held on one line they made the whole header wider than
+        // the screen, the summary card's edges and its ‹ cut off.
+        let countsLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(FlowLayout(spacing: 6, lineSpacing: 2))
+            : AnyLayout(HStackLayout(spacing: 6))
+        let counts = countsLayout {
             ForEach(items) { item in
                 HStack(spacing: 2) {
                     Image(systemName: item.symbol)
@@ -1176,7 +1193,7 @@ struct TodayInbox: View {
             }
         }
         .theoFont(.caption, weight: .semibold)
-        .fixedSize()
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
         .accessibilityHidden(true)
         return Button {
             Motion.animate(Motion.layout) {

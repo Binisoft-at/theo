@@ -273,11 +273,18 @@ struct FocusView: View {
             .foregroundStyle(role == .destructive ? Color.red : Color.primary)
             .glassEffect(.regular.interactive(), in: Circle())
             .accessibilityLabel(title)
+            // Held at the largest sizes: the name and symbol, big, over the screen.
+            .accessibilityShowsLargeContentViewer {
+                Label(title, systemImage: symbol)
+            }
             Text(title)
                 .theoFont(.caption, weight: .medium)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
         }
+        // Capped as the dial's line is: past it the names grew under the fixed circles and ran
+        // off the sheet's foot.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// Skip Break while resting, a task to book the time on (`bookable`: the timer runs on

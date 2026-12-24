@@ -55,15 +55,19 @@ struct AllTasksView: View {
         .theoPageBackground()
         .navigationTitle(savedView?.displayName ?? "All Tasks")
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showFilters = true
-                } label: {
-                    Label("Filters", systemImage: query.filterCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            // Away while selecting: Select's own items have the bar (beside these, at large text
+            // sizes iOS folded its Done into a second ⋯).
+            if !app.isSelecting {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showFilters = true
+                    } label: {
+                        Label("Filters", systemImage: query.filterCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    }
                 }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                moreMenu
+                ToolbarItem(placement: .primaryAction) {
+                    moreMenu
+                }
             }
         }
         .sheet(isPresented: $showFilters) {

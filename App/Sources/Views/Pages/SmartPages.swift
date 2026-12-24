@@ -86,7 +86,9 @@ struct GroupPageView: View {
         .theoPageBackground()
         .navigationTitle(name)
         .toolbar {
-            if let group {
+            // While selecting, Select's own items have the bar (beside these, at large text
+            // sizes iOS folded its Done into a second ⋯).
+            if let group, !app.isSelecting {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         app.groupEditor = .edit(group)
@@ -95,55 +97,57 @@ struct GroupPageView: View {
                     }
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Toggle(isOn: $showAllCompleted.animation(Motion.resolved(Motion.list))) {
-                        Label("Show All Finished", systemImage: "clock.arrow.circlepath")
-                    }
-                    Button {
-                        app.complete(toComplete)
-                    } label: {
-                        Label("Complete All Open", systemImage: "checkmark.circle")
-                    }
-                    .disabled(toComplete.isEmpty)
-                    Button {
-                        app.standOverview = StandScope(groupID: groupID)
-                    } label: {
-                        Label("Stand Overview", systemImage: "flag.checkered")
-                    }
-                    if let group {
-                        Button {
-                            app.groupEditor = .subgroup(group)
-                        } label: {
-                            Label("New Subgroup…", systemImage: "folder.badge.plus")
+            if !app.isSelecting {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Toggle(isOn: $showAllCompleted.animation(Motion.resolved(Motion.list))) {
+                            Label("Show All Finished", systemImage: "clock.arrow.circlepath")
                         }
                         Button {
-                            app.store.setFavorite(group, !group.isFavorite)
+                            app.complete(toComplete)
                         } label: {
-                            Label(group.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: group.isFavorite ? "star.slash" : "star")
+                            Label("Complete All Open", systemImage: "checkmark.circle")
                         }
-                    }
-                    #if os(iOS)
-                    Button {
-                        app.isSelecting = true
+                        .disabled(toComplete.isEmpty)
+                        Button {
+                            app.standOverview = StandScope(groupID: groupID)
+                        } label: {
+                            Label("Stand Overview", systemImage: "flag.checkered")
+                        }
+                        if let group {
+                            Button {
+                                app.groupEditor = .subgroup(group)
+                            } label: {
+                                Label("New Subgroup…", systemImage: "folder.badge.plus")
+                            }
+                            Button {
+                                app.store.setFavorite(group, !group.isFavorite)
+                            } label: {
+                                Label(group.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: group.isFavorite ? "star.slash" : "star")
+                            }
+                        }
+                        #if os(iOS)
+                        Button {
+                            app.isSelecting = true
+                        } label: {
+                            Label("Select Tasks", systemImage: "checklist")
+                        }
+                        #endif
+                        #if os(macOS)
+                        // The system's share menu, made only when chosen (see `MacShare`).
+                        Button {
+                            MacShare.text(TextExport.markdown(title: name, rows: rows))
+                        } label: {
+                            Label("Share as Text", systemImage: "square.and.arrow.up")
+                        }
+                        #else
+                        ShareLink(item: LazyShareText { TextExport.markdown(title: name, rows: rows) }, preview: SharePreview(name)) {
+                            Label("Share as Text", systemImage: "square.and.arrow.up")
+                        }
+                        #endif
                     } label: {
-                        Label("Select Tasks", systemImage: "checklist")
+                        Label("More", systemImage: "ellipsis")
                     }
-                    #endif
-                    #if os(macOS)
-                    // The system's share menu, made only when chosen (see `MacShare`).
-                    Button {
-                        MacShare.text(TextExport.markdown(title: name, rows: rows))
-                    } label: {
-                        Label("Share as Text", systemImage: "square.and.arrow.up")
-                    }
-                    #else
-                    ShareLink(item: LazyShareText { TextExport.markdown(title: name, rows: rows) }, preview: SharePreview(name)) {
-                        Label("Share as Text", systemImage: "square.and.arrow.up")
-                    }
-                    #endif
-                } label: {
-                    Label("More", systemImage: "ellipsis")
                 }
             }
         }
@@ -480,42 +484,45 @@ struct TagView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        Motion.animate(Motion.list) { app.plan(toPlan, for: dayStart) }
+            // Away while selecting: Select's own items have the bar.
+            if !app.isSelecting {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button {
+                            Motion.animate(Motion.list) { app.plan(toPlan, for: dayStart) }
+                        } label: {
+                            Label("Plan All for Today", systemImage: "sun.max.fill")
+                        }
+                        .disabled(toPlan.isEmpty)
+                        Button {
+                            saveAsView()
+                        } label: {
+                            Label("Save as View", systemImage: "square.and.arrow.down")
+                        }
+                        #if os(iOS)
+                        Button {
+                            app.isSelecting = true
+                        } label: {
+                            Label("Select Tasks", systemImage: "checklist")
+                        }
+                        .disabled(rows.isEmpty)
+                        #endif
+                        Divider()
+                        // On every task with it (finished ones too), in group defaults and views.
+                        Button {
+                            newName = tag
+                            renaming = tag
+                        } label: {
+                            Label("Rename Tag…", systemImage: "pencil")
+                        }
+                        Button(role: .destructive) {
+                            Motion.animate(Motion.list) { app.removeTagEverywhere(tag, follow: true) }
+                        } label: {
+                            Label("Remove Tag from All Tasks", systemImage: "trash")
+                        }
                     } label: {
-                        Label("Plan All for Today", systemImage: "sun.max.fill")
+                        Label("More", systemImage: "ellipsis")
                     }
-                    .disabled(toPlan.isEmpty)
-                    Button {
-                        saveAsView()
-                    } label: {
-                        Label("Save as View", systemImage: "square.and.arrow.down")
-                    }
-                    #if os(iOS)
-                    Button {
-                        app.isSelecting = true
-                    } label: {
-                        Label("Select Tasks", systemImage: "checklist")
-                    }
-                    .disabled(rows.isEmpty)
-                    #endif
-                    Divider()
-                    // On every task with it (finished ones too), in group defaults and views.
-                    Button {
-                        newName = tag
-                        renaming = tag
-                    } label: {
-                        Label("Rename Tag…", systemImage: "pencil")
-                    }
-                    Button(role: .destructive) {
-                        Motion.animate(Motion.list) { app.removeTagEverywhere(tag, follow: true) }
-                    } label: {
-                        Label("Remove Tag from All Tasks", systemImage: "trash")
-                    }
-                } label: {
-                    Label("More", systemImage: "ellipsis")
                 }
             }
         }

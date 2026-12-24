@@ -2283,6 +2283,8 @@ struct SelectionBar: View {
                 .theoFont(.footnote, weight: .semibold)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+                // At the largest sizes it stood as big as the page's title.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 4) {
                     actions(tasks)
@@ -2359,6 +2361,9 @@ struct SelectionBar: View {
         .disabled(tasks.isEmpty)
         .opacity(tasks.isEmpty ? 0.4 : 1)
         .accessibilityLabel("Power Hours")
+        .accessibilityShowsLargeContentViewer {
+            Label("PH", systemImage: "timer")
+        }
         actionButton("Move", "folder.fill", .brown, enabled: !tasks.isEmpty) {
             app.moveBatch = TaskBatch(tasks: tasks)
         }
@@ -2378,6 +2383,9 @@ struct SelectionBar: View {
         .disabled(tasks.isEmpty)
         .opacity(tasks.isEmpty ? 0.4 : 1)
         .accessibilityLabel("Priority")
+        .accessibilityShowsLargeContentViewer {
+            Label("Priority", systemImage: "exclamationmark")
+        }
         actionButton("Delete", "trash.fill", .red, enabled: !tasks.isEmpty) {
             Motion.animate(Motion.list) { app.delete(tasks) }
             app.endSelection()
@@ -2392,9 +2400,15 @@ struct SelectionBar: View {
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel(title)
+        // Held at the largest sizes: the name and symbol, big, over the screen.
+        .accessibilityShowsLargeContentViewer {
+            Label(title, systemImage: symbol)
+        }
     }
 
-    /// A round, coloured icon with its name underneath, like the quick-action panel's.
+    /// A round, coloured icon with its name underneath, like the quick-action panel's. The name
+    /// stops growing at the first accessibility size (the Large Content Viewer shows it bigger):
+    /// past it the names ran into one another under the fixed circles ("Done Off Plan Tomorr").
     private func actionLabel(_ title: String, _ symbol: String, _ color: Color) -> some View {
         VStack(spacing: 4) {
             Image(systemName: symbol)
@@ -2408,6 +2422,7 @@ struct SelectionBar: View {
                 .lineLimit(1)
                 .fixedSize()
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .frame(minWidth: 54)
         .contentShape(Rectangle())
     }

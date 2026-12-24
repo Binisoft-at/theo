@@ -61,14 +61,22 @@ public enum PowerHours {
         witl ? formatWITL(value, locale: locale) : format(value, locale: locale)
     }
 
+    /// "0,25 PH" with a no-break space, for a figure inside running text on screen: a line
+    /// never breaks between the number and its unit ("· 5" with "PH" alone under it). Copy
+    /// text and everything else keep `format`'s plain space.
+    public static func formatUnbroken(_ value: Double, witl: Bool = false, locale: Locale = .current) -> String {
+        number(value, locale: locale) + (witl ? "\u{00A0}WITL" : "\u{00A0}PH")
+    }
+
     /// Figures as VoiceOver should say them, instead of spelling out letters and symbols:
     /// "5 PH left · 1,25 done (0,5 WITL)" reads "5 Power Hours left, 1,25 done (0,5 Power Hours
     /// during tutoring)", "~1 PH" reads "about 1 Power Hour", "Σ 1,5 PH" "In all 1,5 Power Hours".
     /// Only the whole words PH and WITL are units: "PHP" or "PHYSIK" stay as they are.
     public static func spoken(_ text: String) -> String {
-        var result = text.replacingOccurrences(of: #"(?<![\d.,])1 WITL\b"#, with: "1 Power Hour during tutoring", options: .regularExpression)
+        // A plain or a no-break space before the unit (`formatUnbroken`).
+        var result = text.replacingOccurrences(of: #"(?<![\d.,])1[ \x{00A0}]WITL\b"#, with: "1 Power Hour during tutoring", options: .regularExpression)
         result = result.replacingOccurrences(of: #"\bWITL\b"#, with: "Power Hours during tutoring", options: .regularExpression)
-        result = result.replacingOccurrences(of: #"(?<![\d.,])1 PH\b"#, with: "1 Power Hour", options: .regularExpression)
+        result = result.replacingOccurrences(of: #"(?<![\d.,])1[ \x{00A0}]PH\b"#, with: "1 Power Hour", options: .regularExpression)
         result = result.replacingOccurrences(of: #"\bPH\b"#, with: "Power Hours", options: .regularExpression)
         return result.replacingOccurrences(of: "Σ ", with: "In all ")
             .replacingOccurrences(of: " · ", with: ", ")
