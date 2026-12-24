@@ -359,9 +359,12 @@ final class ThaliaExchange {
 
     // MARK: - Repair
 
-    /// Bumped when every device should send all its days once more (after this update: the days
-    /// written before carried the time of writing, so a device that was behind could win).
-    private static let repairVersion = 1
+    /// Bumped when every device should send all its days once more (1: the days written before
+    /// carried the time of writing, so a device that was behind could win; 2: a main task's own
+    /// Power Hours no longer count once a subtask has some, also when it's finished on another
+    /// day, so past days lose those facts; rewritten with their old stamps and fewer facts, Thalia
+    /// would keep the larger, older files).
+    private static let repairVersion = 2
     private static let repairKey = "thalia.repairedVersion"
     /// The next write sends every day again, stamped with the time of writing.
     private var repairNext = false

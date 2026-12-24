@@ -15,7 +15,8 @@ Theo liest von Thalia nur den Katalog (Ziele und Kategorien). Kein Netz, kein Se
      („Arbeit/Kunden“), ohne Gruppe `ohne-gruppe` / „Quick Entry (ohne Gruppe)“.
    - `ph` je erledigter Aufgabe mit Power-Hours, `value` in PH, `unit` `"PH"`, `at` = erledigt am,
      `id` `ph-<UUID der Aufgabe>`. Gezählt wird genau wie im Tagesrückblick: Hat eine Unteraufgabe
-     am selben Tag eigene PH, zählt die übergeordnete Aufgabe nicht noch einmal. Die Verschachtelung
+     eigene PH (am selben Tag erledigt, an einem anderen oder noch offen), zählt die übergeordnete
+     Aufgabe nicht noch einmal, an keinem Tag. Die Verschachtelung
      kommt aus der ganzen Gruppe: Eine Unteraufgabe, deren Aufgabe an dem Tag nicht erledigt wurde,
      steht für sich (wie auf „Heute“) und nimmt der Zeile davor nicht die PH.
    - `thalia` `{category, categoryTitle}` aus der Gruppe; eine Untergruppe ohne eigene Wahl übernimmt
@@ -35,7 +36,8 @@ Theo liest von Thalia nur den Katalog (Ziele und Kategorien). Kein Netz, kein Se
    die größere). So kann ein Gerät, das iCloud noch nicht auf den neuesten Stand gebracht hat, einen
    vollständigen Tag nicht mehr mit einem unvollständigen ersetzen. Einmalige Reparatur nach diesem
    Update: Jedes Gerät schickt alle 62 Tage noch einmal mit der Uhrzeit des Schreibens, sobald der
-   iCloud-Abgleich nach dem Start eine halbe Minute ruht. Dasselbe von Hand: Einstellungen → Thalia →
+   iCloud-Abgleich nach dem Start eine halbe Minute ruht (ein zweites Mal mit 1.22, weil vergangene
+   Tage durch die PH-Regel oben Tatsachen verlieren). Dasselbe von Hand: Einstellungen → Thalia →
    „Alles neu an Thalia senden“.
 4. **App-Schicht** (`App/Sources/Application/ThaliaBridge.swift`, iPhone/iPad/Mac, nie Watch):
    Ordner `<Group>/Theo/exchange`, am Mac erst nach der Entitlement-Prüfung (abseits des

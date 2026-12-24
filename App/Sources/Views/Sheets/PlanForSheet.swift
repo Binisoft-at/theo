@@ -69,7 +69,7 @@ struct PlanForSheet: View {
                 }
                 .theoRows()
                 Section {
-                    PlanDayPicker(selected: commonDay, usual: usual, adding: adding) { day in
+                    PlanDayPicker(selected: commonDay, usual: usual, adding: adding, finished: recentlyDone) { day in
                         pick(day)
                     }
                     .listRowInsets(EdgeInsets())
@@ -267,6 +267,9 @@ struct PlanDayPicker: View {
     var usual: Double = 0
     /// Power Hours being planned: they count on every day but the one they're on.
     var adding: Double = 0
+    /// Lines finished lately (today's among them): Today counts what's done with its plan, as on
+    /// Plan's strip. Empty: Today counts its plan alone.
+    var finished: [TaskItem] = []
     let onPick: (Date) -> Void
 
     @Environment(AppModel.self) private var app
@@ -277,8 +280,11 @@ struct PlanDayPicker: View {
 
     var body: some View {
         // The same days and figures as Plan's strip, with the Focus filter too.
-        DayStrip(selected: selected ?? .distantPast,
-                 tasks: open.activeOnly(groups).focusFiltered(groups, ids: app.focusFilterShown),
-                 onSelect: onPick, usual: usual, adding: adding)
+        let doneToday: [TaskItem] = finished.filter { $0.isOnPage(of: app.dayStart) }.activeOnly(groups)
+            .focusFiltered(groups, ids: app.focusFilterShown)
+        let doneHours: Double = doneToday.isEmpty ? 0 : PageBuilder.estimateTotals(doneToday).done
+        return DayStrip(selected: selected ?? .distantPast,
+                        tasks: open.activeOnly(groups).focusFiltered(groups, ids: app.focusFilterShown),
+                        onSelect: onPick, usual: usual, doneToday: doneHours, adding: adding)
     }
 }

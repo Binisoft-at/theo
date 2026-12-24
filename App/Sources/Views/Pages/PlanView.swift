@@ -1812,9 +1812,15 @@ struct PlanRow: View {
         }
         // VoiceOver reads a sentence, not the symbols: the title (with its priority), then
         // whether it's on the day, its parent, the line's facts in words and its other day.
-        .accessibilityLabel(task.priority == .normal ? title : title + ", " + task.priority.title.lowercased() + " priority")
+        .accessibilityLabel(spokenTitle)
         .accessibilityValue(spokenValue)
         .accessibilityHint(isPlanned ? "Takes it off this day" : "Plans it for this day")
+    }
+
+    /// "Finish Q4 roadmap draft, high priority".
+    private var spokenTitle: String {
+        guard task.priority != .normal else { return title }
+        return title + ", " + task.priority.title.lowercased() + " priority"
     }
 
     /// "Planned for today, Subtask of Write report, Work, 2 Power Hours, 2 of 3 subtasks open".
