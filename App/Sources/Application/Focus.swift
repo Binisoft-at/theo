@@ -68,6 +68,9 @@ extension AppModel {
     }
 
     static func loadFocus() -> FocusSession? {
+        // The screenshot demo starts without a timer: one an earlier shot started (focus-running)
+        // isn't carried into the shots after it.
+        guard !Persistence.isDemo else { return nil }
         guard let data = UserDefaults.standard.data(forKey: focusKey) else { return nil }
         return try? JSONDecoder().decode(FocusSession.self, from: data)
     }
