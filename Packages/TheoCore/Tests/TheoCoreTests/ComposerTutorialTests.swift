@@ -362,12 +362,28 @@ struct TutorialTests {
     }
 
     /// 1.19: one step on the icon menus, Shortcuts, the watch and Recently Deleted.
-    @Test func whatsNewInVersion31() {
-        let steps = TutorialCatalog.steps(newerThan: 30)
-        #expect(TutorialCatalog.version == 31)
+    @Test func whatsNewInVersion32() {
+        let steps = TutorialCatalog.steps(newerThan: 31)
+        #expect(TutorialCatalog.version == 32)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["paste-lists", "notes-import", "waits-for-you"])
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["keys-in-lists", "asks-first"])
+        #expect(TutorialCatalog.chapter(for: "keys-in-lists") == .devices)
+        #expect(TutorialCatalog.chapter(for: "asks-first") == .basics)
+        let keys = TutorialCatalog.steps.first { $0.id == "keys-in-lists" }
+        #expect(keys?.body.contains("\u{2318}Return") == true)
+        #expect(keys?.macBody.contains("\u{2318}X") == true)
+        let asks = TutorialCatalog.steps.first { $0.id == "asks-first" }
+        #expect(asks?.body.contains("bis 20.12.") == true)
+    }
+
+    @Test func whatsNewInVersion31() {
+        let steps = TutorialCatalog.steps(newerThan: 30)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("paste-lists"))
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("notes-import"))
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("waits-for-you"))
         #expect(TutorialCatalog.chapter(for: "paste-lists") == .typing)
         #expect(TutorialCatalog.chapter(for: "notes-import") == .typing)
         #expect(TutorialCatalog.chapter(for: "waits-for-you") == .connections)

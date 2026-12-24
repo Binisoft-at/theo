@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 31
+    public static let version = 32
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -646,6 +646,20 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "keys-in-lists", since: 32, symbol: "keyboard",
+            title: "The list from the keyboard",
+            body: "With a keyboard on iPad, \u{2318}Return checks a line off and moves on to the next one. \u{2191} in the empty bottom bar goes into the last line and \u{2193} on the last line back to the bar, and Return in Search goes into the first result. Menu keys pressed while Details are open close them first, then open what you asked for. With a pointer, hover between lines for the + that adds a task there.",
+            macBody: "\u{2318}Return checks a line off and moves on to the next one. While you type in a line, \u{2318}Return and the Task menu\u{2019}s keys act on that line, and after Return on an empty line or a paste the keys go back to the list. \u{2318}X and then \u{2318}V into the bottom bar or an empty line brings the tasks themselves back, not copies.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "asks-first", since: 32, symbol: "exclamationmark.bubble",
+            title: "Nothing written is thrown away",
+            body: "Cancel in a stand you\u{2019}ve written, in Import with a note pasted in, or in a group you changed now asks before it throws that away. An imported deadline that has passed, like \u{201C}bis 20.12.\u{201D} on 24 December, comes in overdue instead of a year ahead. The Day Review\u{2019}s ring counts like Today\u{2019}s.",
+            macBody: "Cancel or Esc in a stand you\u{2019}ve written, in Import with a note pasted in, or in a group you changed now asks before it throws that away. An imported deadline that has passed, like \u{201C}bis 20.12.\u{201D} on 24 December, comes in overdue instead of a year ahead. The Day Review\u{2019}s ring counts like Today\u{2019}s.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "tidy-tags", since: 30, symbol: "tag",
             title: "Tidy tags and groups",
             body: "On a tag's page, \u{22EF} \u{2192} Rename Tag\u{2026} changes it on every task, and renaming it to a tag you already use merges the two. Remove Tag from All Tasks takes it off everywhere, with Undo. Subtasks on Search, Upcoming and tag pages show \u{21B3} and the task they belong to. In Move\u{2026}, type to narrow the groups. Search finds \u{201C}M\u{00FC}ller\u{201D} when you type \u{201C}Mueller\u{201D}.",
@@ -840,6 +854,8 @@ public enum TutorialCatalog {
         "tidy-tags": .lists, "heavy-days": .planning, "watch-day": .devices,
         // Version 31.
         "paste-lists": .typing, "notes-import": .typing, "waits-for-you": .connections,
+        // Version 32.
+        "keys-in-lists": .devices, "asks-first": .basics,
     ]
 }
 

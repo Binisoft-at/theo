@@ -146,7 +146,7 @@ struct GroupEditorView: View {
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .confirmationDialog(existing == nil ? "Discard this group?" : "Discard your changes?",
+            .confirmationDialog(Text(existing == nil ? "Discard this group?" : "Discard your changes?"),
                                 isPresented: $confirmsDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) { dismiss() }
                 Button("Keep Editing", role: .cancel) {}

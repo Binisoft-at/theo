@@ -15,6 +15,48 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.24: the keyboard and pointer on iPad and Mac, numbers that agree, large text that fits
+
+- **Keyboard** (iPad and Mac): ⌘Return checks a line off and moves on to the next open line.
+  On the Mac, while you type in a line, ⌘Return, ⌥⌘L, ⌥⌘J, ⌥⌘1–3 and the Task menu's other
+  keys act on that line, and after Return on an empty line or a paste the keys go back to the
+  list. On iPad, ↑ in the empty bottom bar goes into the last line and ↓ on the last line back
+  to the bar, Return in Search goes into the first result, and after ⌘I from a line you're
+  typing there again once Details close. The iPad's View menu has Group Today By and Finished
+  Tasks. Menu keys like Plan for… (⌥⌘K), Move to… (⇧⌘M), Record Stand… (⌥⌘S) or Day Review
+  (⌘9) pressed while Details are open close Details first and then open what you asked for;
+  over any other sheet they're dimmed instead of popping up later. On iPad, Esc closes Move
+  to…, Deadline…, Tags…, Plan for… and Appointments, Return sets the day in Deadline…, and
+  Plan for… takes a typed day like "fri" or "2.1." and Return, as on the Mac.
+- **Cut and paste** (Mac): ⌘X and then ⌘V into the bottom bar, an empty line or Plan's bottom
+  bar brings the cut tasks themselves back, never copies. With nothing selected on Today, a tag
+  or a search page, and on Today's ranked list, they go back to their own groups instead of
+  Quick Entry. A two-line paste into a line is read as a list, like a longer one. On iPad, the
+  Select bar has a Copy button.
+- **Pointer** (iPad): hovering between lines shows the + to add a task there, the small line
+  under a title lights up, and a line's circle shows a faint check.
+- **Nothing written is thrown away**: Cancel or Esc in a stand you've written, in Import with a
+  note pasted in, or in a group you changed asks "Discard …?" first.
+- **Import from Notes**: a deadline without a year that has passed ("bis 20.12." imported on 24
+  December) comes in overdue instead of a year ahead, in the preview too. Importing a note
+  again no longer doubles tasks with a deadline that 1.22 imported. Quick Add says "No open task
+  in these lines" when the lines are only a date, a heading or tags.
+- **Numbers that agree**: the Day Review's ring counts like Today's (the planned tasks of the
+  groups that are on; work done without a plan doesn't count towards it). The usual day reads
+  the same "~1 PH" on Today, Plan, the Day Review and the This Week widget, and shows once there
+  are two days with work. An ongoing task checked off after midnight says "yesterday", as the
+  day's counts do. The large Today widget counts a task's subtasks instead of its own Power
+  Hours, as Today does, and keeps its Power Hours line whole. "Due within 7 days" and Due This
+  Week mean today and the six days after, as the tiles and Upcoming do. The widget ring's
+  VoiceOver says what the ring shows, and during a Focus, Siri's Get Today's Tasks and Get
+  Planned Tasks follow the Focus like What's Left Today (unless you name a group).
+- **Large text that fits**: on iPad, Details (and Plan for…, Move, Tags and a crowded Matrix
+  cell) open at full height, so nothing is cut off. At the largest text sizes the Select bar's
+  and the Focus Timer's buttons keep their labels readable (touch and hold one to see its name
+  large), Today's summary card fits the screen, Settings' rows no longer break words in the
+  middle, Done stays in reach in Select mode, numbers keep their unit beside them, and the
+  watch's Lists keeps "Upcoming" whole.
+
 ## New in 1.23: text in and out, Thalia and the calendar you can trust, a quicker start
 
 - **Paste and copy**: a list pasted into a line reads Power Hours like "(0,5PH)", "!!", #tags
@@ -871,7 +913,7 @@
 - **Details: a Plan row** right under the title: Today (orange), Tomorrow, Next Week, Pick… (any day) and Off Plan, each with Undo. Below it, "Planned since Mon (3 days)". The old Planned switch and its date are gone. Priority (! !! !!!) stays near the top; importance 1–10 and the matrix fold into **Ranking**; Repeat & Reminders sit right under Deadline. Switching on a deadline's **Time** picks the next full hour today, or 9:00 on another day, so the reminder can still come. Subtasks typed in details understand PH, `∞`, repeats and dates. The text field is called **Description**.
 - **Quick Edit panel**: fits the iPhone (two rows of four round buttons). On a task already on today, the sun says **Off Plan**. Deadline chips are blue (the deadline colour), selected chips use dark text on bright fills like Notes Yellow. On the Mac, a selected task's details column starts with round Done, Subtask, Ongoing, Focus and Delete buttons.
 - **Select many on iPhone**: **Select** on Today's toolbar (⋯ → Select Tasks on other pages), then Select All / None or the Select menu (Overdue, Due Today, Unfinished from Earlier, Not Planned). The bar has labelled buttons in the panel's colours: Done, Today, Tomorrow, Deadline, PH, Move, Priority, Delete.
-- **Keyboard on the Mac**: Esc finishes editing a line and keeps it selected. After Done, Delete, Tomorrow or Move the selection moves on to the next line instead of staying on a task you can't see. → unfolds and ← folds a task's subtasks (← on a subtask jumps to its parent). ⌘I opens the details column. ⌘N stays in the bottom bar of Plan, Upcoming and Priority. While you type, ⌘⌫ deletes text and the Task menu's shortcuts leave your tasks alone. The legend under the sidebar now lists Return, Esc, ⌫, ← / →, ⌘F and the Quick Add key too.
+- **Keyboard on the Mac**: Esc finishes editing a line and keeps it selected. After Done, Delete, Tomorrow or Move the selection moves on to the next line instead of staying on a task you can't see. → unfolds and ← folds a task's subtasks (← on a subtask jumps to its parent). ⌘I opens the details column. ⌘N stays in the bottom bar of Plan, Upcoming and Priority. While you type, ⌘⌫ deletes text (since 1.24 the Task menu's other keys act on the line you're typing in). The legend under the sidebar now lists Return, Esc, ⌫, ← / →, ⌘F and the Quick Add key too.
 - **Tag pages** list every open task with the tag (plus those done today), by group, with ⋯ → Plan All for Today and Save as View. Upcoming and Priority are ranked. A past day in History shows what got done first, by group with Σ PH, then a folded "N still open at day's end"; the History list reads "N done · X PH".
 - **Overview and Matrix**: tiles read "PH left" and "done in 7 days" (which opens History), and every card opens its list; on iPhone it opens inside the Overview tab, and Back returns there. The Ongoing card lists the routines left alone longest first ("last yesterday", orange after a week). On the Mac, pointing at a Matrix dot shows its name, and a click shows it in the details column; on iPhone a second tap on a dot opens it.
 
@@ -922,12 +964,12 @@
 - **All Tasks**: every task, filtered by status, group, tag, importance, deadline, planned day, size or ongoing, grouped by group, top group, priority, deadline, tag, size or planned day, and sorted by priority and deadline, rank, deadline, Power Hours, newest or title. Ready-made views (Due This Week, Important, Quick Wins, Ongoing, Not Planned, Done) and saved ones switch in one tap. **Save as View** keeps a combination in the sidebar (synced, with its open count), and views and groups can be **favourites** at the top of the sidebar.
 - **Overview tab**: totals, today, the deadlines of the next two weeks, a card per group (open, Power Hours, overdue, next deadline, subgroups, switched-off ones dimmed), priorities, ongoing work and the biggest open blocks. Every card opens the list behind it.
 - **Plan browser**: Browse All Tasks by group, priority, deadline or size, sections that open on tap, search, top-level tasks with their subtasks counted and their Power Hours added up.
-- **Tasks with subtasks**: the parent shows the open Power Hours of everything under it (Σ) and a progress ring; subtasks are simply indented, with no guide lines, and don't repeat their parent's group. A subtask planned without its parent shows on its own instead of under another task. On the Mac, two fingers swipe right to indent and left to outdent, and hovering between lines shows a + to add a task there. Crowded Matrix cells become one bubble with a count.
+- **Tasks with subtasks**: the parent shows the open Power Hours of everything under it (Σ) and a progress ring; subtasks are simply indented, with no guide lines, and don't repeat their parent's group. A subtask planned without its parent shows on its own instead of under another task. On the Mac, two fingers swipe right to indent and left to outdent, and hovering between lines shows a + to add a task there (on iPad with a pointer too, since 1.24). Crowded Matrix cells become one bubble with a count.
 - **Stats on every list**: groups and All Tasks show what's open, the Power Hours left, overdue, due within a week and done today. Headings of computed lists (Upcoming, Priority, tags, search) show their Σ PH too.
 - **Backups**: besides iCloud, a full JSON copy every day (one for each of the last 30 days, then one a week for half a year and one a month for two years), Back Up Now, export, and restore (Settings → Backups; on iPhone also in Files → On My iPhone → Theo).
 - **Descriptions in passing**: `Call bank // ask about the fee` puts everything after ` // ` into the description (the Description chip adds the separator); while editing a line its description field sits right under the title (⇧Return or the ≡ keyboard button jumps there). Settings → Show description under the title.
 - **Text size**: Settings → Appearance → Text Size (Small to Huge; System follows Dynamic Type on iPhone). On the Mac, where text styles don't follow Dynamic Type, all of Theo's text scales with it (pages, details, sheets, toasts, Settings, the menu bar panel and Quick Add); ⌘+ / ⌘− / ⌘0. The Mac starts at Large.
-- **Precise insert line**: rows sit flush, so the divider is the row edge; the insert line (drag on iPhone, hover on the Mac) lights up exactly that divider, from where the text starts, with a small + tab.
+- **Precise insert line**: rows sit flush, so the divider is the row edge; the insert line (drag on iPhone, hover on the Mac and, with a pointer, the iPad) lights up exactly that divider, from where the text starts, with a small + tab.
 - **Quick actions in colour**: right-click a task on the Mac (Quick Edit from the long-press menu on iPhone) and a panel opens right above it: done, Today (Off Plan when it's already on today) and Tomorrow, subtask, ongoing, focus, details, delete, plus one-tap priority, deadline, Power Hours and group. With several selected it acts on all of them.
 - **Mac layout**: lists and the entry bar keep a readable width; the space to the right holds an inspector with the selected task's quick actions and full details, editable in place (⌥⌘I), or the day at a glance when nothing is selected.
 - **Group Today your way**: ranked, by group, by group and subgroup, priority, deadline, tag or size (Power Hours). Expand All and Collapse All work in every layout.
