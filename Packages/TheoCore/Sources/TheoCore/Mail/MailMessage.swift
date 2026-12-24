@@ -148,11 +148,12 @@ public struct MailMessage: Codable, Sendable, Identifiable, Equatable {
 extension MailMessage {
     /// One copy of a mail that reached several of the owner's accounts (sent to two of his
     /// addresses, or forwarded from one to another): the same Message-ID. Without this each copy
-    /// is listed, paid for and suggested on its own. A copy Theo already analysed or the owner
-    /// decided on stays (`known`), so a twin arriving a run later never brings a handled
-    /// suggestion back; else the one of the account whose id sorts first, the same on every
-    /// device. Mails without a Message-ID all stay; the order is kept.
-    public static func withoutTwins(_ list: [MailMessage], known: (String) -> Bool = { _ in false }) -> [MailMessage] {
+    /// is listed, paid for and suggested on its own. The higher `rank` stays: the copy the owner
+    /// decided on beats one Theo analysed, which beats an unknown one, so a twin arriving a run
+    /// later never brings a handled suggestion back; on a tie the one of the account whose id
+    /// sorts first, the same on every device. Mails without a Message-ID all stay; the order is
+    /// kept.
+    public static func withoutTwins(_ list: [MailMessage], rank: (String) -> Int = { _ in 0 }) -> [MailMessage] {
         func twinID(_ m: MailMessage) -> String? {
             guard let id = m.messageID.map(MailKey.normalizedMessageID), !id.isEmpty else { return nil }
             return id
@@ -164,8 +165,8 @@ extension MailMessage {
                 kept[id] = m
                 continue
             }
-            let otherKnown = known(other.key), mKnown = known(m.key)
-            let keepOther = otherKnown != mKnown ? otherKnown : (other.accountID, other.key) <= (m.accountID, m.key)
+            let ro = rank(other.key), rm = rank(m.key)
+            let keepOther = ro != rm ? ro > rm : (other.accountID, other.key) <= (m.accountID, m.key)
             if !keepOther { kept[id] = m }
         }
         return list.filter { m in twinID(m).map { kept[$0]?.key == m.key } ?? true }

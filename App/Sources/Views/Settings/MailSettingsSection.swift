@@ -68,12 +68,13 @@ struct MailSettingsSection: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         if let problem {
-                            Text(verbatim: problem)
+                            // The page's long "no password" words name this very screen.
+                            Text(verbatim: problem == MailCenter.noPasswordText ? MailCenter.noPasswordRowText : problem)
                                 .theoFont(.footnote)
                                 .foregroundStyle(Tint.todayInk)
                         } else if !app.mail.isDemo && !app.mail.hasPassword(accountID: account.id) {
                             // The demo's accounts have no keychain item to look for.
-                            Text(verbatim: MailCenter.noPasswordText)
+                            Text(verbatim: MailCenter.noPasswordRowText)
                                 .theoFont(.footnote)
                                 .foregroundStyle(Tint.todayInk)
                         }

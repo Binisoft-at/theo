@@ -159,12 +159,20 @@ final class BuddyCenter {
         }
     }
 
-    /// What the owner reads about a failed look or question. Buddy asks again only for an
-    /// answer it couldn't read, so "Theo tries again with less" (Mail's words) doesn't fit a
-    /// cut-off one. A retired model reloads the list (free), so Settings offers what works now.
+    /// What the owner reads about a failed look or question. Buddy never tries again later by
+    /// itself (it asks once more only for an answer it couldn't read, and that has happened by
+    /// now), so Mail's "Theo tries again…" doesn't fit: the owner does. A retired model reloads
+    /// the list (free), so Settings offers what works now.
     private func message(for failure: ClaudeFailure, app: AppModel) async -> String {
         if failure == .modelGone { _ = await app.mail.loadModels() }
-        if failure == .truncated { return "Claude's answer ran too long and was cut off. Try again in a moment." }
+        switch failure {
+        case .truncated: return "Claude's answer ran too long and was cut off. Try again in a moment."
+        case .timedOut: return "Claude took too long to answer. Try again in a moment."
+        case .overloaded, .rateLimited: return "Claude is busy right now. Try again in a moment."
+        case .server(let status): return "Claude had a problem (error \(status)). Try again in a moment."
+        case .schemaFailed, .unparseable: return "Claude's answer couldn't be read. Try again."
+        default: break
+        }
         return failure.message
     }
 

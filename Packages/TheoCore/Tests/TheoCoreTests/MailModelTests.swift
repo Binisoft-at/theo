@@ -70,7 +70,9 @@ struct MailModelTests {
         #expect(MailMessage.withoutTwins([a, b]).map(\.key) == [a.key])
         #expect(MailBrain.pending(messages: MailMessage.withoutTwins([b, a]), analyses: [:], rules: []).map(\.key) == [a.key])
         // The copy already analysed (or decided on) stays, whichever account it is in.
-        #expect(MailMessage.withoutTwins([a, b], known: { $0 == b.key }).map(\.key) == [b.key])
+        #expect(MailMessage.withoutTwins([a, b], rank: { $0 == b.key ? 1 : 0 }).map(\.key) == [b.key])
+        // The one decided on beats the one only analysed.
+        #expect(MailMessage.withoutTwins([a, b], rank: { $0 == a.key ? 1 : 2 }).map(\.key) == [b.key])
         #expect(MailMessage.withoutTwins([lone]).map(\.key) == [lone.key])
     }
 

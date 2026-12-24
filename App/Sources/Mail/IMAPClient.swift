@@ -6,8 +6,9 @@ import TheoCore
 /// line and next to the account in Settings; the other accounts carry on.
 struct IMAPFailure: Error, Sendable, Equatable {
     let message: String
-    /// The server turned the password down (a wrong one, or IMAP switched off at GMX/web.de,
-    /// which looks the same). The clock doesn't try that password again (see MailCenter).
+    /// The server turned the login down (a wrong password, IMAP switched off at GMX/web.de,
+    /// which looks the same, or any other NO that isn't a "not now"). The clock doesn't try that
+    /// login again (see MailCenter).
     let isLogin: Bool
 
     init(_ message: String, isLogin: Bool = false) {
@@ -213,12 +214,26 @@ fileprivate final class IMAPSession {
     /// Gmail takes only an app password, while GMX and web.de take the normal one but refuse
     /// every login until IMAP is switched on, the usual cause on a first setup.
     private func loginFailure(_ result: IMAPResponse) -> IMAPFailure {
-        let wrongPassword = result.status == .no
-            && (result.code == nil || ["AUTHENTICATIONFAILED", "AUTHORIZATIONFAILED", "EXPIRED"].contains(result.code ?? ""))
+        // RFC 5530: these say "not now", not "not this password". Every other NO is a refusal
+        // the clock doesn't repeat.
+        let temporary: Set<String> = ["UNAVAILABLE", "INUSE", "LIMIT", "SERVERBUG"]
+        let code = result.code ?? ""
+        let wrongPassword = result.status == .no && !temporary.contains(code)
         let webmail = account.provider == .gmx || account.provider == .webDe
         // Where IMAP is switched on, in the webmail's own (German) words.
         let imapSteps = account.provider.title + " webmail, E-Mail → Einstellungen → POP3/IMAP Abruf → tick „POP3 und IMAP Zugriff erlauben“ → Speichern."
+        let words = result.textWithoutCode
+        let said: String = words.isEmpty ? "." : ": " + words
+        let switchedOn: String = webmail ? " Is IMAP switched on? In " + imapSteps : ""
         if wrongPassword {
+            // ALERT and WEBALERT carry words meant for the owner (Gmail: too many connections, a
+            // web sign-in); only Gmail's "Application-specific password required" is the
+            // app-password case below.
+            let appPasswordAsked = account.provider == .gmail
+                && words.localizedCaseInsensitiveContains("application-specific password")
+            if (code == "ALERT" || code == "WEBALERT") && !appPasswordAsked {
+                return IMAPFailure("The server refused the login" + said + switchedOn, isLogin: true)
+            }
             switch account.provider {
             case .gmail:
                 return IMAPFailure("The app password wasn't accepted. Make a new one at myaccount.google.com/apppasswords and paste all 16 letters.", isLogin: true)
@@ -229,10 +244,7 @@ fileprivate final class IMAPSession {
                 return IMAPFailure("The server didn't accept the password.", isLogin: true)
             }
         }
-        // Not about the password (busy, blocked for a while…): the clock may try again later.
-        let words = result.textWithoutCode
-        let said: String = words.isEmpty ? "." : ": " + words
-        let switchedOn: String = webmail ? " Is IMAP switched on? In " + imapSteps : ""
+        // Not about the password (busy, BAD…): the clock may try again later.
         return IMAPFailure("The server refused the login" + said + switchedOn, isLogin: false)
     }
 
