@@ -19,6 +19,19 @@ extension MIME {
         out.reserveCapacity(n / 2)
         var pre = 0
         var i = 0
+        let bullet = Array("• ".utf8)
+        /// Where the last list bullet ends: a block that opens right after it ("<li><p>…") stays on
+        /// the bullet's line instead of leaving the bullet alone above its text, and a block that
+        /// closes right after it ("<li></li>") takes the empty item's bullet away.
+        var bulletEnd = -1
+        /// The tag being handled is a closing one.
+        var closingTag = false
+        /// Inside a list item a paragraph is one line, as lists from Gmail and Google Docs wrap
+        /// every item in <p>.
+        var inListItem = false
+        /// Closing tags looked for and not found: none comes later either, so the search isn't
+        /// repeated for every further opening tag of a broken mail.
+        var missing: Set<String> = []
 
         /// The output ends in a line break (spaces after it don't count).
         func endsLine(_ count: Int) -> Bool {
@@ -32,10 +45,28 @@ extension MIME {
             }
             return found >= count || index < 0
         }
-        func breakLine() { if !endsLine(1) { out.append(0x0A) } }
+        func dropEmptyBullet() {
+            guard out.count == bulletEnd else { return }
+            out.removeLast(bullet.count)
+            bulletEnd = -1
+        }
+        func breakLine() {
+            if out.count == bulletEnd {
+                guard closingTag else { return }
+                dropEmptyBullet()
+            }
+            if !endsLine(1) { out.append(0x0A) }
+        }
         func breakParagraph() {
+            if out.count == bulletEnd, !closingTag { return }
             breakLine()
-            if !endsLine(2) { out.append(0x0A) }
+            if !inListItem, !endsLine(2) { out.append(0x0A) }
+        }
+        func search(_ text: String, from start: Int) -> Int? {
+            guard !missing.contains(text) else { return nil }
+            if let found = find(b, text, from: start, ignoringCase: true) { return found }
+            missing.insert(text)
+            return nil
         }
 
         while i < n {
@@ -80,9 +111,9 @@ extension MIME {
                 i = k + 1
 
                 if !closing, !selfClosing, hiddenElements.contains(name) {
-                    if let close = find(b, "</" + name, from: i, ignoringCase: true) {
+                    if let close = search("</" + name, from: i) {
                         i = find(b, ">", from: close).map { $0 + 1 } ?? n
-                    } else if name == "head", let body = find(b, "<body", from: i, ignoringCase: true) {
+                    } else if name == "head", let body = search("<body", from: i) {
                         i = body
                     } else if name != "head" {
                         // Cut off inside a style or script: nothing readable follows.
@@ -90,21 +121,31 @@ extension MIME {
                     }
                     continue
                 }
+                closingTag = closing
                 switch name {
                 case "br":
                     out.append(0x0A)
                 case "hr":
                     breakLine()
                 case "li":
+                    dropEmptyBullet()
                     breakLine()
-                    if !closing { out.append(contentsOf: Array("• ".utf8)) }
+                    inListItem = !closing
+                    if !closing {
+                        out.append(contentsOf: bullet)
+                        bulletEnd = out.count
+                    }
+                case "ul", "ol":
+                    breakLine()
+                    inListItem = false
                 case "p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote":
                     breakParagraph()
                 case "pre":
                     breakLine()
                     pre = closing ? max(pre - 1, 0) : pre + 1
                 case "td", "th":
-                    if closing { out.append(0x20) }
+                    // Cells sit side by side; old HTML often leaves out "</td>".
+                    if let last = out.last, last != 0x20, last != 0x0A { out.append(0x20) }
                 case _ where lineElements.contains(name):
                     breakLine()
                 default:
@@ -137,7 +178,7 @@ extension MIME {
 
     /// Block elements that start and end a line.
     static let lineElements: Set<String> = [
-        "div", "tr", "table", "ul", "ol", "dl", "dt", "dd", "section", "article", "header", "footer", "nav",
+        "div", "tr", "table", "dl", "dt", "dd", "section", "article", "header", "footer", "nav",
         "aside", "center", "address", "form", "fieldset", "figure", "figcaption", "main", "caption", "tbody", "thead", "tfoot"
     ]
 

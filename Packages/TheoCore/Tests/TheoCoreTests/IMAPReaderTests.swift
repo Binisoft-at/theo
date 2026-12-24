@@ -32,6 +32,10 @@ struct IMAPReaderTests {
         #expect(responses[3].status == .ok)
         #expect(responses[3].text == "")
         #expect(responses[3].code == nil)
+        // The server's own words without the code, for showing to the owner.
+        #expect(responses[1].textWithoutCode == "Invalid credentials (Failure)")
+        #expect(responses[2].textWithoutCode == "Logging out")
+        #expect(responses[3].textWithoutCode == "")
     }
 
     @Test func dataAndContinuationResponses() {

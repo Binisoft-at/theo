@@ -73,6 +73,13 @@ public struct IMAPResponse: Sendable, Equatable {
     /// An untagged response ("* …").
     public var isUntagged: Bool { tag == nil && !isContinuation }
 
+    /// `text` without its response code: "Invalid credentials" for "[AUTHENTICATIONFAILED]
+    /// Invalid credentials", for showing the server's own words to the owner.
+    public var textWithoutCode: String {
+        guard text.hasPrefix("["), let close = text.firstIndex(of: "]") else { return text }
+        return text[text.index(after: close)...].trimmingCharacters(in: .whitespaces)
+    }
+
     /// The response code's name, uppercased: "AUTHENTICATIONFAILED" for
     /// "[AUTHENTICATIONFAILED] Invalid credentials", "UIDVALIDITY" for "[UIDVALIDITY 42] …".
     /// Servers use it to say why a command failed, so the app can tell a wrong password from
@@ -188,16 +195,17 @@ public final class IMAPReader {
         var i = end - 1
         if i > from, bytes[i - 1] == UInt8(ascii: "+") { i -= 1 }
         var digits = 0
-        var value = 0
-        var place = 1
+        // 64-bit, so ten digits can't overflow where Int has 32 bits (the watch builds this too).
+        var value: Int64 = 0
+        var place: Int64 = 1
         while i > from, bytes[i - 1] >= 0x30, bytes[i - 1] <= 0x39 {
             i -= 1
             digits += 1
             guard digits <= 10 else { return nil }
-            value += Int(bytes[i] - 0x30) * place
+            value += Int64(bytes[i] - 0x30) * place
             place *= 10
         }
         guard digits > 0, i > from, bytes[i - 1] == UInt8(ascii: "{") else { return nil }
-        return value <= largestLiteral ? value : nil
+        return value <= Int64(largestLiteral) ? Int(value) : nil
     }
 }

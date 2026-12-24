@@ -79,6 +79,21 @@ struct MIMEBodyTests {
         #expect(MIME.decode(Data(), charset: "utf-8") == "")
     }
 
+    @Test func otherLatinCharsetsKeepGermanLetters() {
+        // ISO-8859-2, Windows-1250 and their kin have ä, ö, ü and ß at Latin-1's bytes.
+        let latin: [UInt8] = [0x47, 0x72, 0xFC, 0xDF, 0x65]
+        #expect(MIME.decode(Data(latin), charset: "iso-8859-2") == "Grüße")
+        #expect(MIME.decode(Data(latin), charset: "Windows-1250") == "Grüße")
+        #expect(MIME.decode(Data(latin), charset: "latin2") == "Grüße")
+        // Mislabelled UTF-8 still reads as UTF-8.
+        #expect(MIME.decode(Data("Grüße".utf8), charset: "iso-8859-2") == "Grüße")
+    }
+
+    @Test func aQuotedTransferEncodingName() {
+        #expect(MimeBodyFixture.text("SGFsbG8=", encoding: "\"base64\"") == "Hallo")
+        #expect(MimeBodyFixture.text("Gr=C3=BC=C3=9Fe", encoding: " 'Quoted-Printable' ") == "Grüße")
+    }
+
     // MARK: Structure
 
     @Test func plainTextWithFormatFlowed() {
@@ -87,6 +102,18 @@ struct MIMEBodyTests {
         #expect(text == "Das ist ein langer Satz, der weitergeht.\nLeerzeichen vorne\n--\nAlex")
         let deleting = MimeBodyFixture.text("zusammen\r\ngeschrieben \r\nWort\r\n", type: "text/plain; format=flowed; delsp=yes")
         #expect(deleting == "zusammen\ngeschriebenWort")
+    }
+
+    @Test func flowedTextKeepsItsQuoteDepth() {
+        // Lines only flow into lines of the same quote depth, so a quote stays a quote.
+        let reply = "Antwort hier \r\n> Zitat eins \r\n> Zitat zwei\r\n"
+        #expect(MimeBodyFixture.text(reply, type: "text/plain; format=flowed") == "Antwort hier")
+        let between = "> Frage \r\n> weiter\r\nAntwort\r\n"
+        #expect(MimeBodyFixture.text(between, type: "text/plain; format=flowed") == "> Frage weiter\nAntwort")
+        let nested = ">> alt \r\n>> noch\r\n> neu\r\nText\r\n"
+        #expect(MimeBodyFixture.text(nested, type: "text/plain; format=flowed") == ">> alt noch\n> neu\nText")
+        // The signature separator ends a flowed paragraph.
+        #expect(MimeBodyFixture.text("Gruß \r\n-- \r\nAlex\r\n", type: "text/plain; format=flowed") == "Gruß\n--\nAlex")
     }
 
     @Test func noContentTypeIsPlainText() {
@@ -273,6 +300,26 @@ struct MIMEBodyTests {
         #expect(MimeBodyFixture.text("> nur Zitat\r\n> noch mehr\r\n") == "> nur Zitat\n> noch mehr")
     }
 
+    @Test func aLastLineThatStartsLikeAnAttributionStays() {
+        // The mail's own last line begins like an attribution ("Am …", "On …"): only the
+        // attribution below it goes with the quote.
+        let german = "Den Termin nehme ich gerne\r\nAm 17.12.2026 um 10:42 schrieb Bo Example <bo@example.com>:\r\n> Passt Freitag?\r\n"
+        #expect(MimeBodyFixture.text(german) == "Den Termin nehme ich gerne")
+        let english = "On Friday I can come\r\nOn Tue, 15 Dec 2026 at 10:00, Bo Example <bo@example.com> wrote:\r\n> Friday?\r\n"
+        #expect(MimeBodyFixture.text(english) == "On Friday I can come")
+        // An attribution without "On"/"Am" in front goes alone.
+        #expect(MimeBodyFixture.text("Danke!\r\nBo Example wrote:\r\n> Frage\r\n") == "Danke!")
+        #expect(MimeBodyFixture.text("Am Freitag passt es\r\nBo Example schrieb:\r\n> Frage\r\n") == "Am Freitag passt es")
+    }
+
+    @Test func attributionsWrappedInsideTheBrackets() {
+        // Gmail wraps a long attribution after the "<" of the address.
+        let german = "Ja, passt.\r\n\r\nAm Di., 15. Dez. 2026 um 10:00 Uhr schrieb Tutor Example <\r\ntutor@example.com>:\r\n\r\n> Passt Freitag?\r\n"
+        #expect(MimeBodyFixture.text(german) == "Ja, passt.")
+        let english = "Yes.\r\n\r\nOn Tue, Dec 15, 2026 at 10:00 AM Tutor Example <\r\ntutor@example.com> wrote:\r\n\r\n> Friday?\r\n"
+        #expect(MimeBodyFixture.text(english) == "Yes.")
+    }
+
     @Test func limitCutsTheText() {
         #expect(MimeBodyFixture.text("Eins zwei drei vier", limit: 9) == "Eins zwei")
         #expect(MimeBodyFixture.text("Eins zwei drei vier", limit: 10) == "Eins zwei")
@@ -296,6 +343,19 @@ struct MIMEBodyTests {
         let html = "<DIV>Eins</DIV><div>Zwei<br/>Drei<BR>Vier</div><p>Absatz</p><p>Noch einer</p>"
             + "<table><tr><td>A</td><td>B</td></tr><tr><th>C</th></tr></table><ol><li>x<li>y</ol><hr>Ende"
         #expect(MIME.htmlToText(html) == "Eins\nZwei\nDrei\nVier\n\nAbsatz\n\nNoch einer\n\nA B\nC\n• x\n• y\nEnde")
+    }
+
+    @Test func listItemsWrappedInBlocks() {
+        // Gmail and Google Docs put every item in a <p>: the bullet stays with its text.
+        #expect(MIME.htmlToText("<ul><li><p>Eins</p></li><li><p dir=\"ltr\"><span>Zwei</span></p></li></ul>") == "• Eins\n• Zwei")
+        #expect(MIME.htmlToText("<ol><li><div>Drei</div></li></ol>") == "• Drei")
+        // Empty items leave no bullet behind.
+        #expect(MIME.htmlToText("<ul><li></li><li>Eins</li><li></ul><p>Danach</p>") == "• Eins\n\nDanach")
+        #expect(MIME.htmlToText("<ul><li><ul><li>Innen</li></ul></li></ul>") == "• Innen")
+    }
+
+    @Test func cellsWithoutClosingTags() {
+        #expect(MIME.htmlToText("<table><tr><td>A<td>B<tr><td>C<td>D</table>") == "A B\nC D")
     }
 
     @Test func htmlHiddenPartsAndOddMarkup() {

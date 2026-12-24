@@ -32,6 +32,17 @@ struct MIMEHeaderTests {
         #expect(latin1.first?.1 == "Grüße")
     }
 
+    @Test func eightBitIsReadLineByLine() {
+        // A stray Latin-1 field doesn't spoil the UTF-8 of the others.
+        var block = Array("Subject: Grüße aus Wien\r\nX-Tag: ".utf8)
+        block += [0x47, 0x72, 0xFC, 0xDF, 0x65]
+        block += Array("\r\nFrom: alex@example.com\r\n\r\n".utf8)
+        let fields = MIME.headerFields(Data(block))
+        #expect(fields.map(\.1) == ["Grüße aus Wien", "Grüße", "alex@example.com"])
+        // Old Mac line ends (a lone CR) still separate the fields.
+        #expect(MIME.headerFields(Data("A: 1\rB: 2\r\r".utf8)).map(\.0) == ["A", "B"])
+    }
+
     @Test func encodedWords() {
         #expect(MIME.decodeHeader("=?UTF-8?B?SGFsbG8gV2VsdA==?=") == "Hallo Welt")
         #expect(MIME.decodeHeader("=?utf-8?b?SGFsbG8?=") == "Hallo")
@@ -109,6 +120,18 @@ struct MIMEHeaderTests {
         #expect(MIME.addresses("<@relay.example.net:ines@example.com>") == [MailAddress(address: "ines@example.com")])
     }
 
+    @Test func namesInFrontOfABareAddress() {
+        // Without angle brackets the whole address is the address, the words before it the name.
+        #expect(MIME.addresses("Alex Example alex@example.com") == [MailAddress(name: "Alex Example", address: "alex@example.com")])
+        #expect(MIME.addresses("\"Alex\" alex@example.com, bo@example.org") == [
+            MailAddress(name: "Alex", address: "alex@example.com"),
+            MailAddress(address: "bo@example.org")
+        ])
+        // An address split around its "@" is joined, as before.
+        #expect(MIME.addresses("\"alex.example\"@example.com") == [MailAddress(address: "\"alex.example\"@example.com")])
+        #expect(MIME.addresses("alex @ example.com") == [MailAddress(address: "alex@example.com")])
+    }
+
     @Test func standardDates() {
         let expected = utc("2026-12-17T09:42:00Z")
         #expect(MIME.date("Thu, 17 Dec 2026 10:42:00 +0100") == expected)
@@ -142,6 +165,15 @@ struct MIMEHeaderTests {
         #expect(MIME.date("29 Feb 2028 12:00:00 +0000") == utc("2028-02-29T12:00:00Z"))
         #expect(MIME.date("Fri, 31 Dec 2027 23:59:60 +0000") == utc("2027-12-31T23:59:59Z"))
         #expect(MIME.date("Do, 17. Dezember 2026 um 10:42 MEZ") == expected)
+    }
+
+    @Test func twelveHourTimes() {
+        #expect(MIME.date("Thu, 17 Dec 2026 09:42:00 PM +0000") == utc("2026-12-17T21:42:00Z"))
+        #expect(MIME.date("Thu, 17 Dec 2026 9:42pm +0000") == utc("2026-12-17T21:42:00Z"))
+        #expect(MIME.date("Thu, 17 Dec 2026 12:05 AM +0000") == utc("2026-12-17T00:05:00Z"))
+        #expect(MIME.date("Dec 17, 2026 12:30 p.m.") == utc("2026-12-17T12:30:00Z"))
+        // A 24-hour time ignores a stray "am" (German "am" before a day name, say).
+        #expect(MIME.date("17 Dec 2026 14:00 am +0000") == utc("2026-12-17T14:00:00Z"))
     }
 
     @Test func impossibleDates() {

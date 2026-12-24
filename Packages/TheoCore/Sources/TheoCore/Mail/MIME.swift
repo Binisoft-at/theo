@@ -10,11 +10,17 @@ public enum MIME {
     /// The fields of a header block, in order, folded lines joined (RFC 5322 unfolding keeps the
     /// leading space of a continuation line). Values are as written: encoded words stay
     /// encoded, so address lists can be split before names are decoded. The block ends at its
-    /// first empty line. Raw 8-bit text is read as UTF-8 (RFC 6532), else as Windows-1252.
+    /// first empty line. Raw 8-bit text is read as UTF-8 (RFC 6532), else as Windows-1252, line by
+    /// line: one field with a stray Latin-1 byte (a list's tag, an old relay) mustn't turn the
+    /// UTF-8 of every other field into "GrÃ¼ÃŸe".
     public static func headerFields(_ data: Data) -> [(String, String)] {
-        let text = normalizedLineEnds(decode(data, charset: nil))
+        let lines = [UInt8](data).split(separator: 0x0A, omittingEmptySubsequences: false).flatMap { piece in
+            let bytes = piece.last == 0x0D ? piece.dropLast() : piece
+            // A lone CR (old Mac line ends) still ends a line.
+            return normalizedLineEnds(decode(Data(bytes), charset: nil)).split(separator: "\n", omittingEmptySubsequences: false)
+        }
         var fields: [(String, String)] = []
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        for line in lines {
             if line.isEmpty {
                 if fields.isEmpty { continue }
                 break
@@ -204,6 +210,16 @@ public enum MIME {
                 result.append(mailbox(name: name, address: address))
                 return
             }
+            // Without angle brackets a whole address among other words ("Alex Example
+            // alex@example.com", "\"Alex\" alex@example.com") is the address and the rest its
+            // name. An "@" at a word's edge means the address itself was split ("alex @
+            // example.com", "\"alex.example\"@example.com"), so then the words are joined.
+            if bare.count > 1, let whole = bare.lastIndex(where: isWholeAddress) {
+                let words = carried + phrase.indices.filter { $0 != whole }.map { phrase[$0] }
+                carried = []
+                result.append(mailbox(name: words.isEmpty ? comment : words.joined(separator: " "), address: bare[whole]))
+                return
+            }
             let address = bare.joined()
             if address.contains("@") {
                 carried = []
@@ -284,6 +300,12 @@ public enum MIME {
         return result
     }
 
+    /// "alex@example.com": an "@" with something on both sides, not a quoted name.
+    static func isWholeAddress(_ word: String) -> Bool {
+        guard let at = word.firstIndex(of: "@"), !word.hasPrefix("\"") else { return false }
+        return at != word.startIndex && word.index(after: at) != word.endIndex
+    }
+
     /// The address inside "<…>": without a source route ("@relay.example:") or a "mailto:".
     static func angleAddress(_ inner: String) -> String {
         var address = inner.trimmingCharacters(in: .whitespaces)
@@ -323,6 +345,8 @@ public enum MIME {
         var hour = 0, minute = 0, second = 0
         var numericOffset: Int?
         var namedOffset: Int?
+        /// "am" or "pm" after a twelve-hour time, as a few mailers write it.
+        var meridiem: String?
         /// A time that couldn't be read: the date isn't trusted then (IMAP has INTERNALDATE to fall back on).
         var brokenTime = false
 
@@ -355,6 +379,10 @@ public enum MIME {
             if lower.contains(":") {
                 // A time, maybe glued to its zone: "10:42:00+0100", "10:42Z".
                 var time = Substring(lower)
+                if time.hasSuffix("am") || time.hasSuffix("pm") {
+                    meridiem = String(time.suffix(2))
+                    time = time.dropLast(2)
+                }
                 if let sign = time.firstIndex(where: { $0 == "+" || $0 == "-" }) {
                     read(String(time[sign...]))
                     time = time[..<sign]
@@ -387,6 +415,10 @@ public enum MIME {
                 return
             }
             let word = lower.hasSuffix(".") ? String(lower.dropLast()) : lower
+            if word == "am" || word == "pm" || word == "a.m" || word == "p.m" {
+                meridiem = word.hasPrefix("p") ? "pm" : "am"
+                return
+            }
             if word.count >= 3, word.allSatisfy(\.isLetter), month == nil,
                let index = MIME.monthKeys.firstIndex(where: { $0.contains(String(word.prefix(3))) }) {
                 month = index + 1
@@ -400,11 +432,16 @@ public enum MIME {
         var date: Date? {
             guard let d = day, let m = month, var y = year, !brokenTime else { return nil }
             if y < 50 { y += 2000 } else if y < 1000 { y += 1900 }
+            // Only a twelve-hour time takes "am"/"pm"; a stray word next to "14:00" changes nothing.
+            var hour = hour
+            if meridiem == "pm", (1...11).contains(hour) { hour += 12 }
+            if meridiem == "am", hour == 12 { hour = 0 }
             guard (1...9999).contains(y), (1...12).contains(m), d >= 1, d <= MIME.daysIn(month: m, year: y),
                   (0...23).contains(hour), (0...59).contains(minute), (0...60).contains(second) else { return nil }
             let offset = numericOffset ?? namedOffset ?? 0
             let days = MIME.daysFromCivil(year: y, month: m, day: d)
-            let seconds = days * 86_400 + hour * 3_600 + minute * 60 + min(second, 59) - offset
+            // 64-bit, so dates after 2038 don't overflow where Int has 32 bits.
+            let seconds = Int64(days) * 86_400 + Int64(hour * 3_600 + minute * 60 + min(second, 59) - offset)
             return Date(timeIntervalSince1970: TimeInterval(seconds))
         }
     }

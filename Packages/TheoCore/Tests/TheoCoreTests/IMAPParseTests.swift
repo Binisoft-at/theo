@@ -191,6 +191,61 @@ struct IMAPParseTests {
         ])
     }
 
+    @Test func deeplyNestedListsAreCut() {
+        // Each level is a nested call: a server nesting without end mustn't exhaust the stack.
+        let raw = "* 1 FETCH (UID 9 X " + String(repeating: "(", count: 100_000) + ")\r\n"
+        let mails = IMAPParse.fetchedMails([IMAPResponse(raw: Data(raw.utf8))], bodyLimit: 10)
+        #expect(mails.map(\.uid) == [9])
+        let fine = "* 1 FETCH (UID 4 X " + String(repeating: "(", count: 40) + String(repeating: ")", count: 40) + ")\r\n"
+        #expect(IMAPParse.fetchedMails(ImapFixture.responses(fine), bodyLimit: 10).map(\.uid) == [4])
+    }
+
+    @Test func randomStreamsNeverTrap() {
+        // Random mixes of the syntax the parsers care about, with a fixed seed so every run is
+        // the same: nothing traps, and the stream fed in random pieces gives what it gives whole.
+        var seed: UInt64 = 0x5EED_0F_7E0
+        func next(_ bound: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int((seed >> 33) % UInt64(bound))
+        }
+        let pieces = [
+            "{5}\r\n", "~{3}\r\n", "{0}\r\n", "{12", "}\r\n", "\r\n", "\n", " ", "(", ")", "\"", "\\", "[", "]", "<", ">",
+            "=?utf-8?b?", "=?iso-8859-1?q?", "?=", "=C3", "=\r\n", "--a\r\n", "--a--\r\n",
+            "Content-Type: multipart/mixed; boundary=a\r\n\r\n", "Content-Transfer-Encoding: base64\r\n",
+            "<li>", "</li>", "<p>", "<style>", "<head>", "<!--", "&#x", "&amp", "<td>", "> ", "Am ", "wrote:",
+            "Thu, 17 Dec 2026 ", "10:42", "pm", "+0100", "* 1 FETCH (", "UID 5 ", "BODY[TEXT]<0> ", "NIL", "a@example.com",
+            "ü", "\u{0}", "\t", ","
+        ]
+        for _ in 0..<800 {
+            var bytes: [UInt8] = []
+            for _ in 0..<next(40) {
+                if next(5) == 0 { bytes.append(UInt8(next(256))) } else { bytes += Array(pieces[next(pieces.count)].utf8) }
+            }
+            let wire = Data(bytes + [0x0D, 0x0A])
+            let whole = IMAPReader.responses(in: wire)
+            _ = IMAPParse.fetchedMails(whole + [IMAPResponse(raw: wire)], bodyLimit: next(60))
+            _ = IMAPParse.capabilities(whole)
+            _ = IMAPParse.searchUIDs(whole)
+            let text = String(decoding: bytes, as: UTF8.self)
+            _ = MIME.decodeHeader(text)
+            _ = MIME.addresses(text)
+            _ = MIME.date(text)
+            _ = MIME.htmlToText(text)
+            _ = MIME.bodyText(headers: MIME.headerFields(wire), body: wire, limit: 50)
+            _ = MIME.bodyText(headers: [("Content-Type", "text/plain; format=flowed; delsp=yes")], body: wire, limit: 0)
+            let reader = IMAPReader()
+            var pieced: [IMAPResponse] = []
+            var index = 0
+            while index < wire.count {
+                let end = min(wire.count, index + 1 + next(9))
+                reader.feed(wire.subdata(in: index..<end))
+                while let response = reader.next() { pieced.append(response) }
+                index = end
+            }
+            #expect(pieced == whole)
+        }
+    }
+
     @Test func cutOffResponsesNeverCrash() {
         // The Gmail fetch cut at every byte: whatever is complete is read, nothing traps.
         let bytes = Array((ImapFixture.gmailFetch + "a5 OK Success\r\n").utf8)

@@ -274,7 +274,10 @@ extension MIME {
     /// The bytes after the Content-Transfer-Encoding: quoted-printable and base64 decoded, the
     /// rest (7bit, 8bit, binary, unknown) as they are.
     static func transferDecoded(_ body: ArraySlice<UInt8>, encoding: String?) -> [UInt8] {
-        let name = encoding.map { stripComments($0).trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
+        // Some senders quote the value ("base64"), which RFC 2045 doesn't allow but mail readers accept.
+        let name = encoding.map {
+            stripComments($0).trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\"'"))).lowercased()
+        } ?? ""
         switch name {
         case "quoted-printable": return quotedPrintableDecode(body)
         case "base64": return base64Decode(body)
@@ -371,25 +374,42 @@ extension MIME {
     }
 
     /// format=flowed (RFC 3676): a line ending in a space goes on in the next line; a leading
-    /// space added for transport is removed.
+    /// space added for transport is removed. Quoted lines ("> …", ">> …") only join lines of the
+    /// same quote depth, and keep their ">" in front: otherwise a quote would run into the text
+    /// above it ("Antwort > Zitat") and no longer be recognised as a quote.
     static func unflowed(_ text: String, deleteSpace: Bool) -> String {
         var lines: [String] = []
         var current = ""
+        var depth = 0
         var open = false
+        func close() {
+            lines.append((depth == 0 ? "" : String(repeating: ">", count: depth) + " ") + current)
+            current = ""
+            open = false
+        }
         for piece in normalizedLineEnds(text).split(separator: "\n", omittingEmptySubsequences: false) {
-            var line = String(piece)
-            if line.hasPrefix(" ") { line.removeFirst() }
-            if line.hasSuffix(" "), line != "-- " {
-                if deleteSpace { line.removeLast() }
-                current += line
+            var line = piece
+            var lineDepth = 0
+            while line.first == ">" {
+                lineDepth += 1
+                line = line.dropFirst()
+            }
+            if line.first == " " { line = line.dropFirst() }
+            var content = String(line)
+            // A flowed line followed by one of another depth, or by the signature separator,
+            // ends its paragraph there.
+            if open, lineDepth != depth || content == "-- " { close() }
+            depth = lineDepth
+            if content.hasSuffix(" "), content != "-- " {
+                if deleteSpace { content.removeLast() }
+                current += content
                 open = true
             } else {
-                lines.append(current + line)
-                current = ""
-                open = false
+                current += content
+                close()
             }
         }
-        if open { lines.append(current) }
+        if open { close() }
         return lines.joined(separator: "\n")
     }
 
@@ -399,15 +419,18 @@ extension MIME {
     /// Windows-1252 are decoded here, the same on every platform. ISO-8859-1 is read as
     /// Windows-1252, as browsers do: mail labelled Latin-1 often has € or curly quotes in the
     /// 0x80–0x9F range, which Latin-1 leaves to control characters. US-ASCII or no charset with
-    /// 8-bit bytes is read as UTF-8 when it is valid UTF-8, else as Windows-1252. Anything else is
-    /// read as UTF-8, invalid bytes replaced. A multi-byte character cut off at the end is dropped.
+    /// 8-bit bytes is read as UTF-8 when it is valid UTF-8, else as Windows-1252. The other
+    /// Latin-script single-byte charsets (ISO-8859-2, -9, Windows-1250 …) are read the same way:
+    /// they keep ä, ö, ü, ß and most other Western letters at Latin-1's bytes, so German text
+    /// comes out right where an exact table is missing. Anything else is read as UTF-8, invalid
+    /// bytes replaced. A multi-byte character cut off at the end is dropped.
     public static func decode(_ data: Data, charset: String?) -> String {
         let bytes = [UInt8](data)
         if !bytes.contains(where: { $0 >= 0x80 }) { return String(decoding: bytes, as: UTF8.self) }
         switch charsetKind(charset) {
         case .utf8, .unknown:
             return String(decoding: withoutCutCharacter(bytes), as: UTF8.self)
-        case .ascii:
+        case .ascii, .latinLike:
             let trimmed = withoutCutCharacter(bytes)
             return isValidUTF8(trimmed) ? String(decoding: trimmed, as: UTF8.self) : windows1252(bytes)
         case .windows1252:
@@ -417,7 +440,7 @@ extension MIME {
         }
     }
 
-    enum CharsetKind { case utf8, ascii, windows1252, latin9, unknown }
+    enum CharsetKind { case utf8, ascii, windows1252, latin9, latinLike, unknown }
 
     static func charsetKind(_ name: String?) -> CharsetKind {
         guard let name else { return .ascii }
@@ -428,6 +451,10 @@ extension MIME {
         case "iso88591", "latin1", "l1", "cp819", "ibm819", "isoir100", "iso885911987",
              "windows1252", "cp1252", "xcp1252", "win1252": return .windows1252
         case "iso885915", "latin9", "l9", "latin0": return .latin9
+        case "iso88592", "iso88593", "iso88594", "iso88599", "iso885910", "iso885913", "iso885914", "iso885916",
+             "latin2", "latin3", "latin4", "latin5", "latin6", "latin7", "latin8", "latin10",
+             "windows1250", "windows1254", "windows1257", "cp1250", "cp1254", "cp1257", "xcp1250":
+            return .latinLike
         default: return .unknown
         }
     }
@@ -564,29 +591,41 @@ extension MIME {
         var start = lines.count
         while start > 0, lines[start - 1].hasPrefix(">") || lines[start - 1].isEmpty { start -= 1 }
         guard lines[start...].contains(where: { $0.hasPrefix(">") }) else { return lines }
-        var keep = start
-        var before = keep
+        var before = start
         while before > 0, lines[before - 1].isEmpty { before -= 1 }
-        if before > 0, isAttribution(lines[before - 1]) {
-            keep = before - 1
-            // Attribution lines are often wrapped: "On Tue, 17 Dec 2026, Alex Example" / "wrote:".
-            if keep > 0, startsAttribution(lines[keep - 1]) { keep -= 1 }
-        }
+        let keep = before - attributionLines(lines[..<before])
         var kept = Array(lines[..<keep])
         while kept.last == "" { kept.removeLast() }
         return kept.isEmpty ? lines : kept
     }
 
-    static func isAttribution(_ line: String) -> Bool {
-        guard line.hasSuffix(":") else { return false }
-        let lower = line.lowercased()
+    /// How many lines at the end of `lines` say who wrote the quote below them: 1 for "On …, Alex
+    /// wrote:", 2 when the mailer wrapped that line ("On …, Alex Example <" / "alex@example.com>
+    /// wrote:", or Gmail's German "Am … schrieb Alex Example <" / "alex@example.com>:"), else 0.
+    /// The mail's own last line can start the same way ("Am Freitag passt es"), so it is only
+    /// taken as the first half when the second half doesn't open an attribution itself and the
+    /// first half has the date's digits.
+    static func attributionLines(_ lines: ArraySlice<String>) -> Int {
+        guard let last = lines.last, last.hasSuffix(":") else { return 0 }
+        if opensAttribution(last) { return mentionsWriting(last) ? 1 : 0 }
+        if lines.count >= 2 {
+            let previous = lines[lines.endIndex - 2]
+            if opensAttribution(previous), previous.contains(where: \.isNumber), let end = previous.last,
+               !".!?:".contains(end), mentionsWriting(previous + " " + last) {
+                return 2
+            }
+        }
+        return mentionsWriting(last) ? 1 : 0
+    }
+
+    static func mentionsWriting(_ text: String) -> Bool {
+        let lower = text.lowercased()
         return ["wrote", "writes", "schrieb", "geschrieben", "écrit", "escribió", "scritto", "skrev", "schreef"]
             .contains { lower.contains($0) }
     }
 
-    static func startsAttribution(_ line: String) -> Bool {
+    static func opensAttribution(_ line: String) -> Bool {
         let lower = line.lowercased()
-        guard let last = lower.last, !".!?:".contains(last) else { return false }
         return ["on ", "am ", "le ", "el ", "il ", "op ", "den "].contains { lower.hasPrefix($0) }
     }
 }

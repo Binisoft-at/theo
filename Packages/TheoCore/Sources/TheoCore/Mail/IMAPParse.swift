@@ -109,8 +109,10 @@ public enum IMAPParse {
             if header == nil, name.hasPrefix("BODY[HEADER") || name == "RFC822.HEADER" { header = value.data }
             if body == nil, name.hasPrefix("BODY[TEXT]") || name == "RFC822.TEXT" { body = value.data }
         }
+        // Sorted, so the choice doesn't depend on the dictionary's order (it differs per process).
         if header == nil || body == nil,
-           let whole = attributes.first(where: { $0.key.hasPrefix("BODY[]") || $0.key == "RFC822" })?.value.data {
+           let whole = attributes.sorted(by: { $0.key < $1.key })
+               .first(where: { $0.key.hasPrefix("BODY[]") || $0.key == "RFC822" })?.value.data {
             let (wholeHeader, wholeBody) = MIME.splitHeader([UInt8](whole)[...])
             if header == nil { header = Data(wholeHeader) }
             if body == nil { body = Data(wholeBody) }
@@ -249,6 +251,11 @@ indirect enum IMAPValue: Equatable {
 struct IMAPSyntax {
     let bytes: [UInt8]
     var index = 0
+    /// How many lists are open. Real responses nest a few levels; one nesting deeper than
+    /// `deepestList` is cut there, as each level is a nested call and a hostile or broken server
+    /// could otherwise nest until the stack runs out.
+    var depth = 0
+    static let deepestList = 64
 
     /// The top-level values of one response ("*", "12", "FETCH", (…)).
     static func values(_ bytes: [UInt8]) -> [IMAPValue] {
@@ -279,7 +286,13 @@ struct IMAPSyntax {
         guard index < bytes.count else { return nil }
         switch bytes[index] {
         case UInt8(ascii: "("):
+            guard depth < IMAPSyntax.deepestList else {
+                index = bytes.count
+                return nil
+            }
             index += 1
+            depth += 1
+            defer { depth -= 1 }
             return .list(list())
         case UInt8(ascii: "\""):
             return .string(quoted())
@@ -337,10 +350,11 @@ struct IMAPSyntax {
     /// braces don't hold a number.
     private mutating func literal() -> Data? {
         var cursor = index + 1
-        var size = 0
+        // 64-bit, so ten digits can't overflow where Int has 32 bits (the watch builds this too).
+        var size: Int64 = 0
         var digits = 0
         while cursor < bytes.count, bytes[cursor] >= 0x30, bytes[cursor] <= 0x39, digits < 10 {
-            size = size * 10 + Int(bytes[cursor] - 0x30)
+            size = size * 10 + Int64(bytes[cursor] - 0x30)
             digits += 1
             cursor += 1
         }
@@ -349,7 +363,7 @@ struct IMAPSyntax {
         cursor += 1
         if cursor < bytes.count, bytes[cursor] == 0x0D { cursor += 1 }
         if cursor < bytes.count, bytes[cursor] == 0x0A { cursor += 1 }
-        let end = min(cursor + size, bytes.count)
+        let end = Int(min(Int64(cursor) + size, Int64(bytes.count)))
         index = end
         return Data(bytes[cursor..<end])
     }
