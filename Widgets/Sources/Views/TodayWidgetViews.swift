@@ -578,13 +578,14 @@ struct TodayLineRow: View {
                 .fixedSize()
                 .accessibilityLabel(spoken)
         } else if line.powerHours > 0 {
-            Text(WidgetStyle.powerHours(line.powerHours))
+            // A parent's figure is the total still open in its block, marked as Today marks it.
+            Text((line.sumsSteps == true ? "Σ " : "") + WidgetStyle.powerHours(line.powerHours))
                 .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(WidgetTint.powerHours)
                 .lineLimit(1)
                 .fixedSize()
-                .accessibilityLabel(WidgetStyle.spokenHours(line.powerHours))
+                .accessibilityLabel((line.sumsSteps == true ? "In all " : "") + WidgetStyle.spokenHours(line.powerHours))
         }
     }
 }

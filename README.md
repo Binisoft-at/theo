@@ -17,22 +17,24 @@
 
 ## New in 1.24: the keyboard and pointer on iPad and Mac, numbers that agree, large text that fits
 
-- **Keyboard** (iPad and Mac): ⌘Return checks a line off and moves on to the next open line.
-  On the Mac, while you type in a line, ⌘Return, ⌥⌘L, ⌥⌘J, ⌥⌘1–3 and the Task menu's other
-  keys act on that line, and after Return on an empty line or a paste the keys go back to the
-  list. On iPad, ↑ in the empty bottom bar goes into the last line and ↓ on the last line back
-  to the bar, Return in Search goes into the first result, and after ⌘I from a line you're
-  typing there again once Details close. The iPad's View menu has Group Today By and Finished
-  Tasks. Menu keys like Plan for… (⌥⌘K), Move to… (⇧⌘M), Record Stand… (⌥⌘S) or Day Review
-  (⌘9) pressed while Details are open close Details first and then open what you asked for;
-  over any other sheet they're dimmed instead of popping up later. On iPad, Esc closes Move
-  to…, Deadline…, Tags…, Plan for… and Appointments, Return sets the day in Deadline…, and
-  Plan for… takes a typed day like "fri" or "2.1." and Return, as on the Mac.
+- **Keyboard** (iPad and Mac): ⌘Return checks a line off and moves on to the next open line
+  (on iPad, from the line you're typing in). On the Mac, while you type in a line, ⌘Return,
+  ⌥⌘L, ⌥⌘J, ⌥⌘1–3 and the Task menu's other keys act on that line, and after Return on an empty
+  line or a paste the keys go back to the list. On iPad, ↑ in the empty bottom bar goes into the
+  last line and ↓ on the last line back to the bar, Return in Search goes into the first result,
+  and after ⌘I from a line you're typing in, you're back in that line once you close Details.
+  The iPad's View menu has Group Today By and Finished Tasks. Menu keys like Plan for… (⌥⌘K),
+  Move to… (⇧⌘M), Record Stand… (⌥⌘S) or Day Review (⌘9) pressed while Details are open close
+  Details first and then open what you asked for; over any other sheet they're dimmed or do
+  nothing, instead of popping up later. On iPad, Esc closes Move to…, Deadline…, Tags…, Plan
+  for… and Appointments, Return sets the day in Deadline…, and Plan for… takes a typed day like
+  "fri" or "2.1." and Return, as on the Mac.
 - **Cut and paste** (Mac): ⌘X and then ⌘V into the bottom bar, an empty line or Plan's bottom
   bar brings the cut tasks themselves back, never copies. With nothing selected on Today, a tag
   or a search page, and on Today's ranked list, they go back to their own groups instead of
-  Quick Entry. A two-line paste into a line is read as a list, like a longer one. On iPad, the
-  Select bar has a Copy button.
+  Quick Entry. A two-line paste into a line is read as a list, like a longer one.
+- **Copy from Select** (iPhone and iPad): the Select bar has a Copy button that puts the selected
+  tasks, with their subtasks, on the clipboard as text lines.
 - **Pointer** (iPad): hovering between lines shows the + to add a task there, the small line
   under a title lights up, and a line's circle shows a faint check.
 - **Nothing written is thrown away**: Cancel or Esc in a stand you've written, in Import with a
@@ -43,11 +45,12 @@
   in these lines" when the lines are only a date, a heading or tags.
 - **Numbers that agree**: the Day Review's ring counts like Today's (the planned tasks of the
   groups that are on; work done without a plan doesn't count towards it). The usual day reads
-  the same "~1 PH" on Today, Plan, the Day Review and the This Week widget, and shows once there
-  are two days with work. An ongoing task checked off after midnight says "yesterday", as the
-  day's counts do. The large Today widget counts a task's subtasks instead of its own Power
-  Hours, as Today does, and keeps its Power Hours line whole. "Due within 7 days" and Due This
-  Week mean today and the six days after, as the tiles and Upcoming do. The widget ring's
+  the same "~1 PH" on Today, Plan, the This Week widget and the Day Review (when it compares the
+  last 7 days, as it does unless you change it in Settings), and shows once there are two days
+  with work. An ongoing task checked off after midnight says "yesterday", as the day's counts do.
+  The large Today widget counts a task's subtasks instead of its own Power Hours and marks that
+  total "Σ", as Today does, and keeps its Power Hours line whole. "Due within 7 days" and Due
+  This Week mean today and the six days after, as the tiles and Upcoming do. The widget ring's
   VoiceOver says what the ring shows, and during a Focus, Siri's Get Today's Tasks and Get
   Planned Tasks follow the Focus like What's Left Today (unless you name a group).
 - **Large text that fits**: on iPad, Details (and Plan for…, Move, Tags and a crowded Matrix

@@ -648,7 +648,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "keys-in-lists", since: 32, symbol: "keyboard",
             title: "The list from the keyboard",
-            body: "With a keyboard on iPad, \u{2318}Return checks a line off and moves on to the next one. \u{2191} in the empty bottom bar goes into the last line and \u{2193} on the last line back to the bar, and Return in Search goes into the first result. Menu keys pressed while Details are open close them first, then open what you asked for. With a pointer, hover between lines for the + that adds a task there.",
+            body: "With a keyboard on iPad, \u{2318}Return in the line you\u{2019}re typing in checks it off, and the cursor moves on to the next open line. \u{2191} in the empty bottom bar goes into the last line and \u{2193} on the last line back to the bar, and Return in Search goes into the first result. Menu keys pressed while Details are open close them first, then open what you asked for. With a pointer, hover between lines for the + that adds a task there.",
             macBody: "\u{2318}Return checks a line off and moves on to the next one. While you type in a line, \u{2318}Return and the Task menu\u{2019}s keys act on that line, and after Return on an empty line or a paste the keys go back to the list. \u{2318}X and then \u{2318}V into the bottom bar or an empty line brings the tasks themselves back, not copies.",
             goal: .none
         ),

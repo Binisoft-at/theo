@@ -183,6 +183,13 @@ struct ImportOptionsTests {
         #expect(entry.due == CaptureFixture.date(2027, 5, 20))
     }
 
+    // Last July is nearer than next, but half a year back: the deadline is still ahead.
+    @Test func aDeadlineThisSummerStaysAfterNewYear() {
+        let entry = NotesImport.read("Steuer abgeben bis 31.7.", now: CaptureFixture.date(2027, 1, 3, 4),
+                                     clock: CaptureFixture.date(2027, 1, 3, 8), calendar: CaptureFixture.calendar)
+        #expect(entry.due == CaptureFixture.date(2027, 7, 31))
+    }
+
     @Test(arguments: ["bis 20.12.", "bis 20.12", "bis 20. Dezember", "bis 15.Dez", "by 15th of December", "by Dec 20"])
     func dayWithoutAYear(_ text: String) {
         #expect(NotesImport.namesDayWithoutYear(text))

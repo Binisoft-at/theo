@@ -437,7 +437,8 @@ struct DayReviewView: View {
     /// smaller and quieter, both aligned after the arrow.
     private func comparisonLine(delta: Double, average: Double) -> some View {
         let ahead = delta >= 0
-        let text = "\(DayReview.signed(delta)) vs. a usual day"
+        // A no-break space between the figure and "PH", as in the usual day below.
+        let text = DayReview.signed(delta).replacingOccurrences(of: " ", with: "\u{00A0}") + " vs. a usual day"
         // The usual day as Today, Plan and the This Week widget say it (to the quarter), with a
         // no-break space so "PH" never wraps away from its number.
         let usual = "Usual day " + PowerHours.usualDay(average).replacingOccurrences(of: " ", with: "\u{00A0}") + ": the average of the days with work in the last \(compareDays) days"

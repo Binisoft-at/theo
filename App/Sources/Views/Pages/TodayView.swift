@@ -584,11 +584,13 @@ struct TodayHeader: View {
         case .today: word = "left"
         case .future: word = "planned"
         }
-        var text = "\(PowerHours.number(openEstimate)) PH " + word
-        if openWITL > 0.0001 { text += " (" + PowerHours.formatWITL(openWITL) + ")" }
+        // No-break spaces between each number and its unit: a wrapped line never leaves "PH"
+        // alone under its number.
+        var text = PowerHours.formatUnbroken(openEstimate) + " " + word
+        if openWITL > 0.0001 { text += " (" + PowerHours.formatUnbroken(openWITL, witl: true) + ")" }
         if kind != .future || doneEstimate > 0.0001 {
-            text += " · \(PowerHours.format(doneEstimate)) done"
-            if doneWITL > 0.0001 { text += " (" + PowerHours.formatWITL(doneWITL) + ")" }
+            text += " · " + PowerHours.formatUnbroken(doneEstimate) + " done"
+            if doneWITL > 0.0001 { text += " (" + PowerHours.formatUnbroken(doneWITL, witl: true) + ")" }
         }
         return text
     }
@@ -597,7 +599,7 @@ struct TodayHeader: View {
     /// enough history to tell.
     private var usualText: String? {
         guard usual > 0 else { return nil }
-        let amount = PowerHours.usualDay(usual)
+        let amount = PowerHours.usualDay(usual).replacingOccurrences(of: " ", with: "\u{00A0}")
         return isOverplanned ? "above usual \(amount)" : "usual day \(amount)"
     }
 

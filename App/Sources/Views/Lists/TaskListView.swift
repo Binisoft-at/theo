@@ -401,7 +401,7 @@ struct TaskListView<Header: View>: View {
         // Only a task as the first row offers its top edge: above a heading there's
         // no section for a new line to join.
         let offersTop: Bool = row.task != nil && isFirst
-        let hoverZone = HoverInsertZone(leading: leading, offersTop: offersTop) { edge in
+        let hoverZone = HoverInsertZone(leading: leading, offersTop: offersTop, enabled: !app.isSelecting) { edge in
             // Not while selecting (iPad): the new line would never get the cursor, and stay.
             guard !app.isSelecting else { return }
             if edge == .top {
@@ -2305,6 +2305,8 @@ struct HoverInsertZone: ViewModifier {
     let leading: CGFloat
     /// The first row also offers its top edge (a task above it).
     let offersTop: Bool
+    /// Off while selecting (iPad): nothing lights up and no + takes the click.
+    var enabled = true
     let onInsert: (VerticalEdge) -> Void
 
     @State private var edge: VerticalEdge?
@@ -2319,7 +2321,7 @@ struct HoverInsertZone: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: edge == .top ? .top : .bottom) {
-                if let edge {
+                if enabled, let edge {
                     ZStack(alignment: edge == .top ? .topLeading : .bottomLeading) {
                         InsertionLine(leading: leading, edge: edge)
                         Button {
@@ -2346,7 +2348,7 @@ struct HoverInsertZone: ViewModifier {
                 let next: VerticalEdge?
                 switch phase {
                 case .active(let point):
-                    next = Self.litEdge(at: point.y, height: height, current: edge, offersTop: offersTop)
+                    next = enabled ? Self.litEdge(at: point.y, height: height, current: edge, offersTop: offersTop) : nil
                 case .ended:
                     next = nil
                 }

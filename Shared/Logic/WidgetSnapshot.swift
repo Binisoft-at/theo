@@ -42,6 +42,9 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         /// would close them unseen. nil for other lines (an ongoing task too: its ring only logs
         /// it), and in older files.
         var hidesSteps: Bool? = nil
+        /// Its figure is the open total of its block (Today's "Σ"). nil for other lines and in
+        /// older files.
+        var sumsSteps: Bool? = nil
     }
 
     /// One logical day's page.

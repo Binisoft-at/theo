@@ -209,17 +209,22 @@ extension NotesImport {
 extension NotesImport {
     /// A note's line as Import reads it (`parseOptions`); the preview and the import both use
     /// this. A deadline written as a day and month with no year ("bis 20.12.", "bis 3. Dezember")
-    /// is the nearest such day: in a note carried over from day to day, a day that has passed is
-    /// overdue, not next year's, also over New Year ("bis 20.12." on 3 January is last
-    /// December's). Typed entry still reads such a day as next year's.
+    /// that has passed is overdue: in a note carried over from day to day it isn't next year's,
+    /// also over New Year ("bis 20.12." on 3 January is last December's, while "bis 31.7." then
+    /// stays this July's). Typed entry still reads such a day as next year's.
     public static func read(_ title: String, now: Date, clock: Date = Date(), calendar: Calendar = .current) -> ParsedEntry {
         var entry = QuickParser.parse(title, groups: [], options: parseOptions, now: now, clock: clock, calendar: calendar)
         let today = calendar.startOfDay(for: now)
         // The date reader gives this year's day, or next year's once it has passed; the one a
-        // year before is the only other that can be nearer.
+        // year before is the only other that can be nearer. It's taken when the day has passed
+        // this year, or, for a day still ahead this year, only when last year's lies at most
+        // about three months back (a note carried over New Year), so a deadline months ahead
+        // never arrives overdue.
         guard let due = entry.due, let text = entry.dueText, namesDayWithoutYear(text),
               let earlier = calendar.date(byAdding: .year, value: -1, to: due),
-              today.timeIntervalSince(earlier) < due.timeIntervalSince(today) else { return entry }
+              today.timeIntervalSince(earlier) < due.timeIntervalSince(today),
+              calendar.component(.year, from: due) > calendar.component(.year, from: today)
+                || today.timeIntervalSince(earlier) <= 92 * 86_400 else { return entry }
         entry.due = earlier
         return entry
     }

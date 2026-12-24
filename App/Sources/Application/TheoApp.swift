@@ -255,10 +255,16 @@ struct TheoCommands: Commands {
         if target.detailTask != nil {
             // A stand being written over the details would go with them: left alone.
             guard !Self.sheetOverDetails else { return }
+            // Closed for something else: typing doesn't go on in the line (only a plain close
+            // resumes it).
+            target.resumeLineID = nil
             target.detailTask = nil
             Task { @MainActor in
                 // Long enough for the sheet's closing animation.
                 try? await Task.sleep(for: .milliseconds(600))
+                // Not if something else opened meanwhile (a reminder, a second key): the bar
+                // would sit behind it.
+                guard !target.hasOpenSheet else { return }
                 target.requestQuickEntry()
             }
             return
@@ -280,6 +286,17 @@ struct TheoCommands: Commands {
         })
     }
 
+    /// A sheet a page presents itself (All Tasks' Filters, a Matrix cell's list) or an alert:
+    /// AppModel doesn't track it. The search field's controller while it's typed in isn't one.
+    private static var untrackedSheetUp: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.contains { scene in
+            guard scene.activationState == .foregroundActive else { return false }
+            var presented = scene.keyWindow?.rootViewController?.presentedViewController
+            while let search = presented as? UISearchController { presented = search.presentedViewController }
+            return presented != nil
+        }
+    }
+
     /// A sheet other than Details is up (a stand, Move…, the group editor, Import, Settings, the
     /// timer): the items that would open a sheet are dimmed. SwiftUI can't show one over it, and
     /// closing it from a key could throw away what it holds. Over Details they work
@@ -298,14 +315,21 @@ struct TheoCommands: Commands {
     private func openSheet(on target: AppModel, _ show: @escaping @MainActor (AppModel) -> Void) {
         #if os(iOS)
         guard target.hasOpenSheet else {
-            show(target)
+            // Not on the tour's practice page: it sits in the tour's own cover.
+            if target.isSandbox || !Self.untrackedSheetUp { show(target) }
             return
         }
         guard target.detailTask != nil, !target.sheetHoldsWork, !Self.sheetOverDetails else { return }
+        // Closed for something else: typing doesn't go on in the line (only a plain close
+        // resumes it).
+        target.resumeLineID = nil
         target.detailTask = nil
         Task { @MainActor in
             // Long enough for the sheet's closing animation.
             try? await Task.sleep(for: .milliseconds(600))
+            // Not if something else opened meanwhile (a reminder, a second key): two sheets at
+            // once, and one would pop up later.
+            guard !target.hasOpenSheet, target.tour == nil else { return }
             show(target)
         }
         #else
@@ -541,8 +565,12 @@ struct TheoCommands: Commands {
         }
 
         CommandGroup(replacing: .help) {
-            // On the main window: the tour is a sheet there.
-            Button("Theo Tour") { inMainWindow { app.startTour() } }
+            // On the main window: the tour is a sheet there. iPhone and iPad: as the other items
+            // that open a sheet (`openSheet(on:_:)`), so it never pops up later behind one.
+            Button("Theo Tour") { inMainWindow { openSheet(on: app) { $0.startTour() } } }
+                #if os(iOS)
+                .disabled(app.tour != nil || sheetBlocksKeys(app))
+                #endif
             #if os(macOS)
             Button("Keyboard Shortcuts") {
                 if let open = MainWindow.opener { open(id: "shortcuts") }

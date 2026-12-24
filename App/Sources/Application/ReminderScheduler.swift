@@ -1176,6 +1176,9 @@ extension AppModel {
 
     /// Closes every sheet the window presents (a link or banner from outside wants the page).
     func closeSheets() {
+        // Closed for something else: typing doesn't go on in the line (only a plain close
+        // resumes it).
+        resumeLineID = nil
         detailTask = nil
         standTask = nil
         standOverview = nil
