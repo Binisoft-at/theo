@@ -467,6 +467,8 @@ struct TrashView: View {
     private var groups: [TaskGroup]
     @State private var confirmEmpty = false
     @State private var confirmRestoreAll = false
+    /// A group about to be deleted for good: asked first, as it takes every task deleted from it.
+    @State private var groupToPurge: TaskGroup?
 
     /// A deleted task, how deep it sits under lines deleted with it, and the lines shown under
     /// it (they come back and go away with it).
@@ -563,14 +565,14 @@ struct TrashView: View {
                         // No full swipe: deleting here is for good, without Undo.
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
-                                app.store.purge([group])
+                                groupToPurge = group
                             } label: {
                                 Label("Delete for Good", systemImage: "trash")
                             }
                         }
                         .contextMenu {
                             Button("Restore") { app.store.restoreGroup(group) }
-                            Button("Delete Permanently", role: .destructive) { app.store.purge([group]) }
+                            Button("Delete Permanently", role: .destructive) { groupToPurge = group }
                         }
                     }
                 }
@@ -663,6 +665,39 @@ struct TrashView: View {
         } message: {
             Text("Everything deleted in the last 30 days goes back to its list, including what you deleted on purpose. Tasks added since then stay. To go back to before an import, restore the backup made just before it (Settings → Backups & Help).")
         }
+        // A group for good takes every task deleted from it, also those listed on their own.
+        .sensoryFeedback(.warning, trigger: groupToPurge != nil) { _, asking in asking }
+        .confirmationDialog(
+            "Delete “\(groupToPurge?.displayName ?? "")” for good?",
+            isPresented: Binding(get: { groupToPurge != nil }, set: { if !$0 { groupToPurge = nil } }),
+            titleVisibility: .visible,
+            presenting: groupToPurge
+        ) { group in
+            Button(purgeButtonTitle(group), role: .destructive) {
+                app.store.purge([group])
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { group in
+            Text(purgeMessage(group))
+        }
+    }
+
+    /// The deleted tasks a group takes with it when it's deleted for good (`TaskStore.purge`),
+    /// as this page lists them.
+    private func trashedCount(_ group: TaskGroup) -> Int {
+        (group.tasks ?? []).filter { $0.deletedAt != nil && !$0.trimmedTitle.isEmpty && $0.loggedFor == nil }.count
+    }
+
+    /// "Delete Group", or "Delete Group and 3 tasks" when it takes deleted tasks with it.
+    private func purgeButtonTitle(_ group: TaskGroup) -> String {
+        let count = trashedCount(group)
+        return count == 0 ? "Delete Group" : "Delete Group and \(Counted.text(count, "task"))"
+    }
+
+    /// What deleting a group for good takes with it, also the tasks listed here on their own.
+    private func purgeMessage(_ group: TaskGroup) -> String {
+        if trashedCount(group) == 0 { return "Gone from all your devices. This can't be undone." }
+        return "Gone from all your devices, with every task deleted from it, also those deleted earlier. This can't be undone. To keep one, restore it first."
     }
 
     /// What Empty deletes for good: "3 tasks and 1 group", "1 task", "2 groups".

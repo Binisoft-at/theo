@@ -295,10 +295,11 @@ extension TaskStore {
             task.group = currentGroup
             task.priority = parsed.priority
             task.tags = parsed.tags
-            // Every open line gets the default Power Hours, subtasks too (a finished one keeps
-            // none, so past days don't change).
-            task.estimate = parsed.estimate ?? (line.done ? 0 : PowerHours.defaultForNewTasks)
-            if parsed.witl, parsed.estimate != nil { task.isWITL = true }
+            // Every open line gets the default Power Hours, subtasks too. A ticked one brings
+            // none, also when typed (it's finished today here): today's hours, the Day Review
+            // and Thalia don't count old work again.
+            task.estimate = line.done ? 0 : (parsed.estimate ?? PowerHours.defaultForNewTasks)
+            if parsed.witl, parsed.estimate != nil, !line.done { task.isWITL = true }
             if parsed.ongoing { task.isOngoing = true }
             if !parsed.notes.isEmpty { task.notes = parsed.notes }
             lastTask = task

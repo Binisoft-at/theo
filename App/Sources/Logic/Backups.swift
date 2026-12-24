@@ -55,6 +55,9 @@ final class BackupManager {
         case iCloudLoading
         /// The file picked to restore from isn't a Theo backup (its name).
         case notABackup(String)
+        /// Not signed in to iCloud: iCloud never delivers, and once signed in again the
+        /// account's tasks would come on top of the restored ones.
+        case signedOut
 
         var errorDescription: String? {
             switch self {
@@ -62,6 +65,7 @@ final class BackupManager {
             case .empty: "Skipped an empty backup: there were no tasks or groups to copy. Empty backups can't be restored either."
             case .iCloudLoading: "iCloud is still loading your tasks on this device. Restore once it's done (Settings shows when it last synced), so nothing comes back twice."
             case .notABackup(let name): "“\(name)” isn't a Theo backup. Pick a file named “Theo Backup …”."
+            case .signedOut: "Sign in to iCloud first: restored while signed out, the backup's tasks would come in a second time once you sign in."
             }
         }
     }

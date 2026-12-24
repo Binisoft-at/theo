@@ -112,13 +112,15 @@ struct StorageWarningBanner: View {
         }
     }
 
-    /// Signed out, the tasks stay here; what to do to have them on every device.
+    /// Signed out: what stays here and what comes back, and what to do to sync again. A sign-out
+    /// takes the old account's tasks off this device (they stay in iCloud, `StoreReset`), so
+    /// it can't promise they're all here.
     private static var signedOutMessage: String {
         #if os(macOS)
-        return "Your tasks are kept on this Mac. Sign in to iCloud in System Settings to have them on your other devices too."
+        return "Theo syncs again once you sign in to iCloud in System Settings. Tasks added while signed out stay on this Mac; tasks from an account you signed out of are kept in iCloud and come back when you sign in to it again."
         #else
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
-        return "Your tasks are kept on this \(device). Sign in to iCloud in the Settings app to have them on your other devices too."
+        return "Theo syncs again once you sign in to iCloud in the Settings app. Tasks added while signed out stay on this \(device); tasks from an account you signed out of are kept in iCloud and come back when you sign in to it again."
         #endif
     }
 

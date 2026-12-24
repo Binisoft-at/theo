@@ -1007,6 +1007,8 @@ extension AppModel {
             reveal(task)
             return
         }
+        // Never over half-written work (a stand, a group being edited, Import).
+        guard !sheetHoldsWork else { return }
         closeSheets()
         Task { @MainActor [weak self] in
             // Long enough for the sheet's closing animation.
@@ -1028,6 +1030,8 @@ extension AppModel {
             showFocus = true
             return
         }
+        // Never over half-written work (a stand, a group being edited, Import).
+        guard !sheetHoldsWork else { return }
         closeSheets()
         Task { @MainActor [weak self] in
             // Long enough for the sheet's closing animation.
@@ -1057,7 +1061,8 @@ extension AppModel {
     /// A new task from outside Theo (a widget's "+", the New Task control, the icon's Quick
     /// Entry, Quick Entry from Siri or the Action button). iPhone and iPad: an open sheet closes
     /// first, as for a link to a page, so the bar that takes the cursor is the one in sight, not
-    /// one behind the sheet. The buttons inside Theo keep `requestQuickEntry()`; ⌘N closes only
+    /// one behind the sheet. A sheet holding typed work (`sheetHoldsWork`) stays, and the request
+    /// is dropped. The buttons inside Theo keep `requestQuickEntry()`; ⌘N closes only
     /// Details (`TheoCommands.newTask()`).
     func requestQuickEntryFromOutside() {
         #if os(iOS)
@@ -1065,6 +1070,8 @@ extension AppModel {
             requestQuickEntry()
             return
         }
+        // Half-written work stays in front; the new task waits until it's saved or closed.
+        guard !sheetHoldsWork else { return }
         closeSheets()
         Task { @MainActor [weak self] in
             // Long enough for the sheet's closing animation.
@@ -1082,6 +1089,24 @@ extension AppModel {
         detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil
             || dateBatch != nil || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil
             || showImport || showFocus || showSettings || showCalendar
+    }
+
+    /// A sheet whose typed work a close from code would throw away (it keeps it only on Save or
+    /// Done): a stand being written, a group being edited, Import, or anything presented over
+    /// another sheet (a stand over Details or the focus timer, an alert).
+    var sheetHoldsWork: Bool {
+        if standTask != nil || groupEditor != nil || showImport { return true }
+        return UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .contains { $0.rootViewController?.presentedViewController?.presentedViewController != nil }
+    }
+
+    /// A sheet that shows the toast itself (`sheetToast()`) is up: the page's copy under it
+    /// would be a second, dimmed one.
+    var sheetShowsToast: Bool {
+        detailTask != nil || standOverview != nil || planBatch != nil || groupEditor != nil
+            || showCalendar || showFocus || reviewDay != nil
     }
 
     /// Closes every sheet the window presents (a link or banner from outside wants the page).

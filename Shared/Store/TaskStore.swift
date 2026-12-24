@@ -724,14 +724,37 @@ struct TaskStore {
         return deleted
     }
 
+    /// Lines whose group is still deleted come back to Quick Entry: after its own lines, one
+    /// former group after another, each block starting at the top level, so none lands inside
+    /// (or takes in the steps of) a Quick Entry task.
     func restore(_ tasks: [TaskItem]) {
+        var homeless: [UUID: [TaskItem]] = [:]
         for task in tasks {
+            let deletedAt = task.deletedAt
             task.deletedAt = nil
-            if let group = task.group, group.deletedAt != nil {
+            if let group = task.group, let gone = group.deletedAt {
+                // Deleted with its group or before it, the line still has a place in the
+                // group's order. (A finished line the group left in Quick Entry and deleted
+                // there since already has one in Quick Entry's.)
+                if let deletedAt, deletedAt.timeIntervalSince(gone) < 2 {
+                    homeless[group.uuid, default: []].append(task)
+                }
                 task.group = nil
                 task.formerPlace = nil
             }
             task.touch()
+        }
+        if !homeless.isEmpty {
+            let moving = Set(homeless.values.joined().map(ObjectIdentifier.init))
+            var lower = sectionTasks(nil).filter { !moving.contains(ObjectIdentifier($0)) }.map(\.sortOrder).max()
+            for key in homeless.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
+                let layout = SectionLayout(homeless[key] ?? [])
+                for (index, item) in layout.items.enumerated() where item.indent != layout.depths[index] {
+                    item.indent = layout.depths[index]
+                }
+                assignOrders(layout.items, lower: lower, upper: nil)
+                lower = layout.items.last?.sortOrder
+            }
         }
         save()
     }
