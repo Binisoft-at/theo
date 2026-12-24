@@ -529,13 +529,17 @@ struct AppChrome: ViewModifier {
                     .onAppear { ShotLog.note("details on screen") }
                     .tint(accent)
                     .theoStoredTextSize()
-                    .detailZoomTransition(task.rowID, in: detailZoom)
+                    // Not read from a task gone from the store (TaskDetailView then closes).
+                    .detailZoomTransition(task.modelContext == nil || task.isDeleted ? "gone" : task.rowID, in: detailZoom)
                     // A new line opened in Details and closed without anything goes, as it
                     // would when left in the list. After the sheet's own last save of what was
                     // typed, not before it, and not while this same task is still the one open.
                     .onDisappear {
                         Task { @MainActor in
-                            if app.detailTask !== task { app.store.discardIfEmpty(task) }
+                            // Not one gone from the store meanwhile (deleted on another device).
+                            if task.modelContext != nil, !task.isDeleted, app.detailTask !== task {
+                                app.store.discardIfEmpty(task)
+                            }
                         }
                     }
             }
@@ -656,7 +660,7 @@ struct AppChrome: ViewModifier {
     @MainActor
     private var toastLayer: some View {
         ZStack {
-            if let toast = app.toast {
+            if let toast = app.toast, !pageToastHidden {
                 LandingToast(toast: toast) {
                     Motion.animate(Motion.tap) { app.toast = nil }
                 }
@@ -667,6 +671,17 @@ struct AppChrome: ViewModifier {
         }
         .modifier(ToastLift(app: app))
         .animation(toastAnimation, value: app.toast?.id)
+    }
+
+    /// iPhone and iPad: a sheet that shows the toast itself is up (`AppModel.sheetShowsToast`),
+    /// so the page's copy, dimmed under it, would be a second one that only closes the sheet.
+    @MainActor
+    private var pageToastHidden: Bool {
+        #if os(iOS)
+        return app.sheetShowsToast
+        #else
+        return false
+        #endif
     }
 
     /// A confirmation springs in; a warning comes in smoothly, without the playfulness; going

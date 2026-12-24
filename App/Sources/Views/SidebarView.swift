@@ -252,14 +252,10 @@ struct SidebarView: View {
 
     /// Deletes a group with an Undo that brings back the group, its tasks and its subgroups.
     private func deleteGroup(_ group: TaskGroup, keepTasks: Bool) {
-        if app.selection == .group(group.uuid) {
-            if usesSelection {
-                app.go(.today)
-            } else {
-                // iPhone: the Lists page stays; nothing should reopen the deleted group.
-                app.selection = nil
-            }
-        }
+        // As from the editor and a section header: the split view opens Today when the group
+        // was open, the Lists tab goes back to its list, and its stack (also kept while the
+        // split view shows, for a window narrowed later) lets go of the group's page.
+        app.leaveDeletedGroup(group.uuid)
         let model = app
         Motion.animate(Motion.list) { model.store.deleteGroup(group, keepTasks: keepTasks) }
         let message = keepTasks ? "Deleted “\(group.displayName)” · tasks moved to Quick Entry" : "Deleted “\(group.displayName)”"

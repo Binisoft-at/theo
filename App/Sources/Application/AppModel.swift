@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import Accessibility
 import TheoCore
 #if os(iOS)
 import UIKit
@@ -416,6 +417,34 @@ final class AppModel {
         store.withoutUndo { store.purgeExpired(sparing: inUse) }
     }
 
+    /// Details open on a task another device deleted, or that a restored backup replaced: the
+    /// sheet closes and says why (as on the watch), so nothing typed goes into a line nobody
+    /// sees. Whether it's still in the store is asked before anything else is read from it.
+    func closeDetailsIfGone() {
+        guard let task = detailTask else { return }
+        if task.modelContext == nil || task.isDeleted {
+            detailTask = nil
+            show("That task was replaced on another device", symbol: "exclamationmark.triangle.fill")
+        } else if task.deletedAt != nil {
+            let title = task.trimmedTitle
+            detailTask = nil
+            show(title.isEmpty ? "That task was deleted on another device" : "“\(title)” was deleted on another device",
+                 symbol: "trash.fill") { [weak self] in
+                self?.store.restoreWithBlock([task])
+            }
+        }
+    }
+
+    /// After an iCloud import: `closeDetailsIfGone` once it has been merged into the main
+    /// context, a moment after the import ends.
+    private func checkDetailsAfterImport() {
+        guard detailTask != nil else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(800))
+            self?.closeDetailsIfGone()
+        }
+    }
+
     /// Theo came back (to the front, out of the background, a background refresh, a Mac out of
     /// sleep) or is about to be away: what this device holds may be old until iCloud delivers
     /// again.
@@ -429,6 +458,7 @@ final class AppModel {
     private func watchDeliveries() {
         deliveryObservers.append(CloudImports.observe(in: container) { [weak self] in
             self?.importedSinceActive = true
+            self?.checkDetailsAfterImport()
         })
         #if os(iOS)
         let center = NotificationCenter.default
@@ -619,14 +649,30 @@ final class AppModel {
         let toast = Toast(message: message, symbol: symbol, undo: undo)
         Motion.animate(Motion.layout) { self.toast = toast }
         let id = toast.id
-        // Undo and warnings stay long enough to be read and reached.
-        let seconds = undo == nil && !toast.isWarning ? 2.2 : 4.5
+        // VoiceOver says what happened, and that it can be undone (the toast isn't where its
+        // focus is).
+        AccessibilityNotification.Announcement(undo == nil ? message : message + ". Undo available").post()
+        // Undo and warnings stay long enough to be read and reached; longer with VoiceOver or
+        // Switch Control, which take a while to get there.
+        let assisted = Self.assistiveTechRunning
+        let seconds = undo == nil && !toast.isWarning ? (assisted ? 4 : 2.2) : (assisted ? 10 : 4.5)
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(seconds))
             if self.toast?.id == id {
                 Motion.animate(Motion.layout) { self.toast = nil }
             }
         }
+    }
+
+    /// VoiceOver or Switch Control is on: a toast stays longer, so its Undo can be reached.
+    static var assistiveTechRunning: Bool {
+        #if os(iOS)
+        return UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+        #elseif os(macOS)
+        return NSWorkspace.shared.isVoiceOverEnabled || NSWorkspace.shared.isSwitchControlEnabled
+        #else
+        return false
+        #endif
     }
 
     // MARK: - Actions used by menus, swipes and keyboard commands

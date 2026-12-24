@@ -104,7 +104,7 @@ struct ImportView: View {
                 Button("Replace with \(tasks) Tasks", role: .destructive) { runImport(parsed, replacing: true) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Your open tasks move to Recently Deleted, then these are imported into your groups by name. Finished tasks, History and your groups (colours, icons, Thalia categories) stay. A backup is made first; you can also undo right after, or restore from Recently Deleted for 30 days.")
+                Text("Your open tasks move to Recently Deleted, then these are imported into your groups by name. They come in as new tasks: the plans, repeats, reminders and descriptions of the replaced ones stay with those in Recently Deleted. Finished tasks, History and your groups (colours, icons, Thalia categories) stay. A backup is made first; you can also undo right after, or restore from Recently Deleted for 30 days.")
             }
             // A warning tap on iPhone before everything is replaced.
             #if os(iOS)
@@ -145,7 +145,18 @@ struct ImportView: View {
                 SheetRowLabel("Lines without a checkbox are groups", symbol: "folder")
             }
             Toggle(isOn: $skipDone) {
-                SheetRowLabel("Skip ticked lines", symbol: "checkmark.circle", color: Tint.done)
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Skip ticked lines")
+                        if !skipDone {
+                            Text("Ticked lines come in as finished today, without Power Hours, so today's hours and Thalia stay as they are.")
+                                .theoFont(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } icon: {
+                    SheetRowIcon("checkmark.circle", color: Tint.done)
+                }
             }
             Toggle(isOn: $replaceAll) {
                 Label {
@@ -229,8 +240,18 @@ struct ImportView: View {
         let store = app.store
         let start = Date()
         if replacing {
-            // A copy of everything first, so even after Undo is gone nothing is lost.
-            try? app.backups.backUpNow()
+            // A copy of everything first, so even after Undo is gone nothing is lost. Without
+            // it, nothing is replaced (the question promises it).
+            do {
+                try app.backups.backUpNow()
+            } catch BackupManager.Problem.empty {
+                // Nothing there to copy, so nothing to lose.
+            } catch BackupManager.Problem.storeNotOpen {
+                // A temporary store (the demo): nothing on this device to lose.
+            } catch {
+                readError = "Couldn't make a backup first, so nothing was replaced: \(error.localizedDescription)"
+                return
+            }
         }
         let cleared = replacing ? store.clearEverything() : nil
         let count = store.importLines(lines, skipDone: skipDone)

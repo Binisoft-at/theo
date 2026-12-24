@@ -966,6 +966,16 @@ struct SettingsView: View {
                             askToRestore(url)
                         }
                     }
+                    // The weekly and monthly ones kept for up to two years.
+                    if app.backups.files.count > 14 {
+                        Menu("Older Backups") {
+                            ForEach(app.backups.files.dropFirst(14), id: \.self) { url in
+                                Button(Self.backupLabel(url)) {
+                                    askToRestore(url)
+                                }
+                            }
+                        }
+                    }
                 } label: {
                     ActionLabel("Restore a Backup…", symbol: "clock.arrow.circlepath")
                 }
@@ -1150,6 +1160,12 @@ struct SettingsView: View {
     /// Reads the backup before the question, so it can say what's in it; a file that isn't a
     /// backup is turned down right away, in plain words. The restore reads it again.
     private func askToRestore(_ url: URL) {
+        // Signed out, iCloud never delivers, so the restore would wait for good; and once
+        // signed in, the backup's tasks would come in a second time.
+        if Persistence.storeKind == .cloud && !Persistence.isDemo && app.sync.account == .noAccount {
+            note(BackupManager.Problem.signedOut.errorDescription ?? "", failed: true)
+            return
+        }
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         let data: Data

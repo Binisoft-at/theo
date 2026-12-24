@@ -52,7 +52,8 @@ struct TaskDetailView: View {
     init(task: TaskItem, embedded: Bool = false) {
         _task = Bindable(task)
         self.embedded = embedded
-        _showsMore = State(initialValue: task.isOngoing)
+        // Nothing else is read from a task gone from the store (see `body`).
+        _showsMore = State(initialValue: task.modelContext != nil && !task.isDeleted && task.isOngoing)
     }
 
     /// The title row's checkbox (22 pt with its 4 pt margins) and the gap after it, so the
@@ -75,7 +76,13 @@ struct TaskDetailView: View {
     }
 
     var body: some View {
-        if embedded {
+        if task.modelContext == nil || task.isDeleted {
+            // Gone from the store (deleted for good on another device, or a restored backup
+            // replaced every task): nothing left to show or save, as on the watch. The Mac's
+            // inspector stays; a sheet closes.
+            ContentUnavailableView("Task Gone", systemImage: "questionmark.circle")
+                .onAppear { if !embedded { dismiss() } }
+        } else if embedded {
             form
                 // Another task selected (or the column closed) with text still in a field.
                 .onDisappear { commitTyped() }
@@ -668,6 +675,9 @@ struct TaskDetailView: View {
 
     /// What's still typed in "Add subtask" or "Add tag" as the details close is added, not lost.
     private func commitTyped() {
+        // Gone from the store (see `body`) or deleted (here, or on another device): nothing to
+        // add it to; a step added now would stray into the list without its task.
+        guard task.modelContext != nil, !task.isDeleted, task.deletedAt == nil else { return }
         if !newSubtask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { addSubtask() }
         if !Tags.clean(newTag).isEmpty { addTag() }
     }
