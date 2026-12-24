@@ -163,7 +163,7 @@ public enum NotesImport {
         let dayMonth = #"\d{1,2}\.?\s+"# + month + #"(?:\s+\d{4})?"#
         let monthDay = month + #"\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?"#
         let iso = #"\d{4}-\d{2}-\d{2}"#
-        return "^(?:" + weekday + ")?(?:" + dotted + "|" + dayMonth + "|" + monthDay + "|" + iso + ")$"
+        return "^(?:\(weekday))?(?:\(dotted)|\(dayMonth)|\(monthDay)|\(iso))$"
     }()
 }
 

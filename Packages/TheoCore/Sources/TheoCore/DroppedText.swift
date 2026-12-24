@@ -26,9 +26,9 @@ extension Composer {
     /// most `limit` of them, so a whole page dropped by mistake stays manageable. `cut` says
     /// there were more.
     public static func openLines(_ text: String, limit: Int) -> (lines: [Line], cut: Bool) {
-        let open = openLines(lines(text))
+        let kept = openLines(lines(text))
         let most = max(limit, 0)
-        guard open.count > most else { return (open, false) }
-        return (Array(open.prefix(most)), true)
+        guard kept.count > most else { return (kept, false) }
+        return (Array(kept.prefix(most)), true)
     }
 }
