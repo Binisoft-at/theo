@@ -47,8 +47,11 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-26' }}
     # Screenshots of iPhone, iPad, watch and Mac take about 50 minutes on their own.
     # Intel Macs take about three times as long: builds 25 minutes, then iPhone, iPad and
-    # watch screenshots about 35 minutes each, so with screenshots it's past two and a half hours.
-    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 240 || 80 }}
+    # watch screenshots 45 to 65 minutes each. Each screenshot step has its own limit (70, 65
+    # and 75 minutes) and goes on to the next when it runs out, so the job ends within its 300.
+    # (1.21 and 1.22 ran out of the old 240 in the watch step: one `simctl io screenshot`
+    # hung for 41 minutes, and the Mac shots never came.)
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 300 || 80 }}
     env:
       SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.screenshots) || contains(github.event.head_commit.message, '[screenshots]') }}
     steps:
@@ -96,10 +99,113 @@ jobs:
         if: steps.tests.outcome == 'failure' || steps.mac.outcome == 'failure' || steps.ios.outcome == 'failure'
         run: exit 1
 
+      # Only on GitHub's Macs: on a self-hosted Mac, screencapture would grab that Mac's screen.
+      - name: macOS screenshot
+        if: env.SHOTS == 'true' && runner.environment == 'github-hosted' && !inputs.ipad_only
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          APP=build/Build/Products/Debug/Theo.app
+          # First of the screenshot steps, so a slow simulator step can't take the Mac's shots
+          # with it. No simulator stays up, and no "MobileCal quit unexpectedly" (the iPhone
+          # simulator's Calendar) over Theo's window.
+          defaults write com.apple.CrashReporter DialogType none || true
+          xcrun simctl shutdown all || true
+          killall -9 MobileCal 2>/dev/null || true
+          killall "Problem Reporter" 2>/dev/null || true
+          # Theo has really quit before the next launch: `open` would otherwise reach the one
+          # still quitting (mac-tour.png once showed only Finder).
+          quit_theo() {
+            pkill -x Theo || true
+            for _ in $(seq 1 20); do pgrep -x Theo >/dev/null || break; sleep 0.5; done
+            pkill -9 -x Theo || true
+            sleep 1
+          }
+          open --stdout "$PWD/shots/mac-stdout.txt" --stderr "$PWD/shots/mac-stdout.txt" "$APP" --args -TheoDemo -TheoScreen today
+          sleep 15
+          screencapture -x shots/mac-today.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoTour -TheoTourStep subtask
+          sleep 12
+          screencapture -x shots/mac-tour.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoSelectFirst
+          sleep 14
+          screencapture -x shots/mac-inspector.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen plan -TheoPlanTree
+          sleep 12
+          screencapture -x shots/mac-plan.png || true
+          osascript -e 'tell application "System Events" to get {name, position, size} of every window of process "Theo"' > shots/mac-windows.txt 2>&1 || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen settings
+          sleep 14
+          screencapture -x shots/mac-settings.png || true
+          osascript -e 'tell application "System Events" to get {name, position, size} of every window of process "Theo"' > shots/mac-settings-windows.txt 2>&1 || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoWidgetGallery
+          sleep 12
+          screencapture -x shots/mac-widgets.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoWidgetGallery -TheoWidgetKinds
+          sleep 12
+          screencapture -x shots/mac-widget-kinds.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusFilter
+          sleep 12
+          screencapture -x shots/mac-today-focus-filter.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoShortcutsWindow
+          sleep 14
+          screencapture -x shots/mac-shortcuts.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoFindHiddenSidebar
+          sleep 14
+          screencapture -x shots/mac-find.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoQuickAddPanel
+          sleep 14
+          screencapture -x shots/mac-quickadd.png || true
+          quit_theo
+          # Plan for… (⌥⌘K) with a day typed in: the field and the day Return plans for.
+          open "$APP" --args -TheoDemo -TheoScreen planfor -TheoPlanForText fri
+          sleep 14
+          screencapture -x shots/mac-planfor.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusPicker
+          sleep 12
+          screencapture -x shots/mac-focus-picker.png || true
+          quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusRunning
+          sleep 14
+          screencapture -x shots/mac-focus-running.png || true
+          quit_theo
+          # The insert motion on the Mac (see the iPhone recording above).
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoInsertDemo
+          sleep 3
+          screencapture -x -V 9 shots/mac-insert-motion.mov || true
+          quit_theo
+          # The window's size on every page, panel and sheet, and the fitter putting it back on
+          # the screen (WindowCheck in WindowFitter.swift); lines start with "WINDOW".
+          open --stderr "$PWD/shots/mac-window-check.txt" "$APP" --args -TheoDemo -TheoScreen today -TheoWindowCheck
+          sleep 130
+          screencapture -x shots/mac-window-check.png || true
+          perl -e 'alarm shift; exec @ARGV' 180 log show --last 3m --predicate 'process == "Theo"' --style compact > shots/mac-log.txt 2>&1 || true
+          # Crash reports from any of the Mac runs above (the crashed thread is near the top).
+          for report in ~/Library/Logs/DiagnosticReports/Theo*.ips; do
+            [ -f "$report" ] && head -c 60000 "$report" > "shots/mac-crash-$(basename "$report" .ips).txt"
+          done
+
       - name: Simulator screenshots
         if: env.SHOTS == 'true' && !inputs.mac_only && !inputs.ipad_only
+        continue-on-error: true
+        timeout-minutes: 70
         run: |
           set -x
+          # Every simulator command that has hung on an Intel Mac gets a limit in seconds
+          # (`cap 90 …`; perl's alarm, as macOS has no `timeout`): a screenshot once took 41
+          # minutes. A command that runs out counts as failed, so each is followed by `|| true`.
+          cap() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           APP=build/Build/Products/Debug-iphonesimulator/Theo.app
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next((x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']), ''))")
@@ -158,7 +264,7 @@ jobs:
               STREAMER=$!
               sleep 1
             fi
-            xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
+            cap 300 xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@" || true
             # A sheet, the tour, a toast or a line being typed in comes up a few seconds after
             # Theo; on an Intel Mac late enough to miss a fixed wait. With UNTIL=… the shot waits
             # for Theo's own note that it's on screen (at most 60 s), then 2 s for it to settle.
@@ -179,7 +285,7 @@ jobs:
               sleep "${WAIT:-9}"
             fi
             theo_running "$name"
-            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            cap 90 xcrun simctl io "$UDID" screenshot "shots/$name.png" || true
             # Every real page is over 200 KB; a frame far smaller is blank (Theo wasn't drawn
             # yet), so it's taken once more instead of passing as a page.
             local size
@@ -189,7 +295,7 @@ jobs:
             while [ "$size" -lt 150000 ] && [ "$tries" -lt 3 ]; do
               echo "retaking $name (looked blank: $size bytes)"
               sleep 10
-              xcrun simctl io "$UDID" screenshot "shots/$name.png"
+              cap 90 xcrun simctl io "$UDID" screenshot "shots/$name.png" || true
               size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
               tries=$((tries + 1))
             done
@@ -333,7 +439,7 @@ jobs:
           shoot snippets-dark -TheoSnippetGallery
           shoot widgets-focus-dark -TheoWidgetGallery -TheoFocusActivity
           shoot widgets-kinds-dark -TheoWidgetGallery -TheoWidgetKinds
-          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "Theo"' --style compact > shots/ios-log.txt 2>&1 || true
+          cap 180 xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "Theo"' --style compact > shots/ios-log.txt 2>&1 || true
           grep "TheoShot" shots/ios-log.txt > shots/ios-steps.txt || true
 
       # The iPad: the reading width (portrait and landscape), the details sheet with its Undo
@@ -341,8 +447,13 @@ jobs:
       - name: iPad screenshots
         if: env.SHOTS == 'true' && !inputs.mac_only
         continue-on-error: true
+        timeout-minutes: 65
         run: |
           set -x
+          # Every simulator command that has hung on an Intel Mac gets a limit in seconds
+          # (`cap 90 …`; perl's alarm, as macOS has no `timeout`): a screenshot once took 41
+          # minutes. A command that runs out counts as failed, so each is followed by `|| true`.
+          cap() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           APP=build/Build/Products/Debug-iphonesimulator/Theo.app
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPad Air') or x['name'].startswith('iPad Pro')]; print(c[0]['udid'] if c else '')")
@@ -386,7 +497,7 @@ jobs:
             xcrun simctl spawn "$UDID" log stream --style compact --predicate 'process == "Theo"' > "$stream" 2>/dev/null &
             local streamer=$!
             sleep 1
-            xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
+            cap 300 xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@" || true
             # The iPad simulator takes about 10 s before Theo is up; details and Settings
             # open 1.5 to 2 s after that. On an Intel Mac the details came up 35 s
             # after the launch, a second after a fixed wait of 34 s. So a shot with UNTIL=…
@@ -409,7 +520,7 @@ jobs:
               sleep "${WAIT:-18}"
             fi
             theo_running "$name"
-            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            cap 90 xcrun simctl io "$UDID" screenshot "shots/$name.png" || true
             # A frame far under 200 KB is blank (Theo wasn't drawn yet, as on a slow Intel
             # runner): taken once more after 10 s instead of passing as a page.
             local size
@@ -418,7 +529,7 @@ jobs:
             while [ "$size" -lt 200000 ] && [ "$tries" -lt 3 ]; do
               echo "retaking $name (looked blank: $size bytes)"
               sleep 10
-              xcrun simctl io "$UDID" screenshot "shots/$name.png"
+              cap 90 xcrun simctl io "$UDID" screenshot "shots/$name.png" || true
               size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
               tries=$((tries + 1))
             done
@@ -433,37 +544,45 @@ jobs:
             cp "$stream" "shots/$name-log.txt" 2>/dev/null || true
           }
           xcrun simctl ui "$UDID" appearance light
-          pshoot ipad-today-light -TheoScreen today
+          # The plain pages wait for the list's first "list width" note (a fixed 18 s left
+          # ipad-today-dark black on a slow runner), the searches for "search for" (the search
+          # came a minute after the shot in 1.22, so both looked like Today).
+          AFTER=5 UNTIL="list width" pshoot ipad-today-light -TheoScreen today
           AFTER=8 UNTIL="details on screen" pshoot ipad-details-light -TheoScreen today -TheoDetailFirst
           # An Undo toast while Details is open: inside the sheet, where it can be tapped.
           AFTER=8 UNTIL="details on screen" pshoot ipad-details-toast-light -TheoScreen toast -TheoDetailFirst
           # Select's bar with an action's Undo toast above it, not on it.
           UNTIL="toast up" pshoot ipad-select-toast-light -TheoScreen select-toast
-          pshoot ipad-search-light -TheoScreen today -TheoSearch re
+          AFTER=4 UNTIL="search for" pshoot ipad-search-light -TheoScreen today -TheoSearch re
           # A subtask found by search says which task it belongs to ("↳ Groceries").
-          pshoot ipad-search-sub-light -TheoScreen today -TheoSearch spinach
+          AFTER=4 UNTIL="search for" pshoot ipad-search-sub-light -TheoScreen today -TheoSearch spinach
           pshoot ipad-plan-light -TheoScreen plan
           UNTIL="settings on screen" pshoot ipad-settings-light -TheoScreen settings
           # The navy canvas, the glass sidebar and the details sheet in dark mode, and the
           # split view at a large accessibility text size.
           xcrun simctl ui "$UDID" appearance dark
-          pshoot ipad-today-dark -TheoScreen today
+          AFTER=5 UNTIL="list width" pshoot ipad-today-dark -TheoScreen today
           AFTER=8 UNTIL="details on screen" pshoot ipad-details-dark -TheoScreen today -TheoDetailFirst
           xcrun simctl ui "$UDID" appearance light
-          pshoot ipad-today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          AFTER=5 UNTIL="list width" pshoot ipad-today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           # Landscape (last: the simulator may stay turned): the lines keep the readable width,
           # about 760 points, lined up with the bar below them. The shot's log has the measured
           # "list width" with the frame and insets it came from.
           AFTER=8 UNTIL="landscape asked" pshoot ipad-today-landscape-light -TheoScreen today -TheoLandscape
-          xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process == "Theo"' --style compact > shots/ipad-log.txt 2>&1 || true
+          cap 180 xcrun simctl spawn "$UDID" log show --last 5m --predicate 'process == "Theo"' --style compact > shots/ipad-log.txt 2>&1 || true
           grep "TheoShot" shots/ipad-log.txt > shots/ipad-steps.txt || true
           xcrun simctl shutdown "$UDID" || true
 
       - name: Watch screenshots
         if: env.SHOTS == 'true' && !inputs.mac_only && !inputs.ipad_only
         continue-on-error: true
+        timeout-minutes: 75
         run: |
           set -x
+          # Every simulator command that has hung on an Intel Mac gets a limit in seconds
+          # (`cap 90 …`; perl's alarm, as macOS has no `timeout`): a screenshot once took 41
+          # minutes. A command that runs out counts as failed, so each is followed by `|| true`.
+          cap() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           APP=build/Build/Products/Debug-watchsimulator/TheoWatch.app
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for r,l in d.items() if 'watchOS' in r for x in l if x['name'].startswith('Apple Watch')]; c.sort(key=lambda x: ('Series' not in x['name'], 'Ultra' in x['name'])); print(c[0]['udid'] if c else '')")
@@ -476,20 +595,23 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
-          # Up to three tries: a slow launch once left only the launch screen (Theo's icon on
-          # black, about 21 KB on both watch sizes) where every real page is 29 KB or more, so
-          # a shot under 24 KB is taken again after a longer wait (10, 16, 22 s). Each try's
-          # size goes to shots/watch-shots.txt, so a page that really is that small shows there.
-          # The size test is an `if`, not `[ … ] && break`: three small tries would otherwise
-          # end the loop on a failed test, and `bash -e` would stop the whole step there.
+          # One launch, up to five tries: a slow launch leaves only the launch screen (Theo's
+          # icon on black, about 21 KB on both watch sizes) where every real page is 29 KB or
+          # more, so a shot under 24 KB is taken again after a further wait (10, 8, 12, 20 and
+          # 30 s: 80 s in all). It used to launch again for each try, and on an Intel Mac a
+          # launch alone takes one to six minutes. Each try's size goes to
+          # shots/watch-shots.txt, so a page that really is that small shows there.
+          # The size test is an `if`, not `[ … ] && break`: small tries would otherwise end
+          # the loop on a failed test, and `bash -e` would stop the whole step there.
           wshoot() {
             local name=$1; shift
-            local attempt size
-            for attempt in 1 2 3; do
-              xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
-              xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@"
-              sleep $((4 + 6 * attempt))
-              xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            local attempt=0 size wait
+            cap 60 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+            cap 300 xcrun simctl launch "$UDID" "$BUNDLE_ID" -TheoDemo "$@" || true
+            for wait in 10 8 12 20 30; do
+              attempt=$((attempt + 1))
+              sleep "$wait"
+              cap 90 xcrun simctl io "$UDID" screenshot "shots/$name.png" || true
               size=$(stat -f%z "shots/$name.png" 2>/dev/null || echo 0)
               echo "$name: try $attempt, $size bytes" >> shots/watch-shots.txt
               if [ "$size" -ge 24000 ]; then break; fi
@@ -516,7 +638,7 @@ jobs:
           # Always On (wrist down): -TheoAlwaysOn comes last, it takes no value.
           wshoot watch-aod-today -TheoAlwaysOn
           wshoot watch-aod-focus -TheoScreen focus -TheoAlwaysOn
-          xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "TheoWatch"' --style compact > shots/watch-log.txt 2>&1 || true
+          cap 180 xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "TheoWatch"' --style compact > shots/watch-log.txt 2>&1 || true
           xcrun simctl shutdown "$UDID" || true
           # The small watch (41 or 42 mm): what doesn't fit there. A type the runtime supports;
           # each step's result goes to shots/watch-small-status.txt (no step stops the rest).
@@ -554,102 +676,6 @@ jobs:
           else
             echo "skipped: no small type or no runtime" >> "$SMALL_LOG"
           fi
-
-      # Only on GitHub's Macs: on a self-hosted Mac, screencapture would grab that Mac's screen.
-      - name: macOS screenshot
-        if: env.SHOTS == 'true' && runner.environment == 'github-hosted' && !inputs.ipad_only
-        continue-on-error: true
-        run: |
-          mkdir -p shots
-          APP=build/Build/Products/Debug/Theo.app
-          # The simulators are done: shut them down, and no "MobileCal quit unexpectedly" (the
-          # iPhone simulator's Calendar) over Theo's window.
-          defaults write com.apple.CrashReporter DialogType none || true
-          xcrun simctl shutdown all || true
-          killall -9 MobileCal 2>/dev/null || true
-          killall "Problem Reporter" 2>/dev/null || true
-          # Theo has really quit before the next launch: `open` would otherwise reach the one
-          # still quitting (mac-tour.png once showed only Finder).
-          quit_theo() {
-            pkill -x Theo || true
-            for _ in $(seq 1 20); do pgrep -x Theo >/dev/null || break; sleep 0.5; done
-            pkill -9 -x Theo || true
-            sleep 1
-          }
-          open --stdout "$PWD/shots/mac-stdout.txt" --stderr "$PWD/shots/mac-stdout.txt" "$APP" --args -TheoDemo -TheoScreen today
-          sleep 15
-          screencapture -x shots/mac-today.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoTour -TheoTourStep subtask
-          sleep 12
-          screencapture -x shots/mac-tour.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoScreen today -TheoSelectFirst
-          sleep 14
-          screencapture -x shots/mac-inspector.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoScreen plan -TheoPlanTree
-          sleep 12
-          screencapture -x shots/mac-plan.png || true
-          osascript -e 'tell application "System Events" to get {name, position, size} of every window of process "Theo"' > shots/mac-windows.txt 2>&1 || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoScreen settings
-          sleep 14
-          screencapture -x shots/mac-settings.png || true
-          osascript -e 'tell application "System Events" to get {name, position, size} of every window of process "Theo"' > shots/mac-settings-windows.txt 2>&1 || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoWidgetGallery
-          sleep 12
-          screencapture -x shots/mac-widgets.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoWidgetGallery -TheoWidgetKinds
-          sleep 12
-          screencapture -x shots/mac-widget-kinds.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusFilter
-          sleep 12
-          screencapture -x shots/mac-today-focus-filter.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoScreen today -TheoShortcutsWindow
-          sleep 14
-          screencapture -x shots/mac-shortcuts.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoScreen today -TheoFindHiddenSidebar
-          sleep 14
-          screencapture -x shots/mac-find.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoScreen today -TheoQuickAddPanel
-          sleep 14
-          screencapture -x shots/mac-quickadd.png || true
-          quit_theo
-          # Plan for… (⌥⌘K) with a day typed in: the field and the day Return plans for.
-          open "$APP" --args -TheoDemo -TheoScreen planfor -TheoPlanForText fri
-          sleep 14
-          screencapture -x shots/mac-planfor.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusPicker
-          sleep 12
-          screencapture -x shots/mac-focus-picker.png || true
-          quit_theo
-          open "$APP" --args -TheoDemo -TheoScreen today -TheoFocusRunning
-          sleep 14
-          screencapture -x shots/mac-focus-running.png || true
-          quit_theo
-          # The insert motion on the Mac (see the iPhone recording above).
-          open "$APP" --args -TheoDemo -TheoScreen today -TheoInsertDemo
-          sleep 3
-          screencapture -x -V 9 shots/mac-insert-motion.mov || true
-          quit_theo
-          # The window's size on every page, panel and sheet, and the fitter putting it back on
-          # the screen (WindowCheck in WindowFitter.swift); lines start with "WINDOW".
-          open --stderr "$PWD/shots/mac-window-check.txt" "$APP" --args -TheoDemo -TheoScreen today -TheoWindowCheck
-          sleep 130
-          screencapture -x shots/mac-window-check.png || true
-          log show --last 3m --predicate 'process == "Theo"' --style compact > shots/mac-log.txt 2>&1 || true
-          # Crash reports from any of the Mac runs above (the crashed thread is near the top).
-          for report in ~/Library/Logs/DiagnosticReports/Theo*.ips; do
-            [ -f "$report" ] && head -c 60000 "$report" > "shots/mac-crash-$(basename "$report" .ips).txt"
-          done
 
       # A self-hosted Mac keeps running after the job: don't leave simulators or the app open.
       - name: Clean up (self-hosted)
