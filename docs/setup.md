@@ -115,12 +115,13 @@ Everything below is typed into Theo itself and syncs to your other devices throu
    password → **Check & Save**.
 
 **GMX**: https://www.gmx.net → sign in → **E-Mail** → **Einstellungen** → **POP3/IMAP Abruf** →
-tick **E-Mails über externe Programme verwalten** → **Speichern**. If the account has two-factor
+tick **POP3 und IMAP Zugriff erlauben** (older accounts: **E-Mails über externe Programme
+verwalten**) → **Speichern**. If the account has two-factor
 sign-in, make an app password under **Sicherheit** → **Anwendungsspezifische Passwörter**. In
 Theo: **Add Account…** → GMX → address and password → **Check & Save**.
 
 **web.de**: https://web.de → sign in → **E-Mail** → **Einstellungen** → **POP3/IMAP Abruf** →
-tick **E-Mails über externe Programme verwalten** → **Speichern** (app password as for GMX). In
+tick **POP3 und IMAP Zugriff erlauben** → **Speichern** (app password as for GMX). In
 Theo: **Add Account…** → web.de.
 
 **Own domain**: **Add Account…** → Other → address, password, the IMAP server your host names
