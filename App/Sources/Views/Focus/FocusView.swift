@@ -273,10 +273,12 @@ struct FocusView: View {
             .foregroundStyle(role == .destructive ? Color.red : Color.primary)
             .glassEffect(.regular.interactive(), in: Circle())
             .accessibilityLabel(title)
+            #if os(iOS)
             // Held at the largest sizes: the name and symbol, big, over the screen.
             .accessibilityShowsLargeContentViewer {
                 Label(title, systemImage: symbol)
             }
+            #endif
             Text(title)
                 .theoFont(.caption, weight: .medium)
                 .foregroundStyle(.secondary)
