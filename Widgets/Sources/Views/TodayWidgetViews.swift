@@ -541,6 +541,8 @@ struct TodayCheckButton: View {
 /// One task: priority marks, title, and its deadline (or Power Hours) at the end. The check-off
 /// button in front of it (in the group's colour) is `TodayCheckButton`.
 struct TodayLineRow: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     let line: WidgetSnapshot.Line
     let day: Date
     var showsDetail: Bool = true
@@ -560,12 +562,21 @@ struct TodayLineRow: View {
     @ViewBuilder
     private var trailing: some View {
         if let due = line.due {
-            Text(WidgetStyle.dueText(due, hasTime: line.dueHasTime, day: day, today: today))
+            let text = WidgetStyle.dueText(due, hasTime: line.dueHasTime, day: day, today: today)
+            // A deadline that has passed says so in words, and where its orange is gone (tinted
+            // and one-colour widgets, Differentiate Without Color) with the app's overdue symbol:
+            // "Tue" can be last Tuesday or the next.
+            let late = WidgetStyle.dayDelta(due, from: today ?? day) < 0
+            let marksLate = late && (renderingMode != .fullColor || differentiateWithoutColor)
+            let spoken: String = late ? "Was due " + text : "Due " + text
+            let shown: Text = marksLate ? Text("\(Image(systemName: "clock.arrow.circlepath")) \(text)") : Text(text)
+            shown
                 .font(.caption.weight(.medium))
                 .monospacedDigit()
                 .foregroundStyle(WidgetStyle.dueColor(due, day: day, today: today))
                 .lineLimit(1)
                 .fixedSize()
+                .accessibilityLabel(spoken)
         } else if line.powerHours > 0 {
             Text(WidgetStyle.powerHours(line.powerHours))
                 .font(.caption)

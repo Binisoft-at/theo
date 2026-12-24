@@ -283,7 +283,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "details", since: 1, symbol: "info.circle",
             title: "Everything else",
-            body: "Tap the small line under a task's title (or tap the task, then ⓘ) for the description, deadline, plan and subtasks. The Plan row on top puts it on Today, Tomorrow, Next Week or any day you pick. Touch and hold opens the full menu.",
+            body: "Tap the small line under a task's title, beside its Power Hours (or tap the task, then ⓘ), for the description, deadline, plan and subtasks. The Plan row on top puts it on Today, Tomorrow, Next Week or any day you pick. Touch and hold opens the full menu.",
             macBody: "Select a task and press ⌘I (or right-click → Details) for the description, deadline, plan and subtasks. The Plan row on top puts it on Today, Tomorrow, Next Week or any day you pick. In the main window they sit in the column on the right.",
             goal: .openDetails
         ),
@@ -627,7 +627,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "details-line", since: 29, symbol: "info.circle",
             title: "Details in one tap",
-            body: "Tap the small line under a task's title (its deadline, Power Hours, group) to open its details; tapping the title still edits it. Tap the Power Hours on that line to pick another amount. Touch and hold a task with a deadline, then Reminders: at the time, 15 minutes, an hour or a day before, or give the deadline a time.",
+            body: "Tap the small line under a task's title, anywhere but its Power Hours, to open its details; tapping the title still edits it. The Power Hours on that line (\u{201C}0,25 PH\u{201D}) open a menu of amounts, and a deadline that has passed opens one that moves it. Touch and hold a task with a deadline, then Reminders: at the time, 15 minutes, an hour or a day before, or give the deadline a time.",
             macBody: "Click a task's Power Hours on its line (\u{201C}0,25 PH\u{201D}) to pick another amount. Control-click a task with a deadline (or right-click it → More), then Reminders: at the time, 15 minutes, an hour or a day before, or give the deadline a time. In the sidebar, Tags and Views fold under their headings.",
             goal: .none
         ),

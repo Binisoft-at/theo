@@ -18,6 +18,9 @@ struct CheckCircle: View {
     /// circle turns white, as the line's text does: a red ring or an accent disc would vanish
     /// into the highlight.
     @Environment(\.backgroundProminence) private var prominence
+    /// Increase Contrast: the open ring in full grey and a little thicker, so it stands out
+    /// from the card (the faint one is under 2:1).
+    @Environment(\.colorSchemeContrast) private var contrast
     #if os(macOS)
     /// The pointer is over it: a faint check shows what a click does.
     @State private var hovering = false
@@ -27,7 +30,13 @@ struct CheckCircle: View {
 
     private var ringColor: Color {
         if onHighlight { return Color.white.opacity(0.9) }
-        return priority == .normal ? Color.secondary.opacity(0.5) : priority.color
+        guard priority == .normal else { return priority.color }
+        return contrast == .increased ? Color.secondary : Color.secondary.opacity(0.5)
+    }
+
+    private var ringWidth: CGFloat {
+        if contrast == .increased { return 2.2 }
+        return priority == .normal ? 1.6 : 1.9
     }
 
     private var washColor: Color {
@@ -68,7 +77,7 @@ struct CheckCircle: View {
                     .fill(washColor)
                     .opacity(done ? 0 : 1)
                 Circle()
-                    .strokeBorder(ringColor, lineWidth: priority == .normal ? 1.6 : 1.9)
+                    .strokeBorder(ringColor, lineWidth: ringWidth)
                     .opacity(done ? 0 : 1)
                 #if os(macOS)
                 CheckmarkShape()

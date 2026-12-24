@@ -385,6 +385,10 @@ struct DayReviewView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The share ring's side: 44 points at the standard text size, growing with its figure so
+    /// "100%" stays inside it at the largest sizes.
+    @ScaledMetric(relativeTo: .caption2) private var shareRingSide: CGFloat = 44
+
     /// Quietly: how much of the day's plan got done.
     private func shareRing(_ share: Double) -> some View {
         VStack(spacing: 4) {
@@ -397,7 +401,7 @@ struct DayReviewView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .frame(width: 44, height: 44)
+            .frame(width: shareRingSide, height: shareRingSide)
             Text("of the plan")
                 .theoFont(.caption2)
                 .foregroundStyle(.secondary)

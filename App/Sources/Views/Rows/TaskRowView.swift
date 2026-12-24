@@ -158,9 +158,23 @@ struct TaskRowView: View {
         .accessibilityLabel(isEditing ? "" : spokenTitle)
         .accessibilityValue(isEditing || !voiceOver ? "" : spokenFacts)
         #if os(iOS)
-        // A double-tap lands on the title, as a tap does (while selecting, the list's own
-        // selection takes it).
+        // A double-tap edits the line, as a tap on its title does (a finished one shows its
+        // details), and while selecting it picks the line. Its own action, not a tap at the
+        // row's middle, where the small line (which opens the details) can sit at large sizes.
         .accessibilityHint(spokenHint)
+        .accessibilityAction {
+            if app.isSelecting {
+                if app.selectedRowIDs.contains(task.rowID) {
+                    app.selectedRowIDs.remove(task.rowID)
+                } else {
+                    app.selectedRowIDs.insert(task.rowID)
+                }
+            } else if !isEditing {
+                onBeginEdit()
+            }
+        }
+        // Where a tap is made for it anyway: the title's first line.
+        .accessibilityActivationPoint(UnitPoint(x: 0.5, y: 0.25))
         #endif
         // On iPhone and iPad, Stand, Today / Tomorrow, Deadline, Subtask and Delete come from the
         // list's swipe actions, which VoiceOver offers as well.
@@ -173,6 +187,12 @@ struct TaskRowView: View {
                 }
                 #endif
                 Button("Details") { onInfo() }
+                // The small line's Power Hours menu, one step at a time (the Mac menu's names);
+                // none on a parent's block total, as the line has no menu there.
+                if !task.isDone && !(style.subtaskCount > 0 && style.blockEstimate > 0) {
+                    Button("More Power Hours") { changeEstimate(by: 1) }
+                    Button("Fewer Power Hours") { changeEstimate(by: -1) }
+                }
                 if let onMove {
                     Button("Move Up") { onMove(.up) }
                     Button("Move Down") { onMove(.down) }
@@ -245,6 +265,15 @@ struct TaskRowView: View {
         }
     }
 
+    /// More / Fewer Power Hours from VoiceOver, Switch Control or Voice Control: one preset up
+    /// or down, and the new amount is said.
+    private func changeEstimate(by step: Int) {
+        let value = PowerHours.step(task.estimate, by: step)
+        Motion.animate(Motion.list) { app.store.setEstimate([task], value) }
+        let spoken: String = value > 0 ? PowerHours.spoken(PowerHours.format(value)) : "No estimate"
+        AccessibilityNotification.Announcement(spoken).post()
+    }
+
     /// What Voice Control knows the line by: its title alone. None while it's typed in (its
     /// fields are reached one by one then).
     private var spokenInputLabels: [Text] {
@@ -253,9 +282,9 @@ struct TaskRowView: View {
     }
 
     #if os(iOS)
-    /// What activating the line does: it lands on the title, as a tap does (while selecting, the
-    /// list's own selection takes it). Said without the gesture, which Switch Control and Voice
-    /// Control users make differently.
+    /// What activating the line does: what a tap on its title does (while selecting, it picks
+    /// the line instead). Said without the gesture, which Switch Control and Voice Control users
+    /// make differently.
     private var spokenHint: String {
         if isEditing || app.isSelecting { return "" }
         return task.isDone ? "Shows the details" : "Edits the task"

@@ -278,6 +278,17 @@ jobs:
           shoot plan-ax-light -TheoScreen plan -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           UNTIL="review up" shoot review-ax-light -TheoScreen review -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot focus-ax-light -TheoScreen focus -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          # The largest text size (AX5): pages, the timer, the review, Details, Select, Settings
+          # and the bottom bar with its chips.
+          AX5="UICTContentSizeCategoryAccessibilityXXXL"
+          shoot today-ax5-light -TheoScreen today -UIPreferredContentSizeCategoryName "$AX5"
+          shoot plan-ax5-light -TheoScreen plan -UIPreferredContentSizeCategoryName "$AX5"
+          shoot focus-ax5-light -TheoScreen focus -UIPreferredContentSizeCategoryName "$AX5"
+          UNTIL="review up" shoot review-ax5-light -TheoScreen review -UIPreferredContentSizeCategoryName "$AX5"
+          UNTIL="details on screen" shoot details-ax5-light -TheoScreen today -TheoDetailFirst -UIPreferredContentSizeCategoryName "$AX5"
+          shoot select-ax5-light -TheoScreen select -UIPreferredContentSizeCategoryName "$AX5"
+          UNTIL="settings on screen" shoot settings-ax5-light -TheoScreen settings -UIPreferredContentSizeCategoryName "$AX5"
+          shoot composer-ask-ax5-light -TheoScreen today -TheoComposerDemo "Call mom Monday" -UIPreferredContentSizeCategoryName "$AX5"
           UNTIL="settings on screen" shoot settings-light -TheoScreen settings
           UNTIL="settings tips on screen" shoot settings-tips-light -TheoScreen settings-tips
           shoot tour-firstrun-light -TheoTourFirstRun

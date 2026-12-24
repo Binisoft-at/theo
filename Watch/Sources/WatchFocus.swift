@@ -483,7 +483,7 @@ struct WatchFocusRow: View {
             model.show(.focus)
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: session.isPaused ? "pause.circle.fill" : "timer")
+                Image(systemName: session.isPaused ? "pause.circle.fill" : "scope")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Tint.powerHours)
                     .accessibilityHidden(true)
