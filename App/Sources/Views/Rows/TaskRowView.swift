@@ -188,8 +188,9 @@ struct TaskRowView: View {
                 #endif
                 Button("Details") { onInfo() }
                 // The small line's Power Hours menu, one step at a time (the Mac menu's names);
-                // none on a parent's block total, as the line has no menu there.
-                if !task.isDone && !(style.subtaskCount > 0 && style.blockEstimate > 0) {
+                // none on a parent's block total, as the line has no menu there, or on its own
+                // number while that's set aside (the line doesn't show it).
+                if !task.isDone && !(style.subtaskCount > 0 && style.blockEstimate > 0) && !style.ownEstimateSetAside {
                     Button("More Power Hours") { changeEstimate(by: 1) }
                     Button("Fewer Power Hours") { changeEstimate(by: -1) }
                 }
@@ -638,6 +639,9 @@ struct TaskMetaLine: View {
             return "Σ " + PowerHours.format(style.blockEstimate)
         }
         let focused = task.focusSeconds / (PowerHours.minutesPerPH * 60)
+        // Its own number doesn't count (a subtask in its group has Power Hours): none shown, as
+        // the totals leave it out. Details still shows and edits it.
+        if style.ownEstimateSetAside { return focused >= 0.05 ? PowerHours.format(focused) + " focused" : nil }
         switch (task.estimate > 0, focused >= 0.05) {
         case (true, true): return PowerHours.number(focused) + " / " + PowerHours.format(task.estimate, witl: task.isWITL)
         case (true, false): return PowerHours.format(task.estimate, witl: task.isWITL)

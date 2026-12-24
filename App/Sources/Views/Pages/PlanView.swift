@@ -1105,10 +1105,11 @@ struct PlanView: View {
         return (shown, styles)
     }
 
-    /// A line's Power Hours: its subtasks' total when it has them, else its own.
+    /// A line's Power Hours: its subtasks' total when it has them, else its own (none while
+    /// they're set aside because a subtask in its group has some).
     private static func hours(_ task: TaskItem, _ styles: [UUID: RowStyle]) -> Double {
         if let style = styles[task.uuid], style.subtaskCount > 0, style.blockEstimate > 0 { return style.blockEstimate }
-        return task.estimate
+        return styles[task.uuid]?.ownEstimateSetAside == true ? 0 : task.estimate
     }
 
     private func browseRow(_ task: TaskItem, style: RowStyle?, day: Date, pane: PlanPane?) -> some View {
@@ -1299,11 +1300,15 @@ enum PlanBlocks {
     static func make(_ members: [TaskItem], layouts: [UUID?: SectionLayout], counts: (TaskItem) -> Bool = { _ in false }) -> [PlanBlock] {
         let memberIDs = Set(members.map(\.uuid))
         var blocks: [PlanBlock] = []
+        // Per group: whose own Power Hours are set aside (a subtask has some), as on Today.
+        var asideByGroup: [UUID?: [Bool]] = [:]
         for task in members {
             guard let layout = layouts[task.groupID], let index = layout.index(of: task) else {
                 blocks.append(PlanBlock(task: task))
                 continue
             }
+            let aside = asideByGroup[task.groupID] ?? PowerHours.ownEstimateSetAside(layout.items)
+            asideByGroup[task.groupID] = aside
             // Up through the parent lines: the nearest is named, a member carries the line.
             var parent: TaskItem?
             var carried = false
@@ -1326,11 +1331,17 @@ enum PlanBlocks {
                 line.loggedFor == nil && (memberIDs.contains(line.uuid) || counts(line))
             }
             var style: RowStyle?
-            if !below.isEmpty {
+            if !below.isEmpty || aside[index] {
                 var value = RowStyle()
                 value.subtaskCount = below.count
                 value.subtasksDone = below.filter(\.isDone).count
-                value.blockEstimate = PowerHours.total([task] + below, where: { !$0.isDone })
+                value.ownEstimateSetAside = aside[index]
+                // The group's rule: an open line counts its own Power Hours unless they're set aside.
+                var openHours = 0.0
+                for line in [task] + below where !line.isDone {
+                    if let at = layout.index(of: line), !aside[at] { openHours += line.estimate }
+                }
+                value.blockEstimate = below.isEmpty ? 0 : openHours
                 style = value
             }
             let parentTitle = parent.map { parent in

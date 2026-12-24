@@ -151,6 +151,11 @@ extension AppModel {
         }
         NSApp.activate()
         #endif
+        #if os(iOS)
+        // A sheet holding typed work (a stand, a group being edited, Import) stays, and so does the
+        // page behind it: every kind of link below would be dropped there anyway, so nothing moves first.
+        if hasOpenSheet && sheetHoldsWork { return }
+        #endif
         // From outside Theo (widgets, Control Center, Siri, Handoff), Today and a new task mean
         // today, as Go → Today does on the Mac, not a day stepped to earlier. A This Week
         // widget column names a day ahead (`?day=`): that day's page.

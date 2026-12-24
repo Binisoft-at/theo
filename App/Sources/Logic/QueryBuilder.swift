@@ -168,6 +168,7 @@ enum QueryBuilder {
             style.subtasksDone = all.filter(\.isDone).count
             style.subtasksFolded = !all.isEmpty && collapsed.contains(task.uuid)
             style.blockEstimate = all.isEmpty ? 0 : PowerHours.total([task] + all, where: { !$0.isDone })
+            style.ownEstimateSetAside = task.estimate > 0 && all.contains { $0.estimate > 0 }
             // A subtask listed without its task says which one it belongs to ("↳ SL-3 Trip").
             if depth == 0, let up = parent[ObjectIdentifier(task)] {
                 let title = up.trimmedTitle.isEmpty ? "New Task" : up.trimmedTitle

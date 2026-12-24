@@ -60,8 +60,12 @@ extension TaskStore {
         for view in liveViews() {
             var query = view.query
             guard mentions(query.tags) else { continue }
+            let tags = replaced(query.tags)
+            // Removed, a view of only this tag ("Save as View" on its page) would turn into one of
+            // every task under the old name: it keeps the tag, and shows nothing until a task has it.
+            if new == nil && tags.isEmpty { continue }
             let before = view.queryRaw
-            query.tags = replaced(query.tags)
+            query.tags = tags
             view.query = query
             view.touch()
             change.views.append((view: view, queryRaw: before))
