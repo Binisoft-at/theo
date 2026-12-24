@@ -133,15 +133,21 @@ jobs:
           # Theo still running before a shot: one that crashed at launch leaves the Home Screen,
           # a frame big enough to pass as a page.
           theo_running() {
+            # Without tracing: under `set -x` the simulator's whole job list (over a thousand
+            # lines) went to the log three times a shot, and the runner took two minutes a shot
+            # to take it in (the 1.21 run spent two hours and a quarter on the iPhone alone).
+            { local traced=$-; set +x; } 2>/dev/null
             local jobs pid
             jobs=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null || true)
-            if [ -z "$jobs" ]; then return 0; fi
-            # Theo's own job, not its extensions' (the bundle ID followed by ".widgets" and the like).
-            pid=$(printf '%s\n' "$jobs" | awk -v id="$BUNDLE_ID" '{ i = index($3, id); if (i && substr($3, i + length(id)) !~ /^\.[A-Za-z]/) { print $1; exit } }' || true)
-            if [ -z "$pid" ] || [ "$pid" = "-" ]; then
-              echo "::warning::$1: Theo not running"
-              echo "$1: Theo not running" >> shots/problems.txt
+            if [ -n "$jobs" ]; then
+              # Theo's own job, not its extensions' (the bundle ID followed by ".widgets" and the like).
+              pid=$(printf '%s\n' "$jobs" | awk -v id="$BUNDLE_ID" '{ i = index($3, id); if (i && substr($3, i + length(id)) !~ /^\.[A-Za-z]/) { print $1; exit } }' || true)
+              if [ -z "$pid" ] || [ "$pid" = "-" ]; then
+                echo "::warning::$1: Theo not running"
+                echo "$1: Theo not running" >> shots/problems.txt
+              fi
             fi
+            case $traced in *x*) set -x ;; esac
           }
           shoot() {
             local name=$1; shift
@@ -342,15 +348,21 @@ jobs:
           # As on the iPhone: shots that went wrong get a line in shots/problems.txt.
           touch shots/problems.txt
           theo_running() {
+            # Without tracing: under `set -x` the simulator's whole job list (over a thousand
+            # lines) went to the log three times a shot, and the runner took two minutes a shot
+            # to take it in (the 1.21 run spent two hours and a quarter on the iPhone alone).
+            { local traced=$-; set +x; } 2>/dev/null
             local jobs pid
             jobs=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null || true)
-            if [ -z "$jobs" ]; then return 0; fi
-            # Theo's own job, not its extensions' (the bundle ID followed by ".widgets" and the like).
-            pid=$(printf '%s\n' "$jobs" | awk -v id="$BUNDLE_ID" '{ i = index($3, id); if (i && substr($3, i + length(id)) !~ /^\.[A-Za-z]/) { print $1; exit } }' || true)
-            if [ -z "$pid" ] || [ "$pid" = "-" ]; then
-              echo "::warning::$1: Theo not running"
-              echo "$1: Theo not running" >> shots/problems.txt
+            if [ -n "$jobs" ]; then
+              # Theo's own job, not its extensions' (the bundle ID followed by ".widgets" and the like).
+              pid=$(printf '%s\n' "$jobs" | awk -v id="$BUNDLE_ID" '{ i = index($3, id); if (i && substr($3, i + length(id)) !~ /^\.[A-Za-z]/) { print $1; exit } }' || true)
+              if [ -z "$pid" ] || [ "$pid" = "-" ]; then
+                echo "::warning::$1: Theo not running"
+                echo "$1: Theo not running" >> shots/problems.txt
+              fi
             fi
+            case $traced in *x*) set -x ;; esac
           }
           pshoot() {
             local name=$1; shift
