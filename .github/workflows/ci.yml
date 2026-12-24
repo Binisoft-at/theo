@@ -259,6 +259,8 @@ jobs:
           UNTIL="tour up" shoot tour-light -TheoTour
           UNTIL="tour up" shoot tour-subtask-light -TheoTour -TheoTourStep subtask
           UNTIL="tour up" shoot tour-copy-light -TheoTour -TheoTourStep copy-lines
+          # Import from Notes with a made-up note: the preview shows what each line becomes.
+          UNTIL="import up" shoot import-light -TheoScreen import
           shoot widgets-light -TheoWidgetGallery
           # Thalia: the group editor's "Thalia-Kategorie" (with a sample catalog) and Settings → Thalia.
           shoot group-thalia-light -TheoScreen group-thalia -TheoThaliaCatalogDemo

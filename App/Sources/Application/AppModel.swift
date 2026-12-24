@@ -136,6 +136,10 @@ final class AppModel {
     /// What's typed in each page's bottom bar and not added yet, so switching pages (or Select
     /// on iPhone) doesn't lose it. Kept while Theo runs.
     @ObservationIgnored var composerDrafts: [String: String] = [:]
+    /// The last ⌘X on a list: pasted back as it is, the cut lines themselves come back (with
+    /// their finished steps, Power Hours, deadlines and numbers) instead of new ones made from
+    /// the text. Kept while Theo runs.
+    @ObservationIgnored var lastCut: CutMark?
     /// Screenshots only ("-TheoComposerDemo 'Call mom Monday'"): the bottom bar starts with these
     /// words typed and the keyboard up.
     @ObservationIgnored var composerDemoText: String?
@@ -1024,6 +1028,13 @@ final class AppModel {
                     try? await Task.sleep(for: .seconds(1))
                     self.showCalendar = true
                 }
+            case "import":
+                // Import from Notes with a made-up note pasted in (`ImportView`): its preview.
+                selection = .today
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1))
+                    self.showImport = true
+                }
             case "stand", "stand-overview":
                 // Today's top task (and the next one) with a few stands, the stand or the overview open.
                 selection = .today
@@ -1202,6 +1213,14 @@ final class AppModel {
             return scoreA != scoreB ? scoreA > scoreB : a.sortOrder < b.sortOrder
         }
     }
+}
+
+/// Lines cut with ⌘X (`AppModel.lastCut`): the text put on the clipboard, the lines that start
+/// each cut block, and every line that went.
+struct CutMark {
+    var text: String
+    var rootIDs: [UUID]
+    var lineIDs: [UUID]
 }
 
 /// What moving a task to another group can change (its place, and what the new group's traits

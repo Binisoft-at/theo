@@ -17,9 +17,6 @@ public enum Composer {
     }
 
     private static let subtaskMarkers = ["- ", "– ", "— ", "> ", "↳ ", "↳"]
-    /// As in Import from Notes, plus the emoji forms the iOS keyboard types ("☑️", "✔️").
-    private static let doneMarkers = ["- [x] ", "- [X] ", "* [x] ", "* [X] ", "[x] ", "[X] ", "☑ ", "☑️ ", "☒ ", "✓ ", "✔ ", "✔️ ", "✅ "]
-    private static let listMarkers = ["- [ ] ", "* [ ] ", "[ ] ", "☐ ", "• ", "◦ ", "- ", "* ", "– "]
 
     /// The text after a leading subtask marker ("- book flights" → "book flights"), or nil when
     /// the line doesn't start with one. The result can be empty while the user is still typing.
@@ -88,27 +85,42 @@ public enum Composer {
         return nil
     }
 
-    /// Pasted text as task lines. Indentation nests a line under the one above (at most one
-    /// level deeper) and stepping back out finds the line it lines up with, by the rule Import
-    /// from Notes uses too (`Indentation.Levels`: 2 or 4 spaces per level, a tab is 4 columns).
-    /// List markers ("- ", "• ", "[ ] " ...) are dropped, and ticked ones ("- [x] ", "☑ ") mark
-    /// the line as done.
+    /// Pasted text as task lines, read the way Import from Notes reads a note. Indentation nests
+    /// a line under the one above (at most one level deeper) and stepping back out finds the
+    /// line it lines up with (`Indentation.Levels`: 2 or 4 spaces per level, a tab is 4
+    /// columns). List numbers ("1.<tab>") and marks ("- ", "• ", "[ ] ", "▪ " ...) are dropped,
+    /// and ticked ones ("- [x] ", "☑ ") mark the line as done. A "> " line is the description of
+    /// the line above (" // " in its text). Headings ("# Garden"), lines of tags only
+    /// ("#wichtig #zuhause") and lines that are only a date ("Mo 23.12.") aren't tasks.
     public static func lines(_ text: String) -> [Line] {
         var result: [Line] = []
         var levels = Indentation.Levels()
         for raw in text.components(separatedBy: .newlines) {
             let measured = Indentation.measure(raw)
-            var title = String(measured.body)
-            var done = false
-            if let marker = doneMarkers.first(where: { title.hasPrefix($0) }) {
-                title = String(title.dropFirst(marker.count))
-                done = true
-            } else if let marker = listMarkers.first(where: { title.hasPrefix($0) }) {
-                title = String(title.dropFirst(marker.count))
+            // Not trimmed before the mark goes: a bare "- " is an empty line, not a task "-".
+            let body = NotesImport.withoutListNumber(String(measured.body)).text
+            if body.hasPrefix(">"), let last = result.indices.last {
+                let note = body.dropFirst().trimmingCharacters(in: .whitespaces)
+                if !note.isEmpty {
+                    result[last].title += (result[last].title.contains(" // ") ? " · " : " // ") + note
+                }
+                continue
             }
-            title = title.trimmingCharacters(in: .whitespaces)
+            let hashes = body.prefix(while: { $0 == "#" }).count
+            if hashes > 0, hashes <= 6, body.dropFirst(hashes).first == " " {
+                levels.reset()
+                continue
+            }
+            let words = body.split(separator: " ")
+            if !words.isEmpty, words.allSatisfy({ $0.hasPrefix("#") }) { continue }
+            let marked = NotesImport.withoutListMark(body)
+            let title = marked.text.trimmingCharacters(in: .whitespaces)
             guard !title.isEmpty else { continue }
-            result.append(Line(title: title, level: levels.next(width: measured.width), done: done))
+            if NotesImport.isDateOnly(title) {
+                levels.reset()
+                continue
+            }
+            result.append(Line(title: title, level: levels.next(width: measured.width), done: marked.done ?? false))
         }
         return result
     }

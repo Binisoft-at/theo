@@ -40,19 +40,15 @@ public enum NotesImport {
     public static func parse(_ text: String, plainLinesAreHeadings: Bool) -> [Line] {
         var result: [Line] = []
         var levels = Indentation.Levels()
+        // The level of a heading that is only a date (a daily note's title, "# Mittwoch, 23.
+        // Dezember"): no group, and the headings under it count from it ("## Work" is a group).
+        var dateHeading: Int?
         for rawLine in text.components(separatedBy: .newlines) {
             guard !rawLine.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
             let measured = Indentation.measure(rawLine)
-            var line = String(measured.body).trimmingCharacters(in: .whitespaces)
-            // "1.<tab>Call the bank", "2)<tab>…", "3) …": a numbered list. A date like "3. Mai"
-            // has a space after the dot and keeps its number.
-            var numbered = false
-            if let range = line.range(of: #"^\d{1,3}(\.\t|\)[\t ])\s*"#, options: .regularExpression) {
-                line.removeSubrange(range)
-                numbered = true
-            }
-            // Many apps copy a list as "•<tab>Fix the bike".
-            line = line.replacingOccurrences(of: "\t", with: " ")
+            let unnumbered = withoutListNumber(String(measured.body).trimmingCharacters(in: .whitespaces))
+            var line = unnumbered.text
+            let numbered = unnumbered.numbered
 
             if line.hasPrefix(">") {
                 let note = line.dropFirst().trimmingCharacters(in: .whitespaces)
@@ -67,8 +63,17 @@ public enum NotesImport {
             let hashes = line.prefix(while: { $0 == "#" }).count
             if hashes > 0, hashes <= 6, line.dropFirst(hashes).first == " " {
                 let title = line.dropFirst(hashes).trimmingCharacters(in: .whitespaces)
+                if isDateOnly(title) {
+                    dateHeading = hashes
+                    levels.reset()
+                    continue
+                }
                 if !title.isEmpty {
-                    result.append(Line(title: title, done: false, indent: 0, isHeading: true, level: hashes))
+                    var level = hashes
+                    if let outer = dateHeading {
+                        if hashes > outer { level = hashes - outer } else { dateHeading = nil }
+                    }
+                    result.append(Line(title: title, done: false, indent: 0, isHeading: true, level: level))
                     levels.reset()
                 }
                 continue
@@ -77,18 +82,19 @@ public enum NotesImport {
             let words = line.split(separator: " ")
             if !words.isEmpty, words.allSatisfy({ $0.hasPrefix("#") }) { continue }
 
-            var marker: Bool?
-            if let m = doneMarkers.first(where: { line.hasPrefix($0) }) {
-                line = String(line.dropFirst(m.count))
-                marker = true
-            } else if let m = openMarkers.first(where: { line.hasPrefix($0) }) {
-                line = String(line.dropFirst(m.count))
-                marker = false
-            }
+            let marked = withoutListMark(line)
+            line = marked.text
+            var marker = marked.done
             // A numbered line is a task, never a heading.
             if marker == nil && numbered { marker = false }
             line = line.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { continue }
+            // A line that is only a date ("Mo 23.12.", a daily note's title): no task, and the
+            // lines under it start afresh.
+            if isDateOnly(line) {
+                levels.reset()
+                continue
+            }
 
             // "Label:" is a heading at the left edge only; indented, it's a line of the list.
             if marker == nil, (line.hasSuffix(":") && measured.width == 0) || plainLinesAreHeadings {
@@ -105,6 +111,60 @@ public enum NotesImport {
 
     /// The deepest subtask level an import makes.
     static let maxIndent = 4
+
+    /// How Import reads a line's words: Power Hours, marks, tags, ∞, an exact date ("📅
+    /// 2026-11-04") and a deadline that says it's one ("bis 23.12.", "deadline Freitag"), as a
+    /// line typed in a list reads them. A day alone ("Montag") stays in the title.
+    public static let parseOptions: QuickParser.Options = [.priority, .tags, .estimate, .exactDates, .ongoing, .markedDates]
+
+    /// "1.<tab>Call the bank", "2)<tab>…", "3) …": a numbered list's number goes. A date like
+    /// "3. Mai" has a space after the dot and keeps its number. Tabs become spaces: many apps
+    /// copy a list as "•<tab>Fix the bike". Import and a pasted list (`Composer.lines`) read
+    /// lines alike.
+    public static func withoutListNumber(_ line: String) -> (text: String, numbered: Bool) {
+        var text = line
+        var numbered = false
+        if text.first?.isNumber == true, let range = text.range(of: #"^\d{1,3}(\.\t|\)[\t ])\s*"#, options: .regularExpression) {
+            text.removeSubrange(range)
+            numbered = true
+        }
+        return (text.replacingOccurrences(of: "\t", with: " "), numbered)
+    }
+
+    /// The line without its list mark ("- [ ] ", "• ", "☑ " ...): `done` is true for a ticked
+    /// one, false for an open one, nil when the line starts with none.
+    public static func withoutListMark(_ line: String) -> (text: String, done: Bool?) {
+        if let mark = doneMarkers.first(where: { line.hasPrefix($0) }) {
+            return (String(line.dropFirst(mark.count)), true)
+        }
+        if let mark = openMarkers.first(where: { line.hasPrefix($0) }) {
+            return (String(line.dropFirst(mark.count)), false)
+        }
+        return (line, nil)
+    }
+
+    /// A line that is nothing but a date, with or without its weekday: "Mo 23.12.", "Mittwoch,
+    /// 23. Dezember", "Wednesday, December 23", "23.12.2026", "2026-12-23" (a trailing ":" too).
+    /// A daily note's title or a day's line in a running note, never a task. "3. Mai Zahnarzt"
+    /// has more to it and isn't one.
+    public static func isDateOnly(_ text: String) -> Bool {
+        var line = text.trimmingCharacters(in: .whitespaces)
+        if line.hasSuffix(":") { line.removeLast() }
+        line = line.trimmingCharacters(in: .whitespaces)
+        // A cheap look first: every line of a note and of a paste comes through here.
+        guard !line.isEmpty, line.count <= 40, line.contains(where: \.isNumber) else { return false }
+        return line.range(of: dateOnlyPattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    private static let dateOnlyPattern: String = {
+        let weekday = #"(?:mo|di|mi|do|fr|sa|so|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\.?,?\s+"#
+        let month = #"(?:jan|jän|feb|mär|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)[a-zä]*\.?"#
+        let dotted = #"\d{1,2}\.\s?\d{1,2}\.?(?:\s?\d{2,4})?"#
+        let dayMonth = #"\d{1,2}\.?\s+"# + month + #"(?:\s+\d{4})?"#
+        let monthDay = month + #"\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?"#
+        let iso = #"\d{4}-\d{2}-\d{2}"#
+        return "^(?:" + weekday + ")?(?:" + dotted + "|" + dayMonth + "|" + monthDay + "|" + iso + ")$"
+    }()
 }
 
 extension NotesImport {

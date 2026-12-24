@@ -375,27 +375,34 @@ final class QuickAddPanel {
         let ordered: [Composer.Line] = flipped ? Array(lines.reversed()) : lines
         var added: [Added] = []
         var parents: [(task: TaskItem, planned: Bool)] = []
-        // The new lines glide into any list that's open in Theo's window.
+        // A line typed on its own shows what it reads in the preview; in a list a day alone
+        // stays text, as no chips show what each line would get.
+        let isList = lines.count > 1
+        // The new lines glide into any list that's open in Theo's window, saved once.
         Motion.animate(Motion.list) {
-            for line in ordered {
-                let entry = QuickParser.parse(line.title, groups: refs, now: today)
-                guard !entry.title.isEmpty else { continue }
-                if line.level > 0, line.level <= parents.count {
-                    // A subtask goes under the line above it, on the plan when its task is.
-                    let parent = parents[line.level - 1]
-                    let task = store.addSubtask(entry, to: parent.task)
-                    // "plan Monday" typed on the line wins over its task's day.
-                    if parent.planned, entry.plannedDay == nil { store.plan([task], for: today) }
-                    parents = Array(parents.prefix(line.level)) + [(task, parent.planned)]
-                    added.append(Added(task: task, planned: parent.planned))
-                    continue
+            store.holdingSaves {
+                for line in ordered {
+                    let entry = isList
+                        ? QuickParser.parseListLine(line.title, groups: refs, now: today)
+                        : QuickParser.parse(line.title, groups: refs, now: today)
+                    guard !entry.title.isEmpty else { continue }
+                    if line.level > 0, line.level <= parents.count {
+                        // A subtask goes under the line above it, on the plan when its task is.
+                        let parent = parents[line.level - 1]
+                        let task = store.addSubtask(entry, to: parent.task)
+                        // "plan Monday" typed on the line wins over its task's day.
+                        if parent.planned, entry.plannedDay == nil { store.plan([task], for: today) }
+                        parents = Array(parents.prefix(line.level)) + [(task, parent.planned)]
+                        added.append(Added(task: task, planned: parent.planned))
+                        continue
+                    }
+                    let task = store.addTask(entry, defaultGroupID: nil, placement: placement)
+                    // Read from the task, so a repeat's first date counts. "plan Monday" put it there already.
+                    let planned = entry.plannedDay == nil && QuickAddCapture.plansToday(due: task.dueLocal, today: today)
+                    if planned { store.plan([task], for: today) }
+                    parents = [(task, planned)]
+                    added.append(Added(task: task, planned: planned))
                 }
-                let task = store.addTask(entry, defaultGroupID: nil, placement: placement)
-                // Read from the task, so a repeat's first date counts. "plan Monday" put it there already.
-                let planned = entry.plannedDay == nil && QuickAddCapture.plansToday(due: task.dueLocal, today: today)
-                if planned { store.plan([task], for: today) }
-                parents = [(task, planned)]
-                added.append(Added(task: task, planned: planned))
             }
         }
         return flipped ? Array(added.reversed()) : added
@@ -573,24 +580,11 @@ enum QuickAddSuggestions {
 /// Reading what's typed in the panel: the menu bar's rules, line by line.
 enum QuickAddCapture {
     /// The text as one line, or for a pasted list (or a task typed with its subtasks) each line
-    /// that isn't ticked off (with the lines under a ticked one) and its level, list markers
-    /// ("- ", "• ", "[ ] ") dropped, as the composer reads a pasted list.
+    /// that isn't ticked off (the open lines under a ticked one a level higher) and its level,
+    /// list markers ("- ", "• ", "[ ] ") dropped, as the composer reads a pasted list.
     static func lines(_ raw: String) -> [Composer.Line] {
         guard raw.contains(where: \.isNewline) else { return [Composer.Line(title: raw, level: 0)] }
-        var result: [Composer.Line] = []
-        var skipBelow: Int?
-        for line in Composer.lines(raw) {
-            if let level = skipBelow {
-                if line.level > level { continue }
-                skipBelow = nil
-            }
-            if line.done {
-                skipBelow = line.level
-                continue
-            }
-            result.append(line)
-        }
-        return result
+        return Composer.openLines(Composer.lines(raw))
     }
 
     /// For one task typed with its subtasks below it: how many (nil for a list of tasks).
@@ -769,7 +763,7 @@ private struct QuickAddPanelView: View {
 
     /// "Umzug  →  with 2 subtasks · Work · ☀ on today".
     private func stepsPreview(_ line: String, steps: Int) -> some View {
-        let entry = QuickParser.parse(line, groups: groupRefs, now: app.dayStart).withFirstOccurrence(today: app.dayStart)
+        let entry = QuickParser.parseListLine(line, groups: groupRefs, now: app.dayStart).withFirstOccurrence(today: app.dayStart)
         let group = groups.first { $0.uuid == entry.groupID }
         let title = Text(entry.title.isEmpty ? "…" : entry.title).fontWeight(.semibold).foregroundStyle(Color.primary)
         let words = (steps == 1 ? "with 1 subtask" : "with \(steps) subtasks") + " · " + (group?.displayName ?? "Quick Entry")
@@ -818,7 +812,7 @@ private struct QuickAddPanelView: View {
     private func listPreview(_ lines: [String]) -> some View {
         let refs = groupRefs
         let entries = lines
-            .map { QuickParser.parse($0, groups: refs, now: app.dayStart).withFirstOccurrence(today: app.dayStart) }
+            .map { QuickParser.parseListLine($0, groups: refs, now: app.dayStart).withFirstOccurrence(today: app.dayStart) }
             .filter { !$0.title.isEmpty }
         let planned = entries.filter { $0.plannedDay == nil && QuickAddCapture.plansToday(due: $0.due, today: app.dayStart) }.count
         let label: String = entries.count == 1 ? "1 task" : "\(entries.count) tasks"
