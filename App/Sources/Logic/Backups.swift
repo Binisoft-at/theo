@@ -58,6 +58,8 @@ final class BackupManager {
         /// Not signed in to iCloud: iCloud never delivers, and once signed in again the
         /// account's tasks would come on top of the restored ones.
         case signedOut
+        /// The daily backup is being written in the background right now: a restore waits for it.
+        case busy
 
         var errorDescription: String? {
             switch self {
@@ -66,6 +68,7 @@ final class BackupManager {
             case .iCloudLoading: "iCloud is still loading your tasks on this device. Restore once it's done (Settings shows when it last synced), so nothing comes back twice."
             case .notABackup(let name): "“\(name)” isn't a Theo backup. Pick a file named “Theo Backup …”."
             case .signedOut: "Sign in to iCloud first: restored while signed out, the backup's tasks would come in a second time once you sign in."
+            case .busy: "A backup is being written right now. Try again in a moment."
             }
         }
     }
@@ -249,6 +252,9 @@ final class BackupManager {
     func restore(_ backup: Backup) throws -> Int {
         // Restoring into the temporary in-memory store would look fine and then vanish on quit.
         guard Persistence.storeKind != .memory else { throw Problem.storeNotOpen }
+        // The daily backup reads from its own context in the background: a restore now could be
+        // read halfway, or its safety copy overwritten by that file (same minute, same name).
+        guard !writing else { throw Problem.busy }
         // An empty backup would empty every device.
         guard !(backup.tasks.isEmpty && backup.groups.isEmpty) else { throw Problem.empty }
         // Before iCloud's first delivery the records it brings would come on top of the restored ones.

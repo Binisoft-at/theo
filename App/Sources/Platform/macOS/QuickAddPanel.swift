@@ -375,14 +375,15 @@ final class QuickAddPanel {
         let ordered: [Composer.Line] = flipped ? Array(lines.reversed()) : lines
         var added: [Added] = []
         var parents: [(task: TaskItem, planned: Bool)] = []
-        // A line typed on its own shows what it reads in the preview; in a list a day alone
-        // stays text, as no chips show what each line would get.
-        let isList = lines.count > 1
+        // A line typed on its own, or a task typed with its subtasks, shows what it reads in the
+        // preview; in a list of several tasks, and in the subtasks, a day alone stays text, as no
+        // chips show what each of those lines would get.
+        let isList = lines.filter { $0.level == 0 }.count > 1
         // The new lines glide into any list that's open in Theo's window, saved once.
         Motion.animate(Motion.list) {
             store.holdingSaves {
                 for line in ordered {
-                    let entry = isList
+                    let entry = isList || line.level > 0
                         ? QuickParser.parseListLine(line.title, groups: refs, now: today)
                         : QuickParser.parse(line.title, groups: refs, now: today)
                     guard !entry.title.isEmpty else { continue }
@@ -763,7 +764,7 @@ private struct QuickAddPanelView: View {
 
     /// "Umzug  →  with 2 subtasks · Work · ☀ on today".
     private func stepsPreview(_ line: String, steps: Int) -> some View {
-        let entry = QuickParser.parseListLine(line, groups: groupRefs, now: app.dayStart).withFirstOccurrence(today: app.dayStart)
+        let entry = QuickParser.parse(line, groups: groupRefs, now: app.dayStart).withFirstOccurrence(today: app.dayStart)
         let group = groups.first { $0.uuid == entry.groupID }
         let title = Text(entry.title.isEmpty ? "…" : entry.title).fontWeight(.semibold).foregroundStyle(Color.primary)
         let words = (steps == 1 ? "with 1 subtask" : "with \(steps) subtasks") + " · " + (group?.displayName ?? "Quick Entry")

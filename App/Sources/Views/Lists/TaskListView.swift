@@ -537,8 +537,12 @@ struct TaskListView<Header: View>: View {
                 topGroupID = rows.first(where: { $0.task != nil })?.task?.groupID ?? defaultGroupID
             }
         }
-        // ⌘V goes below the selected line, so into its group (none selected: the page's own).
-        if case .selection = target, pasteCut(text, toGroup: anchor != nil ? anchor?.groupID : defaultGroupID) {
+        // ⌘V goes below the selected line, so into its group (none selected: the page's own). Right
+        // after ⌘X, while the line the Mac selected then is still the only one selected here, the cut
+        // lines go back to their own groups.
+        let followed = app.lastCut?.followRowID
+        let putsBack = followed != nil && anchor?.rowID == followed && app.selectedRowIDs.count == 1
+        if case .selection = target, pasteCut(text, toGroup: anchor != nil ? anchor?.groupID : defaultGroupID, keepsGroups: putsBack) {
             return
         }
         let lines = QuickEntryBar.openLines(Composer.lines(text))
@@ -593,9 +597,9 @@ struct TaskListView<Header: View>: View {
     /// ⌘V of the text the last ⌘X put on the clipboard, while every cut line is still in Recently
     /// Deleted: the lines themselves come back (finished steps, Power Hours, deadlines,
     /// descriptions, reminders and numbers as they were), filed at the bottom of `groupID`, or
-    /// where they were when that's their group. False when the text is anything else (another
-    /// app's, edited, a second ⌘V): then it's pasted as new lines.
-    private func pasteCut(_ text: String, toGroup groupID: UUID?) -> Bool {
+    /// where they were when that's their group (`keepsGroups`: each where it was). False when the
+    /// text is anything else (another app's, edited, a second ⌘V): then it's pasted as new lines.
+    private func pasteCut(_ text: String, toGroup groupID: UUID?, keepsGroups: Bool = false) -> Bool {
         guard let mark = app.lastCut, TaskClipboard.sameText(text, mark.text) else { return false }
         let store = app.store
         let lines = mark.lineIDs.compactMap { store.task(id: $0) }
@@ -611,14 +615,22 @@ struct TaskListView<Header: View>: View {
                 if !unplanned.isEmpty { store.plan(unplanned, for: plansFor) }
             }
             // Its toast offers Undo (back where they were before the cut).
-            let moving = roots.filter { $0.groupID != groupID }
+            let moving: [TaskItem] = keepsGroups ? [] : roots.filter { $0.groupID != groupID }
             if !moving.isEmpty {
                 app.move(moving, toGroup: groupID)
                 moved = true
             }
         }
         if !moved {
-            app.show(Counted.text(roots.count, "task") + " back", symbol: "arrow.uturn.backward")
+            let model = app
+            app.show("Put back " + Counted.text(roots.count, "task"), symbol: "arrow.uturn.backward") {
+                Motion.animate(Motion.list) { _ = store.delete(lines) }
+                // Cut again: ⌘V brings these same lines back once more (the line the Mac
+                // selects then is noted afresh, `followSelection`).
+                var again = mark
+                again.followRowID = nil
+                model.lastCut = again
+            }
         }
         #if os(iOS)
         if app.isSelecting { app.selectedRowIDs = Set(roots.map(\.rowID)) }
@@ -898,7 +910,7 @@ struct TaskListView<Header: View>: View {
 
     @ViewBuilder
     private func selectionMenu(_ ids: Set<String>) -> some View {
-        let tasks = ids.compactMap { lookupTask($0) }
+        let tasks = ids.compactMap { lookupTask($0) }.inManualOrder()
         if tasks.count == 1, let task = tasks.first {
             // Move Up / Down and Indent by the lines shown, as on iPhone (ranked pages don't
             // show the stored order).
@@ -1202,10 +1214,20 @@ struct TaskListView<Header: View>: View {
     /// A list pasted into a line, read as a list pasted on the list (`paste`): list marks go,
     /// indentation nests lines under the one above, ticked-off lines and empty lines are left
     /// out, "(0,5PH)", "!!", "#tag" and deadlines count, and the toast offers Undo. The first
-    /// line stays this task's title (what it says counts too).
+    /// line stays this task's title (what it says counts too); when it's no task (a date, a
+    /// heading, tags, a ticked line), the first open line below takes its place.
     private func pasteLines(into task: TaskItem, _ rest: [String]) {
-        if let first = Composer.lines(task.title).first, first.title != task.trimmedTitle, !first.done {
-            task.title = first.title
+        var rest = rest
+        let own = Composer.lines(task.title).first
+        if own == nil || own?.done == true,
+           let index = rest.firstIndex(where: { line in Composer.lines(line).first.map { !$0.done } ?? false }),
+           let head = Composer.lines(rest[index]).first {
+            // The first line pasted is a date, a heading, tags or ticked: no task. The line takes the first open one.
+            task.title = head.title
+            task.touch()
+            rest.removeFirst(index + 1)
+        } else if let own, own.title != task.trimmedTitle, !own.done {
+            task.title = own.title
             task.touch()
         }
         app.store.applyInlineShortcuts(task)
@@ -1799,6 +1821,8 @@ struct TaskListView<Header: View>: View {
         #if os(macOS)
         if kept.isEmpty, let next = openRow(near: gone, in: oldIDs) {
             app.selectedRowIDs = [next]
+            // Right after ⌘X: ⌘V with this line still selected puts the cut lines back (`paste`).
+            if app.lastCut != nil, app.lastCut?.followRowID == nil { app.lastCut?.followRowID = next }
             return
         }
         #endif

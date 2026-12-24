@@ -1624,12 +1624,17 @@ struct QuickEntryBar: View {
         var created: [TaskItem] = []
         var parents: [TaskItem] = []
         let store = app.store
+        // One task typed with its steps (Subtasks): its own line reads as a line typed alone does, with
+        // the Deadline | Plan pick. A day alone stays text only in a list of several tasks.
+        let oneTask = lines.filter { $0.level == 0 }.count == 1
         Motion.animate(Motion.list) {
             // One save for the whole list, not several for each line.
             store.holdingSaves {
                 for line in lines {
-                    // A day alone stays text: a list shows no chips to undo a guess.
-                    var entry = QuickParser.parseListLine(line.title, groups: groupRefs, options: options, now: app.dayStart)
+                    // A day alone stays text in a list: it shows no chips to undo a guess.
+                    var entry = oneTask && line.level == 0
+                        ? withDateKind(QuickParser.parse(line.title, groups: groupRefs, options: options, now: app.dayStart))
+                        : QuickParser.parseListLine(line.title, groups: groupRefs, options: options, now: app.dayStart)
                     guard !entry.title.isEmpty else { continue }
                     if let priorityChoice { entry.priority = priorityChoice }
                     // 0 stays "no estimate" instead of falling back to the default. The picked

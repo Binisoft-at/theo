@@ -820,7 +820,7 @@ struct SettingsView: View {
             Button("Trotzdem senden") { ThaliaBridge.resendAll() }
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text(german: "Zuletzt Änderungen aus iCloud: \(thaliaLastImport). Was hier fehlt, ersetzt in Thalia die Tage deiner anderen Geräte.")
+            Text(german: "Zuletzt Änderungen aus iCloud: \(thaliaLastImport). Die Tage von diesem Gerät ersetzen dann in Thalia die deiner anderen Geräte: Was hier noch fehlt, fehlt danach auch in Thalia.")
         }
     }
 

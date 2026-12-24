@@ -627,21 +627,22 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "paste-lists", since: 31, symbol: "list.clipboard",
             title: "Paste lists the way you wrote them",
-            body: "Copy takes a task\u{2019}s subtasks along. A list pasted into a line reads Power Hours like \u{201C}(0,5PH)\u{201D}, \u{201C}!!\u{201D}, #tags and deadlines like \u{201C}bis Freitag\u{201D}, as the bottom bar does, and the note that says how many came in has Undo. Headings and lines that are only a date stay out, and a bare day like \u{201C}Montag\u{201D} stays part of the title.",
-            macBody: "\u{2318}X and then \u{2318}V moves the tasks themselves into the list you paste into: finished steps, Power Hours, deadlines, reminders and numbers stay, with Undo. \u{2318}C takes each task\u{2019}s subtasks along. A pasted list reads \u{201C}(0,5PH)\u{201D}, \u{201C}!!\u{201D}, #tags and deadlines like \u{201C}bis Freitag\u{201D}, as the bottom bar does.",
+            body: "Copy takes a task\u{2019}s subtasks along. A list pasted into a line reads Power Hours like \u{201C}(0,5PH)\u{201D}, \u{201C}!!\u{201D}, #tags and deadlines like \u{201C}bis Freitag\u{201D}, as the bottom bar does, and the note that says how many came in has Undo. Headings and lines that are only a date stay out, and in a list of several tasks a bare day like \u{201C}Montag\u{201D} stays part of the title.",
+            macBody: "\u{2318}X and then \u{2318}V moves the tasks themselves into the list you paste into (\u{2318}V right away puts them back): finished steps, Power Hours, deadlines, reminders and numbers stay, with Undo. \u{2318}C takes each task\u{2019}s subtasks along. A pasted list reads \u{201C}(0,5PH)\u{201D}, \u{201C}!!\u{201D}, #tags and deadlines like \u{201C}bis Freitag\u{201D}, as the bottom bar does.",
             goal: .none
         ),
         TutorialStep(
             id: "notes-import", since: 31, symbol: "square.and.arrow.down",
             title: "See what an import makes",
-            body: "Today \u{2192} \u{22EF} \u{2192} Import from Notes shows under each line what Theo makes of it: deadline, priority, Power Hours and tags. It reads deadlines written as \u{201C}bis 23.12.\u{201D} or \u{201C}deadline Freitag\u{201D}, leaves out the note\u{2019}s date line, and keeps the open lines under a ticked one.",
+            body: "Today \u{2192} \u{22EF} \u{2192} Import from Notes shows under each line what Theo makes of it: deadline, priority, Power Hours and tags. It reads deadlines written as \u{201C}bis 23.12.\u{201D} or \u{201C}deadline Freitag\u{201D} and leaves out the note\u{2019}s date line. A new task keeps its subtasks even when a step of that name is already in Theo, and the note at the end says how many were already there.",
+            macBody: "File \u{2192} Import from Notes\u{2026} (\u{21E7}\u{2318}I, or Settings \u{2192} Backups & Help) shows under each line what Theo makes of it: deadline, priority, Power Hours and tags. It reads deadlines written as \u{201C}bis 23.12.\u{201D} or \u{201C}deadline Freitag\u{201D} and leaves out the note\u{2019}s date line. A new task keeps its subtasks even when a step of that name is already in Theo, and the note at the end says how many were already there.",
             goal: .none
         ),
         TutorialStep(
             id: "waits-for-you", since: 31, symbol: "bell.badge",
-            title: "Nothing you type gets cut off",
-            body: "Tap a reminder or the focus banner, ask Siri to open a task, or tap a widget while you\u{2019}re writing a stand, editing a group or importing: Theo keeps what you typed and opens it as soon as you close that sheet. A link to a task in Recently Deleted says so, and Copy Link pastes the task\u{2019}s title as the link.",
-            macBody: "The menu bar counts each task\u{2019}s Power Hours the way its total does. A link to a task in Recently Deleted says so. Renaming a tag also renames the saved view made from its page.",
+            title: "Taps and links that don't get lost",
+            body: "Tap a reminder or the focus banner, ask Siri to open a task, or tap a task, the + or the timer in a widget while you\u{2019}re writing a stand, editing a group or importing: Theo keeps what you typed and opens it as soon as you close that sheet. A link to a task in Recently Deleted says so, and Copy Link pastes the task\u{2019}s title as a link in Notes and Mail.",
+            macBody: "A link to a task in Recently Deleted, or one that hasn\u{2019}t arrived from iCloud yet, says so instead of opening Today without a word. The menu bar counts each task\u{2019}s Power Hours the way its total does, and renaming a tag also renames the saved view made from its page.",
             goal: .none
         ),
         TutorialStep(

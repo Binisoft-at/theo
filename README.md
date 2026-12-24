@@ -21,10 +21,10 @@
   and deadlines like "bis Freitag", as the bottom bar does, and the note that says how many came
   in has Undo. Numbered lists, "•" bullets, "> " notes under a line and open lines under a
   ticked one come in as they do in Import; headings and lines that are only a date stay out,
-  and a bare day like "Montag" stays part of the title. Copy takes each task's subtasks along.
-  On the Mac, ⌘X and then ⌘V moves the tasks themselves: finished steps, Power Hours,
-  deadlines, reminders and numbers stay, with Undo. A long list goes in at once instead of
-  line by line.
+  and in a list of several tasks a bare day like "Montag" stays part of the title. Copy takes
+  each task's subtasks along. On the Mac, ⌘X and then ⌘V moves the tasks themselves into the
+  list you paste into (⌘V right away puts them back): finished steps, Power Hours, deadlines,
+  reminders and numbers stay, with Undo. A long list goes in at once instead of line by line.
 - **Import from Notes**: the preview shows under each line what Theo makes of it (deadline,
   priority, Power Hours, tags). Deadlines written as "bis 23.12." or "deadline Freitag" are
   read, the note's date line stays out, and a new task keeps its subtasks even when a step of
@@ -36,17 +36,18 @@
   gesendet …" and then when it sent everything, and on a device that hasn't heard from iCloud
   for a while it asks first. Restoring a backup sends every day again, so removed work leaves
   Thalia too. Thalia's numbers are worked out away from the screen, so typing doesn't stall.
-- **Calendar**: if the calendar Theo adds your tasks to is gone, Settings → Calendar says so and
-  asks you to pick another, instead of quietly switching. When the device that adds the
-  appointments hasn't done so for a few days (a new iPhone, Theo reinstalled), Settings says so
-  and lets this one take over. Appointments longer than 12 hours (a holiday, a trip) aren't
-  offered as Power Hours, and a remembered answer for a deleted group asks again instead of
-  filing lessons in Quick Entry. Theo reads only the calendars it can write to when it looks
-  for its own appointments.
-- **Nothing cut off**: a reminder or focus banner tapped, Siri asked to open a task, or a widget
-  tapped while you write a stand, edit a group or import now opens once you close that sheet
-  (before, the tap was lost). A link to a task in Recently Deleted, or one that hasn't arrived
-  from iCloud yet, says so, and on iPhone Copy Link pastes the task's title as the link.
+- **Calendar**: if the calendar Theo adds your tasks to is gone, Settings → Connections →
+  Calendar says so and asks you to pick another, instead of quietly switching. When the device
+  that adds the appointments hasn't done so for a few days (a new iPhone, Theo reinstalled),
+  Settings says so and lets this one take over. Appointments longer than 12 hours (a holiday, a
+  trip) aren't offered as Power Hours, and a remembered answer for a deleted group asks again
+  instead of filing lessons in Quick Entry. Theo reads only the calendars it can write to when
+  it looks for its own appointments.
+- **Taps that wait** (iPhone and iPad): a reminder or focus banner tapped, Siri asked to open a
+  task, or a task, + or timer tapped in a widget while you write a stand, edit a group or import
+  now opens once you close that sheet (before, the tap was lost). A link to a task in Recently
+  Deleted, or one that hasn't arrived from iCloud yet, says so, and Copy Link pastes the task's
+  title as the link, as on the Mac.
 - **Tags**: renaming a tag also renames the saved view made from its page, and Rename and Remove
   reach tasks in Recently Deleted, so restoring one doesn't bring the old tag back. The Mac's
   menu bar counts each task's Power Hours the way its total does.
@@ -616,12 +617,12 @@
   minutes 1 PH, and other lengths in proportion to the half hour. Tasks assigned before are
   recounted once, unless their Power Hours were changed by hand.
 
-- **Add Tasks with a Time** (Settings → Calendar; on the Mac Settings → Connections): every task
-  with a date and a time becomes an appointment in the calendar you pick, listed by account
-  (iCloud, a Google address, Exchange, …). It lasts as long as the task's Power Hours (an hour
-  each, 30 minutes without), carries the description and a link back to the task, and follows
-  every change: a new time moves it, done adds a ✓, deleting the task or its time removes it.
-  It has no alert of its own, so only Theo's reminder rings.
+- **Add Tasks with a Time** (Settings → Connections → Calendar): every task with a date and a
+  time becomes an appointment in the calendar you pick, listed by account (iCloud, a Google
+  address, Exchange, …). It lasts as long as the task's Power Hours (an hour each, 30 minutes
+  without), carries the description and a link back to the task, and follows every change: a new
+  time moves it, done adds a ✓, deleting the task or its time removes it. It has no alert of its
+  own, so only Theo's reminder rings.
 - **Google Calendar**: add the Google account to the device once (iPhone/iPad: Settings → Apps →
   Calendar → Calendar Accounts → Add Account → Google; Mac: System Settings → Internet
   Accounts → Google, with Calendars on). Its calendars then show up in the list, and Google
@@ -651,7 +652,7 @@
 
 ## New in 1.6: calendar, quicker stands, planning with the whole task
 
-- **Appointments become Power Hours**: Settings → Calendar → Ask About Appointments. Theo reads
+- **Appointments become Power Hours**: Settings → Connections → Ask About Appointments. Theo reads
   the calendars on the device (Google, iCloud or Exchange, as added in the system's settings)
   and asks what each finished appointment was: work for a group, or not work. One answer can go
   to all alike ("All 4 Tutoring…"), and "Always" remembers it, so the next ones are assigned on

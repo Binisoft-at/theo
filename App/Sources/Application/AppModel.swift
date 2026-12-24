@@ -1227,6 +1227,8 @@ struct CutMark {
     var text: String
     var rootIDs: [UUID]
     var lineIDs: [UUID]
+    /// The line the Mac selected once the cut lines went (`TaskListView.followSelection`).
+    var followRowID: String? = nil
 }
 
 /// What moving a task to another group can change (its place, and what the new group's traits

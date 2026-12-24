@@ -159,6 +159,11 @@ struct StandSheet: View {
         #if os(macOS)
         .frame(minWidth: 440, idealWidth: 500, minHeight: 460, idealHeight: 620)
         #endif
+        #if os(iOS)
+        // Opened over Details, Stand Overview or the focus timer: a reminder, Siri or widget request
+        // that waited for this stand goes ahead now (RootView only sees its own sheets close).
+        .onDisappear { app.runPendingFromOutsideSoon() }
+        #endif
     }
 
     /// The task's ID, title and group, so it's clear which one this is.
