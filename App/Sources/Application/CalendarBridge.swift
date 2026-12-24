@@ -97,8 +97,8 @@ final class CalendarBridge {
         })
         observers.append(NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                                                 object: cloud, queue: .main) { [weak self] note in
-            // Only another device's focus time: no rules or ledger came with it.
-            if FocusLog.onlyFocusLogs(note) { return }
+            // Only another device's focus time or mail lists: no rules or ledger came with it.
+            if MailCloudKeys.onlyMailOrFocus(note) { return }
             let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String] ?? []
             MainActor.assumeIsolated {
                 // Only the writing device's sign of life (twice a day): nothing to read again.

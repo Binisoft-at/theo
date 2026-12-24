@@ -67,7 +67,7 @@ struct MailQuestionCard: View {
 }
 
 /// "Theo noticed": a pattern in the owner's corrections and the rule that would save him the
-/// work, with the rule's button and "Keep Showing".
+/// work, with the rule's button and "No Thanks".
 struct MailNoticeCard: View {
     let notice: MailNotice
 
@@ -90,7 +90,7 @@ struct MailNoticeCard: View {
                 }
                 .buttonStyle(.glassProminent)
                 .controlSize(.small)
-                Button("Keep Showing") {
+                Button("No Thanks") {
                     Motion.animate(Motion.list) { app.mail.dismiss(notice) }
                 }
                 .buttonStyle(.glass)

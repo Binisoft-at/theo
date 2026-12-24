@@ -250,7 +250,12 @@ public enum MailDemo {
                            subject: "Budget numbers", suggested: TaskSuggestion(title: "Lena antworten"),
                            final: TaskSuggestion(title: "Budgetzahlen für Lena zusammenstellen", powerHours: 1)),
             MailMemoryItem(id: "demo-memory-5", kind: .answer, date: ago(8),
-                           text: "Newsletter der Buchhandlung: immer unter Andere.")
+                           text: "Newsletter der Buchhandlung: immer unter Andere."),
+            // Three newsletters moved to Other: enough for the "Theo noticed" card in the shots.
+            MailMemoryItem(id: "demo-memory-6", kind: .correction, date: ago(9), from: "newsletter@seitenweise.example.net",
+                           subject: "Adventkalender: Tür 5", aiCategory: .normal, ownerCategory: .other),
+            MailMemoryItem(id: "demo-memory-7", kind: .correction, date: ago(11), from: "newsletter@seitenweise.example.net",
+                           subject: "Neu im Dezember", aiCategory: .normal, ownerCategory: .other)
         ]
     }
 }

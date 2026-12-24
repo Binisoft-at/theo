@@ -100,7 +100,7 @@ struct MailDetailSheet: View {
             }
             if let reason = entry.analysis?.reason.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Why")
+                    Text(verbatim: MailEntryText.reasonHeading(entry))
                         .theoFont(.caption, weight: .semibold)
                         .foregroundStyle(.secondary)
                     MailLook.written(reason, language: language)

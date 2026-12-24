@@ -79,6 +79,38 @@ struct MailSyncTests {
         #expect(MailSync.prune(items, keep: 0, now: F.now, maxAge: 45 * day, tombstoneAge: 30 * day, date: \.date).map(\.id) == ["t-new"])
     }
 
+    @Test func aListTooLargeForICloudLosesItsOldestItems() {
+        let items = (0..<40).map { i in
+            MailMemoryItem(id: String(format: "n%02d", i), kind: .note, date: F.now.addingTimeInterval(Double(-i) * 60),
+                           text: String(repeating: "Made-up text ", count: 20))
+        } + [MailMemoryItem(id: "gone", kind: .note, date: F.now.addingTimeInterval(-9000), text: "x", deleted: true)]
+        let budget = MailSync.encode(items).utf8.count / 2
+        let capped = MailSync.capped(items, maxBytes: budget, date: \.date)
+        #expect(MailSync.encode(capped).utf8.count <= budget)
+        #expect(capped.contains { $0.id == "n00" })
+        #expect(!capped.contains { $0.id == "n39" })
+        #expect(capped.contains { $0.id == "gone" })
+        let kept = capped.filter { !$0.deleted }.map(\.id)
+        #expect(kept == (0..<kept.count).map { String(format: "n%02d", $0) })
+        // Under the budget nothing changes, and the same list always loses the same items.
+        #expect(MailSync.capped(items, maxBytes: 1_000_000, date: \.date) == items)
+        #expect(MailSync.capped(Array(items.reversed()), maxBytes: budget, date: \.date).map(\.id).sorted() == capped.map(\.id).sorted())
+    }
+
+    @Test func onlyAListWithSomethingNewIsWrittenBack() throws {
+        let theirs = [rule("a", .ignore, at: 0), rule("b", .other, at: 0)]
+        #expect(!MailSync.isAhead(theirs, of: theirs))
+        // Fewer items (trimmed away here) aren't news for iCloud.
+        #expect(!MailSync.isAhead([theirs[0]], of: theirs))
+        #expect(MailSync.isAhead(theirs + [rule("c", .normal, at: 0)], of: theirs))
+        #expect(MailSync.isAhead([rule("a", .important, at: 5), theirs[1]], of: theirs))
+        #expect(MailSync.isAhead([rule("a", .ignore, at: 0, deleted: true), theirs[1]], of: theirs))
+        // The same date within the millisecond the text keeps: the same version.
+        let mine = [rule("a", .ignore, at: 0.0004), theirs[1]]
+        let read = try #require(MailSync.decodeList(MailRule.self, from: MailSync.encode(mine)))
+        #expect(!MailSync.isAhead(MailSync.merge(mine, read), of: read))
+    }
+
     @Test func encodingIsStableJSONWithISODates() {
         let r = MailRule(id: "r1", matcher: .domain("example.org"), action: .other, createdAt: F.now)
         let text = MailSync.encode([r])

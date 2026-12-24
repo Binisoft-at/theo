@@ -556,12 +556,20 @@ public struct MailMemoryItem: Codable, Sendable, Identifiable, Equatable {
         self.deleted = deleted
     }
 
-    /// An item about a mail, with its key, sender and subject filled in.
+    /// An item about a mail, with its key, sender and subject filled in. Memory is synced
+    /// through iCloud's key-value store (1 MB for all of Theo), so only what the prompt reads is
+    /// kept: the subject cut short, and of the tasks their title, deadline and Power Hours.
     public init(id: String = UUID().uuidString, kind: Kind, about m: MailMessage, date: Date, aiCategory: MailCategory? = nil,
                 ownerCategory: MailCategory? = nil, suggested: TaskSuggestion? = nil, final: TaskSuggestion? = nil,
                 text: String? = nil) {
-        self.init(id: id, kind: kind, date: date, mailKey: m.key, from: m.sender?.address, subject: m.subject,
-                  aiCategory: aiCategory, ownerCategory: ownerCategory, suggested: suggested, final: final, text: text)
+        self.init(id: id, kind: kind, date: date, mailKey: m.key, from: m.sender?.address, subject: MailText.oneLine(m.subject, limit: 120),
+                  aiCategory: aiCategory, ownerCategory: ownerCategory, suggested: MailMemoryItem.short(suggested),
+                  final: MailMemoryItem.short(final), text: text)
+    }
+
+    /// A task as memory keeps it: what `promptLine` reads.
+    static func short(_ task: TaskSuggestion?) -> TaskSuggestion? {
+        task.map { TaskSuggestion(title: MailText.oneLine($0.title, limit: 200), deadline: $0.deadline, powerHours: $0.powerHours) }
     }
 
     /// One line for the prompt: "Correction: from x, subject "y": you said other, owner says

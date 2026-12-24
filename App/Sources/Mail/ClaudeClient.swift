@@ -91,7 +91,8 @@ struct ClaudeClient {
             do {
                 return try await perform(request)
             } catch let failure as ClaudeFailure {
-                guard failure.isRetryable, waits < ClaudeClient.retryWaits.count else { throw failure }
+                // The models list is free to ask for: a request that timed out may be sent again.
+                guard failure.isRetryable || failure == .timedOut, waits < ClaudeClient.retryWaits.count else { throw failure }
                 try await Task.sleep(for: .seconds(ClaudeClient.wait(after: failure, attempt: waits)))
                 waits += 1
             }
@@ -105,6 +106,9 @@ struct ClaudeClient {
             answer = try await URLSession.shared.data(for: request)
         } catch {
             if Task.isCancelled { throw CancellationError() }
+            // Claude may have run the request (and billed it) without the answer arriving in
+            // time: `send` doesn't repeat it on its own.
+            if (error as? URLError)?.code == .timedOut { throw ClaudeFailure.timedOut }
             throw ClaudeFailure.network(error.localizedDescription)
         }
         let data = answer.0

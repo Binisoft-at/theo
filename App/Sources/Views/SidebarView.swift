@@ -741,8 +741,9 @@ struct SidebarRow: View {
     }
 }
 
-/// The sidebar's Mail line: its count is the important mail not dealt with yet, in the alert
-/// colour. A view of its own, so only this line redraws when mail comes in.
+/// The sidebar's Mail line: its count is the important mail not dealt with yet (a suggestion
+/// still open, or sorted since the owner last looked at the Mail page), in the alert colour. A
+/// view of its own, so only this line redraws when mail comes in.
 struct MailSidebarRow: View {
     @Environment(AppModel.self) private var app
 

@@ -85,6 +85,10 @@ struct MailDemoTests {
         #expect(Set(memory.map(\.id)).count == memory.count)
         let rules = MailDemo.rules(now: F.now)
         #expect(Set(rules.map(\.id)).count == rules.count)
+        // The shots show a "Theo noticed" card too.
+        let notices = MailPatterns.notices(memory: memory, rules: rules, dismissed: [], now: F.now)
+        #expect(notices.count == 1)
+        #expect(notices.first?.acceptTitle == "Always Other")
     }
 
     @Test func modelsAndUsageAreMadeUp() {

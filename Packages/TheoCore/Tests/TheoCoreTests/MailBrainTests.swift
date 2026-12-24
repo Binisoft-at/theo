@@ -68,13 +68,27 @@ struct MailBrainTests {
         #expect(!block.contains("Old"))
         #expect(block.contains("- ignore: mail from the domain shop.example.com\n- never suggest tasks: the mailing list list.example.org"))
         #expect(!block.contains("removed@example.com"))
-        #expect(block.contains("- Owner's note: note 0\n- Owner's note: note 1\n"))
-        #expect(block.contains("note 39"))
-        #expect(!block.contains("note 40"))
+        #expect(block.contains("The owner's notes (they always apply):\n- Owner's note: note 0\n- Owner's note: note 1\n"))
+        #expect(block.contains("note 29"))
+        #expect(!block.contains("note 30"))
         #expect(!block.contains("secret"))
 
         let empty = MailBrain.memoryBlock(settings: MailSettings(language: .mailLanguage), rules: [], memory: [], today: F.now, calendar: F.utc)
         #expect(empty == "Today is Wednesday, 2026-12-23.\nWrite all texts in the language of each email.\n\nThe owner's instructions (what matters):\n(none)")
+    }
+
+    @Test func notesStayInTheContextBehindManyNewerDecisions() {
+        var memory = (0..<50).map { i in
+            MailMemoryItem(id: "c\(i)", kind: .correction, date: F.now.addingTimeInterval(Double(-i) * 60), from: "shop@example.net",
+                           subject: "Offer \(i)", aiCategory: .normal, ownerCategory: .other)
+        }
+        memory.append(MailMemoryItem(id: "n1", kind: .note, date: F.now.addingTimeInterval(-30 * 86_400),
+                                     text: "Mail from the school is always important"))
+        let block = MailBrain.memoryBlock(settings: MailSettings(language: .english), rules: [], memory: memory, today: F.now,
+                                          calendar: F.utc)
+        #expect(block.contains("The owner's notes (they always apply):\n- Owner's note: Mail from the school is always important\n"))
+        #expect(block.contains("subject \"Offer 39\""))
+        #expect(!block.contains("subject \"Offer 40\""))
     }
 
     @Test func eachMailIsABlockWithItsKey() {
@@ -234,6 +248,23 @@ struct MailBrainTests {
         #expect(b.task == TaskSuggestion(title: "Antworten", deadline: nil, powerHours: 2))
         #expect(c.category == .normal && c.confidence == 0.4)
         #expect(c.task == TaskSuggestion(title: "Folien schicken", deadline: nil, powerHours: 0.25))
+    }
+
+    @Test func longAnswersAreCutToWhatSyncs() throws {
+        let long = String(repeating: "Lang ", count: 300)
+        let task: [String: Any] = ["title": long, "notes": long, "deadline": NSNull(), "powerHours": 0.5, "why": long]
+        let object: [String: Any] = ["mails": [["key": "k1", "category": "important", "confidence": 0.9, "summary": long,
+                                                "reason": long, "task": task]],
+                                     "question": NSNull()]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        let a = try #require(try parse(json).analyses.first)
+        #expect(a.summary.count <= 320 && a.reason.count <= 200)
+        #expect((a.task?.title.count ?? 0) <= 200 && (a.task?.notes.count ?? 0) <= 400 && (a.task?.why.count ?? 0) <= 200)
+        // Memory keeps only what its prompt line reads.
+        let item = MailMemoryItem(kind: .taskEdited, about: F.mail("a", subject: long), date: F.now, suggested: a.task, final: a.task)
+        #expect((item.subject?.count ?? 0) <= 120)
+        #expect(item.suggested?.notes == "" && item.final?.why == "")
+        #expect(item.final?.powerHours == 0.5 && item.final?.title == a.task?.title)
     }
 
     @Test func aMissingMailIsSimplyAbsent() throws {

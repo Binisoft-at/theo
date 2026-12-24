@@ -71,6 +71,11 @@ enum FocusLog {
     /// every change, have nothing to do for them.
     static func onlyFocusLogs(_ note: Notification) -> Bool {
         guard let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String], !keys.isEmpty else { return false }
-        return keys.allSatisfy { $0.hasPrefix(cloudPrefix) }
+        return keys.allSatisfy(isLogKey)
+    }
+
+    /// Whether an iCloud key-value key is a device's focus log.
+    static func isLogKey(_ key: String) -> Bool {
+        key.hasPrefix(cloudPrefix)
     }
 }

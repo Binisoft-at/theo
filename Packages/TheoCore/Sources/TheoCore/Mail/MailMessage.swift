@@ -98,12 +98,14 @@ public struct MailMessage: Codable, Sendable, Identifiable, Equatable {
     /// Who a reply goes to: Reply-To when the mail names one, else From.
     public var replyAddress: MailAddress? { replyTo ?? from }
 
-    /// The address a fetched mail came to. Delivered-To wins (the server wrote it, and it shows
-    /// an alias or forwarded address); then To/Cc naming the account itself; then the first To
-    /// address at the account's domain (an alias on an own domain); else the account address.
+    /// The address a fetched mail came to. Delivered-To wins when it names another address than
+    /// the mailbox (the server wrote it, and it shows an alias or a forwarded address); then
+    /// To/Cc naming the account itself; then the first To address at the account's domain (an
+    /// alias on an own domain); else the account address. Many servers write the mailbox itself
+    /// as Delivered-To once they have resolved an alias, so that alone says nothing.
     static func receivedAddress(fetched: FetchedMail, account: MailAccount) -> String {
-        if let delivered = fetched.deliveredTo.flatMap(plainAddress) { return delivered }
         let own = account.address.lowercased()
+        if let delivered = fetched.deliveredTo.flatMap(plainAddress), delivered != own { return delivered }
         let named = fetched.to + fetched.cc
         if named.contains(where: { $0.address == own }) { return own }
         let domain = MailAddress(address: own).domain

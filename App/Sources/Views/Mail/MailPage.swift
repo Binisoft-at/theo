@@ -71,8 +71,14 @@ struct MailPage: View {
             }
         }
         .onAppear { cameToFront() }
+        // What was on the page when the owner left it no longer counts as new in the sidebar.
+        .onDisappear { app.mail.markSeen() }
         .onChange(of: isActive) { _, active in
-            if active { cameToFront() }
+            if active {
+                cameToFront()
+            } else {
+                app.mail.markSeen()
+            }
         }
         .task(id: sections.all.count) {
             noteOnScreen(hasMail: !sections.all.isEmpty || empty)
@@ -153,6 +159,7 @@ struct MailPage: View {
     /// "Only when I open Mail").
     private func cameToFront() {
         guard isActive, !Self.showsEmptyDemo else { return }
+        app.mail.markSeen()
         let now = Date()
         if let cameToFrontAt, now.timeIntervalSince(cameToFrontAt) < 2 { return }
         cameToFrontAt = now

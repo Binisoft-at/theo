@@ -129,6 +129,10 @@ private struct MailGroupSection: View {
     private func saveName() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != group.name else { return }
+        // The field also saves when it leaves the screen, which is what happens right after
+        // Delete Group (or a deletion on another device): this copy of the group is out of date
+        // then, and saving it would bring the group back.
+        guard app.mail.settings.liveGroups.contains(where: { $0.id == group.id }) else { return }
         var changed = group
         changed.name = trimmed
         changed.updatedAt = Date()

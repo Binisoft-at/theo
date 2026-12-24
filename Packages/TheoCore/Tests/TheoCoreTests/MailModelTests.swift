@@ -47,6 +47,9 @@ struct MailModelTests {
         #expect(received(FetchedMail(uid: 1, to: [MailAddress(address: "other@example.net")], deliveredTo: "tutor@example.org")) == "tutor@example.org")
         #expect(received(FetchedMail(uid: 1, deliveredTo: "GMX delivery to alex@example.net"), F.gmx) == "alex@example.net")
         #expect(received(FetchedMail(uid: 1, deliveredTo: "not an address")) == "hello@example.org")
+        // The server wrote the mailbox itself after resolving an alias: the alias in To counts.
+        #expect(received(FetchedMail(uid: 1, to: [MailAddress(address: "nachhilfe@example.org")], deliveredTo: "hello@example.org"))
+                == "nachhilfe@example.org")
         #expect(received(FetchedMail(uid: 1, to: [MailAddress(address: "tutor@example.org"), MailAddress(address: "hello@example.org")])) == "hello@example.org")
         #expect(received(FetchedMail(uid: 1, to: [MailAddress(address: "friend@example.net")], cc: [MailAddress(address: "hello@example.org")])) == "hello@example.org")
         #expect(received(FetchedMail(uid: 1, to: [MailAddress(address: "list@example.net"), MailAddress(address: "tutor@example.org")])) == "tutor@example.org")

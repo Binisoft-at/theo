@@ -42,8 +42,19 @@ public struct MailSectionsResult: Sendable, Equatable {
         self.unsorted = unsorted
     }
 
-    /// Important mails the owner hasn't dealt with yet (no decision of his), for the badge.
+    /// Important mails the owner hasn't decided anything about.
     public var importantCount: Int { important.filter { $0.decision == nil }.count }
+
+    /// Important mails not dealt with yet, for the sidebar's count: no decision of the owner's,
+    /// and either a suggestion still open or sorted after `seenUntil` (when he last looked at the
+    /// page). Looking is enough for a mail without a suggestion: moving it out of Important would
+    /// teach Claude the opposite. When it was sorted counts, not its Date header, so a mail with
+    /// an old date that was only just sorted still counts.
+    public func unseenImportantCount(seenUntil: Date) -> Int {
+        important.filter { entry in
+            entry.decision == nil && (entry.suggestion != nil || (entry.analysis?.analyzedAt ?? entry.message.date) > seenUntil)
+        }.count
+    }
 
     /// Every entry, in page order.
     public var all: [MailEntry] { important + normal + unsorted + other + ignored }

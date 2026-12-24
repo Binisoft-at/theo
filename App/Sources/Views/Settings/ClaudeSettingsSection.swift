@@ -42,7 +42,7 @@ struct ClaudeSettingsSection: View {
         } header: {
             Text("Claude")
         } footer: {
-            Text("Mail text and task titles are sent to Anthropic for analysis. Ignored mails are never sent. Get a key at console.anthropic.com → API Keys; the key stays in the keychain (and iCloud Keychain).")
+            Text("Mail text and task titles are sent to Anthropic for analysis. Ignored mails are never sent. Get a key at platform.claude.com → API Keys, after adding credit under Settings → Billing; the key stays in the keychain (and iCloud Keychain).")
                 .theoFont(.footnote)
         }
         .id(SettingsView.claudeSectionID)

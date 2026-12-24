@@ -41,6 +41,20 @@ struct MailSectionsTests {
         #expect(result.importantCount == 0)
     }
 
+    @Test func theSidebarCountsOnlyImportantMailNotSeenOrStillToDecide() {
+        let task = TaskSuggestion(title: "Pay bill", powerHours: 0.25)
+        let a = F.mail("a"), b = F.mail("b"), c = F.mail("c"), d = F.mail("d")
+        var late = F.analysis(d, .important)
+        late.analyzedAt = F.now.addingTimeInterval(120)
+        let result = build([a, b, c, d], analyses: [F.analysis(a, .important), F.analysis(b, .important, task: task),
+                                                    F.analysis(c, .important), late],
+                           decisions: [MailDecision(key: c.key, category: .important, updatedAt: F.now)])
+        #expect(result.unseenImportantCount(seenUntil: .distantPast) == 3)
+        // Seen: only the open suggestion and the mail sorted after the look still count.
+        #expect(result.unseenImportantCount(seenUntil: F.now.addingTimeInterval(60)) == 2)
+        #expect(result.unseenImportantCount(seenUntil: F.now.addingTimeInterval(600)) == 1)
+    }
+
     @Test func ignoredComesOnlyFromRulesOrTheOwner() {
         let a = F.mail("a", from: "deals@shop.example.com"), b = F.mail("b")
         let rules = [MailRule(action: .ignore, matcher: .domain("shop.example.com"), now: F.now)]

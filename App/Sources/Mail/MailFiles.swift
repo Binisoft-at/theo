@@ -71,6 +71,14 @@ enum MailCloudKeys {
     static let analyses = "mail.analyses"
     static let questions = "mail.questions"
     static let all: Set<String> = [settings, rules, memory, decisions, analyses, questions]
+
+    /// An iCloud key-value change that brought only mail lists or other devices' focus time.
+    /// Mail writes come with every analysis batch and every Add, ✕ or correction elsewhere: the
+    /// calendar bridges, which look again at every change, have nothing to do for them.
+    static func onlyMailOrFocus(_ note: Notification) -> Bool {
+        guard let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String], !keys.isEmpty else { return false }
+        return keys.allSatisfy { $0.hasPrefix("mail.") || FocusLog.isLogKey($0) }
+    }
 }
 
 /// What Mail reads at launch away from the main thread: the local files and what the Keychain

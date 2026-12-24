@@ -8,8 +8,8 @@ import UIKit
 
 /// Everything at a glance, so a long list never feels like a wall: totals, today, the
 /// deadlines ahead, each group's size and state, priorities, ongoing work and the biggest
-/// open blocks. Every card leads to the list behind it; on iPhone that list opens inside the
-/// Overview tab, so Back comes back here.
+/// open blocks. Every card leads to the list behind it; on iPhone that list is pushed on the
+/// Lists tab's stack, above the Overview, so Back comes back here.
 struct OverviewView: View {
     @Environment(AppModel.self) private var app
     /// The open tasks and those finished in the last two weeks, as on Today: every card reads

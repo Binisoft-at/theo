@@ -18,10 +18,10 @@
 ## New in 1.25: Theo reads your mail, and gives its take on your tasks
 
 - **Mail** (iPhone tab bar; ⇧⌘E in the iPad and Mac sidebar): connect Gmail, GMX, web.de or a
-  mailbox on your own domain in Settings → Connections → Mail (with an app password; Theo only
+  mailbox on your own domain in Settings → Connections → Mail (Gmail needs an app password; Theo only
   reads, never sends, moves or deletes). Theo fetches the last week's mail and sorts it from
   every inbox into **Important**, **Normal** and **Other**. Each mail shows the address it came
-  to. Important mails get a two-line summary and **why** they matter.
+  to. Important mails get a short summary and **why** they matter.
 - **Groups**: put addresses together, like "Nachhilfe", and the chip on top of the Mail page
   shows only their mails. A whole domain works too ("@school.example.org").
 - **What Matters to Me**: tell Theo in your own words what to watch out for. **Rules** say
@@ -41,7 +41,7 @@
 - **Claude** does the reading: paste an API key from the Claude Console in Settings →
   Connections → Claude and pick the model. The mails' text and your open tasks' titles go to
   Anthropic for that; passwords and the key stay in your iCloud Keychain. Mail summaries are in
-  German by default (Settings → Connections → Claude → Language).
+  German by default (Settings → Connections → Claude → Theo Writes In).
 - **Tabs**: on iPhone the tab bar is now Today, Plan, Mail, Lists and Search; Overview moved
   under Lists, next to the new Buddy card.
 
@@ -995,7 +995,7 @@
 - **Ongoing tasks** (∞, "laufend"): work that never ends. Checking one off logs a finished copy for the day (it counts in History and the day review, with its Power Hours) and the task stays. Plan offers them under Ongoing; unchecking the logged copy takes it back. Give one a deadline and a repeat too, and it comes back on its own.
 - **Import that starts over**: Import from Notes can replace everything (the old tasks go to Recently Deleted for 30 days, with Undo). `> lines` become notes of the task above, and `∞` marks ongoing tasks.
 - **All Tasks**: every task, filtered by status, group, tag, importance, deadline, planned day, size or ongoing, grouped by group, top group, priority, deadline, tag, size or planned day, and sorted by priority and deadline, rank, deadline, Power Hours, newest or title. Ready-made views (Due This Week, Important, Quick Wins, Ongoing, Not Planned, Done) and saved ones switch in one tap. **Save as View** keeps a combination in the sidebar (synced, with its open count), and views and groups can be **favourites** at the top of the sidebar.
-- **Overview tab**: totals, today, the deadlines of the next two weeks, a card per group (open, Power Hours, overdue, next deadline, subgroups, switched-off ones dimmed), priorities, ongoing work and the biggest open blocks. Every card opens the list behind it.
+- **Overview** (under Lists on iPhone): totals, today, the deadlines of the next two weeks, a card per group (open, Power Hours, overdue, next deadline, subgroups, switched-off ones dimmed), priorities, ongoing work and the biggest open blocks. Every card opens the list behind it.
 - **Plan browser**: Browse All Tasks by group, priority, deadline or size, sections that open on tap, search, top-level tasks with their subtasks counted and their Power Hours added up.
 - **Tasks with subtasks**: the parent shows the open Power Hours of everything under it (Σ) and a progress ring; subtasks are simply indented, with no guide lines, and don't repeat their parent's group. A subtask planned without its parent shows on its own instead of under another task. On the Mac, two fingers swipe right to indent and left to outdent, and hovering between lines shows a + to add a task there (on iPad with a pointer too, since 1.24). Crowded Matrix cells become one bubble with a count.
 - **Stats on every list**: groups and All Tasks show what's open, the Power Hours left, overdue, due within a week and done today. Headings of computed lists (Upcoming, Priority, tags, search) show their Σ PH too.
@@ -1007,7 +1007,7 @@
 - **Mac layout**: lists and the entry bar keep a readable width; the space to the right holds an inspector with the selected task's quick actions and full details, editable in place (⌥⌘I), or the day at a glance when nothing is selected.
 - **Group Today your way**: ranked, by group, by group and subgroup, priority, deadline, tag or size (Power Hours). Expand All and Collapse All work in every layout.
 - **Swipe right = subtask** of the line above (again to take it back out); swipe left for Delete, Today (or Tomorrow when it's already on today) and +1 Day / Deadline.
-- **Navigation**: Liquid Glass tab bar on iPhone (Today, Plan, Overview, Lists, Search); sidebar on iPad and Mac with the shortcuts in grey, and ⌘F search on every page. The sidebar's Plan count is what's planned for tomorrow.
+- **Navigation**: Liquid Glass tab bar on iPhone (Today, Plan, Mail, Lists, Search; Overview and Buddy are under Lists); sidebar on iPad and Mac with the shortcuts in grey, and ⌘F search on every page. The sidebar's Plan count is what's planned for tomorrow.
 - **Subgroups**: groups can sit inside groups (New Subgroup…, or "Inside" in the group editor). They appear nested on Today, in the sidebar and on the parent's page, and fold away with the parent. Import understands `#` groups and `##` subgroups, `(0,25PH)` estimates, `📅 2026-11-04` deadlines and deadlines written as `bis 23.12.` or `deadline Freitag`, and its preview shows what each line becomes.
 - **Forgiving**: shake to undo (⌘Z on Mac) for any change, Undo on deletes, moves, plan changes, completions and adds, and empty lines vanish on their own.
 - **Interactive tour**: shown on first launch (later versions show a short "What's new"), replayable from Settings (Take the Tour, or What's New for just the latest steps), Today's ⋯ menu or Help → Theo Tour. You practise on a sample page, and each step ticks itself off once you've done it.
@@ -1021,7 +1021,7 @@
 - **Views**: Today (ranked or grouped, filter chips), Upcoming (day by day), Priority, Quick Entry, every group as its own page, Tags, History (per-day pages with a streak), Recently Deleted (30 days), and full-text search across everything.
 - **Tomorrow** moves a task onto tomorrow's plan. A small badge shows for how many days a task has been on the plan without getting done.
 - **Import from Notes**: paste a daily note and Theo turns its checklists into tasks and its headings into groups.
-- **Mac**: keyboard-first (⌘N, ⌘1–9, ⇧⌘O Overview, ⇧⌘A All Tasks, ⌘F, Space to complete, Return to edit, Esc to finish, ← / → to fold, ⌘[ / ⌘], ⌥⌘1–3 priority, ⌥⌘J Today, ⌥⌘L Tomorrow), ⌃⌥⌘N Quick Add panel from any app, a menu-bar list in Today's order with quick entry, a Dock menu and a Settings window.
+- **Mac**: keyboard-first (⌘N, ⌘1–9, ⇧⌘O Overview, ⇧⌘E Mail, ⇧⌘B Buddy, ⇧⌘A All Tasks, ⌘F, Space to complete, Return to edit, Esc to finish, ← / → to fold, ⌘[ / ⌘], ⌥⌘1–3 priority, ⌥⌘J Today, ⌥⌘L Tomorrow), ⌃⌥⌘N Quick Add panel from any app, a menu-bar list in Today's order with quick entry, a Dock menu and a Settings window.
 - **Apple Watch**: Today on your wrist. Tap a task to check it off, swipe for Tomorrow (Today on tasks that aren't on today) / Focus / details / delete, with "Undo" at the top of the page for a few seconds after a check-off or a delete, add tasks by voice (understands the same `morgen 17 Uhr !! @group` shortcuts, counted from Theo's day), plus Tomorrow, Upcoming, Priority and every group. Ongoing tasks show "✓ logged today". Correct the title, add or check off subtasks, change priority, deadline, group or position from the task's details. It syncs straight through iCloud, so it works without the phone nearby.
 - Light / Dark / System appearance, accent colors (Theo Blue by default), Liquid Glass on iOS 26 and macOS 26.
 

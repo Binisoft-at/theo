@@ -130,7 +130,10 @@ public enum IMAPParse {
         mail.replyTo = field("reply-to").flatMap { MIME.addresses($0).first }
         mail.to = MIME.fields("to", in: headers).flatMap(MIME.addresses)
         mail.cc = MIME.fields("cc", in: headers).flatMap(MIME.addresses)
-        mail.deliveredTo = (field("delivered-to") ?? field("x-original-to")).flatMap(deliveredTo)
+        // The topmost of the two is the last server's: Postfix writes X-Original-To (the alias)
+        // above its Delivered-To (the mailbox); ones further down come from list servers on the way.
+        mail.deliveredTo = headers.first { ["delivered-to", "x-original-to"].contains($0.0.lowercased()) }
+            .flatMap { deliveredTo($0.1) }
         mail.subject = field("subject").map(MIME.decodeHeader) ?? ""
         mail.listID = field("list-id").flatMap(listID)
         mail.isAutomated = isAutomated(headers)

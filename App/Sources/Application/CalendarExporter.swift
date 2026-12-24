@@ -115,8 +115,8 @@ final class CalendarExporter {
         })
         observers.append(center.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                             object: NSUbiquitousKeyValueStore.default, queue: .main) { [weak self] note in
-            // Only another device's focus time: no appointments came with it.
-            if FocusLog.onlyFocusLogs(note) { return }
+            // Only another device's focus time or mail lists: no appointments came with it.
+            if MailCloudKeys.onlyMailOrFocus(note) { return }
             MainActor.assumeIsolated {
                 self?.readWriter()
                 // Another device may have written appointments: look everywhere once more.

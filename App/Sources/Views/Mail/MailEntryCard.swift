@@ -23,14 +23,9 @@ struct MailEntryCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let reason = MailEntryText.reason(entry) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Why important")
-                        .theoFont(.caption, weight: .semibold)
-                    MailLook.written(reason, language: language)
-                        .theoFont(.footnote)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundStyle(Tint.mailImportantInk)
+                whyImportant(MailLook.written(reason, language: language))
+            } else if let own = MailEntryText.ownReason(entry, rules: app.mail.rules) {
+                whyImportant(Text(verbatim: own))
             }
             MailSuggestionArea(entry: entry)
             MailEntryActions(entry: entry)
@@ -42,6 +37,17 @@ struct MailEntryCard: View {
         .contextMenu { MailEntryMenu.items(entry, app: app) }
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Show Details") { app.openMailDetail(entry.id) }
+    }
+
+    private func whyImportant(_ text: Text) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text("Why important")
+                .theoFont(.caption, weight: .semibold)
+            text
+                .theoFont(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Tint.mailImportantInk)
     }
 }
 
@@ -99,11 +105,28 @@ enum MailEntryText {
         return text.isEmpty || text == "(not analysed)" ? nil : text
     }
 
-    /// Why it's important, for an important mail with a reason.
+    /// Why it's important: Claude's reason, only when Claude itself chose Important. Its reason
+    /// is for its own category, so it would read wrong under a mail the owner or a rule moved.
     static func reason(_ entry: MailEntry) -> String? {
-        guard entry.category == .important, let reason = entry.analysis?.reason else { return nil }
-        let text = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard entry.category == .important, let analysis = entry.analysis, analysis.category == .important else { return nil }
+        let text = analysis.reason.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
+    }
+
+    /// Why it's important when the owner or one of his rules put it there.
+    static func ownReason(_ entry: MailEntry, rules: [MailRule]) -> String? {
+        guard entry.category == .important, entry.analysis?.category != .important else { return nil }
+        if entry.decision?.category == .important { return "You marked it important." }
+        guard let rule = MailRules.matching(entry.message, rules: rules).first(where: { $0.action == .important }) else { return nil }
+        return "Rule: " + rule.title
+    }
+
+    /// The heading over Claude's reason in the details: "Why", or "Why Theo had it as Normal"
+    /// when the owner or a rule put the mail elsewhere (the reason is for Claude's category).
+    static func reasonHeading(_ entry: MailEntry) -> String {
+        guard let analysis = entry.analysis else { return "Why" }
+        let claude = analysis.category == .ignored ? MailCategory.other : analysis.category
+        return claude == entry.category ? "Why" : "Why Theo had it as " + claude.title
     }
 }
 

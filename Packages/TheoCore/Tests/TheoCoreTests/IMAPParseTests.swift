@@ -113,6 +113,20 @@ struct IMAPParseTests {
         #expect(mails.first?.text == "Hallo,\n\nkönnen wir")
     }
 
+    @Test func theLastServersDeliveryHeaderNamesTheAddress() {
+        func delivered(_ header: String) -> String? {
+            let fetch = ImapFixture.fetch(sequence: 1, items: "UID 9 FLAGS ()", header: header + "From: sam@example.com\r\n\r\n",
+                                          body: "x\r\n")
+            return IMAPParse.fetchedMails(ImapFixture.responses(fetch), bodyLimit: 100).first?.deliveredTo
+        }
+        // Postfix: the alias above the mailbox it was delivered into.
+        #expect(delivered("X-Original-To: nachhilfe@example.org\r\nDelivered-To: hello@example.org\r\n") == "nachhilfe@example.org")
+        // A list server's X-Original-To further down is older news.
+        #expect(delivered("Delivered-To: alex@example.com\r\nX-Original-To: list@lists.example.net\r\n") == "alex@example.com")
+        #expect(delivered("Delivered-To: alex@example.com\r\n") == "alex@example.com")
+        #expect(delivered("") == nil)
+    }
+
     @Test func internalDateWhenTheDateHeaderIsMissing() {
         let header = "From: alex@example.com\r\nDate: someday\r\n\r\n"
         let fetch = ImapFixture.fetch(sequence: 2, items: "UID 8 INTERNALDATE \" 7-Dec-2026 10:42:00 +0100\"",

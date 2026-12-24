@@ -131,7 +131,8 @@ Theo: **Add Account…** → web.de.
 1. https://platform.claude.com → sign in → **Settings** → **Billing**: add credit (a few euros
    last a long while; each mail costs a fraction of a cent to a cent).
 2. **API Keys** → **Create Key** → name `Theo` → copy it.
-3. Theo → Settings → Connections → Claude → paste the key → **Check Key**, then pick the model.
+3. Theo → Settings → Connections → Claude → paste the key into the field that shows `sk-ant-…` →
+   **Save & Check Key**, then pick one under **Model** (it reads "Choose a model" until you do).
 4. Optional: **Settings** → **Limits** in the Console caps the monthly spend.
 
 The mails' text and the titles of open tasks go to Anthropic to be read; Anthropic doesn't

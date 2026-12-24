@@ -27,7 +27,7 @@ struct MailSettingsSection: View {
                     Text(interval.title).tag(interval)
                 }
             } label: {
-                SettingLabel("Check Mail Every", symbol: "clock.arrow.circlepath", color: .blue)
+                SettingLabel("Check for Mail", symbol: "clock.arrow.circlepath", color: .blue)
             }
         } header: {
             Text("Mail")

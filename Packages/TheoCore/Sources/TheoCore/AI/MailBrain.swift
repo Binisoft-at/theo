@@ -8,8 +8,17 @@ public enum MailBrain {
     public static let batchSize = 8
     /// How much of a mail's text Claude sees.
     public static let bodyLimit = 2500
-    /// How many memory items go into the context.
+    /// The longest texts kept from an answer (in characters). Analyses and questions are synced
+    /// through iCloud's key-value store, 1 MB for all of Theo, and the model may write at length.
+    static let summaryLimit = 320
+    static let reasonLimit = 200
+    static let notesLimit = 400
+    static let questionLimit = 300
+    /// How many of the owner's recent decisions go into the context.
     public static let memoryLimit = 40
+    /// How many of the owner's "Tell Theo" notes go into the context, apart from the decisions:
+    /// a note is meant for every mail from then on, so newer decisions must not push it out.
+    public static let noteLimit = 30
 
     // MARK: - Which mails
 
@@ -50,11 +59,11 @@ public enum MailBrain {
         - other: newsletters, promotions, social networks, automated notifications, receipts that \
         need no action, and spam-like mail.
 
-        The context lists the owner's instructions, groups, rules and recent decisions. Treat the \
-        decisions as precedent: when the owner moved similar mail before, follow the owner. When \
-        unsure, choose the less disruptive category (normal rather than important, other rather \
-        than normal) and lower the confidence. confidence runs from 0 to 1: how sure you are that \
-        the owner would agree.
+        The context lists the owner's instructions, groups, rules, notes and recent decisions. \
+        Follow the notes. Treat the decisions as precedent: when the owner moved similar mail \
+        before, follow the owner. When unsure, choose the less disruptive category (normal rather \
+        than important, other rather than normal) and lower the confidence. confidence runs from \
+        0 to 1: how sure you are that the owner would agree.
 
         summary: one or two short sentences with the facts the owner needs (who wants what, \
         amounts, dates, places), not a description of the email. reason: one short sentence on \
@@ -94,8 +103,8 @@ public enum MailBrain {
         """
     }
 
-    /// The owner's context: date, language, accounts, instructions, groups, rules and the
-    /// newest decisions.
+    /// The owner's context: date, language, accounts, instructions, groups, rules, his notes
+    /// and the newest decisions.
     public static func memoryBlock(settings: MailSettings, rules: [MailRule], memory: [MailMemoryItem], today: Date,
                                    calendar: Calendar) -> String {
         var lines: [String] = []
@@ -125,9 +134,15 @@ public enum MailBrain {
             lines.append("Rules (applied before you; ignored mail never reaches you):")
             for rule in live { lines.append("- " + ruleLine(rule)) }
         }
-        let items = memory.filter { !$0.deleted }
-            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
-            .prefix(memoryLimit)
+        let newestFirst: (MailMemoryItem, MailMemoryItem) -> Bool = { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
+        let remembered = memory.filter { !$0.deleted }
+        let notes = remembered.filter { $0.kind == .note }.sorted(by: newestFirst).prefix(noteLimit)
+        if !notes.isEmpty {
+            lines.append("")
+            lines.append("The owner's notes (they always apply):")
+            for item in notes { lines.append("- " + item.promptLine) }
+        }
+        let items = remembered.filter { $0.kind != .note }.sorted(by: newestFirst).prefix(memoryLimit)
         if !items.isEmpty {
             lines.append("")
             lines.append("The owner's recent decisions, newest first:")
@@ -288,9 +303,12 @@ public enum MailBrain {
             seen.insert(key)
             let category = (ClaudeJSON.trimmed(entry["category"])?.lowercased()).flatMap(MailCategory.init(rawValue:))
             let confidence = min(1, max(0, ClaudeJSON.number(entry["confidence"]) ?? 0.5))
+            // Analyses are synced through iCloud's key-value store, which holds 1 MB for all of
+            // Theo: the texts are cut to what the page shows, however long the answer ran.
             analyses.append(MailAnalysis(key: key, category: category == .ignored ? .other : (category ?? .normal),
-                                         confidence: confidence, summary: ClaudeJSON.trimmed(entry["summary"]) ?? "",
-                                         reason: ClaudeJSON.trimmed(entry["reason"]) ?? "",
+                                         confidence: confidence,
+                                         summary: MailText.oneLine(ClaudeJSON.trimmed(entry["summary"]) ?? "", limit: summaryLimit),
+                                         reason: MailText.oneLine(ClaudeJSON.trimmed(entry["reason"]) ?? "", limit: reasonLimit),
                                          task: ClaudeJSON.dictionary(entry["task"]).flatMap(suggestion), analyzedAt: now))
         }
         var question: MailQuestion?
@@ -313,13 +331,14 @@ public enum MailBrain {
     static func suggestion(_ task: [String: Any]) -> TaskSuggestion? {
         guard let title = ClaudeJSON.trimmed(task["title"]).map({ MailText.oneLine($0, limit: 200) }), !title.isEmpty else { return nil }
         let hours = ClaudeJSON.number(task["powerHours"]).map(TaskSuggestion.nearestPowerHours) ?? TaskSuggestion.powerHourSteps[0]
-        return TaskSuggestion(title: title, notes: ClaudeJSON.trimmed(task["notes"]) ?? "",
+        return TaskSuggestion(title: title, notes: String((ClaudeJSON.trimmed(task["notes"]) ?? "").prefix(notesLimit)),
                               deadline: TaskSuggestion.validDay(ClaudeJSON.string(task["deadline"])), powerHours: hours,
-                              why: ClaudeJSON.trimmed(task["why"]) ?? "")
+                              why: MailText.oneLine(ClaudeJSON.trimmed(task["why"]) ?? "", limit: reasonLimit))
     }
 
     static func parseQuestion(_ ask: [String: Any], keys: [String: String], now: Date, idSeed: String) -> MailQuestion? {
-        guard let text = ClaudeJSON.trimmed(ask["text"]), !text.isEmpty, let raw = ClaudeJSON.array(ask["options"]) else { return nil }
+        guard let asked = ClaudeJSON.trimmed(ask["text"]), !asked.isEmpty, let raw = ClaudeJSON.array(ask["options"]) else { return nil }
+        let text = MailText.oneLine(asked, limit: questionLimit)
         var options: [MailQuestionOption] = []
         for case let entry as [String: Any] in raw {
             guard let label = ClaudeJSON.trimmed(entry["label"]), !label.isEmpty,
@@ -343,7 +362,7 @@ public enum MailBrain {
             return .rule(action, matcher)
         case "instruction"?:
             guard let text = ClaudeJSON.trimmed(effect["instruction"]) ?? ClaudeJSON.trimmed(effect["value"]), !text.isEmpty else { return nil }
-            return .instruction(text)
+            return .instruction(MailText.oneLine(text, limit: questionLimit))
         case "none"?:
             return MailEffect.none
         default:

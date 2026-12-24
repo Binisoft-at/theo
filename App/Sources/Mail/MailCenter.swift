@@ -91,6 +91,9 @@ final class MailCenter {
     private(set) var isDemo = false
     /// The page's group filter (this device only); nil shows all.
     var selectedGroupID: String?
+    /// When the owner last looked at the Mail page (this device only): important mails sorted
+    /// before then no longer count in the sidebar.
+    private(set) var seenUntil = Date.distantPast
 
     /// Accounts with a stored password, so Settings can show which still need one.
     private var storedPasswords: Set<String> = []
@@ -102,7 +105,8 @@ final class MailCenter {
     static let cacheLimit = 500
     /// New mails kept per account and fetch.
     static let fetchLimit = 80
-    /// Mails sent to Claude per run; the rest waits for the next one.
+    /// Mails sent to Claude per automatic run; the rest waits for the next one. A run the owner
+    /// started (Check Mail, pull down, opening Mail, finishing the setup) sorts them all.
     static let mailsPerRun = 48
     /// Only the newest mails are sent at all. With at most 300 analyses kept (dropped oldest
     /// first), a larger window could drop an analysis that is still needed, send the mail again
@@ -114,6 +118,7 @@ final class MailCenter {
     private static let tombstoneAge: TimeInterval = 30 * day
     private static let keepAge: TimeInterval = 45 * day
     private static let dismissedKey = "mail.dismissedNotices"
+    private static let seenKey = "mail.seenUntil"
     private static let modelsKey = "mail.models"
 
     // MARK: Internals
@@ -172,6 +177,7 @@ final class MailCenter {
             return
         }
         dismissed = Set(UserDefaults.standard.stringArray(forKey: Self.dismissedKey) ?? [])
+        if let date = UserDefaults.standard.object(forKey: Self.seenKey) as? Date { seenUntil = date }
         if let data = UserDefaults.standard.data(forKey: Self.modelsKey),
            let list = try? JSONDecoder().decode([ClaudeModel].self, from: data) {
             models = ClaudeModel.sorted(list)
@@ -225,17 +231,32 @@ final class MailCenter {
         return sections(for: group)
     }
 
-    /// Important mails nobody decided about yet, in every group (the page's badge).
+    /// Important mails not dealt with yet, in every group (the sidebar's count): a suggestion
+    /// still open, or sorted since the owner last looked at the page. Looking is enough for an
+    /// important mail without a suggestion; moving it out of Important would teach Claude the
+    /// opposite.
     var importantCount: Int {
-        _ = (messages, analyses, decisions, rules, settings)
-        return sections(for: nil).importantCount
+        _ = (messages, analyses, decisions, rules, settings, seenUntil)
+        return sections(for: nil).unseenImportantCount(seenUntil: seenUntil)
+    }
+
+    /// The owner looked at the Mail page (it came to the front or went away): what is on it now
+    /// no longer counts as new.
+    func markSeen() {
+        guard !inert else { return }
+        seenUntil = Date()
+        if persists { UserDefaults.standard.set(seenUntil, forKey: Self.seenKey) }
     }
 
     private func sections(for group: MailGroup?) -> MailSectionsResult {
         let cacheKey = group?.id ?? ""
         if let hit = built[cacheKey], hit.revision == revision { return hit.result }
-        let result = MailSections.build(messages: messages, analyses: analyses, decisions: decisions, rules: rules,
+        var result = MailSections.build(messages: messages, analyses: analyses, decisions: decisions, rules: rules,
                                         accounts: settings.accounts, group: group)
+        // Only the newest `analysisWindow` mails are ever sent to Claude: an older one without an
+        // analysis would stay "Not Sorted Yet" until it leaves the cache.
+        let window = Set(messages.prefix(Self.analysisWindow).map(\.key))
+        result.unsorted.removeAll { !window.contains($0.message.key) }
         built[cacheKey] = (revision: revision, result: result)
         return result
     }
@@ -272,9 +293,10 @@ final class MailCenter {
 
     // MARK: - Runs
 
-    /// Fetches every enabled account, then lets Claude sort the new mails. A run already going
-    /// is waited for instead of starting a second one. In demo mode a short pause.
-    func refresh() async {
+    /// Fetches every enabled account, then lets Claude sort the new mails: all of them when the
+    /// owner asked (`everything`), else at most `mailsPerRun`. A run already going is waited for
+    /// instead of starting a second one. In demo mode a short pause.
+    func refresh(everything: Bool = true) async {
         guard !inert else { return }
         if let running {
             await running.value
@@ -285,7 +307,7 @@ final class MailCenter {
             if self.isDemo {
                 await self.demoRun()
             } else {
-                await self.run()
+                await self.run(everything: everything)
             }
             self.running = nil
         }
@@ -323,6 +345,14 @@ final class MailCenter {
         }
         if let last = lastAttempt ?? lastFetch, Date().timeIntervalSince(last) < wait { return }
         if let app, !app.sync.isOnline { return }
+        Task { @MainActor [weak self] in await self?.refresh(everything: false) }
+    }
+
+    /// The setup just got complete or was mended (a password, the key, the model): fetch and
+    /// sort now, not at the next interval. Closing the Settings sheet doesn't bring the Mail page
+    /// to the front again, so nothing else would start it.
+    private func runSoon() {
+        guard persists, running == nil, settings.liveAccounts.contains(where: \.enabled) else { return }
         Task { @MainActor [weak self] in await self?.refresh() }
     }
 
@@ -333,13 +363,13 @@ final class MailCenter {
         lastFetch = Date()
     }
 
-    private func run() async {
+    private func run(everything: Bool) async {
         await loading?.value
         lastAttempt = Date()
         problem = nil
         refreshKeychainState()
         await fetchAll()
-        await analyseNew()
+        await analyseNew(everything: everything)
         phase = .idle
     }
 
@@ -401,11 +431,13 @@ final class MailCenter {
         case failed(ClaudeFailure)
     }
 
-    /// Claude sorts the new mails, newest first, a batch at a time. A batch whose answer didn't
-    /// come out right is asked once more, then in halves; a mail that still fails, or that
-    /// Claude declines, is listed as normal and never sent again. A failure of the key, the
-    /// credit or the service ends the run with `problem`.
-    private func analyseNew() async {
+    /// Claude sorts the new mails, newest first, a batch at a time: all of the analysis window
+    /// with `everything`, else the newest `mailsPerRun`. A batch whose answer didn't come out
+    /// right is asked once more, one that was cut off or took too long in halves; a mail that
+    /// still fails, or that Claude declines, is listed as normal and never sent again. A failure
+    /// of the key, the credit, the service or a single mail that keeps taking too long ends the
+    /// run with `problem`.
+    private func analyseNew(everything: Bool) async {
         let pending = MailBrain.pending(messages: Array(messages.prefix(Self.analysisWindow)), analyses: analyses, rules: allRules)
         guard !pending.isEmpty else { return }
         // Without a key the mails are listed unsorted; the page shows the "Connect Claude" card.
@@ -414,7 +446,7 @@ final class MailCenter {
             problem = ClaudeFailure.noModel.message
             return
         }
-        let todo = Array(pending.prefix(Self.mailsPerRun))
+        let todo = everything ? pending : Array(pending.prefix(Self.mailsPerRun))
         if pending.count > todo.count { print("Theo: mail: \(pending.count - todo.count) mails wait for the next run") }
         var queue = MailBrain.batches(todo)
         var done = 0
@@ -475,7 +507,15 @@ final class MailCenter {
                     if batch.count > 1 { return .split }
                     return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
                                                       question: nil))
-                case .schemaFailed, .truncated, .unparseable:
+                case .truncated, .timedOut:
+                    // Too much at once: in halves straight away, as asking the same again would
+                    // pay for the same long answer. A single mail that took too long stops the
+                    // run instead, so a stalled network never marks a mail as done.
+                    if batch.count > 1 { return .split }
+                    if failure == .timedOut { return .failed(failure) }
+                    return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
+                                                      question: nil))
+                case .schemaFailed, .unparseable:
                     if tries < 2 { continue }
                     if batch.count > 1 { return .split }
                     return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
@@ -598,7 +638,10 @@ final class MailCenter {
         app.refreshDay()
         let madeGroup = store.mailGroup(creating: false) == nil
         guard let group = store.mailGroup(creating: true) else { return nil }
-        let calendar = Calendar.current
+        // The suggestion's day is Gregorian (as Claude writes it and the strip and the Edit sheet
+        // read it), in this device's time zone, also on a device set to another calendar.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
         let due = suggestion.deadlineDate(calendar: calendar).map { calendar.startOfDay(for: $0) }
         let notes = m.taskNotes(summary: analysis?.summary, suggestionNotes: suggestion.notes, calendar: calendar)
         let entry = ParsedEntry(title: title, due: due, dueHasTime: false, groupID: group.uuid,
@@ -778,6 +821,8 @@ final class MailCenter {
                 storedPasswords.insert(account.id)
             }
             accountProblems[account.id] = nil
+            // A new or mended password: no need to wait for the next interval.
+            runSoon()
         }
         pushSettings()
     }
@@ -831,6 +876,9 @@ final class MailCenter {
     func saveGroup(_ group: MailGroup) {
         guard !inert else { return }
         let old = settings.groups.first { $0.id == group.id }
+        // A deleted group changes only through a deletion or a sync: a stale copy in an editor
+        // must not undelete it (its newer date would win on every device).
+        if old?.deleted == true { return }
         let saved = MailGroup(id: group.id, name: group.name.trimmingCharacters(in: .whitespacesAndNewlines),
                               members: group.members, updatedAt: Self.after(old?.updatedAt, Date()))
         var next = settings
@@ -880,6 +928,7 @@ final class MailCenter {
         let chosen = id.flatMap { $0.isEmpty ? nil : $0 }
         updateScalars { $0.modelID = chosen }
         if chosen != nil, problem == ClaudeFailure.noModel.message { problem = nil }
+        if chosen != nil, hasClaudeKey { runSoon() }
     }
 
     private func updateScalars(_ change: (inout MailSettings) -> Void) {
@@ -909,6 +958,7 @@ final class MailCenter {
             let list = try await ClaudeClient(apiKey: typed).models()
             guard keep(typed) else { return "The Keychain didn't take the key. Try again." }
             setModels(list)
+            if settings.modelID != nil { runSoon() }
             return nil
         } catch let failure as ClaudeFailure {
             if failure == .badKey { return failure.message }
@@ -1095,39 +1145,55 @@ final class MailCenter {
         cloud.synchronize()
     }
 
-    /// iCloud's lists merged into this device's (`keys`: only those; nil: all).
+    /// iCloud's lists merged into this device's (`keys`: only those; nil: all). What this
+    /// device holds and iCloud's value lacks goes back to iCloud (`adopt`).
     private func pull(_ keys: Set<String>?) {
         guard persists else { return }
         let cloud = NSUbiquitousKeyValueStore.default
         func wanted(_ key: String) -> Bool { keys?.contains(key) ?? true }
         if wanted(MailCloudKeys.settings),
            let remote = MailSync.decode(MailSettings.self, from: cloud.string(forKey: MailCloudKeys.settings)) {
-            let merged = MailSync.merge(settings, remote)
+            let merged = Self.prunedSettings(MailSync.merge(settings, remote))
             if merged != settings { setSettings(merged) }
+            // Compared as text: dates are kept to the millisecond there, and a field only a newer
+            // version knows isn't lost by writing when nothing else changed.
+            let text = MailSync.encode(merged)
+            if text != MailSync.encode(Self.prunedSettings(remote)) { write(text, key: MailCloudKeys.settings) }
         }
         if wanted(MailCloudKeys.rules), let remote = MailSync.decodeList(MailRule.self, from: cloud.string(forKey: MailCloudKeys.rules)) {
-            allRules = MailSync.merge(allRules, remote)
+            allRules = adopt(allRules, remote: remote, key: MailCloudKeys.rules, prune: Self.prunedRules)
             publishRules()
         }
         if wanted(MailCloudKeys.memory), let remote = MailSync.decodeList(MailMemoryItem.self, from: cloud.string(forKey: MailCloudKeys.memory)) {
-            allMemory = MailSync.merge(allMemory, remote)
+            allMemory = adopt(allMemory, remote: remote, key: MailCloudKeys.memory, prune: Self.prunedMemory)
             publishMemory()
         }
         if wanted(MailCloudKeys.decisions),
            let remote = MailSync.decodeList(MailDecision.self, from: cloud.string(forKey: MailCloudKeys.decisions)) {
-            allDecisions = MailSync.merge(allDecisions, remote)
+            allDecisions = adopt(allDecisions, remote: remote, key: MailCloudKeys.decisions, prune: Self.prunedDecisions)
             publishDecisions()
         }
         if wanted(MailCloudKeys.analyses),
            let remote = MailSync.decodeList(MailAnalysis.self, from: cloud.string(forKey: MailCloudKeys.analyses)) {
-            allAnalyses = MailSync.merge(allAnalyses, remote)
+            allAnalyses = adopt(allAnalyses, remote: remote, key: MailCloudKeys.analyses, prune: Self.prunedAnalyses)
             publishAnalyses()
         }
         if wanted(MailCloudKeys.questions),
            let remote = MailSync.decodeList(MailQuestion.self, from: cloud.string(forKey: MailCloudKeys.questions)) {
-            allQuestions = MailSync.merge(allQuestions, remote)
+            allQuestions = adopt(allQuestions, remote: remote, key: MailCloudKeys.questions, prune: Self.prunedQuestions)
             publishQuestions()
         }
+    }
+
+    /// After a pull: the list merged with iCloud's and trimmed, written back when this device
+    /// holds an item iCloud's value lacks, or a newer version of one. iCloud keeps one value per
+    /// key (the last writer wins), and this device keeps the lists nowhere else: what only it had
+    /// would be gone at its next launch. Can't loop: a device writes only what is news to iCloud,
+    /// and `write` skips text iCloud already has.
+    private func adopt<T: MailSyncItem & Decodable>(_ list: [T], remote: [T], key: String, prune: ([T]) -> [T]) -> [T] {
+        let merged = prune(MailSync.merge(list, remote))
+        if MailSync.isAhead(merged, of: remote) { write(MailSync.encode(merged), key: key) }
+        return merged
     }
 
     // MARK: Publishing
@@ -1196,27 +1262,47 @@ final class MailCenter {
     }
 
     // MARK: Trimming (spec: analyses ≤ 300, memory ≤ 150, decisions ≤ 600, 45 days; tombstones 30 days)
+    // Each list also stays under a size of its own: iCloud's key-value store holds 1 MB for all
+    // of Theo, and going over stops all of its syncing, not only Mail's.
 
     private static func prunedAnalyses(_ list: [MailAnalysis]) -> [MailAnalysis] {
-        MailSync.prune(list, keep: 300, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: { $0.analyzedAt })
+        let date: (MailAnalysis) -> Date = { $0.analyzedAt }
+        let pruned = MailSync.prune(list, keep: 300, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: date)
+        return MailSync.capped(pruned, maxBytes: 240_000, date: date)
     }
 
+    /// The owner's "Tell Theo" notes are kept apart from the other memory: they are meant for
+    /// every mail from then on, so neither age nor many newer decisions push them out.
     private static func prunedMemory(_ list: [MailMemoryItem]) -> [MailMemoryItem] {
-        MailSync.prune(list, keep: 150, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: { $0.date })
+        let now = Date()
+        let date: (MailMemoryItem) -> Date = { $0.date }
+        let notes = MailSync.prune(list.filter { $0.kind == .note }, keep: 50, now: now, maxAge: .greatestFiniteMagnitude,
+                                   tombstoneAge: tombstoneAge, date: date)
+        let rest = MailSync.prune(list.filter { $0.kind != .note }, keep: 150, now: now, maxAge: keepAge,
+                                  tombstoneAge: tombstoneAge, date: date)
+        let kept = MailSync.capped(notes, maxBytes: 40_000, date: date) + MailSync.capped(rest, maxBytes: 120_000, date: date)
+        // One order for the text, as `prune` gives it, so devices don't write the list back and forth.
+        return kept.sorted { $0.syncID < $1.syncID }
     }
 
     private static func prunedDecisions(_ list: [MailDecision]) -> [MailDecision] {
-        MailSync.prune(list, keep: 600, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: { $0.updatedAt })
+        let date: (MailDecision) -> Date = { $0.updatedAt }
+        let pruned = MailSync.prune(list, keep: 600, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: date)
+        return MailSync.capped(pruned, maxBytes: 160_000, date: date)
     }
 
     private static func prunedQuestions(_ list: [MailQuestion]) -> [MailQuestion] {
-        MailSync.prune(list, keep: 60, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: { $0.askedAt })
+        let date: (MailQuestion) -> Date = { $0.askedAt }
+        let pruned = MailSync.prune(list, keep: 60, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: date)
+        return MailSync.capped(pruned, maxBytes: 60_000, date: date)
     }
 
-    /// Rules are the owner's own: kept until he deletes them.
+    /// Rules are the owner's own: kept until he deletes them (or there are too many to sync).
     private static func prunedRules(_ list: [MailRule]) -> [MailRule] {
-        MailSync.prune(list, keep: 1000, now: Date(), maxAge: .greatestFiniteMagnitude, tombstoneAge: tombstoneAge,
-                       date: { $0.updatedAt })
+        let date: (MailRule) -> Date = { $0.updatedAt }
+        let pruned = MailSync.prune(list, keep: 1000, now: Date(), maxAge: .greatestFiniteMagnitude, tombstoneAge: tombstoneAge,
+                                    date: date)
+        return MailSync.capped(pruned, maxBytes: 60_000, date: date)
     }
 
     private static func prunedSettings(_ settings: MailSettings) -> MailSettings {

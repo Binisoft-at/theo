@@ -2,8 +2,9 @@ import Foundation
 
 /// Something kept in one of the synced mail lists. Items are never overwritten as a whole
 /// list: two devices' lists are joined item by item, and a deleted item stays behind as a
-/// tombstone (`deleted`) for a while so the deletion reaches the other devices.
-public protocol MailSyncItem: Encodable {
+/// tombstone (`deleted`) for a while so the deletion reaches the other devices. Equatable, so
+/// the merge can see two devices' copies are the same without encoding them.
+public protocol MailSyncItem: Encodable, Equatable {
     var syncID: String { get }
     var updatedAt: Date { get }
     var deleted: Bool { get }
@@ -37,6 +38,9 @@ public enum MailSync {
     }
 
     static func winner<T: MailSyncItem>(_ x: T, _ y: T) -> T {
+        // The usual case: this device's copy and iCloud's are the same. Equal values encode
+        // equally, so the tie-break below would keep x too, after encoding both.
+        if x == y { return x }
         if x.updatedAt != y.updatedAt { return x.updatedAt > y.updatedAt ? x : y }
         if x.deleted != y.deleted { return x.deleted ? x : y }
         return encode(y) > encode(x) ? y : x
@@ -75,6 +79,39 @@ public enum MailSync {
             live = Array(live.prefix(max(0, keep)))
         }
         return (live + tombstones).sorted { $0.syncID < $1.syncID }
+    }
+
+    /// The list made to fit in `maxBytes` of text (iCloud's key-value store holds 1 MB for all of
+    /// Theo, and going over stops all of its syncing): while its JSON is larger, the oldest tenth
+    /// of the live items goes, by `date` and then id, so every device drops the same ones.
+    /// Tombstones stay. The order is kept.
+    public static func capped<T: MailSyncItem>(_ items: [T], maxBytes: Int, date: (T) -> Date) -> [T] {
+        var kept = items
+        while encode(kept).utf8.count > maxBytes {
+            let live = kept.filter { !$0.deleted }
+                .sorted { date($0) != date($1) ? date($0) < date($1) : $0.syncID < $1.syncID }
+            guard !live.isEmpty else { break }
+            let dropped = Set(live.prefix(max(1, live.count / 10)).map(\.syncID))
+            kept.removeAll { !$0.deleted && dropped.contains($0.syncID) }
+        }
+        return kept
+    }
+
+    /// Whether `merged` (this device's list joined with iCloud's and trimmed) holds something
+    /// iCloud's `remote` lacks: an item it doesn't have, a newer version of one, or a deletion
+    /// of one. Only then does this device need to write the list back. Dates count to the
+    /// millisecond, as the text keeps them; items trimmed away don't count.
+    public static func isAhead<T: MailSyncItem>(_ merged: [T], of remote: [T]) -> Bool {
+        var theirs: [String: T] = [:]
+        for item in remote { theirs[item.syncID] = item }
+        return merged.contains { item in
+            guard let other = theirs[item.syncID] else { return true }
+            return millis(item.updatedAt) > millis(other.updatedAt) || (item.deleted && !other.deleted)
+        }
+    }
+
+    static func millis(_ date: Date) -> Double {
+        (date.timeIntervalSince1970 * 1000).rounded()
     }
 
     /// JSON with sorted keys and ISO 8601 dates in milliseconds (`isoText`); "" if it can't be

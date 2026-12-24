@@ -286,6 +286,9 @@ public enum ClaudeFailure: Error, Sendable, Equatable {
     /// The model or account doesn't take fallbacks: send again without them.
     case fallbacksUnsupported
     case network(String)
+    /// No answer in time. Unlike other network trouble it isn't sent again by itself: Claude may
+    /// have worked on it (and billed it) all the same.
+    case timedOut
     case refusal
     case schemaFailed
     case truncated
@@ -353,13 +356,14 @@ public enum ClaudeFailure: Error, Sendable, Equatable {
     public var message: String {
         switch self {
         case .badKey: "Claude didn't accept the key. Check it in Settings → Connections → Claude."
-        case .noCredit: "Your Claude credit is used up. Add credit at console.anthropic.com → Billing."
+        case .noCredit: "Your Claude credit is used up. Add credit at platform.claude.com → Settings → Billing."
         case .rateLimited: "Claude got too many requests at once. Theo tries again in a moment."
         case .overloaded: "Claude is overloaded right now. Theo tries again later."
         case .server(let status): "Claude had a problem (error \(status)). Theo tries again later."
         case .badRequest(let text): "Claude didn't take the request: " + MailText.oneLine(text, limit: 160)
         case .fallbacksUnsupported: "This model can't hand over to another one; Theo asks it alone."
         case .network(let text): "Couldn't reach Claude: " + MailText.oneLine(text, limit: 120)
+        case .timedOut: "Claude took too long to answer. Theo tries again later."
         case .refusal: "Claude declined to look at this."
         case .schemaFailed: "Claude's answer didn't come out in the expected form. Theo tries again."
         case .truncated: "Claude's answer was cut off. Theo tries again with less at once."

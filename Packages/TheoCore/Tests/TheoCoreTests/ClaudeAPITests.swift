@@ -188,8 +188,8 @@ struct ClaudeFailureTests {
 
     @Test func onlyPassingTroubleIsRetried() {
         let retried: [ClaudeFailure] = [.rateLimited(retryAfter: nil), .overloaded(retryAfter: 2), .server(503), .network("offline")]
-        let final: [ClaudeFailure] = [.badKey, .noCredit, .badRequest("x"), .fallbacksUnsupported, .refusal, .schemaFailed, .truncated,
-                                      .unparseable, .noModel]
+        let final: [ClaudeFailure] = [.badKey, .noCredit, .badRequest("x"), .fallbacksUnsupported, .timedOut, .refusal, .schemaFailed,
+                                      .truncated, .unparseable, .noModel]
         #expect(retried.allSatisfy { $0.isRetryable })
         #expect(!final.contains { $0.isRetryable })
     }
@@ -200,7 +200,8 @@ struct ClaudeFailureTests {
         #expect(ClaudeFailure.server(502).message.contains("502"))
         #expect(ClaudeFailure.badRequest(String(repeating: "x", count: 500)).message.count < 220)
         let all: [ClaudeFailure] = [.badKey, .noCredit, .rateLimited(retryAfter: 1), .overloaded(retryAfter: nil), .server(500), .badRequest("b"),
-                                    .fallbacksUnsupported, .network("n"), .refusal, .schemaFailed, .truncated, .unparseable, .noModel]
+                                    .fallbacksUnsupported, .network("n"), .timedOut, .refusal, .schemaFailed, .truncated, .unparseable,
+                                    .noModel]
         #expect(all.allSatisfy { !$0.message.isEmpty })
     }
 }

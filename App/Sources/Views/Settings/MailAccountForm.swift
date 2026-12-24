@@ -152,9 +152,9 @@ struct MailAccountForm: View {
         case .gmail:
             return "Gmail needs an app password, not your normal one: myaccount.google.com → Security → 2-Step Verification (turn it on if it's off) → App passwords → type \"Theo\" → Create. Copy the 16 letters here."
         case .gmx:
-            return "In GMX webmail: E-Mail → Settings (the gear) → POP3/IMAP Abruf → tick \"POP3 und IMAP Zugriff erlauben\" → Save. Then use your GMX password here."
+            return "In GMX webmail: E-Mail → Einstellungen (the gear) → POP3/IMAP Abruf → tick \"POP3 und IMAP Zugriff erlauben\" → Speichern. Then use your GMX password here, or an app password if the account has two-factor sign-in (Sicherheit → Anwendungsspezifische Passwörter)."
         case .webDe:
-            return "In WEB.DE webmail: E-Mail → Settings (the gear) → POP3/IMAP Abruf → tick \"POP3 und IMAP Zugriff erlauben\" → Save. Then use your WEB.DE password here."
+            return "In web.de webmail: E-Mail → Einstellungen (the gear) → POP3/IMAP Abruf → tick \"POP3 und IMAP Zugriff erlauben\" → Speichern. Then use your web.de password here, or an app password if the account has two-factor sign-in (Sicherheit → Anwendungsspezifische Passwörter)."
         case .custom:
             return "Your mail provider's IMAP server and password. If it offers app passwords, use one."
         }
