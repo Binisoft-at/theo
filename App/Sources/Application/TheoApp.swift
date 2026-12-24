@@ -413,7 +413,8 @@ struct TheoCommands: Commands {
             Button("Import from Notes…") { inMainWindow { openSheet(on: app) { $0.showImport = true } } }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 #if os(iOS)
-                .disabled(sheetBlocksKeys(app))
+                // Not behind the tour either (Import is the main window's), as Settings.
+                .disabled(app.tour != nil || sheetBlocksKeys(app))
                 #endif
         }
 

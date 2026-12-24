@@ -179,6 +179,12 @@ struct PlanForSheet: View {
             TextField("Day", text: $typedDay, prompt: Text("Type a day: Friday, 2.1., in 3 days"))
                 .textFieldStyle(.plain)
                 .noteField()
+                #if os(iOS)
+                // A short weekday ("fr", "di") stays as typed: no autocorrection to "für" or
+                // "die" when Return is pressed.
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                #endif
                 .focused($typing)
                 .onSubmit {
                     if let day = typedPick { pick(day) }
