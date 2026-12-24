@@ -21,10 +21,11 @@ extension WidgetSnapshot {
     /// groups that are on, ranked like Today's default ("Ranked") layout, then what Today's
     /// carry-over strip offers. During a system Focus only the groups it shows (`focus`, by
     /// default the Focus's groups as stored; nil: every group). Pure: reads the tasks, changes
-    /// nothing.
+    /// nothing. `includeWeek: false` leaves out "This Week" (the snapshot for the watch, which
+    /// has no such widget).
     @MainActor
     static func build(tasks: [TaskItem], groups: [TaskGroup], focus: Set<UUID>? = FocusFilterState.groupIDs,
-                      now: Date = Date(), boundary: DayBoundary = .current) -> WidgetSnapshot {
+                      now: Date = Date(), boundary: DayBoundary = .current, includeWeek: Bool = true) -> WidgetSnapshot {
         let live = tasks.filter { $0.deletedAt == nil }
         let liveGroups = groups.filter { $0.deletedAt == nil }
         // Every live task by group, so each line nests under its real parent (as on Today).
@@ -44,9 +45,11 @@ extension WidgetSnapshot {
         snapshot.buddy = currentBuddy
         #if !os(watchOS)
         // "This Week" (iPhone, iPad, Mac; the watch has no such widget).
-        let usual = usualDayPowerHours(live, today: today, sections: sections, boundary: boundary)
-        snapshot.usualPowerHours = usual
-        snapshot.week = weekDays(from: today, pages: [todayPage, tomorrowPage], active: active, sections: sections, usual: usual, boundary: boundary)
+        if includeWeek {
+            let usual = usualDayPowerHours(live, today: today, sections: sections, boundary: boundary)
+            snapshot.usualPowerHours = usual
+            snapshot.week = weekDays(from: today, pages: [todayPage, tomorrowPage], active: active, sections: sections, usual: usual, boundary: boundary)
+        }
         #endif
         return snapshot
     }
@@ -647,7 +650,7 @@ final class WidgetSnapshotWriter {
             // The widgets' day can stay the same during a Focus while another group changed: the
             // watch, which shows every group, still hears of it (`PhoneWatchLink.send` drops repeats).
             if focus != nil, let didWrite = Self.didWrite {
-                didWrite(WidgetSnapshot.build(tasks: tasks, groups: groups, focus: nil))
+                didWrite(WidgetSnapshot.build(tasks: tasks, groups: groups, focus: nil, includeWeek: false))
             }
             #endif
             return
@@ -666,7 +669,7 @@ final class WidgetSnapshotWriter {
             // The watch follows no Focus (its own snapshot shows every group): it gets the
             // whole day, so its face doesn't switch between the two.
             if let didWrite = Self.didWrite {
-                didWrite(focus == nil ? snapshot : WidgetSnapshot.build(tasks: tasks, groups: groups, focus: nil))
+                didWrite(focus == nil ? snapshot : WidgetSnapshot.build(tasks: tasks, groups: groups, focus: nil, includeWeek: false))
             }
         } catch {
             print("Theo: widget snapshot not written: \(error)")
@@ -842,7 +845,8 @@ final class WidgetSnapshotWriter {
         #if os(macOS)
         checkOffPoll = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
+                // With leeway, so the Mac can group this wakeup with others.
+                try? await Task.sleep(for: .seconds(30), tolerance: .seconds(3))
                 guard let self else { return }
                 if WidgetCheckOffs.hasPending { self.scheduleSoon(after: 0) }
             }

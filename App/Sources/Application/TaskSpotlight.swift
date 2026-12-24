@@ -3,6 +3,7 @@ import CoreData
 import CoreSpotlight
 import Foundation
 import SwiftData
+import TheoCore
 
 /// Keeps Spotlight's index of open tasks and groups current: every open task is indexed as a
 /// `TaskEntity` (title, ID, group path, deadline, tags), every group as a `GroupEntity`, so
@@ -83,10 +84,24 @@ final class TaskSpotlight {
         let open = store.openTasks().filter { $0.loggedFor == nil }
         var current: [UUID: String] = [:]
         var changed: [TaskEntity] = []
+        // Each group's path once, not once per task.
+        var paths: [ObjectIdentifier: String] = [:]
+        for group in groups { paths[ObjectIdentifier(group)] = GroupTree.path(of: group, in: groups) }
         for task in open {
-            let entity = TaskEntity(task, groups: groups)
-            current[entity.id] = entity.indexSignature
-            if !hasRecord || indexed[entity.id] != entity.indexSignature { changed.append(entity) }
+            // The signature read from the task as `TaskEntity(task, groups:)` would make it, so
+            // only a task that changed is made into an entity.
+            let name = task.trimmedTitle
+            var path = "Quick Entry"
+            if let group = task.group, group.deletedAt == nil {
+                path = paths[ObjectIdentifier(group)] ?? GroupTree.path(of: group, in: groups)
+            }
+            let signature = TaskEntity.signatureText(
+                title: name.isEmpty ? "New Task" : name,
+                subtitle: TaskEntity.subtitleText(idLabel: task.idLabel ?? "", groupPath: path),
+                due: task.dueLocal, tags: task.tags, priority: task.priority.rawValue
+            )
+            current[task.uuid] = signature
+            if !hasRecord || indexed[task.uuid] != signature { changed.append(TaskEntity(task, groups: groups)) }
         }
         let gone = indexed.keys.filter { current[$0] == nil }
         // Every group, also those switched off: its page opens from Spotlight.

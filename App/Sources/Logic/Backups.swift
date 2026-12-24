@@ -72,24 +72,34 @@ final class BackupManager {
 
     /// Once a day, quietly: at launch, when the app comes back (iPhone) or becomes active (Mac),
     /// and when a new day starts while it's open. A cheap date check when nothing is due.
-    /// The copy is taken here; turning it into JSON and writing the file happen in the
-    /// background, so launch and the first look of the day don't wait for them.
+    /// The copy is taken, turned into JSON and written in the background, so launch and the
+    /// first look of the day don't wait for it: what's not saved yet is saved first, then a
+    /// context of its own reads the saved data.
     func backUpIfDue() {
         guard enabled, !writing, Persistence.storeKind != .memory, let folder = Self.folder else { return }
         let now = Date()
         if let lastBackup, now.timeIntervalSince(lastBackup) < 20 * 3600 { return }
         if let lastAutomaticFailure, now.timeIntervalSince(lastAutomaticFailure) < 30 * 60 { return }
-        let backup = snapshot(at: now)
-        guard !(backup.tasks.isEmpty && backup.groups.isEmpty) else {
-            lastError = Problem.empty.errorDescription
-            lastAutomaticFailure = now
-            return
-        }
+        if container.mainContext.hasChanges { store.save() }
         writing = true
+        let source = container
         Task.detached(priority: .utility) {
+            // Read only, and only here: none of its tasks or groups leave this closure.
+            let backup = Self.snapshot(in: ModelContext(source), at: now)
+            guard !(backup.tasks.isEmpty && backup.groups.isEmpty) else {
+                await MainActor.run { self.skippedEmpty(at: now) }
+                return
+            }
             let result = Result { try Self.write(backup, to: folder, at: now) }
             await MainActor.run { self.finishAutomatic(result, at: now) }
         }
+    }
+
+    /// Nothing to copy: no empty file, and the next try in 30 minutes.
+    private func skippedEmpty(at now: Date) {
+        writing = false
+        lastError = Problem.empty.errorDescription
+        lastAutomaticFailure = now
     }
 
     private func finishAutomatic(_ result: Result<URL, Error>, at now: Date) {
@@ -182,8 +192,26 @@ final class BackupManager {
     // MARK: - Snapshot and restore
 
     func snapshot(at date: Date = Date()) -> Backup {
-        let store = self.store
-        let groups = store.liveGroups().map { group in
+        Self.snapshot(in: container.mainContext, at: date)
+    }
+
+    /// Every live group, task and saved view of `context`, in stored order (as `liveGroups()`,
+    /// `liveTasks()` and `liveViews()` read them). Uses only `context`, so the daily backup can
+    /// read from a context of its own off the main thread.
+    nonisolated private static func snapshot(in context: ModelContext, at date: Date) -> Backup {
+        let groupDescriptor = FetchDescriptor<TaskGroup>(
+            predicate: #Predicate<TaskGroup> { $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\TaskGroup.sortOrder)]
+        )
+        let taskDescriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+        )
+        let viewDescriptor = FetchDescriptor<SavedView>(
+            predicate: #Predicate<SavedView> { $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\SavedView.sortOrder)]
+        )
+        let groups = ((try? context.fetch(groupDescriptor)) ?? []).map { group in
             Backup.Group(
                 uuid: group.uuid, name: group.name, symbol: group.symbol, colorName: group.colorName, sortOrder: group.sortOrder,
                 isCollapsed: group.isCollapsed, isProject: group.isProject, notes: group.notes, dueDate: group.dueDate,
@@ -192,7 +220,7 @@ final class BackupManager {
                 traitDueDays: group.traitDueDays, extrasRaw: group.extrasRaw
             )
         }
-        let tasks = store.liveTasks().map { task in
+        let tasks = ((try? context.fetch(taskDescriptor)) ?? []).map { task in
             Backup.Task(
                 uuid: task.uuid, title: task.title, notes: task.notes, isDone: task.isDone, completedAt: task.completedAt,
                 createdAt: task.createdAt, sortOrder: task.sortOrder, indent: task.indent, priorityRaw: task.priorityRaw,
@@ -203,7 +231,7 @@ final class BackupManager {
                 traitProposalGroupID: task.traitProposalGroupID, extrasRaw: task.extrasRaw
             )
         }
-        let views = store.liveViews().map { view in
+        let views = ((try? context.fetch(viewDescriptor)) ?? []).map { view in
             Backup.View(uuid: view.uuid, name: view.name, symbol: view.symbol, colorName: view.colorName,
                         sortOrder: view.sortOrder, isFavorite: view.isFavorite, queryRaw: view.queryRaw, createdAt: view.createdAt)
         }

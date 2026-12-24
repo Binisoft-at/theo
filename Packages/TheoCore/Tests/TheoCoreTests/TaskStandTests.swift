@@ -82,4 +82,17 @@ struct TaskSearchTests {
         #expect(TaskSearch.matches("buero", title: "Aufräumen", tags: ["büro"]))
         #expect(TaskSearch.transliterated("Grüße") == "gruesse")
     }
+
+    @Test func repeatedSearchesAnswerAlike() {
+        #expect(TaskSearch.matches("mueller", title: "Anruf Müller"))
+        #expect(TaskSearch.matches("mueller", title: "Anruf Müller"))
+        #expect(!TaskSearch.matches("mueller", title: "Anruf Muller"))
+        #expect(TaskSearch.matches("steuer", title: "Steuererklärung", notes: "Belege sammeln"))
+        #expect(!TaskSearch.matches("kasse", title: "Steuererklärung", notes: "Belege sammeln"))
+        #expect(!TaskSearch.matches("kasse", title: "Steuererklärung", notes: "Belege sammeln"))
+        // A changed text is read anew, never from what its old text gave.
+        #expect(TaskSearch.matches("kasse", title: "Steuererklärung", notes: "Belege für die Kasse"))
+        #expect(TaskSearch.matches("strasse", title: "Hauptstraße 5"))
+        #expect(!TaskSearch.matches("strasse", title: "Hauptweg 5"))
+    }
 }
