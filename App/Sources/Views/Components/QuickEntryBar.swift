@@ -521,6 +521,8 @@ struct QuickEntryBar: View {
         } label: {
             Image(systemName: "arrow.up.circle.fill")
                 .theoFont(.title2)
+                // Capped as the + and the grid are, so the typed words keep the bar's width.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(.tint)
                 .frame(minWidth: Self.handleSide, minHeight: Self.handleSide)
                 .modifier(ComposerHoverFill(shape: Circle()))
@@ -1069,6 +1071,9 @@ struct QuickEntryBar: View {
             .scaleEffect(carrying ? 0.8 : 1)
             .animation(animation, value: carrying)
             .animation(animation, value: isSubtask)
+            // Past the first accessibility size the + kept growing and squeezed what's typed
+            // into a narrow column, broken mid-word ("Mon-day").
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     #if os(iOS)
@@ -1348,6 +1353,8 @@ struct QuickEntryBar: View {
             .foregroundStyle(style)
             .contentTransition(.symbolEffect(.replace))
             .animation(Motion.resolved(Motion.tap), value: placed)
+            // Capped as the + is (see `insertGlyph`).
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// The task travelling with the finger onto the grid (see `matrixHandle`).

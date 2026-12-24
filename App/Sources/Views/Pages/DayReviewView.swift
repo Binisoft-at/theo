@@ -350,9 +350,14 @@ struct DayReviewView: View {
                     // One number on one line ("1,25", never "1,2" over "5").
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    // The figure gets the room first: the unit gives way before it does (at the
+                    // largest sizes "1,25" shrank under a full-size "PH").
+                    .layoutPriority(1)
                 Text("PH")
                     .theoFont(.title2, weight: .semibold, design: .rounded)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             Text(isToday ? "worked so far" : "worked")
                 .theoFont(.caption)
@@ -433,7 +438,9 @@ struct DayReviewView: View {
     private func comparisonLine(delta: Double, average: Double) -> some View {
         let ahead = delta >= 0
         let text = "\(DayReview.signed(delta)) vs. a usual day"
-        let usual = "Usual day " + PowerHours.usualDay(average) + ": the average of the days with work in the last \(compareDays) days"
+        // The usual day as Today, Plan and the This Week widget say it (to the quarter), with a
+        // no-break space so "PH" never wraps away from its number.
+        let usual = "Usual day " + PowerHours.usualDay(average).replacingOccurrences(of: " ", with: "\u{00A0}") + ": the average of the days with work in the last \(compareDays) days"
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: ahead ? "arrow.up.right" : "arrow.down.right")
                 .contentTransition(.symbolEffect(.replace))

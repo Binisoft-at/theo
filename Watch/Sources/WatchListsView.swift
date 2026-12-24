@@ -87,14 +87,19 @@ struct WatchListLabel: View {
                 .frame(width: badge, height: badge)
                 .background(color.gradient, in: Circle())
                 .accessibilityHidden(true)
+            // At large text a one-word name shrinks a little to stay whole ("Upcomi…" before);
+            // a longer one wraps at a space onto a second line.
             Text(title)
-                .lineLimit(1)
+                .lineLimit(title.contains(" ") ? 2 : 1)
+                .minimumScaleFactor(0.75)
             Spacer(minLength: 4)
             if count > 0 {
                 Text("\(count)")
                     .fontDesign(.rounded)
                     .monospacedDigit()
                     .foregroundStyle(countIsAlert ? AnyShapeStyle(Tint.overdue) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+                    // The count keeps every digit.
+                    .fixedSize()
             }
         }
         .padding(.leading, CGFloat(min(level, 3)) * 12)

@@ -1261,15 +1261,22 @@ private struct SettingsPaneRow: View {
     let pane: SettingsPane
     let summary: String
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 12) {
+        // At accessibility sizes the tile goes above the words, as in the Settings app: beside
+        // it the names broke mid-word ("Re-minders", "Con-nec-tions").
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             IconTile(symbol: pane.tileSymbol, color: pane.tileColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(pane.title)
                 Text(summary)
                     .theoFont(.footnote)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             }
             // The line between rows starts under the name, as with the tiles' other rows.
             .alignmentGuide(.listRowSeparatorLeading) { dimensions in dimensions[.leading] }

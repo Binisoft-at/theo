@@ -95,7 +95,7 @@ struct MoveSheet: View {
         #if os(macOS)
         .frame(minWidth: 360, minHeight: 420)
         #else
-        .presentationDetents([.medium, .large])
+        .theoSheetDetents()
         .theoSheetBackground()
         #endif
     }
@@ -404,7 +404,7 @@ struct TagSheet: View {
         #if os(macOS)
         .frame(minWidth: 340, minHeight: 400)
         #else
-        .presentationDetents([.medium, .large])
+        .theoSheetDetents()
         .theoSheetBackground()
         #endif
     }

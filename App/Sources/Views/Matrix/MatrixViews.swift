@@ -670,7 +670,7 @@ struct MatrixPageView: View {
                 #endif
             }
         }
-        .presentationDetents([.medium, .large])
+        .theoSheetDetents()
         .theoSheetBackground()
     }
 

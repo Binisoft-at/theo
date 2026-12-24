@@ -397,6 +397,8 @@ jobs:
           # and the bottom bar with its chips.
           AX5="UICTContentSizeCategoryAccessibilityXXXL"
           shoot today-ax5-light -TheoScreen today -UIPreferredContentSizeCategoryName "$AX5"
+          # The things-waiting card opened at AX5: its counts wrap inside the screen's margins.
+          shoot today-ax5-inbox-light -TheoScreen today -TheoInboxOpen -UIPreferredContentSizeCategoryName "$AX5"
           shoot plan-ax5-light -TheoScreen plan -UIPreferredContentSizeCategoryName "$AX5"
           shoot focus-ax5-light -TheoScreen focus -UIPreferredContentSizeCategoryName "$AX5"
           UNTIL="review up" shoot review-ax5-light -TheoScreen review -UIPreferredContentSizeCategoryName "$AX5"
@@ -673,6 +675,7 @@ jobs:
               wshoot watch-small-group -TheoScreen group
               wshoot watch-small-project -TheoScreen project
               wshoot watch-small-ax-today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+              wshoot watch-small-ax-lists -TheoScreen lists -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
               ls -l shots/watch-small-*.png >> "$SMALL_LOG" 2>&1
               xcrun simctl shutdown "$UDID"
               xcrun simctl delete "$UDID"
