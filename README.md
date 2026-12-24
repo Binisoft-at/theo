@@ -15,6 +15,36 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.25: Theo reads your mail, and gives its take on your tasks
+
+- **Mail** (iPhone tab bar; ⇧⌘E in the iPad and Mac sidebar): connect Gmail, GMX, web.de or a
+  mailbox on your own domain in Settings → Connections → Mail (with an app password; Theo only
+  reads, never sends, moves or deletes). Theo fetches the last week's mail and sorts it from
+  every inbox into **Important**, **Normal** and **Other**. Each mail shows the address it came
+  to. Important mails get a two-line summary and **why** they matter.
+- **Groups**: put addresses together, like "Nachhilfe", and the chip on top of the Mail page
+  shows only their mails. A whole domain works too ("@school.example.org").
+- **What Matters to Me**: tell Theo in your own words what to watch out for. **Rules** say
+  which mails to ignore, always treat as important or never turn into tasks.
+- **Respond** opens the mail in the Gmail app or on the web, or your GMX, web.de or own
+  webmail, or starts a reply.
+- **Task suggestions**: when a mail needs doing, Theo suggests a task with a deadline and Power
+  Hours. **Add** puts it in a "Mails" group of its own, **Edit…** changes it first, **✕** drops
+  it. Nothing becomes a task without your tap. The task links back to its mail.
+- **Theo learns**: touch and hold (right-click on the Mac) a mail to say it's more or less
+  important or to ignore mails like it, and add a word on why. Theo keeps your corrections and
+  what you add or drop, notices patterns ("You've moved 3 mails from this sender to Other.
+  Always?") and now and then asks a short question, so it needs you less over time.
+- **Buddy** (Lists → Buddy; ⇧⌘B): Theo reads your open tasks and says where to start, what to
+  watch out for, which themes run through them and what could be tidied up. You can also ask it
+  a question about your tasks. It only recommends; nothing changes until you do it.
+- **Claude** does the reading: paste an API key from the Claude Console in Settings →
+  Connections → Claude and pick the model. The mails' text and your open tasks' titles go to
+  Anthropic for that; passwords and the key stay in your iCloud Keychain. Mail summaries are in
+  German by default (Settings → Connections → Claude → Language).
+- **Tabs**: on iPhone the tab bar is now Today, Plan, Mail, Lists and Search; Overview moved
+  under Lists, next to the new Buddy card.
+
 ## New in 1.24: the keyboard and pointer on iPad and Mac, numbers that agree, large text that fits
 
 - **Keyboard** (iPad and Mac): ⌘Return checks a line off and moves on to the next open line

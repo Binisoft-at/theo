@@ -103,6 +103,39 @@ Whenever `cloudkit/schema.ckdb` gains fields (like the estimates, matrix, remind
 subprojects and planned-day fields), run step 4 again (CloudKit schema workflow → Deploy Schema Changes) before
 installing a build that uses them. Otherwise the new fields can't sync in Production.
 
+## 4a. Mail and Claude (in the app, on one device)
+
+Everything below is typed into Theo itself and syncs to your other devices through iCloud
+(passwords and the key through the iCloud Keychain). Nothing goes into this repository.
+
+**Gmail** (needs 2-Step Verification on the Google account):
+1. https://myaccount.google.com/apppasswords → App name `Theo` → **Create** → copy the
+   16-letter password.
+2. Theo → Settings → Connections → Mail → **Add Account…** → Gmail → your Gmail address and that
+   password → **Check & Save**.
+
+**GMX**: https://www.gmx.net → sign in → **E-Mail** → **Einstellungen** → **POP3/IMAP Abruf** →
+tick **E-Mails über externe Programme verwalten** → **Speichern**. If the account has two-factor
+sign-in, make an app password under **Sicherheit** → **Anwendungsspezifische Passwörter**. In
+Theo: **Add Account…** → GMX → address and password → **Check & Save**.
+
+**web.de**: https://web.de → sign in → **E-Mail** → **Einstellungen** → **POP3/IMAP Abruf** →
+tick **E-Mails über externe Programme verwalten** → **Speichern** (app password as for GMX). In
+Theo: **Add Account…** → web.de.
+
+**Own domain**: **Add Account…** → Other → address, password, the IMAP server your host names
+(port 993) and, if you like, the address of its webmail for Respond.
+
+**Claude**:
+1. https://platform.claude.com → sign in → **Settings** → **Billing**: add credit (a few euros
+   last a long while; each mail costs a fraction of a cent to a cent).
+2. **API Keys** → **Create Key** → name `Theo` → copy it.
+3. Theo → Settings → Connections → Claude → paste the key → **Check Key**, then pick the model.
+4. Optional: **Settings** → **Limits** in the Console caps the monthly spend.
+
+The mails' text and the titles of open tasks go to Anthropic to be read; Anthropic doesn't
+train on API data. Remove an account or the key in the same settings to stop.
+
 ## 5. Release
 
 - https://github.com/Binisoft-at/theo/actions/workflows/testflight.yml → **Run workflow** →

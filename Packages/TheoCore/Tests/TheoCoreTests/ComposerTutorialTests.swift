@@ -364,10 +364,10 @@ struct TutorialTests {
     /// 1.19: one step on the icon menus, Shortcuts, the watch and Recently Deleted.
     @Test func whatsNewInVersion32() {
         let steps = TutorialCatalog.steps(newerThan: 31)
-        #expect(TutorialCatalog.version == 32)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["keys-in-lists", "asks-first"])
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("keys-in-lists"))
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("asks-first"))
         #expect(TutorialCatalog.chapter(for: "keys-in-lists") == .devices)
         #expect(TutorialCatalog.chapter(for: "asks-first") == .basics)
         let keys = TutorialCatalog.steps.first { $0.id == "keys-in-lists" }
@@ -375,6 +375,22 @@ struct TutorialTests {
         #expect(keys?.macBody.contains("\u{2318}X") == true)
         let asks = TutorialCatalog.steps.first { $0.id == "asks-first" }
         #expect(asks?.body.contains("bis 20.12.") == true)
+    }
+
+    /// 1.25: one step on the Mail page and one on the Buddy page.
+    @Test func whatsNewInVersion33() {
+        let steps = TutorialCatalog.steps(newerThan: 32)
+        #expect(TutorialCatalog.version == 33)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["mail-sorted", "buddy-take"])
+        #expect(TutorialCatalog.chapter(for: "mail-sorted") == .connections)
+        #expect(TutorialCatalog.chapter(for: "buddy-take") == .planning)
+        let mail = TutorialCatalog.steps.first { $0.id == "mail-sorted" }
+        #expect(mail?.body.contains("Settings \u{2192} Connections \u{2192} Claude") == true)
+        #expect(mail?.macBody.contains("\u{21E7}\u{2318}E") == true)
+        let everywhere = TutorialCatalog.steps.first { $0.id == "everywhere" }
+        #expect(everywhere?.body.contains("Today, Plan, Mail, Lists and Search") == true)
     }
 
     @Test func whatsNewInVersion31() {

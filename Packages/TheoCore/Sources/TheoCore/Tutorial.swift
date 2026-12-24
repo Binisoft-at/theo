@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 32
+    public static let version = 33
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -550,7 +550,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "overview", since: 6, symbol: "chart.pie",
             title: "The big picture",
-            body: "The Overview tab sums it all up: what's open and how big, what's due in the next two weeks, every group with its size and what's pressing, the priorities, ongoing work and the biggest open blocks. Tap any card to open the list behind it. A task with subtasks shows their Power Hours added up (Σ).",
+            body: "Lists → Overview sums it all up: what's open and how big, what's due in the next two weeks, every group with its size and what's pressing, the priorities, ongoing work and the biggest open blocks. Tap any card to open the list behind it. A task with subtasks shows their Power Hours added up (Σ).",
             macBody: "Overview (⇧⌘O) sums it all up: what's open and how big, what's due in the next two weeks, every group with its size and what's pressing, the priorities, ongoing work and the biggest open blocks. Click any card to open the list behind it. Hover between two lines and click the + to add a task right there; swipe right or left with two fingers to indent or outdent.",
             goal: .none
         ),
@@ -660,6 +660,20 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "mail-sorted", since: 33, symbol: "envelope.badge",
+            title: "Theo reads your mail",
+            body: "Mail in the tab bar sorts the inboxes you connect in Settings \u{2192} Connections \u{2192} Mail into Important, Normal and Other, each with the address it came to. Important mails get a short summary and why they matter, and Respond opens the mail in Gmail or your webmail. When a mail needs doing, Theo suggests a task: Add puts it in your Mails group, Edit\u{2026} changes it first, \u{2715} drops it. Touch and hold a mail to tell Theo it got one wrong or to ignore mails like it; Theo learns from that and now and then asks. Claude does the reading: add your key in Settings \u{2192} Connections \u{2192} Claude.",
+            macBody: "Mail (\u{21E7}\u{2318}E) sorts the inboxes you connect in Settings \u{2192} Connections \u{2192} Mail into Important, Normal and Other, each with the address it came to. Important mails get a short summary and why they matter, and Respond opens the mail in Gmail or your webmail. When a mail needs doing, Theo suggests a task: Add puts it in your Mails group, Edit\u{2026} changes it first, \u{2715} drops it. Right-click a mail to tell Theo it got one wrong or to ignore mails like it; Theo learns from that and now and then asks. Claude does the reading: add your key in Settings \u{2192} Connections \u{2192} Claude.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "buddy-take", since: 33, symbol: "sparkles",
+            title: "Theo's take on your tasks",
+            body: "Lists \u{2192} Buddy lets Theo read your open tasks and say where to start, what to watch out for, which themes run through them and what could be tidied up. It only recommends: nothing changes until you do it. Tap a task it names to open it, or ask Theo a question about your tasks. Mail groups like \u{201C}Nachhilfe\u{201D} on the Mail page show only the mails from their addresses, and What Matters to Me tells Theo what to look out for.",
+            macBody: "Buddy (\u{21E7}\u{2318}B) lets Theo read your open tasks and say where to start, what to watch out for, which themes run through them and what could be tidied up. It only recommends: nothing changes until you do it. Click a task it names to open it, or ask Theo a question about your tasks. Mail groups like \u{201C}Nachhilfe\u{201D} on the Mail page show only the mails from their addresses, and What Matters to Me tells Theo what to look out for.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "tidy-tags", since: 30, symbol: "tag",
             title: "Tidy tags and groups",
             body: "On a tag's page, \u{22EF} \u{2192} Rename Tag\u{2026} changes it on every task, and renaming it to a tag you already use merges the two. Remove Tag from All Tasks takes it off everywhere, with Undo. Subtasks on Search, Upcoming and tag pages show \u{21B3} and the task they belong to. In Move\u{2026}, type to narrow the groups. Search finds \u{201C}M\u{00FC}ller\u{201D} when you type \u{201C}Mueller\u{201D}.",
@@ -756,8 +770,8 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "everywhere", since: 1, symbol: "applewatch",
             title: "Everywhere you are",
-            body: "Today, Plan, Overview, Lists and Search are in the tab bar; Upcoming, the Matrix, History and each group are under Lists. Search finds everything. Theo syncs with your Mac through iCloud, and on Apple Watch you can check things off and add tasks by voice.",
-            macBody: "Every page is in the sidebar: hold ⌘ to see its shortcut (⌘1–9, ⇧⌘O Overview, ⇧⌘A All Tasks), and Help → Keyboard Shortcuts (⌘/) lists the rest. ⌘F searches everything from the top of the sidebar, ⇧⌘F opens the focus timer, and the menu bar icon adds tasks from anywhere. Theo syncs with your iPhone through iCloud, and on Apple Watch you can check things off and add tasks by voice.",
+            body: "Today, Plan, Mail, Lists and Search are in the tab bar; Overview, Buddy, Upcoming, the Matrix, History and each group are under Lists. Search finds everything. Theo syncs with your Mac through iCloud, and on Apple Watch you can check things off and add tasks by voice.",
+            macBody: "Every page is in the sidebar: hold ⌘ to see its shortcut (⌘1–9, ⇧⌘O Overview, ⇧⌘E Mail, ⇧⌘B Buddy, ⇧⌘A All Tasks), and Help → Keyboard Shortcuts (⌘/) lists the rest. ⌘F searches everything from the top of the sidebar, ⇧⌘F opens the focus timer, and the menu bar icon adds tasks from anywhere. Theo syncs with your iPhone through iCloud, and on Apple Watch you can check things off and add tasks by voice.",
             goal: .none
         ),
         TutorialStep(
@@ -856,6 +870,8 @@ public enum TutorialCatalog {
         "paste-lists": .typing, "notes-import": .typing, "waits-for-you": .connections,
         // Version 32.
         "keys-in-lists": .devices, "asks-first": .basics,
+        // Version 33.
+        "mail-sorted": .connections, "buddy-take": .planning,
     ]
 }
 
