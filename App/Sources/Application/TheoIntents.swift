@@ -194,14 +194,19 @@ struct TaskEntityQuery: EntityStringQuery {
         let groups = store.liveGroups()
         // Only the open lines, not the whole history.
         let open = store.openTasks().filter { $0.loggedFor == nil }
-        // An ID first ("SL-3", "t-57"), then titles that contain the text.
+        // An ID first ("SL-3", "t-57"), then the tasks the app's own search finds for the words
+        // (every word, any order, accents and umlauts spelled out don't matter, tags too):
+        // titles that start with what was said first, then the rest, each in page order.
         let byID = open.filter { task in
             task.idLabels.contains { $0.caseInsensitiveCompare(text) == .orderedSame }
         }
         let byTitle = open.filter { task in
-            task.title.localizedCaseInsensitiveContains(text) && !byID.contains { $0 === task }
+            !byID.contains { $0 === task } && TaskSearch.matches(text, title: task.title, tags: task.tags)
         }
-        return (byID + byTitle).prefix(Self.limit).map { TaskEntity($0, groups: groups) }
+        let start = TaskSearch.fold(text)
+        let first = byTitle.filter { TaskSearch.fold($0.trimmedTitle).hasPrefix(start) }
+        let rest = byTitle.filter { !TaskSearch.fold($0.trimmedTitle).hasPrefix(start) }
+        return (byID + first + rest).prefix(Self.limit).map { TaskEntity($0, groups: groups) }
     }
 
     /// Today's open plan in page order, then the other open tasks with a deadline, soonest first.
@@ -286,10 +291,11 @@ struct GroupEntityQuery: EntityStringQuery {
         guard let app = AppModel.shared else { return [] }
         let groups = app.store.liveGroups()
         let ordered = GroupTree.ordered(groups).map { $0.group }
-        // Names first ("Work"), then groups inside a match ("Work › Clients").
-        let byName = ordered.filter { $0.displayName.localizedCaseInsensitiveContains(text) }
+        // Names first ("Work"), then groups inside a match ("Work › Clients"), by the rule of the
+        // app's own search (every word, any order, accents don't matter).
+        let byName = ordered.filter { TaskSearch.matches(text, title: $0.displayName) }
         let byPath = ordered.filter { group in
-            !byName.contains { $0 === group } && GroupTree.path(of: group, in: groups).localizedCaseInsensitiveContains(text)
+            !byName.contains { $0 === group } && TaskSearch.matches(text, title: GroupTree.path(of: group, in: groups))
         }
         return (byName + byPath).map { GroupEntity($0, groups: groups) }
     }

@@ -44,7 +44,10 @@ struct AllTasksView: View {
 
     var body: some View {
         let query = self.query
-        let result = QueryBuilder.build(tasks: tasks, groups: groups, query: query, today: app.dayStart, collapsed: app.collapsedTaskIDs)
+        // The line being typed in, as it was called when typing began (see `QueryBuilder.build`).
+        let editing: (id: UUID, title: String)? = app.editingTaskID.flatMap { id in app.editingTaskTitle.map { (id: id, title: $0) } }
+        let result = QueryBuilder.build(tasks: tasks, groups: groups, query: query, today: app.dayStart, collapsed: app.collapsedTaskIDs,
+                                        editing: editing)
 
         TaskListView(rows: result.rows, allowsReorder: false, defaultGroupID: query.quickEntryOnly ? nil : query.groupIDs.first) {
             header(query: query, rows: result.rows, matched: result.matched)
@@ -333,6 +336,12 @@ struct QueryEditor: View {
     let tags: [String]
 
     @Environment(\.dismiss) private var dismiss
+    /// What's typed in the search field. It reaches the query after a short pause, so the list
+    /// behind the sheet isn't rebuilt (and the setting written) for every letter.
+    @State private var searchText = ""
+    /// The search the field last handed to the query: a change to anything else came from
+    /// outside (Reset), and the field takes it.
+    @State private var sentSearch = ""
 
     /// Groups that are off, or inside one that is (shown dimmed with a pause sign).
     private var offIDs: Set<UUID> { GroupTree.inactiveIDs(groups) }
@@ -351,7 +360,13 @@ struct QueryEditor: View {
                     ForEach(TaskQuery.Status.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                TextField("Search titles and notes", text: $query.search)
+                TextField("Search titles and notes", text: $searchText)
+                    .task(id: searchText) {
+                        guard searchText != query.search else { return }
+                        do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                        sentSearch = searchText
+                        query.search = searchText
+                    }
             }
 
             Section("Group & Order") {
@@ -409,6 +424,20 @@ struct QueryEditor: View {
         }
         .formStyle(.grouped)
         .theoBodyFont()
+        .onAppear {
+            searchText = query.search
+            sentSearch = query.search
+        }
+        // Done right after typing: the last letters still count.
+        .onDisappear {
+            if searchText != query.search { query.search = searchText }
+        }
+        // Reset (and any other change from outside) reaches the field too.
+        .onChange(of: query.search) { _, new in
+            guard new != sentSearch else { return }
+            sentSearch = new
+            searchText = new
+        }
         .navigationTitle("Filters")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

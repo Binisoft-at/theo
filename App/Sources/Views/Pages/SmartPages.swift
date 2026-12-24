@@ -434,6 +434,9 @@ struct TagView: View {
     @Query private var tasks: [TaskItem]
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
+    /// Rename Tag… is open (the tag), and the new name typed there.
+    @State private var renaming: String?
+    @State private var newName = ""
 
     init(tag: String) {
         self.tag = tag
@@ -498,11 +501,25 @@ struct TagView: View {
                     }
                     .disabled(rows.isEmpty)
                     #endif
+                    Divider()
+                    // On every task with it (finished ones too), in group defaults and views.
+                    Button {
+                        newName = tag
+                        renaming = tag
+                    } label: {
+                        Label("Rename Tag…", systemImage: "pencil")
+                    }
+                    Button(role: .destructive) {
+                        Motion.animate(Motion.list) { app.removeTagEverywhere(tag, follow: true) }
+                    } label: {
+                        Label("Remove Tag from All Tasks", systemImage: "trash")
+                    }
                 } label: {
                     Label("More", systemImage: "ellipsis")
                 }
             }
         }
+        .modifier(TagRenameAlert(tag: $renaming, name: $newName, follows: { _ in true }))
     }
 
     /// A saved view of this tag's open tasks, opened right away (it stays in the sidebar).

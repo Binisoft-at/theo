@@ -73,4 +73,13 @@ struct TaskSearchTests {
         #expect(TaskSearch.matches("  ", title: "Alles"))
         #expect(TaskSearch.matches("notiz", title: "Titel", notes: "Eine Notiz dazu"))
     }
+
+    @Test func umlautsSpelledOutFindTheUmlauts() {
+        #expect(TaskSearch.matches("mueller", title: "Anruf bei Frau Müller"))
+        #expect(TaskSearch.matches("Müller", title: "Mail an Mueller"))
+        #expect(TaskSearch.matches("strasse", title: "Hauptstraße 5"))
+        #expect(!TaskSearch.matches("mueller", title: "Muller Kaffee"))
+        #expect(TaskSearch.matches("buero", title: "Aufräumen", tags: ["büro"]))
+        #expect(TaskSearch.transliterated("Grüße") == "gruesse")
+    }
 }

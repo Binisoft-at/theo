@@ -57,4 +57,19 @@ public enum Tags {
         tag = tag.replacingOccurrences(of: " ", with: "-")
         return tag
     }
+
+    /// `tags` with `old` renamed to `new`; a name already there merges into it ("#buero" renamed
+    /// to "büro" next to "#büro" leaves one "#büro"). Unchanged when either cleans to nothing.
+    public static func renamed(_ tags: [String], from old: String, to new: String) -> [String] {
+        let from = clean(old), to = clean(new)
+        guard !from.isEmpty, !to.isEmpty else { return tags }
+        return normalize(tags.map { clean($0) == from ? to : $0 })
+    }
+
+    /// `tags` without `tag`. Unchanged when it cleans to nothing.
+    public static func removed(_ tags: [String], _ tag: String) -> [String] {
+        let gone = clean(tag)
+        guard !gone.isEmpty else { return tags }
+        return normalize(tags.filter { clean($0) != gone })
+    }
 }
