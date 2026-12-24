@@ -495,6 +495,107 @@ struct ThaliaExchangeTests {
         #expect(try stamp(folder, "2026-11-20") == "2026-11-22T08:00:00+01:00")
     }
 
+    func factIDs(_ folder: URL, _ day: String) throws -> [String] {
+        let data = try Data(contentsOf: BinisoftExchange.dayFileURL(appFolder: folder, day: day))
+        guard case .success(let read) = ExchangeReader.dayFile(data) else { return ["unreadable"] }
+        return read.file.facts.map(\.id)
+    }
+
+    /// "An Thalia liefern" switched off: the emptied days carry the time of writing, so Thalia
+    /// takes them (under the old stamp it would keep its fuller copy). Switched on again, the
+    /// days come back newer than the emptied ones.
+    @Test func switchingOffTakesTheDaysOutOfThalia() throws {
+        let folder = temporaryFolder()
+        var task = done("T8", "Ablage", group: "22CD", at: "2026-11-21T09:00:00+01:00")
+        task.modifiedAt = date("2026-11-21T09:00:00+01:00")
+        try syncStamped([task], folder: folder, now: "2026-11-21T09:00:05+01:00")
+        #expect(try stamp(folder, "2026-11-21") == "2026-11-21T09:00:00+01:00")
+        try ThaliaExchangeWriter.sync([:], source: "theo", appFolder: folder, today: "2026-11-22",
+                                      now: date("2026-11-22T10:00:00+01:00"), timeZone: vienna, mayEmptyAll: true,
+                                      stamps: .init(days: [:], tasks: [:]))
+        #expect(try stamp(folder, "2026-11-21") == "2026-11-22T10:00:00+01:00")
+        #expect(try factIDs(folder, "2026-11-21") == [])
+        try syncStamped([task], folder: folder, now: "2026-11-22T11:00:00+01:00")
+        #expect(try factIDs(folder, "2026-11-21") == ["task-T8"])
+        #expect(try stamp(folder, "2026-11-21") == "2026-11-22T10:00:01+01:00")
+    }
+
+    /// The repair stamped every day with the time of writing; a check-off made earlier arrives
+    /// through iCloud afterwards: the day still gets newer than the repair's file.
+    @Test func aChangeThatArrivesAfterTheRepairStillReachesThalia() throws {
+        let folder = temporaryFolder()
+        var a = done("A", "Eins", group: "22CD", at: "2026-11-20T09:00:00+01:00")
+        a.modifiedAt = date("2026-11-20T09:00:00+01:00")
+        try syncStamped([a], folder: folder, now: "2026-11-22T08:00:00+01:00", useNow: true, rewriteAll: true)
+        #expect(try stamp(folder, "2026-11-20") == "2026-11-22T08:00:00+01:00")
+        var b = done("B", "Zwei", group: "22CD", at: "2026-11-20T10:00:00+01:00")
+        b.modifiedAt = date("2026-11-21T12:00:00+01:00")
+        try syncStamped([a, b], folder: folder, now: "2026-11-22T08:05:00+01:00")
+        #expect(try factIDs(folder, "2026-11-20") == ["task-A", "task-B"])
+        #expect(try stamp(folder, "2026-11-20") == "2026-11-22T08:00:01+01:00")
+    }
+
+    /// The iPhone wrote the day at 10:05; the watch's check-off from 10:00 arrives later: the
+    /// new file is newer, not a tie with the old one.
+    @Test func aLateCheckOffFromAnotherDeviceStillWins() throws {
+        let folder = temporaryFolder()
+        var a = done("A", "Eins", group: "22CD", at: "2026-11-22T10:05:00+01:00")
+        a.modifiedAt = date("2026-11-22T10:05:00+01:00")
+        try syncStamped([a], folder: folder, now: "2026-11-22T10:05:05+01:00")
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T10:05:00+01:00")
+        var b = done("B", "Zwei", group: "22CD", at: "2026-11-22T10:00:00+01:00")
+        b.modifiedAt = date("2026-11-22T10:00:00+01:00")
+        try syncStamped([a, b], folder: folder, now: "2026-11-22T10:10:00+01:00")
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T10:05:01+01:00")
+    }
+
+    /// Facts that left together with their tasks (a store that lost records): the day doesn't
+    /// get newer, so a device that lost data doesn't take it out of Thalia.
+    @Test func factsGoneWithTheirTasksDontMakeTheDayNewer() throws {
+        let folder = temporaryFolder()
+        var a = done("A", "Eins", group: "22CD", at: "2026-11-22T08:00:00+01:00")
+        a.modifiedAt = date("2026-11-22T08:00:00+01:00")
+        var b = done("B", "Zwei", group: "22CD", at: "2026-11-22T09:00:00+01:00")
+        b.modifiedAt = date("2026-11-22T09:00:00+01:00")
+        try syncStamped([a, b], folder: folder, now: "2026-11-22T09:00:05+01:00")
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T09:00:00+01:00")
+        try syncStamped([a], folder: folder, now: "2026-11-22T10:00:00+01:00")
+        #expect(try factIDs(folder, "2026-11-22") == ["task-A"])
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T08:00:00+01:00")
+    }
+
+    /// A restored backup took today's work away for good: the emptied day keeps its old stamp,
+    /// so Theo sends every day again after a restore, and the repair empties it in Thalia.
+    @Test func aRepairEmptiesADayARestoreTookAway() throws {
+        let folder = temporaryFolder()
+        var u = done("U", "Ablage", group: "22CD", at: "2026-11-20T09:00:00+01:00")
+        u.modifiedAt = date("2026-11-20T09:00:00+01:00")
+        var t = done("T", "Rechnung", group: "22CD", at: "2026-11-22T09:00:00+01:00")
+        t.modifiedAt = date("2026-11-22T09:00:00+01:00")
+        try syncStamped([u, t], folder: folder, now: "2026-11-22T09:00:05+01:00")
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T09:00:00+01:00")
+        // T is gone from the store (not even in the trash).
+        try syncStamped([u], folder: folder, now: "2026-11-22T11:00:00+01:00")
+        #expect(try factIDs(folder, "2026-11-22") == [])
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T09:00:00+01:00")
+        try syncStamped([u], folder: folder, now: "2026-11-22T12:00:00+01:00", useNow: true, rewriteAll: true)
+        #expect(try factIDs(folder, "2026-11-22") == [])
+        #expect(try stamp(folder, "2026-11-22") == "2026-11-22T12:00:00+01:00")
+    }
+
+    /// The main task was finished on the 20th with 2 PH; its step (finished on the 18th) gets
+    /// 0,25 PH on the 22nd, so the main task's own hours leave the 20th: that day is as new as
+    /// the step's change.
+    @Test func aSubtaskChangedLaterMakesItsParentsDayNewer() {
+        var parent = done("P", "Angebot", group: "22CD", at: "2026-11-20T15:00:00+01:00", estimate: 2, order: 1)
+        parent.modifiedAt = date("2026-11-20T15:00:00+01:00")
+        var step = done("S", "Entwurf", group: "22CD", at: "2026-11-18T10:00:00+01:00", estimate: 0.25, order: 2, indent: 1)
+        step.modifiedAt = date("2026-11-22T09:00:00+01:00")
+        let days = TheoExchange.dayStamps(tasks: [parent, step], groups: groups, today: "2026-11-22", timeZone: vienna)
+        #expect(days["2026-11-20"] == date("2026-11-22T09:00:00+01:00"))
+        #expect(days["2026-11-18"] == date("2026-11-22T09:00:00+01:00"))
+    }
+
     /// A subtask finished at 23:30 and its task at 0:30: one Theo day (it starts at 4:00), so
     /// the task's own Power Hours don't count again on the next calendar day.
     @Test func workAcrossMidnightCountsOnce() throws {

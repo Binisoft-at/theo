@@ -5,9 +5,10 @@ import Foundation
 /// temporary folder.
 public enum ThaliaExchangeWriter {
     /// What a changed day file's `generatedAt` says. Thalia keeps the newest file of a day (on
-    /// equal stamps the larger one), so the stamp says how new the knowledge behind it is, not
-    /// when it was written: a device that's behind (iCloud hasn't brought everything yet) then
-    /// can't replace a complete day with an incomplete one.
+    /// equal stamps the one whose JSON text sorts higher, `ExchangeInbox.isPreferred` there), so
+    /// the stamp says how new the knowledge behind it is, not when it was written: a device that's
+    /// behind (iCloud hasn't brought everything yet) then can't replace a complete day with an
+    /// incomplete one.
     public struct Stamps: Sendable {
         /// Per day, the newest change behind its facts (`TheoExchange.dayStamps`).
         public var days: [String: Date]
@@ -32,9 +33,10 @@ public enum ThaliaExchangeWriter {
     /// `keepDays`. Returns whether anything changed. A day that can't be written doesn't stop the
     /// others: the error at the end (`WriteError`) still says whether anything changed.
     ///
-    /// `mayEmptyAll`: whether an empty `facts` may empty days that have facts. Only when delivering
-    /// was switched off: an empty store (a new or reinstalled device before iCloud has delivered
-    /// anything, another iCloud account) must never tell Thalia that two months of work are gone.
+    /// `mayEmptyAll`: whether an empty `facts` may empty days that have facts (stamped `now`). Only
+    /// when delivering was switched off: an empty store (a new or reinstalled device before iCloud
+    /// has delivered anything, another iCloud account) must never tell Thalia that two months of
+    /// work are gone.
     ///
     /// `stamps`: see `Stamps`; nil stamps every changed day with `now`. `rewriteAll`: write every
     /// day that has facts or a file again, changed or not (with `Stamps.useNow`, a repair).
@@ -70,7 +72,10 @@ public enum ThaliaExchangeWriter {
                let same = try? ExchangeDayFile(source: source, day: day, generatedAt: previous.generatedAt,
                                                facts: sorted).encoded(),
                same == old { continue }
-            let stamp = self.stamp(day: day, facts: sorted, previous: previous, stamps: stamps, now: now)
+            // Switched off: the emptied days carry the time of writing, so Thalia takes the
+            // values out (under the old stamp it would keep its fuller copy).
+            let stamp = mayEmptyAll && nothingAtAll
+                ? now : self.stamp(day: day, facts: sorted, previous: previous, stamps: stamps, now: now)
             write(ExchangeDayFile(source: source, day: day, generatedAt: ExchangeDate.string(stamp, timeZone: timeZone),
                                   facts: sorted), to: url)
         }
@@ -95,14 +100,22 @@ public enum ThaliaExchangeWriter {
     }
 
     /// The stamp of a changed day: the newest change behind its facts and behind the facts that
-    /// left it, never later than `now`. Without any (nothing known about the change), the
-    /// previous file's stamp: Thalia then takes the larger file of the two.
+    /// left it, never later than `now`, and newer than this device's file it replaces: what a
+    /// device knows only grows, so a change that arrives late (another device was offline, or
+    /// this one stamped every day with the time of writing in a repair) still wins in Thalia.
+    /// Only when facts left together with their tasks (the store no longer has them at all: lost
+    /// records, a restored backup) can it be older, so a device that lost data doesn't win.
+    /// Without any change known, the previous file's stamp.
     static func stamp(day: String, facts: [ExchangeFact], previous: ExchangeDayFile?, stamps: Stamps?, now: Date) -> Date {
         guard let stamps, !stamps.useNow else { return now }
         var newest = stamps.days[day]
+        var lostWithTask = false
         let current = Set(facts.map(\.id))
         for fact in previous?.facts ?? [] where !current.contains(fact.id) {
-            guard let task = TheoExchange.taskID(ofFact: fact.id), let changed = stamps.tasks[task] else { continue }
+            guard let task = TheoExchange.taskID(ofFact: fact.id), let changed = stamps.tasks[task] else {
+                lostWithTask = true
+                continue
+            }
             newest = max(newest ?? changed, changed)
         }
         let before = previous.flatMap { ExchangeDate.parse($0.generatedAt) }
@@ -111,7 +124,10 @@ public enum ThaliaExchangeWriter {
         if let before, newest > before, min(newest, now).timeIntervalSince(before) < 1 {
             return before.addingTimeInterval(1)
         }
-        return min(newest, now)
+        let stamp = min(newest, now)
+        // Never back behind this device's own last file of the day.
+        if let before, stamp <= before, !lostWithTask { return before.addingTimeInterval(1) }
+        return stamp
     }
 
     /// Some day files couldn't be written; the others were.

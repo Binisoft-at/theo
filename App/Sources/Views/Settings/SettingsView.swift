@@ -95,8 +95,8 @@ struct SettingsView: View {
     @State private var pickBackupFile = false
     /// The badge is on but notifications (and so badges) are off for Theo in the system settings.
     @State private var badgeBlocked = false
-    /// "Alles neu an Thalia senden" was tapped (until Settings closes).
-    @State private var resentToThalia = false
+    /// "Alles neu an Thalia senden" asks first on a device that may not have everything yet.
+    @State private var confirmsThaliaResend = false
     /// What the last backup action here did ("Backed up at 14:32", "Restored 84 tasks"), shown
     /// in Settings itself: the toast is in the window (or under the sheet) behind it.
     @State private var backupNote: (text: String, failed: Bool)? = nil
@@ -795,13 +795,16 @@ struct SettingsView: View {
             }
             if thalia.deliver {
                 Button {
-                    ThaliaBridge.resendAll()
-                    resentToThalia = true
+                    if thaliaMayBeBehind {
+                        confirmsThaliaResend = true
+                    } else {
+                        ThaliaBridge.resendAll()
+                    }
                 } label: {
-                    SettingLabel(resentToThalia ? "Alles neu gesendet" : "Alles neu an Thalia senden",
-                                 symbol: resentToThalia ? "checkmark.circle" : "arrow.clockwise", color: .indigo)
+                    SettingLabel(Self.resendTitle(thalia.resend), symbol: Self.resendSymbol(thalia.resend), color: .indigo)
                 }
-                .disabled(resentToThalia)
+                // While nothing can go to Thalia from here, the line above says why.
+                .disabled(thalia.resend == .sending || thalia.unavailable != nil)
             }
         } header: {
             Text("Thalia")
@@ -811,6 +814,42 @@ struct SettingsView: View {
                 more: "Der Schalter gilt auf allen Geräten. Thalia übernimmt die Werte, sobald Thalia auf diesem Gerät geöffnet wird. „Alles neu an Thalia senden“ schickt die letzten 62 Tage so, wie sie auf diesem Gerät stehen: am besten auf dem Gerät, das gerade alles hat.",
                 german: true
             )
+        }
+        .confirmationDialog(Text(german: "Dieses Gerät ist vielleicht nicht auf dem neuesten Stand"),
+                            isPresented: $confirmsThaliaResend, titleVisibility: .visible) {
+            Button("Trotzdem senden") { ThaliaBridge.resendAll() }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text(german: "Zuletzt Änderungen aus iCloud: \(thaliaLastImport). Was hier fehlt, ersetzt in Thalia die Tage deiner anderen Geräte.")
+        }
+    }
+
+    /// When iCloud last brought changes here ("23. Dez. 2026, 09:41"), or "noch nie".
+    private var thaliaLastImport: String {
+        app.sync.lastImport.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "noch nie"
+    }
+
+    /// This device may not have everything yet: iCloud is bringing changes right now, it's
+    /// offline, or its last changes from iCloud are over an hour old (or never came).
+    private var thaliaMayBeBehind: Bool {
+        let sync = app.sync
+        return sync.isImporting || !sync.isOnline || sync.lastImport.map { Date().timeIntervalSince($0) > 3600 } ?? true
+    }
+
+    /// What "Alles neu an Thalia senden" did, not only that it was tapped.
+    private static func resendTitle(_ state: ThaliaSettings.ResendState) -> LocalizedStringKey {
+        switch state {
+        case .idle, .failed: return "Alles neu an Thalia senden"
+        case .sending: return "Wird gesendet …"
+        case .sent(let date): return "Alles neu gesendet · \(date.formatted(date: .omitted, time: .shortened))"
+        }
+    }
+
+    private static func resendSymbol(_ state: ThaliaSettings.ResendState) -> String {
+        switch state {
+        case .idle, .failed: return "arrow.clockwise"
+        case .sending: return "hourglass"
+        case .sent: return "checkmark.circle"
         }
     }
 

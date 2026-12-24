@@ -319,6 +319,10 @@ final class BackupManager {
             context.rollback()
             throw error
         }
+        // A day whose work all came after the backup is now empty, and the removed tasks are gone
+        // for good, so it would keep its old stamp and Thalia its copy. This device is up to date
+        // (see above): every day again with the time of writing (nothing without the exchange).
+        ThaliaBridge.resendAll()
         return backup.tasks.count
     }
 
