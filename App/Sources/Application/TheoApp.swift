@@ -547,6 +547,10 @@ struct TheoCommands: Commands {
             Divider()
             Button("Overview") { goTo(.overview) }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
+            Button("Mail") { goTo(.mail) }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+            Button("Buddy") { goTo(.buddy) }
+                .keyboardShortcut("b", modifiers: [.command, .shift])
             Button("All Tasks") { goTo(.allTasks) }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
             // The sidebar's Favorites, in its order, as Mail's Go to Favorite Mailbox. The tour's

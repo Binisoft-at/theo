@@ -1099,13 +1099,13 @@ extension AppModel {
     var hasOpenSheet: Bool {
         detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil
             || dateBatch != nil || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil
-            || showImport || showFocus || showSettings || showCalendar
+            || showImport || showFocus || showSettings || showCalendar || mailSheetOpen
     }
 
-    /// A stand being written, a group being edited or Import is up (RootView carries out a
-    /// request from outside once it has closed).
+    /// A stand being written, a group being edited, Import or a mail editor is up (RootView
+    /// carries out a request from outside once it has closed).
     var workSheetOpen: Bool {
-        standTask != nil || groupEditor != nil || showImport
+        standTask != nil || groupEditor != nil || showImport || mailWorkSheetOpen
     }
 
     /// A sheet whose typed work a close from code would throw away (it keeps it only on Save or
@@ -1123,7 +1123,7 @@ extension AppModel {
     /// would be a second, dimmed one.
     var sheetShowsToast: Bool {
         detailTask != nil || standOverview != nil || planBatch != nil || groupEditor != nil
-            || showCalendar || showFocus || reviewDay != nil
+            || showCalendar || showFocus || reviewDay != nil || mailDetailKey != nil
     }
 
     /// Keeps a request from outside that a sheet holding typed work turned away (a newer one
@@ -1192,6 +1192,7 @@ extension AppModel {
         showFocus = false
         showSettings = false
         showCalendar = false
+        closeMailSheets()
         matrixTask = nil
     }
     #endif

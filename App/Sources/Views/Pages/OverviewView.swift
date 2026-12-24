@@ -700,8 +700,9 @@ private struct FlowLinks: View {
     }
 }
 
-/// Opens the page behind a card. On iPhone the page is pushed inside the Overview tab, so
-/// Back comes back to the Overview (Today and Plan switch to their own tabs). On the Mac and
+/// Opens the page behind a card. On iPhone the page is pushed on the Lists tab's stack, where
+/// the Overview itself is, so Back comes back to the Overview (Today, Plan and Mail switch to
+/// their own tabs). On the Mac and
 /// iPad the sidebar moves to the page. Cards give way a little under the finger; with a
 /// `hoverRadius` they also light up faintly under the pointer.
 private struct DrillDown<Content: View>: View {
@@ -766,11 +767,11 @@ private struct DrillDown<Content: View>: View {
         Motion.animate(Motion.hover) { hovering = inside }
     }
 
-    /// iPhone (and a narrow iPad window, which shows the same tabs): the Overview tab's
-    /// stack has a destination for every sidebar page.
+    /// iPhone (and a narrow iPad window, which shows the same tabs): the Lists tab's stack has
+    /// a destination for every sidebar page.
     private var pushesInPlace: Bool {
         #if os(iOS)
-        return sizeClass == .compact && page != .today && page != .plan
+        return sizeClass == .compact && page != .today && page != .plan && page != .mail
         #else
         return false
         #endif

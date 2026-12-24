@@ -330,6 +330,8 @@ enum TheoPage: String, AppEnum {
     case priority
     case matrix
     case overview
+    case mail
+    case buddy
     case allTasks
     case history
 
@@ -341,6 +343,8 @@ enum TheoPage: String, AppEnum {
         .priority: DisplayRepresentation(title: LocalizedStringResource("Priority", table: "Intents"), image: .init(systemName: "exclamationmark.3"), synonyms: ["Priority", "Priorität", "Prioritäten"]),
         .matrix: DisplayRepresentation(title: "Matrix", image: .init(systemName: "square.grid.3x3.fill"), synonyms: ["Eisenhower-Matrix"]),
         .overview: DisplayRepresentation(title: LocalizedStringResource("Overview", table: "Intents"), image: .init(systemName: "chart.pie.fill"), synonyms: ["Overview", "Überblick", "Übersicht"]),
+        .mail: DisplayRepresentation(title: LocalizedStringResource("Mail", table: "Intents"), image: .init(systemName: "envelope.fill"), synonyms: ["Mail", "Mails", "E-Mail", "E-Mails", "Post"]),
+        .buddy: DisplayRepresentation(title: LocalizedStringResource("Buddy", table: "Intents"), image: .init(systemName: "sparkles"), synonyms: ["Buddy", "Theo's Take", "Theos Einschätzung", "Einschätzung"]),
         .allTasks: DisplayRepresentation(title: LocalizedStringResource("All Tasks", table: "Intents"), image: .init(systemName: "tray.full.fill"), synonyms: ["All Tasks", "Alle Aufgaben"]),
         .history: DisplayRepresentation(title: LocalizedStringResource("History", table: "Intents"), image: .init(systemName: "clock.arrow.circlepath"), synonyms: ["History", "Verlauf"]),
     ]
@@ -354,6 +358,8 @@ enum TheoPage: String, AppEnum {
         case .priority: .priority
         case .matrix: .matrix
         case .overview: .overview
+        case .mail: .mail
+        case .buddy: .buddy
         case .allTasks: .allTasks
         case .history: .history
         }
@@ -514,10 +520,11 @@ struct OpenTaskIntent: OpenIntent {
 
 // MARK: - Pages and groups
 
-/// "Open Page": Theo on Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History.
+/// "Open Page": Theo on Today, Plan, Upcoming, Priority, Matrix, Overview, Mail, Buddy, All Tasks
+/// or History.
 struct OpenPageIntent: AppIntent {
     static let title: LocalizedStringResource = LocalizedStringResource("Open Page", table: "Intents")
-    static let description = IntentDescription(LocalizedStringResource("Opens Theo on a page: Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History.", table: "Intents"))
+    static let description = IntentDescription(LocalizedStringResource("Opens Theo on a page: Today, Plan, Upcoming, Priority, Matrix, Overview, Mail, Buddy, All Tasks or History.", table: "Intents"))
     static let openAppWhenRun: Bool = true
 
     @Parameter(title: LocalizedStringResource("Page", table: "Intents"), requestValueDialog: IntentDialog(LocalizedStringResource("Which page?", table: "Intents")))

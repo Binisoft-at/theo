@@ -3,6 +3,8 @@ import SwiftData
 import TheoCore
 #if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
 
 /// Full editor for one task. Each row's symbol sits in a column of its own, coloured by what it
@@ -175,6 +177,7 @@ struct TaskDetailView: View {
         Form {
             Group {
                 titleSection
+                mailSection
                 planSection
                 proposalSection
                 subtaskSection
@@ -203,6 +206,25 @@ struct TaskDetailView: View {
         #if os(iOS)
         .sensoryFeedback(.selection, trigger: pickTick)
         #endif
+    }
+
+    /// A task added from a mail opens that mail again (Gmail's message, else the webmail).
+    @ViewBuilder private var mailSection: some View {
+        // Stored as text in the task's extras.
+        if let link = task.mailURL, let url = URL(string: String(describing: link)) {
+            Section {
+                Button {
+                    #if os(iOS)
+                    UIApplication.shared.open(url)
+                    #elseif os(macOS)
+                    NSWorkspace.shared.open(url)
+                    #endif
+                } label: {
+                    Label("Open Email", systemImage: "envelope.open")
+                }
+                .tint(Tint.mailInk)
+            }
+        }
     }
 
     /// Where the task was left: the latest stand, and a new one (with all earlier ones) a tap away.

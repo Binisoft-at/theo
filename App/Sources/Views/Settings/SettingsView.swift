@@ -56,6 +56,9 @@ struct SettingsView: View {
     /// iPhone and iPad: nil is the first page with the four groups, a pane is the page of that
     /// group. The Mac shows every pane as a tab of one window and leaves this nil.
     let pane: SettingsPane?
+    /// iPhone and iPad: the section a pushed group's page scrolls to once it's up (the Mail
+    /// page's "Connect…" cards ask for Mail or Claude).
+    private let scrollTarget: String?
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -109,23 +112,47 @@ struct SettingsView: View {
     /// `-TheoScreen settings-…` (screenshots): the group pushed open at launch, and More Tips in it.
     @State private var opensLaunchPane = false
     @State private var opensLaunchTips = false
+    /// The group (and section) another page asked for (`AppModel.settingsRequest`), pushed
+    /// open in place of a launch argument's.
+    @State private var requestedPane: SettingsPane?
+    @State private var requestedSection: String?
     #endif
 
-    init(pane: SettingsPane? = nil) {
+    init(pane: SettingsPane? = nil, scrollsTo section: String? = nil) {
         self.pane = pane
+        self.scrollTarget = section
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             settingsForm
                 .task {
-                    guard showsLaunchSection, let section = Self.launchSection else { return }
+                    guard let section = scrollTarget ?? (showsLaunchSection ? Self.launchSection : nil) else { return }
                     try? await Task.sleep(for: .milliseconds(800))
                     proxy.scrollTo(section, anchor: .top)
                     ShotLog.note("settings section on screen")
                 }
+                #if os(macOS)
+                // The Mail page's "Connect…" cards: their tab, scrolled to their section, also
+                // when the window was already open.
+                .onAppear { takeRequest(app.settingsRequest, proxy: proxy) }
+                .onChange(of: app.settingsRequest) { _, request in takeRequest(request, proxy: proxy) }
+                #endif
         }
     }
+
+    #if os(macOS)
+    private func takeRequest(_ request: SettingsRequest?, proxy: ScrollViewProxy) {
+        guard let request else { return }
+        app.settingsRequest = nil
+        tab = request.pane
+        guard let section = request.section else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            proxy.scrollTo(section, anchor: .top)
+        }
+    }
+    #endif
 
     /// The page that holds the section a launch argument asks for.
     private var showsLaunchSection: Bool {
@@ -220,6 +247,8 @@ struct SettingsView: View {
             syncSection
             thaliaSection
             CalendarSettingsSection()
+            MailSettingsSection()
+            ClaudeSettingsSection()
         case .backupsHelp:
             backupSection
             dataSection
@@ -266,15 +295,21 @@ struct SettingsView: View {
         .navigationDestination(for: SettingsPane.self) { item in
             SettingsView(pane: item)
         }
-        // The group a launch argument asks for (screenshots), once the sheet is up.
+        // The group a launch argument (screenshots) or another page asks for, once the sheet
+        // is up.
         .navigationDestination(isPresented: $opensLaunchPane) {
-            if let launch = Self.launchPane {
-                SettingsView(pane: launch)
+            if let launch = requestedPane ?? Self.launchPane {
+                SettingsView(pane: launch, scrollsTo: requestedSection)
                     .onAppear { ShotLog.note("settings pane on screen") }
             }
         }
         .task {
-            guard Self.launchPane != nil else { return }
+            if let request = app.settingsRequest {
+                app.settingsRequest = nil
+                requestedPane = request.pane
+                requestedSection = request.section
+            }
+            guard requestedPane != nil || Self.launchPane != nil else { return }
             try? await Task.sleep(for: .milliseconds(300))
             opensLaunchPane = true
         }
@@ -297,6 +332,8 @@ struct SettingsView: View {
             var parts = ["iCloud"]
             if ThaliaSettings.shared.deliver { parts.append("Thalia") }
             if app.calendarExport.isEnabled { parts.append("Calendar") }
+            if !app.mail.settings.liveAccounts.isEmpty { parts.append("Mail") }
+            if app.mail.hasClaudeKey { parts.append("Claude") }
             return parts.joined(separator: " · ")
         case .backupsHelp:
             guard let last = app.backups.lastBackup else { return "Backups · Tour & Tips" }
@@ -855,6 +892,8 @@ struct SettingsView: View {
 
     static let thaliaSectionID = "settings.thalia"
     static let calendarSectionID = "settings.calendar"
+    static let mailSectionID = "settings.mail"
+    static let claudeSectionID = "settings.claude"
 
     /// What follows `-TheoScreen` (screenshots), if anything.
     private static var launchScreen: String? {
@@ -869,6 +908,8 @@ struct SettingsView: View {
         switch launchScreen {
         case "settings-thalia": return thaliaSectionID
         case "settings-calendar": return calendarSectionID
+        case "settings-mail": return mailSectionID
+        case "settings-claude": return claudeSectionID
         default: return nil
         }
     }
@@ -878,7 +919,7 @@ struct SettingsView: View {
     static var launchPane: SettingsPane? {
         switch launchScreen {
         case "settings-appearance": return .general
-        case "settings-thalia", "settings-calendar": return .connections
+        case "settings-thalia", "settings-calendar", "settings-mail", "settings-claude": return .connections
         case "settings-tips": return .backupsHelp
         default: return nil
         }
@@ -1290,7 +1331,7 @@ private struct SettingsPaneRow: View {
 /// A section's footer that would run long: its first sentence, and the rest behind "More about
 /// this" on iPhone and iPad, so the settings around it stay close together. The Mac's wider
 /// window shows all of it.
-private struct SettingsFootnote: View {
+struct SettingsFootnote: View {
     let lead: String
     let more: String
     /// German text (Thalia's): read out in German, and its button says so too.
@@ -1334,7 +1375,7 @@ private struct SettingsFootnote: View {
 
 /// A setting's name with its icon on a coloured tile, the Settings app's way: the tiles stand in
 /// one column, so the names line up.
-private struct SettingLabel: View {
+struct SettingLabel: View {
     let title: LocalizedStringKey
     let symbol: String
     let color: Color
@@ -1357,7 +1398,7 @@ private struct SettingLabel: View {
 /// An action in Settings (back up, restore, the tour). On iPhone and iPad the accent's symbol
 /// stands in the tiles' column, so its name lines up with the settings around it; the Mac's
 /// buttons keep their usual look.
-private struct ActionLabel: View {
+struct ActionLabel: View {
     let title: LocalizedStringKey
     let symbol: String
 

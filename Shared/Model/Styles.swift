@@ -137,6 +137,16 @@ extension Tint {
     /// "Suggested" (a group's other values): a deeper purple for words on a light page.
     /// Purple in dark mode.
     static let priorityInk = Color(light: Color(red: 0.50, green: 0.16, blue: 0.66), dark: .purple)
+    /// Mail's cyan for words on a light page (a group chip, "Checking 2 accounts…"): a deep
+    /// sea blue, as system cyan is under 2:1 on white. Cyan in dark mode.
+    static let mailInk = Color(light: Color(red: 0, green: 0.42, blue: 0.56), dark: .cyan)
+    /// "Why important: …": the indigo accent's deeper shade. Indigo in dark mode.
+    static let mailImportantInk: Color = AccentChoice.indigo.ink
+    /// A suggested task's words: a deep green-teal, as mint is far too pale on white. Mint in
+    /// dark mode.
+    static let mailSuggestionInk = Color(light: Color(red: 0, green: 0.45, blue: 0.38), dark: .mint)
+    /// The Buddy page's headings: the green accent's deeper shade. Green in dark mode.
+    static let buddyInk: Color = AccentChoice.green.ink
 }
 
 /// How present Theo's buddy (the notebook with the mint check) is, on every device of the

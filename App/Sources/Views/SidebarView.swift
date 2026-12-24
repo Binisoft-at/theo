@@ -86,6 +86,7 @@ struct SidebarView: View {
                         Button { app.phonePath.append(SidebarItem.history) } label: {
                             SmartListCard(title: "History", symbol: "clock.arrow.circlepath", color: .indigo, count: nil)
                         }
+                        pageCards
                     }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
@@ -116,6 +117,12 @@ struct SidebarView: View {
                 if showsDayPages {
                     NavigationLink(value: SidebarItem.overview) {
                         SidebarRow(title: "Overview", symbol: "chart.pie.fill", color: .mint, count: 0, shortcut: "⇧⌘O")
+                    }
+                    NavigationLink(value: SidebarItem.mail) {
+                        MailSidebarRow()
+                    }
+                    NavigationLink(value: SidebarItem.buddy) {
+                        SidebarRow(title: "Buddy", symbol: "sparkles", color: .green, count: 0, shortcut: "⇧⌘B")
                     }
                 }
                 NavigationLink(value: SidebarItem.allTasks) {
@@ -232,6 +239,18 @@ struct SidebarView: View {
             Button("Cancel", role: .cancel) {}
         } message: { group in
             Text(GroupTree.deleteMessage(for: group))
+        }
+    }
+
+    /// The iPhone's Overview and Theo's take on the tasks: pages, not lists, so no count. Mail
+    /// has a tab of its own.
+    @ViewBuilder
+    private var pageCards: some View {
+        Button { app.phonePath.append(SidebarItem.overview) } label: {
+            SmartListCard(title: "Overview", symbol: "chart.pie.fill", color: .mint, count: nil)
+        }
+        Button { app.phonePath.append(SidebarItem.buddy) } label: {
+            SmartListCard(title: "Buddy", symbol: "sparkles", color: .green, count: nil)
         }
     }
 
@@ -712,6 +731,17 @@ struct SidebarRow: View {
             .rollingNumber(count)
             .foregroundStyle(countIsAlert ? (prominence == .increased ? Color.primary : Tint.todayInk) : Color.secondary)
             .transition(.opacity)
+    }
+}
+
+/// The sidebar's Mail line: its count is the important mail not dealt with yet, in the alert
+/// colour. A view of its own, so only this line redraws when mail comes in.
+struct MailSidebarRow: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let count = app.mail.importantCount
+        SidebarRow(title: "Mail", symbol: "envelope.fill", color: .cyan, count: count, countIsAlert: count > 0, shortcut: "⇧⌘E")
     }
 }
 

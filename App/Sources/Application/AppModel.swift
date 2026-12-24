@@ -12,6 +12,10 @@ enum SidebarItem: Hashable {
     case today
     case plan
     case overview
+    /// The mail Theo read and sorted (`MailPage`).
+    case mail
+    /// Theo's take on the open tasks (`BuddyPage`).
+    case buddy
     case allTasks
     /// A saved view (`SavedView`).
     case view(UUID)
@@ -70,9 +74,10 @@ struct FavoritePage {
     let title: String
 }
 
-/// iPhone tab bar.
+/// iPhone tab bar: four tabs and Search, so iOS never folds one into "More". Overview lives
+/// in the Lists grid.
 enum PhoneTab: Hashable {
-    case today, plan, overview, lists, search
+    case today, plan, mail, lists, search
 }
 
 struct Toast: Identifiable, Equatable {
@@ -182,6 +187,17 @@ final class AppModel {
     var showSettings = false
     /// "What were these appointments?" (`CalendarAssignSheet`).
     var showCalendar = false
+    /// The mail whose details are open (`MailDetailSheet`).
+    var mailDetailKey: MailSheetKey?
+    /// The mail whose suggested task is being edited before it's added (`MailSuggestionSheet`).
+    var mailSuggestionKey: MailSheetKey?
+    /// The Mail page's editors, also opened from Settings → Connections → Mail.
+    var showMailGroups = false
+    var showMailRules = false
+    var showMailInstructions = false
+    /// The Settings group and section to open next (the Mail and Buddy pages' "Connect…"
+    /// cards go to Connections → Mail or Claude); SettingsView takes it once it shows.
+    var settingsRequest: SettingsRequest?
     #if os(macOS)
     /// `-TheoScreen settings` on the Mac: RootView opens the Settings window once it's up.
     var opensSettingsAtLaunch = false
@@ -549,8 +565,8 @@ final class AppModel {
             phoneTab = .today
         case .plan?:
             phoneTab = .plan
-        case .overview?:
-            phoneTab = .overview
+        case .mail?:
+            phoneTab = .mail
         case let page?:
             // The stack first, so the tab's change finds a page on it and keeps the selection.
             phonePath = NavigationPath([page])
@@ -601,9 +617,10 @@ final class AppModel {
             phoneTab = .today
         case .plan:
             phoneTab = .plan
-        case .overview:
-            phoneTab = .overview
+        case .mail:
+            phoneTab = .mail
         default:
+            // Overview and Buddy are cards in the Lists grid: pushed on its stack like the others.
             phoneTab = .lists
             phonePath = NavigationPath([item])
         }
@@ -674,7 +691,7 @@ final class AppModel {
     /// pages without one send the task to Today.
     func requestQuickEntry() {
         switch selection {
-        case .history, .trash, .matrix, .overview, .none: go(.today)
+        case .history, .trash, .matrix, .overview, .mail, .buddy, .none: go(.today)
         // A group that's gone (deleted on another device) has no bar: Today.
         case .group(let id) where store.group(id: id) == nil: go(.today)
         default: if phonePath.isEmpty { go(selection ?? .today) }
@@ -916,13 +933,13 @@ final class AppModel {
         #if os(iOS)
         return detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil || dateBatch != nil
             || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil
-            || showImport || showFocus || showSettings || showCalendar
+            || showImport || showFocus || showSettings || showCalendar || mailSheetOpen
         #else
         // The details are a sheet on the Mac only when opened from History (`detailTask`); the
         // inspector column needs no wait.
         return detailTask != nil || standTask != nil || standOverview != nil || moveBatch != nil || dateBatch != nil
             || tagBatch != nil || planBatch != nil || groupEditor != nil || reviewDay != nil || showImport || showFocus
-            || showCalendar
+            || showCalendar || mailSheetOpen
         #endif
     }
 
@@ -1055,9 +1072,23 @@ final class AppModel {
             case "plan": selection = .plan
             case "history": selection = .history
             case "quick": selection = .quickEntry
-            case "overview":
-                selection = .overview
-                phoneTab = .overview
+            case "overview": selection = .overview
+            // The made-up mail (`MailDemo`); with -TheoMailEmpty (or "mail-empty") the page
+            // shows its first-run card instead (`MailPage.showsEmptyDemo`).
+            case "mail", "mail-empty": selection = .mail
+            case "mail-detail":
+                // The first important mail's details, once the demo mail is in.
+                selection = .mail
+                Task { @MainActor in
+                    for _ in 0..<8 {
+                        try? await Task.sleep(for: .seconds(0.75))
+                        if let first = self.mail.sections.important.first {
+                            self.mailDetailKey = MailSheetKey(first.id)
+                            return
+                        }
+                    }
+                }
+            case "buddy": selection = .buddy
             case "alltasks": selection = .allTasks
             case "review":
                 selection = .today
@@ -1082,7 +1113,8 @@ final class AppModel {
                 // Settings' four groups.
                 presentSettingsAtLaunch()
                 #endif
-            case "settings-thalia", "settings-calendar", "settings-tips", "settings-appearance":
+            case "settings-thalia", "settings-calendar", "settings-tips", "settings-appearance", "settings-mail",
+                 "settings-claude":
                 // The group with that section, scrolled to it (`SettingsView.launchSection`);
                 // More Tips opened; General with Appearance (Theo's setting) at its top.
                 #if os(iOS)

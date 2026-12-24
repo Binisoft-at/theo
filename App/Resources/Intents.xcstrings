@@ -191,6 +191,16 @@
         }
       }
     },
+    "Buddy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buddy"
+          }
+        }
+      }
+    },
     "Checked off “%@”." : {
       "localizations" : {
         "de" : {
@@ -401,6 +411,16 @@
         }
       }
     },
+    "Mail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail"
+          }
+        }
+      }
+    },
     "Notes" : {
       "localizations" : {
         "de" : {
@@ -501,12 +521,12 @@
         }
       }
     },
-    "Opens Theo on a page: Today, Plan, Upcoming, Priority, Matrix, Overview, All Tasks or History." : {
+    "Opens Theo on a page: Today, Plan, Upcoming, Priority, Matrix, Overview, Mail, Buddy, All Tasks or History." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet Theo auf einer Seite: Heute, Planung, Demnächst, Priorität, Matrix, Überblick, Alle Aufgaben oder Verlauf."
+            "value" : "Öffnet Theo auf einer Seite: Heute, Planung, Demnächst, Priorität, Matrix, Überblick, Mail, Buddy, Alle Aufgaben oder Verlauf."
           }
         }
       }
