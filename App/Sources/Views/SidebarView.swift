@@ -115,15 +115,7 @@ struct SidebarView: View {
                     .help("Planned for tomorrow")
                 }
                 if showsDayPages {
-                    NavigationLink(value: SidebarItem.overview) {
-                        SidebarRow(title: "Overview", symbol: "chart.pie.fill", color: .mint, count: 0, shortcut: "⇧⌘O")
-                    }
-                    NavigationLink(value: SidebarItem.mail) {
-                        MailSidebarRow()
-                    }
-                    NavigationLink(value: SidebarItem.buddy) {
-                        SidebarRow(title: "Buddy", symbol: "sparkles", color: .green, count: 0, shortcut: "⇧⌘B")
-                    }
+                    pageRows
                 }
                 NavigationLink(value: SidebarItem.allTasks) {
                     SidebarRow(title: "All Tasks", symbol: "tray.full.fill", color: .blue, count: openTasks.count, shortcut: "⇧⌘A")
@@ -239,6 +231,21 @@ struct SidebarView: View {
             Button("Cancel", role: .cancel) {}
         } message: { group in
             Text(GroupTree.deleteMessage(for: group))
+        }
+    }
+
+    /// Overview, Mail and Buddy in the iPad's and the Mac's sidebar. Outside `body`, which is
+    /// close to the most Xcode 26.0's type checker takes in one expression.
+    @ViewBuilder
+    private var pageRows: some View {
+        NavigationLink(value: SidebarItem.overview) {
+            SidebarRow(title: "Overview", symbol: "chart.pie.fill", color: .mint, count: 0, shortcut: "⇧⌘O")
+        }
+        NavigationLink(value: SidebarItem.mail) {
+            MailSidebarRow()
+        }
+        NavigationLink(value: SidebarItem.buddy) {
+            SidebarRow(title: "Buddy", symbol: "sparkles", color: Tint.buddy, count: 0, shortcut: "⇧⌘B")
         }
     }
 

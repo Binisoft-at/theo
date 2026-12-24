@@ -62,10 +62,19 @@ enum MailLook {
         language == .german ? Text(german: text) : Text(verbatim: text)
     }
 
+    /// The calendar of a suggested task's "yyyy-MM-dd" deadline: always the Gregorian one (in
+    /// this device's time zone), so a device set to the Buddhist or Japanese calendar reads the
+    /// same day Claude wrote.
+    static var dayCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+
     /// "Due Friday · 0,5 PH" for a suggested task.
     static func suggestionLine(_ suggestion: TaskSuggestion, today: Date) -> String {
         var parts: [String] = []
-        if let due = suggestion.deadlineDate(calendar: .current) {
+        if let due = suggestion.deadlineDate(calendar: dayCalendar) {
             parts.append("Due " + DateText.due(due, hasTime: false, today: today))
         }
         parts.append(PowerHours.formatUnbroken(suggestion.powerHours))
@@ -183,7 +192,7 @@ struct MailSetupCard: View {
                 .theoFont(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(buttonTitle, action: open)
+            Button(buttonTitle, action: openSetup)
                 .buttonStyle(.glassProminent)
         }
         .mailCard(padding: 16, tint: Tint.mail)
@@ -226,7 +235,7 @@ struct MailSetupCard: View {
         }
     }
 
-    private func open() {
+    private func openSetup() {
         app.requestConnections(section: need == .account ? SettingsView.mailSectionID : SettingsView.claudeSectionID)
         #if os(macOS)
         openSettings()

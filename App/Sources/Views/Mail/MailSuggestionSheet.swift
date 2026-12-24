@@ -81,7 +81,7 @@ struct MailSuggestionSheet: View {
         loaded = true
         guard let suggestion = original else { return }
         title = suggestion.title
-        if let due = suggestion.deadlineDate(calendar: .current) {
+        if let due = suggestion.deadlineDate(calendar: MailLook.dayCalendar) {
             hasDeadline = true
             deadline = due
         }
@@ -97,8 +97,9 @@ struct MailSuggestionSheet: View {
         dismiss()
     }
 
-    /// A day as a suggestion stores it: "2026-12-27".
-    static func day(_ date: Date, calendar: Calendar = .current) -> String {
+    /// A day as a suggestion stores it: "2026-12-27" (Gregorian, whatever calendar the device
+    /// shows).
+    static func day(_ date: Date, calendar: Calendar = MailLook.dayCalendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         func padded(_ number: Int, _ width: Int) -> String {
             let digits = String(number)

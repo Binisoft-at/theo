@@ -224,7 +224,7 @@ enum MailEntryMenu {
     /// "Move to Normal", "Move to Other", "Move to Important": every category but the mail's own.
     @MainActor @ViewBuilder
     static func moves(_ entry: MailEntry, app: AppModel) -> some View {
-        let targets: [MailCategory] = [.important, .normal, .other].filter { $0 != entry.category }
+        let targets = [MailCategory.important, MailCategory.normal, MailCategory.other].filter { $0 != entry.category }
         ForEach(targets, id: \.self) { category in
             Button {
                 Motion.animate(Motion.list) {
@@ -286,7 +286,7 @@ struct MailSuggestionArea: View {
         }
         // The reasons are optional: they go again after a few seconds.
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(4))
             Motion.animate(Motion.list) { asksWhy = false }
         }
     }

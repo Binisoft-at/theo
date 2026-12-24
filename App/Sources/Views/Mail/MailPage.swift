@@ -15,6 +15,9 @@ struct MailPage: View {
     @State private var showsIgnored = false
     /// "mail on screen" for the screenshots, once.
     @State private var noted = false
+    /// When the page last came to the front: switching to the Mail tab reports it twice (the
+    /// page appears and `isActive` changes), and that's one check.
+    @State private var cameToFrontAt: Date?
 
     /// Screenshots (-TheoMailEmpty, or -TheoScreen mail-empty): the demo shown as before any
     /// account was added.
@@ -150,7 +153,12 @@ struct MailPage: View {
     /// "Only when I open Mail").
     private func cameToFront() {
         guard isActive, !Self.showsEmptyDemo else { return }
+        let now = Date()
+        if let cameToFrontAt, now.timeIntervalSince(cameToFrontAt) < 2 { return }
+        cameToFrontAt = now
         if app.mail.settings.interval == .onOpen {
+            // Not a second run over one still going.
+            guard app.mail.phase == .idle else { return }
             Task { await app.mail.refresh() }
         } else {
             app.mail.refreshIfDue()

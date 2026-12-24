@@ -38,12 +38,14 @@ struct MailAccountForm: View {
         .navigationTitle(editing == nil ? "Add Account" : "Mail Account")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
+        #else
+        // A sheet of its own on the Mac; on iPhone and iPad it's pushed in Settings, with Back.
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") { dismiss() }
             }
         }
+        #endif
         .onAppear(perform: load)
         .onChange(of: address) { _, text in
             guard !providerChosen, editing == nil else { return }
@@ -138,7 +140,8 @@ struct MailAccountForm: View {
     // MARK: - Words
 
     private var passwordTitle: String {
-        if editing != nil, let id = editing?.id, app.mail.hasPassword(accountID: id) {
+        // The demo's made-up accounts count as having one, without asking the keychain.
+        if let id = editing?.id, app.mail.isDemo || app.mail.hasPassword(accountID: id) {
             return "App Password (unchanged)"
         }
         return provider == .gmail ? "App Password" : "Password"

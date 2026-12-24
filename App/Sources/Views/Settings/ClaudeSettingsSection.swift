@@ -159,7 +159,8 @@ struct ClaudeSettingsSection: View {
 
     private var usageRow: some View {
         LabeledContent {
-            Text(verbatim: Self.usage(app.mail.usage))
+            // As of now: a count from last month shows as nothing yet, not as this month's.
+            Text(verbatim: Self.usage(app.mail.usage.current(now: Date(), calendar: .current)))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
         } label: {

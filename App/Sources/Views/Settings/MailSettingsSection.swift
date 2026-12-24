@@ -69,7 +69,8 @@ struct MailSettingsSection: View {
                             Text(verbatim: problem)
                                 .theoFont(.footnote)
                                 .foregroundStyle(Tint.todayInk)
-                        } else if !app.mail.hasPassword(accountID: account.id) && !app.mail.isDemo {
+                        } else if !app.mail.isDemo && !app.mail.hasPassword(accountID: account.id) {
+                            // The demo's accounts have no keychain item to look for.
                             Text("No password on this device yet: tap to add it.")
                                 .theoFont(.footnote)
                                 .foregroundStyle(Tint.todayInk)
