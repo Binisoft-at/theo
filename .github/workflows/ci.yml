@@ -51,7 +51,9 @@ jobs:
     # and 75 minutes) and goes on to the next when it runs out, so the job ends within its 300.
     # (1.21 and 1.22 ran out of the old 240 in the watch step: one `simctl io screenshot`
     # hung for 41 minutes, and the Mac shots never came.)
-    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 300 || 80 }}
+    # On Apple silicon the whole job took 82 minutes with 1.24's shots, and 1.25 adds the Mail
+    # and Buddy pages, so it gets 110.
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 300 || 110 }}
     env:
       SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.screenshots) || contains(github.event.head_commit.message, '[screenshots]') }}
     steps:
