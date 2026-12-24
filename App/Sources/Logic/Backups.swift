@@ -211,7 +211,8 @@ final class BackupManager {
             predicate: #Predicate<SavedView> { $0.deletedAt == nil },
             sortBy: [SortDescriptor(\SavedView.sortOrder)]
         )
-        let groups = ((try? context.fetch(groupDescriptor)) ?? []).map { group in
+        let liveGroups = (try? context.fetch(groupDescriptor)) ?? []
+        let groups = liveGroups.map { group in
             Backup.Group(
                 uuid: group.uuid, name: group.name, symbol: group.symbol, colorName: group.colorName, sortOrder: group.sortOrder,
                 isCollapsed: group.isCollapsed, isProject: group.isProject, notes: group.notes, dueDate: group.dueDate,
@@ -231,6 +232,9 @@ final class BackupManager {
                 traitProposalGroupID: task.traitProposalGroupID, extrasRaw: task.extrasRaw
             )
         }
+        // The groups read above stay loaded until here, so each task's group is the one already
+        // in hand, not read again from the store while another change may be rewriting it.
+        withExtendedLifetime(liveGroups) {}
         let views = ((try? context.fetch(viewDescriptor)) ?? []).map { view in
             Backup.View(uuid: view.uuid, name: view.name, symbol: view.symbol, colorName: view.colorName,
                         sortOrder: view.sortOrder, isFavorite: view.isFavorite, queryRaw: view.queryRaw, createdAt: view.createdAt)
