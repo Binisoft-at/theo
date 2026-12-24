@@ -141,15 +141,19 @@ enum PhoneWatchLink {
     /// context (Theo only in the Smart Stack). Nil: no watch to send to.
     private static func reach(_ session: WCSession) -> Route? {
         guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return nil }
-        return session.isComplicationEnabled && session.remainingComplicationUserInfoTransfers > 0 ? .face : .context
+        if session.isComplicationEnabled && session.remainingComplicationUserInfoTransfers > 0 { return .face }
+        return .context
     }
 
-    /// A booked transfer may go early (Theo is about to be suspended): as the application
-    /// context always (it has no daily cap), as complication data while at least `minimum` of
-    /// the day's are left.
+    /// A booked transfer may go early (Theo is about to be suspended): as complication data
+    /// while at least `minimum` of the day's are left, as the application context while no
+    /// complication is on the face (a minute apart anyway). Once the day's allowance is used
+    /// up with a complication on the face, the context keeps its half hour, like complication
+    /// data that runs low.
     private static func mayGoEarly(_ session: WCSession, keeping minimum: Int) -> Bool {
         guard let route = reach(session) else { return false }
-        return route == .context || session.remainingComplicationUserInfoTransfers >= minimum
+        if route == .context { return !session.isComplicationEnabled }
+        return session.remainingComplicationUserInfoTransfers >= minimum
     }
 
     private static func transfer(on session: WCSession) {
