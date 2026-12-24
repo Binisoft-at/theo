@@ -240,7 +240,8 @@ extension AppModel {
             show(title.isEmpty ? "That task is in Recently Deleted" : "“\(title)” is in Recently Deleted", symbol: "trash")
         } else {
             go(.today)
-            let arriving = Persistence.storeKind == .cloud && !sync.firstImportDone
+            // Only while iCloud can still bring it: signed out, nothing is on its way.
+            let arriving = Persistence.storeKind == .cloud && sync.account != .noAccount && !sync.firstImportDone
             show(arriving ? "That task hasn't arrived from iCloud yet" : "That task isn't in Theo anymore", symbol: "link")
         }
     }
