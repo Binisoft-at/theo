@@ -503,7 +503,8 @@ final class ThaliaExchange {
     nonisolated private static func buildRecords(in context: ModelContext, including tasks: Bool, startHour: Int) -> Records {
         let liveGroups = FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt == nil },
                                                     sortBy: [SortDescriptor(\TaskGroup.sortOrder)])
-        let groups = ((try? context.fetch(liveGroups)) ?? []).map(\.exchangeRecord)
+        let groupModels = (try? context.fetch(liveGroups)) ?? []
+        let groups = groupModels.map(\.exchangeRecord)
         guard tasks else { return Records(tasks: [], groups: groups, changed: [:], dayStartHour: startHour) }
         // Only what the last 62 days (and a margin for time zones) can hold; History keeps the rest.
         let since = Date().addingTimeInterval(-Double(BinisoftExchange.keepDays + 2) * 86_400)
@@ -541,6 +542,10 @@ final class ThaliaExchange {
         for task in (try? context.fetch(recent)) ?? [] {
             changed[task.uuid.uuidString] = task.modifiedAt
         }
+        // The groups fetched above stay loaded until the tasks are read, so each task.group is one
+        // already in this context, not read again while another change may be removing it (as in
+        // Backups.snapshot).
+        withExtendedLifetime(groupModels) {}
         return Records(tasks: Array(all), groups: groups, changed: changed, dayStartHour: startHour)
     }
 

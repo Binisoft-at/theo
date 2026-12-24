@@ -45,7 +45,9 @@ enum DemoData {
             task.createdAt = cal.date(byAdding: .day, value: -createdDaysAgo, to: Date()) ?? Date()
             if let doneHoursAgo {
                 task.isDone = true
-                task.completedAt = Date().addingTimeInterval(-doneHoursAgo * 3600)
+                // Inside Theo's day even when the screenshots run just after it began, so every
+                // shot of one run counts the same work as today's.
+                task.completedAt = max(today.addingTimeInterval(60), Date().addingTimeInterval(-doneHoursAgo * 3600))
             }
         }
 
@@ -87,7 +89,8 @@ enum DemoData {
                 let entry = ParsedEntry(title: ["Inbox zero", "Gym", "Read 20 pages", "Meal prep", "Team standup notes", "Plan weekend"][(day + index) % 6])
                 let task = store.addTask(entry, defaultGroupID: [work, home, health][index % 3].uuid, placement: .bottom)
                 task.isDone = true
-                task.completedAt = cal.date(byAdding: .day, value: -day, to: Date())
+                // Midday of that (Theo) day, whatever the clock says now.
+                task.completedAt = cal.date(byAdding: .hour, value: 8, to: boundary.dayStart(byAdding: -day, to: today))
                 task.createdAt = cal.date(byAdding: .day, value: -day - 1, to: Date()) ?? Date()
             }
         }
@@ -168,7 +171,8 @@ enum DemoData {
         context.insert(view)
         if let mail = open.first(where: { $0.title == "Answer client mail" }) {
             mail.isOngoing = true
-            mail.lastDoneAt = Date().addingTimeInterval(-26 * 3600)
+            // Clearly yesterday's (Theo's day before today's), at any time of the run.
+            mail.lastDoneAt = today.addingTimeInterval(-22 * 3600)
             mail.plannedDay = todayKey
             if mail.plannedSince == nil { mail.plannedSince = todayKey }
         }
@@ -185,8 +189,10 @@ enum DemoData {
             tutoring.estimate = hours
             tutoring.isWITL = true
             tutoring.isDone = true
-            tutoring.completedAt = daysAgo == 0 ? Date().addingTimeInterval(-2 * 3600)
-                : cal.date(byAdding: .day, value: -daysAgo, to: Date())
+            // Today's inside Theo's day, yesterday's at its midday, whenever the shots run.
+            let finishedToday = max(today.addingTimeInterval(60), Date().addingTimeInterval(-2 * 3600))
+            tutoring.completedAt = daysAgo == 0 ? finishedToday
+                : cal.date(byAdding: .hour, value: 8, to: boundary.dayStart(byAdding: -daysAgo, to: today))
             tutoring.plannedDay = calendarDay(-daysAgo)
             tutoring.plannedSince = tutoring.plannedDay
         }

@@ -123,7 +123,7 @@ extension WidgetSnapshot {
         var lines: [Line] = []
         let ranked = rankedOpen(visible, sections: sections, day: day, folded: folded)
         for item in ranked.lines where lines.count < lineLimit {
-            lines.append(line(for: item.task, depth: item.depth, planned: true))
+            lines.append(line(for: item.task, depth: item.depth, planned: true, hours: item.hours))
         }
         // Open steps folded away on Today: the widgets offer no ring that would close them
         // unseen, neither on the line they're folded under nor on the lines that one sits under
@@ -169,9 +169,11 @@ extension WidgetSnapshot {
         )
     }
 
-    /// One task as a widget lists it (also for `WidgetLists`).
+    /// One task as a widget lists it (also for `WidgetLists`). `hours`: the Power Hours beside
+    /// it as Today's row shows them (a parent's open total, none for its own set aside); its
+    /// own estimate without.
     @MainActor
-    fileprivate static func line(for task: TaskItem, depth: Int, planned: Bool) -> Line {
+    fileprivate static func line(for task: TaskItem, depth: Int, planned: Bool, hours: Double? = nil) -> Line {
         let group: TaskGroup? = task.groupID == nil ? nil : task.group
         let title = String(task.trimmedTitle.prefix(titleLimit))
         return Line(
@@ -183,7 +185,7 @@ extension WidgetSnapshot {
             groupName: group?.displayName,
             groupColor: group?.colorName,
             groupSymbol: group?.symbol,
-            powerHours: task.estimate,
+            powerHours: hours ?? task.estimate,
             isOngoing: task.isOngoing,
             isPlanned: planned,
             depth: depth,
@@ -196,6 +198,8 @@ extension WidgetSnapshot {
     private struct RankedLine {
         let task: TaskItem
         let depth: Int
+        /// The Power Hours beside it, as Today's row shows them (`PowerHours.lineHours`).
+        var hours: Double = 0
     }
 
     /// A top-level line with the lines nested under it.
@@ -242,7 +246,17 @@ extension WidgetSnapshot {
                         lines: []
                     )
                 }
-                current?.lines.append(RankedLine(task: task, depth: depth))
+                // Beside it what Today's row shows: a parent's open total, else its own Power
+                // Hours unless a step's set them aside (as the header's totals count them).
+                // Indents relative to this line, an ongoing task's old logs left out, as on Today.
+                let children: [SnapshotLine] = ordered[(index + 1)..<end]
+                    .filter { $0.item.task.loggedFor == nil }
+                    .map { SnapshotLine(task: $0.item.task, indent: $0.depth - depth, setAside: $0.item.setAside) }
+                let setAside = ordered[index].item.setAside
+                let blockOpen: Double = children.isEmpty ? 0
+                    : PowerHours.total([SnapshotLine(task: task, indent: 0, setAside: setAside)] + children, where: { !$0.isDone })
+                let hours = PowerHours.lineHours(blockOpen: blockOpen, ownSetAside: setAside, own: task.estimate)
+                current?.lines.append(RankedLine(task: task, depth: depth, hours: hours))
                 // A folded parent hides its subtasks (an ongoing task's old logs aren't subtasks).
                 let hasSubtasks = ordered[(index + 1)..<end].contains { $0.item.task.loggedFor == nil }
                 if hasSubtasks && folded.contains(task.uuid) {
@@ -271,7 +285,7 @@ extension WidgetSnapshot {
             for line in block.lines {
                 while let last = ancestors.last, last.depth >= line.depth { ancestors.removeLast() }
                 let isOpen = !line.task.isDone
-                if isOpen { open.append(RankedLine(task: line.task, depth: ancestors.filter(\.open).count)) }
+                if isOpen { open.append(RankedLine(task: line.task, depth: ancestors.filter(\.open).count, hours: line.hours)) }
                 ancestors.append((depth: line.depth, open: isOpen))
             }
         }

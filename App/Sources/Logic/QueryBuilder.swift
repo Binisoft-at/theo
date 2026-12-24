@@ -274,7 +274,7 @@ struct TaskStats {
             guard let due = task.dueLocal else { continue }
             let days = DateText.dayDelta(due, today: today)
             // "Due in 7 days": today and the six days after it (overdue ones count apart).
-            if days < 0 { overdue += 1 } else if days < 7 { dueSoon += 1 }
+            if days < 0 { overdue += 1 } else if days < TaskQuery.weekDays { dueSoon += 1 }
         }
         doneToday = doneNow.count
         doneTodayHours = PageBuilder.estimateTotals(doneNow, fullSections: sections).done

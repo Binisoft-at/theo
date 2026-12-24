@@ -780,9 +780,14 @@ struct TodayLargeNumbers: View {
                     Image(systemName: "timer")
                         .imageScale(.small)
                         .accessibilityHidden(true)
-                    Text(WidgetStyle.hoursLeftAndDone(page))
-                        .minimumScaleFactor(0.85)
-                        .accessibilityLabel(WidgetStyle.spoken(WidgetStyle.hoursLeftAndDone(page)))
+                    // Whole words, never "1,25 PH d…": the shorter forms where the full one
+                    // doesn't fit. VoiceOver always says the full line.
+                    ViewThatFits(in: .horizontal) {
+                        Text(WidgetStyle.hoursLeftAndDone(page))
+                        Text(WidgetStyle.powerHoursSummary(page))
+                        Text(WidgetStyle.shortPowerHours(page))
+                    }
+                    .accessibilityLabel(WidgetStyle.spoken(WidgetStyle.hoursLeftAndDone(page)))
                 }
                 .foregroundStyle(.secondary)
             }
@@ -894,6 +899,8 @@ struct TodayCountRing: View {
 
     var body: some View {
         let progress = CGFloat(WidgetStyle.progress(page))
+        // What the ring fills with: done on the day's plan, as on Today ("1 of 13 done").
+        let planDone = page.plannedDone ?? page.done
         ZStack {
             Circle()
                 .stroke(accent.opacity(0.2), lineWidth: 5.5)
@@ -922,7 +929,7 @@ struct TodayCountRing: View {
         .padding(2.5)
         .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(page.open) to do, \(page.done) done")
+        .accessibilityLabel("\(page.open) to do, \(planDone) of \(page.open + planDone) done")
         // Dimmed while a check-off runs, until the widget has the new numbers.
         .invalidatableContent()
     }

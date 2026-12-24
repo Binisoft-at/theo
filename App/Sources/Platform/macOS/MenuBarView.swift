@@ -335,7 +335,7 @@ struct MenuBarView: View {
         }
         if !task.isDone {
             // Its own number while a subtask has Power Hours doesn't count, as in the totals.
-            let hours = line.style.blockEstimate > 0 ? line.style.blockEstimate : (line.style.ownEstimateSetAside ? 0 : task.estimate)
+            let hours = PowerHours.lineHours(blockOpen: line.style.blockEstimate, ownSetAside: line.style.ownEstimateSetAside, own: task.estimate)
             if hours > 0 {
                 // A parent shows the total still open in it, like Today: "Σ 1,5 PH".
                 let amount = (line.style.blockEstimate > 0 ? "Σ " : "") + PowerHours.format(hours)

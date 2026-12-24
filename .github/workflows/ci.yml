@@ -376,6 +376,11 @@ jobs:
           shoot stand-overview-light -TheoScreen stand-overview
           shoot focus-light -TheoScreen focus
           shoot focus-running-light -TheoScreen focus-running
+          # The timer it started is kept in Theo's settings: gone again, so the later shots show
+          # no Focus pill and count no focused time.
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+          cap 60 xcrun simctl spawn "$UDID" defaults delete "$BUNDLE_ID" focusSession 2>/dev/null || true
+          cap 60 xcrun simctl spawn "$UDID" defaults delete "$BUNDLE_ID" focusLog 2>/dev/null || true
           # Calendar: the made-up appointments waiting to be answered, and Settings → Calendar.
           shoot calendar-light -TheoScreen calendar
           UNTIL="settings section on screen" shoot settings-calendar-light -TheoScreen settings-calendar

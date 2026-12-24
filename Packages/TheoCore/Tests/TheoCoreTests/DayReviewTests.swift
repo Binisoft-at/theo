@@ -55,6 +55,26 @@ struct DayReviewTests {
         #expect(DayReview.share(done: 0, open: 0) == 0)
     }
 
+    @Test func planProgressLeavesUnplannedWorkOutOfTheShare() {
+        var progress = PlanProgress()
+        for _ in 0..<12 { progress.add(isDone: false, wasPlanned: true) }
+        progress.add(isDone: true, wasPlanned: true)
+        for _ in 0..<3 { progress.add(isDone: true, wasPlanned: false) }
+        #expect(progress.open == 12)
+        #expect(progress.plannedDone == 1)
+        #expect(progress.extraDone == 3)
+        #expect(abs(progress.share - 1.0 / 13.0) < 1e-9)
+        #expect(PlanProgress().share == 0)
+    }
+
+    @Test func reviewAndTodayShowTheSameUsualDay() {
+        let week = [day(1, 1, done: 2), day(2, 0.75, done: 1), day(3, 1, done: 3)]
+        #expect(PowerHours.usualDay(DayReview.activeAverage(week), locale: Locale(identifier: "de_AT")) == "~1 PH")
+        // One day with work is no usual day yet, on any page.
+        #expect(DayReview.activeAverage([day(1, 2, done: 3)]) == 0)
+        #expect(DayReview.usualMinimumDays == 2)
+    }
+
     @Test func signedDeltas() {
         let locale = Locale(identifier: "de_AT")
         #expect(DayReview.signed(0.5, locale: locale) == "+0,5 PH")
