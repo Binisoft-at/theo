@@ -57,6 +57,8 @@ struct RowStyle {
     var hidesDueDay = false
     /// A finished line says the day it was finished (search results, views of finished tasks).
     var showsDoneDay = false
+    /// Its own Power Hours don't count: a subtask in its group has some (PowerHours.ownEstimateSetAside).
+    var ownEstimateSetAside = false
 }
 
 /// The flat row model behind every task list. Headers are rows too, exactly like headings
@@ -216,8 +218,9 @@ enum PageBuilder {
             // Indents relative to this line, so the total reads the nesting the page shows.
             let children = all[(index + 1)..<end]
                 .filter { $0.item.task.loggedFor == nil }
-                .map { DisplayLine(task: $0.item.task, indent: $0.depth - depth) }
+                .map { DisplayLine(task: $0.item.task, indent: $0.depth - depth, setAside: $0.item.setAside) }
             var style = options.style
+            style.ownEstimateSetAside = line.setAside
             // A subtask under its parent doesn't repeat the parent's group.
             if depth > 0 { style.showGroup = false }
             if !children.isEmpty, let whole = counts(of: task), whole.total >= children.count {
@@ -228,7 +231,7 @@ enum PageBuilder {
                 style.subtasksDone = children.filter(\.isDone).count
             }
             style.subtasksFolded = !children.isEmpty && options.collapsedTasks.contains(task.uuid)
-            style.blockEstimate = children.isEmpty ? 0 : PowerHours.total([DisplayLine(task: task, indent: 0)] + children, where: { !$0.isDone })
+            style.blockEstimate = children.isEmpty ? 0 : PowerHours.total([DisplayLine(task: task, indent: 0, setAside: line.setAside)] + children, where: { !$0.isDone })
             if let parent = line.hiddenParent {
                 let title = parent.trimmedTitle.isEmpty ? "New Task" : parent.trimmedTitle
                 style.parentTitle = parent.idLabel.map { $0 + " " + title } ?? title

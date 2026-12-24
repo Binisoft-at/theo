@@ -188,8 +188,9 @@ struct TaskRowView: View {
                 #endif
                 Button("Details") { onInfo() }
                 // The small line's Power Hours menu, one step at a time (the Mac menu's names);
-                // none on a parent's block total, as the line has no menu there.
-                if !task.isDone && !(style.subtaskCount > 0 && style.blockEstimate > 0) {
+                // none on a parent's block total, as the line has no menu there, or on its own
+                // number while that's set aside (the line doesn't show it).
+                if !task.isDone && !(style.subtaskCount > 0 && style.blockEstimate > 0) && !style.ownEstimateSetAside {
                     Button("More Power Hours") { changeEstimate(by: 1) }
                     Button("Fewer Power Hours") { changeEstimate(by: -1) }
                 }
@@ -638,6 +639,9 @@ struct TaskMetaLine: View {
             return "Σ " + PowerHours.format(style.blockEstimate)
         }
         let focused = task.focusSeconds / (PowerHours.minutesPerPH * 60)
+        // Its own number doesn't count (a subtask in its group has Power Hours): none shown, as
+        // the totals leave it out. Details still shows and edits it.
+        if style.ownEstimateSetAside { return focused >= 0.05 ? PowerHours.format(focused) + " focused" : nil }
         switch (task.estimate > 0, focused >= 0.05) {
         case (true, true): return PowerHours.number(focused) + " / " + PowerHours.format(task.estimate, witl: task.isWITL)
         case (true, false): return PowerHours.format(task.estimate, witl: task.isWITL)
@@ -650,13 +654,14 @@ struct TaskMetaLine: View {
         style.subtaskCount > 0 && style.blockEstimate > 0 && !task.isDone
     }
 
-    /// Its own Power Hours are tutoring hours (not a block total).
+    /// Its own Power Hours are tutoring hours (not a block total, and not set aside).
     private var showsWITL: Bool {
-        task.isWITL && task.estimate > 0 && !showsBlockTotal
+        task.isWITL && task.estimate > 0 && !showsBlockTotal && !style.ownEstimateSetAside
     }
 
     private var estimateColor: Color {
-        if task.estimate > 0 && task.focusSeconds / 60 >= task.estimate * PowerHours.minutesPerPH { return .green }
+        // Green once the focus time reaches its own number, unless that's set aside (not shown).
+        if task.estimate > 0 && !style.ownEstimateSetAside && task.focusSeconds / 60 >= task.estimate * PowerHours.minutesPerPH { return .green }
         return showsWITL ? Tint.witl : .secondary
     }
 
@@ -832,13 +837,15 @@ struct TaskMetaLine: View {
     }
 
     /// "0,25 PH". On a task's own line a tap opens the amounts to pick from, as a passed
-    /// deadline does; not on a parent's block total ("Σ 1,5 PH"), which isn't its own value.
+    /// deadline does; not on a parent's block total ("Σ 1,5 PH"), which isn't its own value,
+    /// nor on the focus time of a line whose own number is set aside (it would change a number
+    /// the line doesn't show; Details does that, and VoiceOver has no More / Fewer there either).
     @ViewBuilder
     private func estimateLabel(_ estimate: String) -> some View {
         let label = Label(estimate, systemImage: showsWITL ? "graduationcap" : "timer")
             .foregroundStyle(hue(estimateColor))
             .fixedSize()
-        if editsEstimate && !task.isDone && !showsBlockTotal {
+        if editsEstimate && !task.isDone && !showsBlockTotal && !style.ownEstimateSetAside {
             Menu {
                 ForEach(PowerHours.presets, id: \.self) { value in
                     Button {

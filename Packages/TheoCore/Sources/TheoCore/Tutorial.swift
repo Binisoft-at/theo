@@ -641,7 +641,7 @@ public enum TutorialCatalog {
         TutorialStep(
             id: "watch-day", since: 30, symbol: "applewatch",
             title: "Faster on the wrist",
-            body: "On the watch, Bring Over puts the tasks left from earlier days on today's plan in one tap. Tomorrow or Today on a task, and checking off an ongoing task, show Undo for a few seconds. Say \u{201C}Start focus in Theo\u{201D} or \u{201C}Stop focus in Theo\u{201D} on the wrist, or put Start Focus on the Ultra's Action button. Tasks checked off while the iPhone is away reach it without opening Theo.",
+            body: "On the watch, with two or more tasks left from earlier days, Bring Over puts them all on today's plan in one tap, and Add Due by Today does the same for tasks due by today. Tomorrow or Today on a task, and checking off an ongoing task, show Undo for a few seconds. Say \u{201C}Start focus in Theo\u{201D} or \u{201C}Stop focus in Theo\u{201D} on the wrist, or put Start Focus on the Ultra's Action button. Tasks checked off while the iPhone is away reach it without opening Theo.",
             goal: .none
         ),
         TutorialStep(

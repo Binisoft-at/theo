@@ -43,20 +43,23 @@
   important ones, in the same order as Today. After a move on the Matrix, the note says what
   changed ("deadline Friday · importance 7"), and Place in Matrix (⌥⌘M) works from the keys.
   The day start and the change to summer time no longer make two days overlap.
-- **Apple Watch**: Bring Over puts the tasks left from earlier days on today's plan in one tap.
-  Tomorrow or Today on a task, and checking off an ongoing task, show Undo; a task that closes
-  subtasks says how many. A tap check-off is saved at once, and tasks checked off while the
-  iPhone is away reach it without opening Theo. Say "Start focus in Theo" / "Stop focus in
-  Theo" ("Fokus in Theo starten" / "beenden") on the wrist, or put Start Focus on the Ultra's
-  Action button. The focus timer has its own symbol, complications mark a subtask as one, and
-  a project's deadline stays on one line.
-- **For VoiceOver, Voice Control and large text**: a double-tap on a task edits it again (it
-  doesn't open Details), and More / Fewer Power Hours are in a task's actions. Undo notes are
-  read aloud and stay while VoiceOver or Switch Control is on. The focus time is read as
-  "48 minutes, 5 seconds left", and a two-finger double-tap pauses or resumes it. Voice Control
-  answers to the words on the composer's chips and the Details pills. Plan's lines say whether
-  they're on the day, widgets say "overdue" in words, the open check circle is easier to see,
-  and the focus dial and the Day Review ring grow with the text.
+- **Apple Watch**: with two or more tasks left from earlier days, Bring Over puts them all on
+  today's plan in one tap (Add Due by Today does the same for tasks due by today). Tomorrow or
+  Today on a task, and checking off an ongoing task, show Undo; a task that closes subtasks
+  says how many. A tap check-off is saved at once, and tasks checked off while the iPhone is
+  away reach it without opening Theo. Say "Start focus in Theo" / "Stop focus in Theo" ("Fokus
+  in Theo starten" / "beenden") on the wrist, or put Start Focus on the Ultra's Action button.
+  The focus timer has its own symbol, complications mark a subtask as one, and a project's
+  deadline stays on one line.
+- **For VoiceOver, Voice Control and large text**: a double-tap on a task edits it, as a tap on
+  its title does, instead of sometimes opening Details (a finished task shows its details), and
+  More / Fewer Power Hours are in a task's actions. Undo notes are read aloud and stay while
+  VoiceOver or Switch Control is on. The focus time is read as "48 minutes, 5 seconds left",
+  and a two-finger double-tap pauses or resumes it. Voice Control answers to the words on the
+  composer's chips and the Details pills. Plan's lines say whether they're on the day, widgets
+  read a passed deadline as "Was due …" and mark it with the overdue symbol on tinted and
+  one-colour widgets, the open check circle is easier to see, the focus dial's end time stays
+  inside its ring at the largest sizes, and the Day Review ring grows with the text.
 
 ## New in 1.21: details in one tap, the day ends in two, the iPad and the words
 

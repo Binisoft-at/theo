@@ -330,7 +330,8 @@ struct MenuBarView: View {
             parts.append(Text("\(Image(systemName: "infinity"))").foregroundStyle(Tint.ongoing))
         }
         if !task.isDone {
-            let hours = line.style.blockEstimate > 0 ? line.style.blockEstimate : task.estimate
+            // Its own number while a subtask has Power Hours doesn't count, as in the totals.
+            let hours = line.style.blockEstimate > 0 ? line.style.blockEstimate : (line.style.ownEstimateSetAside ? 0 : task.estimate)
             if hours > 0 {
                 // A parent shows the total still open in it, like Today: "Σ 1,5 PH".
                 let amount = (line.style.blockEstimate > 0 ? "Σ " : "") + PowerHours.format(hours)

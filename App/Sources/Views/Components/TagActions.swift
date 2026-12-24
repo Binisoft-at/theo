@@ -31,6 +31,12 @@ extension AppModel {
         guard !gone.isEmpty else { return }
         let change = store.replaceTag(gone, with: nil)
         let allTasks = replaceTagInAllTasksQuery(gone, with: nil)
+        #if os(iOS)
+        // The Lists tab's stack, also while the split view shows instead of the tabs: a window
+        // narrowed later would open the removed tag's empty page (a deleted group's stack is
+        // cleared the same way).
+        if phonePath == NavigationPath([SidebarItem.tag(gone)]) { phonePath = NavigationPath() }
+        #endif
         if follow { leaveTagPage() }
         show("Removed #\(gone) from \(Self.taskCount(change.tasks.count))", symbol: "number") { [weak self] in
             guard let self else { return }

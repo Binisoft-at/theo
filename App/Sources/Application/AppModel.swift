@@ -653,8 +653,13 @@ final class AppModel {
         Motion.animate(Motion.layout) { self.toast = toast }
         let id = toast.id
         // VoiceOver says what happened, and that it can be undone (the toast isn't where its
-        // focus is).
-        AccessibilityNotification.Announcement(undo == nil ? message : message + ". Undo available").post()
+        // focus is). Said a moment later: the change that made the toast (a row going, a dialog
+        // or sheet closing) moves VoiceOver's focus first, and reading that would cut it off.
+        let spoken = undo == nil ? message : message + ". Undo available"
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            if self.toast?.id == id { AccessibilityNotification.Announcement(spoken).post() }
+        }
         // Undo and warnings stay long enough to be read and reached; longer with VoiceOver or
         // Switch Control, which take a while to get there.
         let assisted = Self.assistiveTechRunning
