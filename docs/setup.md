@@ -110,7 +110,8 @@ Everything below is typed into Theo itself and syncs to your other devices throu
 another device the passwords and the key usually arrive a few minutes after the settings;
 Theo starts sorting there on its own once they're in. If a mail server turns a password down,
 Theo stops trying it on its own (many failed logins can get an account locked) until you
-press **Check Mail** or type a new one.
+check mail yourself (pull down on Mail on iPhone and iPad, **Check Mail** or ⌘R on the Mac)
+or type a new one.
 
 **Gmail** (needs 2-Step Verification on the Google account):
 1. https://myaccount.google.com/apppasswords → App name `Theo` → **Create** → copy the

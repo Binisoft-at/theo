@@ -121,9 +121,21 @@ final class MailCenter {
     /// Unreadable answers in a row before sorting pauses: more than isolating two bad mails of
     /// one batch takes (10 requests in a row), so only a lasting problem gets there.
     private static let unreadableLimit = 12
-    static let unreadableProblem = "Claude's answers couldn't be read, so sorting has stopped for now. Press Check Mail to try again."
+    // The owner's own words per platform: on iPhone and iPad "Check Mail" is only an icon in the
+    // toolbar (pulling down does the same), and "Settings" alone could mean Theo's or the system's.
+    #if os(macOS)
+    static let unreadableProblem = "Claude's answers couldn't be read, so sorting has stopped for now. Press Check Mail (⌘R) to try again."
     /// What a mailbox shows while this device has no password for it.
-    static let noPasswordText = "No password on this device yet. It comes from your other devices through iCloud Keychain (Settings → your name → iCloud → Passwords), or type it in Settings → Connections → Mail."
+    static let noPasswordText = "No password on this device yet. It comes from your other devices through iCloud Keychain (System Settings → your name → iCloud → Passwords must be on), or type it in Theo's Settings → Connections → Mail."
+    /// Added to the message of a password the server turned down: the clock leaves it alone.
+    static let refusedPasswordNote = " Theo tries again when you press Check Mail (⌘R) or type a new password."
+    #else
+    static let unreadableProblem = "Claude's answers couldn't be read, so sorting has stopped for now. Pull down on Mail to try again."
+    /// What a mailbox shows while this device has no password for it.
+    static let noPasswordText = "No password on this device yet. It comes from your other devices through iCloud Keychain (in the Settings app: your name → iCloud → Passwords must be on), or type it in Theo's Settings → Connections → Mail."
+    /// Added to the message of a password the server turned down: the clock leaves it alone.
+    static let refusedPasswordNote = " Theo tries again when you pull down on Mail or type a new password."
+    #endif
     private static let day: TimeInterval = 86_400
     private static let tombstoneAge: TimeInterval = 30 * day
     private static let keepAge: TimeInterval = 45 * day
@@ -466,7 +478,7 @@ final class MailCenter {
                 problems[account.id] = failure.message
                 if failure.isLogin, let job = jobs.first(where: { $0.account.id == account.id }) {
                     refusedPasswords[account.id] = MailKey.hash(job.password)
-                    problems[account.id] = failure.message + " Theo tries again when you press Check Mail."
+                    problems[account.id] = failure.message + Self.refusedPasswordNote
                 }
                 print("Theo: mail: \(account.label) failed\(failure.isLogin ? " (login)" : "")")
             }
