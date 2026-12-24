@@ -269,8 +269,12 @@ struct TaskRowView: View {
     /// or down, and the new amount is said.
     private func changeEstimate(by step: Int) {
         let value = PowerHours.step(task.estimate, by: step)
-        Motion.animate(Motion.list) { app.store.setEstimate([task], value) }
-        let spoken: String = value > 0 ? PowerHours.spoken(PowerHours.format(value)) : "No estimate"
+        // Saved (and synced) only when it changes: More at the largest amount stays there.
+        if value != task.estimate {
+            Motion.animate(Motion.list) { app.store.setEstimate([task], value) }
+        }
+        // Tutoring hours say so, as the line's "0,5 WITL" does.
+        let spoken: String = value > 0 ? PowerHours.spoken(PowerHours.format(value, witl: task.isWITL)) : "No estimate"
         AccessibilityNotification.Announcement(spoken).post()
     }
 
