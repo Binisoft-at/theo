@@ -303,9 +303,10 @@ public enum TheoExchange {
     }
 
     /// For every day with facts, the newest change behind them: the latest `modifiedAt` of the
-    /// day's finished tasks and of their groups (and the groups those sit in). A device that's
-    /// behind (iCloud hasn't brought everything yet) knows older changes only, so its files
-    /// carry older stamps and lose against complete ones in Thalia (newest stamp wins).
+    /// day's finished tasks, of the lines nested under them and of their groups (and the groups
+    /// those sit in). A device that's behind (iCloud hasn't brought everything yet) knows older
+    /// changes only, so its files carry older stamps and lose against complete ones in Thalia
+    /// (newest stamp wins).
     public static func dayStamps(tasks: [TaskRecord], groups: [GroupRecord], today: String,
                                  timeZone: TimeZone = .current) -> [String: Date] {
         guard let oldest = BinisoftExchange.day(today, adding: -BinisoftExchange.keepDays) else { return [:] }
@@ -324,6 +325,20 @@ public enum TheoExchange {
                 note(current.modifiedAt, day)
                 seen.insert(current.id)
                 group = current.parentID.flatMap { byID[$0] }
+            }
+        }
+        // A line's own Power Hours can leave its day because a line in its block changed later
+        // (an estimate set on a subtask, a line moved or restored under it): that change makes
+        // the day newer too.
+        var sections: [String: [TaskRecord]] = [:]
+        for task in tasks { sections[sectionKey(task, groups: byID), default: []].append(task) }
+        for all in sections.values {
+            let ordered = all.sorted { ($0.sortOrder, $0.id) < ($1.sortOrder, $1.id) }
+            let depths = Checklist.depths(of: ordered)
+            for index in ordered.indices {
+                guard let day = factDay(ordered[index], oldest: oldest, today: today, timeZone: timeZone) else { continue }
+                let end = Checklist.blockEnd(after: index, depths: depths)
+                for inner in ordered[(index + 1)..<end] { note(inner.modifiedAt, day) }
             }
         }
         return stamps

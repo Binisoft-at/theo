@@ -94,6 +94,18 @@ final class ThaliaSettings {
     /// iCloud had half a minute to deliver it. Until then a new device delivers nothing, so it
     /// can't send what another device switched off.
     private(set) var isKnown: Bool
+    /// What "Alles neu an Thalia senden" (or the repair) did last, for the button's words.
+    var resend: ResendState = .idle
+
+    enum ResendState: Equatable {
+        case idle
+        /// Asked for, not written yet (it may wait for iCloud's first delivery here).
+        case sending
+        /// Every day written again at this time.
+        case sent(Date)
+        /// Not written: the shared folder is missing, or writing failed (`lastFailure` says so).
+        case failed
+    }
 
     @ObservationIgnored private var observer: NSObjectProtocol?
 
@@ -126,7 +138,13 @@ final class ThaliaSettings {
         UserDefaults.standard.set(value, forKey: Self.localKey)
         NSUbiquitousKeyValueStore.default.set(value, forKey: Self.deliverKey)
         NSUbiquitousKeyValueStore.default.synchronize()
-        ThaliaBridge.scheduleSoon(after: 0.5)
+        // Switched on again: every day with the time of writing, so it replaces the days the
+        // switch emptied (they carry the time they were emptied).
+        if value {
+            ThaliaBridge.resendAll()
+        } else {
+            ThaliaBridge.scheduleSoon(after: 0.5)
+        }
     }
 
     /// Switched on another device.
@@ -180,8 +198,8 @@ enum ThaliaBridge {
 /// last 62 days) a couple of seconds after every save that changed something, after each iCloud
 /// import, when Theo comes to the front (at most every ten minutes, on a new
 /// day at once), when a new calendar day starts and when the switch or a group's category changes.
-/// Building reads the store on the main actor; writing happens off it and never shows an error
-/// (problems go to the log).
+/// Building (from a context of its own) and writing happen off the main actor and never show an
+/// error (problems go to the log).
 @MainActor
 final class ThaliaExchange {
     private let container: ModelContainer
@@ -343,7 +361,7 @@ final class ThaliaExchange {
             return
         }
         let deliver = ThaliaSettings.shared.deliver
-        let records = records(including: deliver)
+        let startHour = DayBoundary.current.startHour
         let builtAt = Date()
         lastBuiltAt = builtAt
         lastBuiltDay = DayBoundary.current.start(of: builtAt)
@@ -351,8 +369,13 @@ final class ThaliaExchange {
         let repair = repairNext
         repairNext = false
         writing = true
+        let container = self.container
+        // Built off the main actor too, from a context of its own: a group's whole history goes
+        // along for nesting. It sees what's saved; an edit not saved yet writes again with its save.
         Task.detached(priority: .utility) { [weak self] in
-            let outcome = Self.write(records, deliver: deliver, appVersion: version, now: Date(), repair: repair)
+            let outcome = Self.write(deliver: deliver, appVersion: version, now: Date(), repair: repair, records: {
+                Self.buildRecords(in: ModelContext(container), including: deliver, startHour: startHour)
+            })
             await self?.finished(outcome, repaired: repair)
         }
     }
@@ -386,6 +409,11 @@ final class ThaliaExchange {
 
     /// Settings → Thalia → "Alles neu senden": every day again from this device, as it is now.
     func resendAll() {
+        guard !unavailable else {
+            ThaliaSettings.shared.resend = .failed
+            return
+        }
+        ThaliaSettings.shared.resend = .sending
         repairNext = true
         writeNow()
     }
@@ -400,15 +428,23 @@ final class ThaliaExchange {
             #else
             ThaliaSettings.shared.unavailable = "Auf diesem Gerät geht nichts an Thalia: der gemeinsame Ordner mit Thalia fehlt."
             #endif
+            // Nothing will be written here: a resend that waited says so.
+            if ThaliaSettings.shared.resend == .sending { ThaliaSettings.shared.resend = .failed }
         case .written(let date):
             ThaliaSettings.shared.unavailable = nil
             ThaliaSettings.shared.lastFailure = nil
             ThaliaSettings.shared.noteChecked(Date())
             if let date { ThaliaSettings.shared.noteWritten(date) }
-            if repaired { UserDefaults.standard.set(Self.repairVersion, forKey: Self.repairKey) }
+            if repaired {
+                UserDefaults.standard.set(Self.repairVersion, forKey: Self.repairKey)
+                ThaliaSettings.shared.resend = .sent(Date())
+            }
         case .failed:
             // Tried again with the next write, also the next time Theo comes to the front.
-            if repaired { repairNext = true }
+            if repaired {
+                repairNext = true
+                ThaliaSettings.shared.resend = .failed
+            }
             lastBuiltAt = nil
             ThaliaSettings.shared.lastFailure = "Die Dateien für Thalia konnten nicht geschrieben werden. Theo versucht es bei der nächsten Änderung wieder."
             ThaliaSettings.shared.noteChecked(Date())
@@ -449,21 +485,25 @@ final class ThaliaExchange {
         guard !unavailable, UserDefaults.standard.bool(forKey: ThaliaSettings.importSeenKey),
               ThaliaSettings.shared.isKnown else { return }
         let deliver = ThaliaSettings.shared.deliver
-        let records = records(including: deliver)
+        let startHour = DayBoundary.current.startHour
+        let context = container.mainContext
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        _ = Self.write(records, deliver: deliver, appVersion: version, now: Date())
+        _ = Self.write(deliver: deliver, appVersion: version, now: Date(), records: {
+            Self.buildRecords(in: context, including: deliver, startHour: startHour)
+        })
     }
     #endif
 
     /// Theo's synced store as plain values: every group; the finished tasks of about the last 62
     /// days with every other task of their groups (for how they nest); and when the tasks changed
     /// in that time last changed, trashed ones included (for the stamps). No tasks while the switch
-    /// is off, so every day Thalia has is written empty.
-    private func records(including tasks: Bool) -> Records {
-        let context = container.mainContext
-        let store = TaskStore(context: context)
-        let groups = store.liveGroups().map(\.exchangeRecord)
-        let startHour = DayBoundary.current.startHour
+    /// is off, so every day Thalia has is written empty. Reads `context` only (one made for this
+    /// write off the main actor, the main one on quitting) and hands no models out, so nothing of
+    /// the main actor's (no `TaskStore`, no `AppModel`) is used here.
+    nonisolated private static func buildRecords(in context: ModelContext, including tasks: Bool, startHour: Int) -> Records {
+        let liveGroups = FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt == nil },
+                                                    sortBy: [SortDescriptor(\TaskGroup.sortOrder)])
+        let groups = ((try? context.fetch(liveGroups)) ?? []).map(\.exchangeRecord)
         guard tasks else { return Records(tasks: [], groups: groups, changed: [:], dayStartHour: startHour) }
         // Only what the last 62 days (and a margin for time zones) can hold; History keeps the rest.
         let since = Date().addingTimeInterval(-Double(BinisoftExchange.keepDays + 2) * 86_400)
@@ -484,7 +524,7 @@ final class ThaliaExchange {
             }
         }
         if needsQuickEntry {
-            sections[nil] = store.sectionTasks(nil)
+            sections[nil] = quickEntryTasks(in: context)
         }
         // The ID and the place kept at check-off only go into facts, so only lines finished in the
         // window need them: the rest of a group's history is there for nesting, not read twice.
@@ -502,6 +542,23 @@ final class ThaliaExchange {
             changed[task.uuid.uuidString] = task.modifiedAt
         }
         return Records(tasks: Array(all), groups: groups, changed: changed, dayStartHour: startHour)
+    }
+
+    /// Quick Entry's lines as `TaskStore.sectionTasks(nil)` reads them (lines without a group, and
+    /// the lines a deleted group left behind), from `context`.
+    nonisolated private static func quickEntryTasks(in context: ModelContext) -> [TaskItem] {
+        let loose = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.group == nil },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+        )
+        let goneGroups = FetchDescriptor<TaskGroup>(predicate: #Predicate<TaskGroup> { $0.deletedAt != nil })
+        guard var found = try? context.fetch(loose), let gone = try? context.fetch(goneGroups) else {
+            let live = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil },
+                                                 sortBy: [SortDescriptor(\TaskItem.sortOrder)])
+            return ((try? context.fetch(live)) ?? []).filter { $0.groupID == nil }
+        }
+        for group in gone { found += (group.tasks ?? []).filter { $0.deletedAt == nil } }
+        return found.filter { $0.groupID == nil }.sorted { $0.sortOrder < $1.sortOrder }
     }
 
     struct Records: Sendable {
@@ -523,14 +580,16 @@ final class ThaliaExchange {
     /// Off the main actor: build the days, write what changed, tell Thalia.
     /// `repair`: every day again, stamped with the time of writing (see `repairIfDue`).
     /// One write at a time, also the one on quitting while a background write still runs: the
-    /// newer one goes second, so older data never lands last.
+    /// store is read (`records`) inside the lock, so the newer one goes second and older data
+    /// never lands last.
     nonisolated private static let writeLock = NSLock()
 
-    nonisolated private static func write(_ records: Records, deliver: Bool, appVersion: String?, now: Date,
-                                          repair: Bool = false) -> Outcome {
+    nonisolated private static func write(deliver: Bool, appVersion: String?, now: Date, repair: Bool = false,
+                                          records build: () -> Records) -> Outcome {
         writeLock.lock()
         defer { writeLock.unlock() }
         guard let folder = ThaliaFolder.appFolder() else { return .unavailable }
+        let records = build()
         let groups = records.groups
         let today = ExchangeDate.day(now)
         let facts = deliver ? TheoExchange.facts(tasks: records.tasks, groups: groups, today: today,
