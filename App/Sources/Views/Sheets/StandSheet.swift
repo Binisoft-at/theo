@@ -28,6 +28,8 @@ struct StandSheet: View {
     /// The Power Hours still open were picked by hand: they no longer follow the done ones.
     @State private var openHoursPicked = false
     @State private var loaded = false
+    /// Cancel (or Esc) with something written asks before throwing it away.
+    @State private var confirmsDiscard = false
     @FocusState private var field: Field?
 
     /// The one-tap Power Hours.
@@ -39,6 +41,13 @@ struct StandSheet: View {
     /// What was open last time, to take over as done in one tap.
     private var lastOpen: String {
         (entries.last?.open ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Something was written (or what was open last time was changed): a swipe doesn't close
+    /// the sheet, and Cancel asks first.
+    private var hasTypedWork: Bool {
+        !worked.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || open.trimmingCharacters(in: .whitespacesAndNewlines) != lastOpen
     }
 
     private var canSave: Bool {
@@ -132,13 +141,23 @@ struct StandSheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        if hasTypedWork { confirmsDiscard = true } else { dismiss() }
+                    }
+                    #if os(iOS)
+                    // Esc on an iPad's keyboard, as on the Mac (it asks first too).
+                    .keyboardShortcut(.cancelAction)
+                    #endif
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .keyboardShortcut(.return, modifiers: .command)
                         .disabled(!canSave)
                 }
+            }
+            .confirmationDialog("Discard this stand?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Keep Editing", role: .cancel) {}
             }
             .onAppear(perform: load)
             .task {
@@ -148,9 +167,8 @@ struct StandSheet: View {
                 try? await Task.sleep(for: .milliseconds(450))
                 if field == nil { field = .worked }
             }
-            // What's been written isn't lost to a stray swipe: Cancel or Save close it.
-            .interactiveDismissDisabled(!worked.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                        || open.trimmingCharacters(in: .whitespacesAndNewlines) != lastOpen)
+            // What's been written isn't lost to a stray swipe: Cancel (which asks) or Save close it.
+            .interactiveDismissDisabled(hasTypedWork)
             .onChange(of: doneHours) { _, done in
                 guard !openHoursPicked else { return }
                 openHours = TaskStand.remaining(estimate: task.estimate, done: done)

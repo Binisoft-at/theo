@@ -38,6 +38,10 @@ struct GroupEditorView: View {
     @State private var loaded = false
     /// "Apply to the open tasks" asks first: it changes many tasks at once.
     @State private var confirmsApply = false
+    /// Cancel (or Esc) with something changed asks before throwing it away.
+    @State private var confirmsDiscard = false
+    /// What the form held once it was filled in (`load()`), or last saved without closing.
+    @State private var loadedForm: FormValues?
     /// Counts colour and icon picks, for the iPhone's selection tick.
     @State private var pickTick = 0
     @FocusState private var nameFocused: Bool
@@ -57,6 +61,37 @@ struct GroupEditorView: View {
     }
 
     private let columns = [GridItem(.adaptive(minimum: 40), spacing: 10)]
+
+    /// Everything that can be changed here, to tell whether anything was.
+    private struct FormValues: Equatable {
+        var name: String
+        var symbol: String
+        var color: TheoColor
+        var isProject: Bool
+        var due: Date?
+        var notes: String
+        var parentID: UUID?
+        var isActive: Bool
+        var traitLevel: Int
+        var traitEstimate: Double
+        var traitTags: String
+        var traitDueDays: Int
+        var idPrefix: String
+        var thaliaCategory: String?
+    }
+
+    private var formValues: FormValues {
+        FormValues(name: name, symbol: symbol, color: color, isProject: isProject, due: hasDue ? due : nil,
+                   notes: notes, parentID: parentID, isActive: isActive, traitLevel: traitLevel,
+                   traitEstimate: traitEstimate, traitTags: traitTags, traitDueDays: traitDueDays,
+                   idPrefix: idPrefix, thaliaCategory: thaliaCategory)
+    }
+
+    /// Something was changed since the editor opened: Cancel asks before throwing it away.
+    private var hasChanges: Bool {
+        guard loaded, let loadedForm else { return false }
+        return formValues != loadedForm
+    }
 
     var body: some View {
         NavigationStack {
@@ -98,12 +133,23 @@ struct GroupEditorView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        if hasChanges { confirmsDiscard = true } else { dismiss() }
+                    }
+                    #if os(iOS)
+                    // Esc on an iPad's keyboard, as on the Mac (it asks first too).
+                    .keyboardShortcut(.cancelAction)
+                    #endif
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(existing == nil ? "Create" : "Save", action: save)
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+            }
+            .confirmationDialog(existing == nil ? "Discard this group?" : "Discard your changes?",
+                                isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Keep Editing", role: .cancel) {}
             }
             // Cancel or Save: a swipe mustn't throw away what was set here.
             .interactiveDismissDisabled()
@@ -584,6 +630,7 @@ struct GroupEditorView: View {
             color = TheoColor.allCases.randomElement() ?? .blue
             nameFocused = true
         }
+        loadedForm = formValues
     }
 
     private func save() {
@@ -612,6 +659,11 @@ struct GroupEditorView: View {
         group.setExtra(TheoExchange.categoryTitleKey, category == nil || category == TheoExchange.noCategory ? nil : thaliaCategoryTitle)
         group.touch()
         app.store.save()
-        if dismissing { dismiss() }
+        if dismissing {
+            dismiss()
+        } else {
+            // Saved, with the editor still open (Apply to the open tasks): nothing to discard.
+            loadedForm = formValues
+        }
     }
 }

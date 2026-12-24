@@ -12,6 +12,8 @@ struct ImportView: View {
     @State private var skipDone = true
     @State private var replaceAll = false
     @State private var confirmReplace = false
+    /// Cancel (or Esc) with a note pasted in asks before throwing it away.
+    @State private var confirmsDiscard = false
     @State private var showFilePicker = false
     /// The file picked couldn't be read as text (said under the button).
     @State private var readError: String?
@@ -118,7 +120,13 @@ struct ImportView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        if text.isEmpty { dismiss() } else { confirmsDiscard = true }
+                    }
+                    #if os(iOS)
+                    // Esc on an iPad's keyboard, as on the Mac (it asks first too).
+                    .keyboardShortcut(.cancelAction)
+                    #endif
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Import") {
@@ -130,6 +138,10 @@ struct ImportView: View {
                     }
                     .disabled(tasks == 0 || waitingForICloud)
                 }
+            }
+            .confirmationDialog("Discard this note?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Keep Editing", role: .cancel) {}
             }
             .animation(Motion.resolved(Motion.layout), value: waitingForICloud)
         }

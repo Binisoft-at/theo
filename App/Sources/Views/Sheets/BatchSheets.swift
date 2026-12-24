@@ -1,6 +1,9 @@
 import SwiftUI
 import SwiftData
 import TheoCore
+#if os(iOS)
+import GameController
+#endif
 
 /// Move one or more tasks into a group (or back to Quick Entry). Each group shows its icon on a
 /// small disc in its colour, like the lists in Reminders.
@@ -12,10 +15,9 @@ struct MoveSheet: View {
     @Query(filter: #Predicate<TaskGroup> { $0.deletedAt == nil }, sort: \TaskGroup.sortOrder)
     private var groups: [TaskGroup]
     @State private var newGroupName = ""
-    #if os(macOS)
-    /// The Mac's keyboard way through the sheet: type a group's name, Return.
+    /// The keyboard way through the sheet: type a group's name, Return (on the Mac, and on an
+    /// iPad or iPhone with a keyboard attached).
     @FocusState private var nameFocused: Bool
-    #endif
 
     var body: some View {
         let typed = newGroupName.trimmingCharacters(in: .whitespaces)
@@ -32,9 +34,7 @@ struct MoveSheet: View {
                         HStack {
                             TextField("Group name", text: $newGroupName)
                                 .onSubmit(createAndMove)
-                                #if os(macOS)
                                 .focused($nameFocused)
-                                #endif
                             Button(target == nil && matching.isEmpty ? "Create" : "Move", action: createAndMove)
                                 .disabled(typed.isEmpty || undecided)
                         }
@@ -85,11 +85,29 @@ struct MoveSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        #if os(iOS)
+                        // Esc on an iPad's keyboard closes it, as on the Mac.
+                        .keyboardShortcut(.cancelAction)
+                        #endif
                 }
             }
             #if os(macOS)
             // Without Full Keyboard Access, Tab reaches only this field: it has the cursor.
             .onAppear { Task { @MainActor in nameFocused = true } }
+            #else
+            // With a keyboard attached (⇧⌘M on an iPad) the cursor waits in the field once the
+            // sheet is up, as on the Mac. Without one it doesn't, so the on-screen keyboard
+            // doesn't cover the sheet. (Right after launch a keyboard can take a moment to show.)
+            .task {
+                for _ in 0..<4 {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard !Task.isCancelled else { return }
+                    if GCKeyboard.coalesced != nil {
+                        nameFocused = true
+                        return
+                    }
+                }
+            }
             #endif
         }
         #if os(macOS)
@@ -304,9 +322,16 @@ struct DateSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        #if os(iOS)
+                        // An iPad's keyboard: Esc closes it, Return sets the day, as on the Mac.
+                        .keyboardShortcut(.cancelAction)
+                        #endif
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Set") { apply(date, time: withTime) }
+                        #if os(iOS)
+                        .keyboardShortcut(.defaultAction)
+                        #endif
                 }
             }
             .onAppear {
@@ -398,6 +423,9 @@ struct TagSheet: View {
                         app.endSelection()
                         dismiss()
                     }
+                    // Esc closes it too (a tap on a tag is kept at once; there's nothing to
+                    // cancel). Return in the field still adds the tag typed.
+                    .keyboardShortcut(.cancelAction)
                 }
             }
         }
