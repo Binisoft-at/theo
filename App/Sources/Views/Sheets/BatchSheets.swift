@@ -53,6 +53,21 @@ struct MoveSheet: View {
                             adds: traits(of: item.group).summary)
                             .padding(.leading, typed.isEmpty ? CGFloat(item.level) * 16 : 0)
                     }
+                    // Other groups hold what's typed ("Haushalt" for "Haus"): a group of just
+                    // that name can still be made.
+                    if !typed.isEmpty && !matching.isEmpty && existingGroup == nil {
+                        Button(action: createTyped) {
+                            Label {
+                                Text("New Group “\(typed)”")
+                                    .foregroundStyle(.primary)
+                            } icon: {
+                                MoveSheetGroupDisc(symbol: "plus", color: .gray)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 } footer: {
                     if groups.isEmpty {
                         Text(batch.tasks.count == 1
@@ -167,11 +182,27 @@ struct MoveSheet: View {
         if let found = self.target(matching) {
             target = found
         } else if matching.isEmpty {
-            target = app.store.addGroup(name: name, symbol: "list.bullet", color: TheoColor.forTag(name.lowercased())).uuid
+            target = newGroup(named: name)
         } else {
             // Several fit: the list shows them to pick from.
             return
         }
+        finish(movingTo: target)
+    }
+
+    /// The list's "New Group “…”": a group called exactly what's typed, also while other
+    /// groups' names hold the words, and the tasks in it.
+    private func createTyped() {
+        let name = newGroupName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        finish(movingTo: newGroup(named: name))
+    }
+
+    private func newGroup(named name: String) -> UUID {
+        app.store.addGroup(name: name, symbol: "list.bullet", color: TheoColor.forTag(name.lowercased())).uuid
+    }
+
+    private func finish(movingTo target: UUID) {
         Motion.animate(Motion.list) { app.move(batch.tasks, toGroup: target) }
         #if os(iOS)
         app.endSelection()

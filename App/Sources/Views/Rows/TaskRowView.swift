@@ -646,7 +646,7 @@ struct TaskMetaLine: View {
                     Label(day, systemImage: "checkmark.circle")
                         .fixedSize()
                         .layoutPriority(2)
-                        .accessibilityLabel("Done " + day)
+                        .accessibilityLabel("Finished " + day)
                 }
                 if let due = facts.due, !(dueDayIsHeading(due) && !task.dueHasTime) {
                     dueLabel(due)
@@ -755,8 +755,9 @@ struct TaskMetaLine: View {
     var spokenParts: [String] {
         let facts = readFacts()
         var parts: [String] = []
+        // "Done, finished yesterday": the row says "Done" already.
         if let day = doneDay {
-            parts.append("Done " + day)
+            parts.append("Finished " + day)
         }
         if let due = facts.due {
             if !task.isDone && DateText.dayDelta(due, today: today) < 0 {
