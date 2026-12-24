@@ -245,6 +245,8 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
                 // A focus phase that ran out ends on time also while the menu bar icon is hidden
                 // and every window is closed (the icon's own clock checks it otherwise).
                 AppModel.shared?.tickFocus()
+                // Mail per the interval in Settings, also with every window closed.
+                AppModel.shared?.mail.refreshPerInterval()
             }
         }
         // A few seconds' leeway lets the Mac group this wakeup with others (saves battery).
@@ -322,6 +324,7 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
             app.refreshDay()
             app.backups.backUpIfDue()
             app.reminders?.scheduleSoon()
+            app.mail.refreshPerInterval()
             // Back from System Settings → Login Items: the switch shows what was decided there.
             OpenAtLogin.shared.refresh()
         }

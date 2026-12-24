@@ -1,0 +1,1263 @@
+import Foundation
+import Observation
+import SwiftUI
+import TheoCore
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
+
+enum MailPhase: Equatable {
+    case idle
+    case fetching(accounts: Int)
+    case analyzing(done: Int, total: Int)
+}
+
+/// What the Mail page still needs before it can sort mail, in the order the owner sets it up.
+enum MailSetupNeed: Equatable {
+    case account, claudeKey, model
+}
+
+/// The ways to answer a mail (Respond).
+enum MailRespond: Hashable {
+    case openInGmail, openWebmail, reply
+
+    var title: String {
+        switch self {
+        case .openInGmail: "Open in Gmail"
+        case .openWebmail: "Open Webmail"
+        case .reply: "Reply"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .openInGmail: "envelope.open"
+        case .openWebmail: "safari"
+        case .reply: "arrowshape.turn.up.left"
+        }
+    }
+}
+
+/// Why Settings' "Check" didn't work, in the owner's words.
+struct MailCheckFailure: Error, Equatable {
+    let message: String
+}
+
+/// The Mail page's model: the mailboxes (settings synced through iCloud, passwords in the
+/// Keychain), the mails fetched on this device, what Claude made of them, what the owner decided
+/// and taught, and the runs that fetch and sort.
+///
+/// Synced through iCloud's key-value store, one JSON string per list (`MailCloudKeys`), merged
+/// item by item on every read and before every write: the settings, rules, memory, decisions,
+/// analyses (so a second device doesn't pay for them again) and questions. On this device only
+/// (Application Support/Theo/Mail): the mails themselves and the token counts.
+///
+/// Inert (the tour's practice page, the in-memory fallback): empty, and nothing works. Demo:
+/// made-up mail, every action works in memory, nothing is read or written anywhere.
+@MainActor
+@Observable
+final class MailCenter {
+    // MARK: State
+
+    private(set) var settings = MailSettings.empty
+    /// Live rules, oldest first.
+    private(set) var rules: [MailRule] = []
+    /// Live memory, newest first.
+    private(set) var memory: [MailMemoryItem] = []
+    /// The cached mails, newest first.
+    private(set) var messages: [MailMessage] = []
+    /// Live analyses by mail key.
+    private(set) var analyses: [String: MailAnalysis] = [:]
+    /// Live decisions by mail key.
+    private(set) var decisions: [String: MailDecision] = [:]
+    /// Open questions, at most two, oldest first.
+    private(set) var questions: [MailQuestion] = []
+    /// "Theo noticed", at most two.
+    private(set) var notices: [MailNotice] = []
+    private(set) var phase = MailPhase.idle
+    /// What stopped the last run (Claude, or no model chosen), for the status line.
+    private(set) var problem: String?
+    /// Account id → what went wrong with that mailbox in the last fetch.
+    private(set) var accountProblems: [String: String] = [:]
+    private(set) var lastFetch: Date?
+    private(set) var hasClaudeKey = false
+    /// "…AbCd": the key's last four characters, nil without a key.
+    private(set) var claudeKeyHint: String?
+    /// The models the key can use, as last loaded, newest first.
+    private(set) var models: [ClaudeModel] = []
+    private(set) var usage = ClaudeUsage()
+    private(set) var isDemo = false
+    /// The page's group filter (this device only); nil shows all.
+    var selectedGroupID: String?
+
+    /// Accounts with a stored password, so Settings can show which still need one.
+    private var storedPasswords: Set<String> = []
+
+    // MARK: Limits
+
+    /// Mails kept on the device: the last 14 days, at most 500.
+    static let cacheDays: TimeInterval = 14
+    static let cacheLimit = 500
+    /// New mails kept per account and fetch.
+    static let fetchLimit = 80
+    /// Mails sent to Claude per run; the rest waits for the next one.
+    static let mailsPerRun = 48
+    /// Only the newest mails are sent at all. With at most 300 analyses kept (dropped oldest
+    /// first), a larger window could drop an analysis that is still needed, send the mail again
+    /// and drop another one: paying for the same mail over and over.
+    static let analysisWindow = 150
+    /// The shortest time between two automatic fetches.
+    static let fetchFloor: TimeInterval = 10 * 60
+    private static let day: TimeInterval = 86_400
+    private static let tombstoneAge: TimeInterval = 30 * day
+    private static let keepAge: TimeInterval = 45 * day
+    private static let dismissedKey = "mail.dismissedNotices"
+    private static let modelsKey = "mail.models"
+
+    // MARK: Internals
+
+    private let inert: Bool
+    @ObservationIgnored private weak var app: AppModel?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var started = false
+    /// The synced lists with their tombstones: what is merged and written. The published
+    /// properties above are their live parts.
+    @ObservationIgnored private var allRules: [MailRule] = []
+    @ObservationIgnored private var allMemory: [MailMemoryItem] = []
+    @ObservationIgnored private var allDecisions: [MailDecision] = []
+    @ObservationIgnored private var allAnalyses: [MailAnalysis] = []
+    @ObservationIgnored private var allQuestions: [MailQuestion] = []
+    @ObservationIgnored private var cursors: [String: MailCacheFile.Cursor] = [:]
+    @ObservationIgnored private var dismissed: Set<String> = []
+    /// The memory item of the latest discard per mail, for the "Why?" chip that follows it.
+    @ObservationIgnored private var lastDiscard: [String: String] = [:]
+    /// Bumped with every change the sections are built from.
+    @ObservationIgnored private var revision = 0
+    @ObservationIgnored private var built: [String: (revision: Int, result: MailSectionsResult)] = [:]
+    @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var loaded = false
+    /// What asks for a fetch: the Mail page appearing, or launch, coming to the front and the
+    /// clocks (per the interval).
+    private enum Trigger {
+        case page, interval
+    }
+
+    /// A trigger that came before the cache was read; tried once it is.
+    @ObservationIgnored private var triggerWhenLoaded: Trigger?
+    @ObservationIgnored private var running: Task<Void, Never>?
+    /// The last automatic or manual try, failed ones too: a wrong password isn't tried every minute.
+    @ObservationIgnored private var lastAttempt: Date?
+    /// The models list is loaded once per launch when the chosen model isn't in it.
+    @ObservationIgnored private var triedModels = false
+
+    init(inert: Bool) {
+        self.inert = inert
+        self.isDemo = Persistence.isDemo && !inert
+    }
+
+    /// Nothing is read, written or fetched: no iCloud, no Keychain, no network.
+    private var persists: Bool { !inert && !isDemo }
+
+    /// Loads what this device has (or the demo), and listens for the other devices' changes.
+    /// Never fetches by itself: the Mail page calls `refreshIfDue()`, launch, coming to the
+    /// front and the clocks call `refreshPerInterval()`.
+    func start(app: AppModel) {
+        guard !inert, !started else { return }
+        started = true
+        self.app = app
+        if isDemo {
+            loadDemo()
+            return
+        }
+        dismissed = Set(UserDefaults.standard.stringArray(forKey: Self.dismissedKey) ?? [])
+        if let data = UserDefaults.standard.data(forKey: Self.modelsKey),
+           let list = try? JSONDecoder().decode([ClaudeModel].self, from: data) {
+            models = ClaudeModel.sorted(list)
+        }
+        let cloud = NSUbiquitousKeyValueStore.default
+        observers.append(NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+                                                                object: cloud, queue: .main) { [weak self] note in
+            // Only the mail lists: focus logs, calendar answers and settings come this way too.
+            let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String]
+            let mailKeys = keys.map { Set($0.filter { $0.hasPrefix("mail.") }) }
+            if let mailKeys, mailKeys.isEmpty { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.pull(mailKeys)
+            }
+        })
+        // The lists and the files are read after launch, not during it.
+        loading = Task { @MainActor [weak self] in
+            guard let self else { return }
+            NSUbiquitousKeyValueStore.default.synchronize()
+            self.pull(nil)
+            let ids = self.settings.accounts.map(\.id)
+            let startup = await Task.detached(priority: .utility) { MailStartup.load(accountIDs: ids) }.value
+            self.apply(startup)
+        }
+    }
+
+    private func apply(_ startup: MailStartup) {
+        cursors = startup.cache.cursors
+        lastFetch = startup.cache.lastFetch
+        setMessages(startup.cache.messages)
+        if let saved = startup.usage { usage = saved.current(now: Date(), calendar: .current) }
+        hasClaudeKey = startup.keyHint != nil
+        claudeKeyHint = startup.keyHint
+        storedPasswords = startup.passwords
+        loaded = true
+        if let trigger = triggerWhenLoaded {
+            triggerWhenLoaded = nil
+            refreshWhenDue(trigger)
+        }
+    }
+
+    // MARK: - Derived
+
+    /// The page's sections for the chosen group, built once per change.
+    var sections: MailSectionsResult {
+        // Every input is read here, also when the answer comes from the cache: that's what makes
+        // the page draw again when one of them changes.
+        _ = (messages, analyses, decisions, rules, settings)
+        let group = selectedGroupID.flatMap { id in settings.liveGroups.first { $0.id == id } }
+        return sections(for: group)
+    }
+
+    /// Important mails nobody decided about yet, in every group (the page's badge).
+    var importantCount: Int {
+        _ = (messages, analyses, decisions, rules, settings)
+        return sections(for: nil).importantCount
+    }
+
+    private func sections(for group: MailGroup?) -> MailSectionsResult {
+        let cacheKey = group?.id ?? ""
+        if let hit = built[cacheKey], hit.revision == revision { return hit.result }
+        let result = MailSections.build(messages: messages, analyses: analyses, decisions: decisions, rules: rules,
+                                        accounts: settings.accounts, group: group)
+        built[cacheKey] = (revision: revision, result: result)
+        return result
+    }
+
+    /// The chosen model; just its id while the list isn't loaded on this device.
+    var chosenModel: ClaudeModel? {
+        guard let id = settings.modelID, !id.isEmpty else { return nil }
+        return models.first { $0.id == id } ?? ClaudeModel(id: id)
+    }
+
+    var needsSetup: MailSetupNeed? {
+        if settings.liveAccounts.isEmpty { return .account }
+        if !hasClaudeKey { return .claudeKey }
+        if chosenModel == nil { return .model }
+        return nil
+    }
+
+    func account(id: String) -> MailAccount? {
+        settings.accounts.first { $0.id == id && !$0.deleted }
+    }
+
+    func message(key: String) -> MailMessage? {
+        messages.first { $0.key == key }
+    }
+
+    func entry(key: String) -> MailEntry? {
+        _ = (messages, analyses, decisions, rules, settings)
+        return sections(for: nil).all.first { $0.message.key == key }
+    }
+
+    func hasPassword(accountID: String) -> Bool {
+        storedPasswords.contains(accountID)
+    }
+
+    // MARK: - Runs
+
+    /// Fetches every enabled account, then lets Claude sort the new mails. A run already going
+    /// is waited for instead of starting a second one. In demo mode a short pause.
+    func refresh() async {
+        guard !inert else { return }
+        if let running {
+            await running.value
+            return
+        }
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            if self.isDemo {
+                await self.demoRun()
+            } else {
+                await self.run()
+            }
+            self.running = nil
+        }
+        running = task
+        await task.value
+    }
+
+    /// The Mail page appeared: a fetch when the last try is 10 minutes old, whatever the interval
+    /// in Settings ("Only when I open Mail" too). Never while one runs, and not offline.
+    func refreshIfDue() {
+        refreshWhenDue(.page)
+    }
+
+    /// Launch, coming to the front and the clocks: a fetch when the interval in Settings says
+    /// it's time (never more often than every 10 minutes). Never with "Only when I open Mail".
+    func refreshPerInterval() {
+        refreshWhenDue(.interval)
+    }
+
+    private func refreshWhenDue(_ trigger: Trigger) {
+        guard persists, running == nil else { return }
+        guard loaded else {
+            // The page's trigger waits less, so it wins over the clock's.
+            if triggerWhenLoaded != .page { triggerWhenLoaded = trigger }
+            return
+        }
+        guard settings.liveAccounts.contains(where: \.enabled) else { return }
+        let wait: TimeInterval
+        switch trigger {
+        case .page:
+            wait = Self.fetchFloor
+        case .interval:
+            guard let seconds = settings.interval.seconds else { return }
+            wait = max(seconds, Self.fetchFloor)
+        }
+        if let last = lastAttempt ?? lastFetch, Date().timeIntervalSince(last) < wait { return }
+        if let app, !app.sync.isOnline { return }
+        Task { @MainActor [weak self] in await self?.refresh() }
+    }
+
+    private func demoRun() async {
+        phase = .fetching(accounts: settings.liveAccounts.count)
+        try? await Task.sleep(for: .milliseconds(600))
+        phase = .idle
+        lastFetch = Date()
+    }
+
+    private func run() async {
+        await loading?.value
+        lastAttempt = Date()
+        problem = nil
+        refreshKeychainState()
+        await fetchAll()
+        await analyseNew()
+        phase = .idle
+    }
+
+    // MARK: Fetching
+
+    private func fetchAll() async {
+        let accounts = settings.liveAccounts.filter(\.enabled)
+        guard !accounts.isEmpty else { return }
+        let now = Date()
+        var problems = accountProblems.filter { id, _ in accounts.contains { $0.id == id } }
+        var jobs: [MailFetchJob] = []
+        for account in accounts {
+            guard let password = MailKeychain.password(accountID: account.id) else {
+                problems[account.id] = "No password for " + account.label + " on this device. Add the app password in Settings → Connections → Mail."
+                continue
+            }
+            let cursor = cursors[account.id]
+            // The first fetch looks a week back; later ones two weeks, keeping what's newer than the last.
+            let days: TimeInterval = cursor == nil ? 7 : Self.cacheDays
+            jobs.append(MailFetchJob(account: account, password: password, since: now.addingTimeInterval(-days * Self.day),
+                                     afterUID: cursor?.lastUID ?? 0, knownValidity: cursor?.uidValidity, limit: Self.fetchLimit))
+        }
+        phase = .fetching(accounts: jobs.count)
+        var outcomes: [MailFetchOutcome] = []
+        if !jobs.isEmpty { outcomes = await IMAPClient.fetchAll(jobs) }
+        var byKey: [String: MailMessage] = [:]
+        for m in messages { byKey[m.key] = m }
+        var fetched = 0
+        var anyFetched = false
+        for outcome in outcomes {
+            guard let account = accounts.first(where: { $0.id == outcome.accountID }) else { continue }
+            switch outcome.result {
+            case .success(let result):
+                for mail in result.mails {
+                    let m = MailMessage(fetched: mail, account: account, uidValidity: result.uidValidity, now: now)
+                    byKey[m.key] = m
+                }
+                fetched += result.mails.count
+                anyFetched = true
+                cursors[account.id] = MailCacheFile.Cursor(uidValidity: result.uidValidity, lastUID: result.highestUID)
+                problems[account.id] = nil
+            case .failure(let failure):
+                problems[account.id] = failure.message
+                print("Theo: mail: \(account.label) failed\(failure.isLogin ? " (login)" : "")")
+            }
+        }
+        accountProblems = problems
+        if anyFetched { lastFetch = Date() }
+        if !outcomes.isEmpty { print("Theo: mail: fetched \(fetched) new mails from \(outcomes.count) accounts") }
+        setMessages(Array(byKey.values))
+        saveCache()
+    }
+
+    // MARK: Analysis
+
+    private enum BatchOutcome {
+        case analysed(MailBrain.Result)
+        case split
+        case failed(ClaudeFailure)
+    }
+
+    /// Claude sorts the new mails, newest first, a batch at a time. A batch whose answer didn't
+    /// come out right is asked once more, then in halves; a mail that still fails, or that
+    /// Claude declines, is listed as normal and never sent again. A failure of the key, the
+    /// credit or the service ends the run with `problem`.
+    private func analyseNew() async {
+        let pending = MailBrain.pending(messages: Array(messages.prefix(Self.analysisWindow)), analyses: analyses, rules: allRules)
+        guard !pending.isEmpty else { return }
+        // Without a key the mails are listed unsorted; the page shows the "Connect Claude" card.
+        guard let client = claudeClient() else { return }
+        guard let model = await resolvedModel() else {
+            problem = ClaudeFailure.noModel.message
+            return
+        }
+        let todo = Array(pending.prefix(Self.mailsPerRun))
+        if pending.count > todo.count { print("Theo: mail: \(pending.count - todo.count) mails wait for the next run") }
+        var queue = MailBrain.batches(todo)
+        var done = 0
+        var askedAgain: Set<String> = []
+        phase = .analyzing(done: 0, total: todo.count)
+        while !queue.isEmpty {
+            let batch = queue.removeFirst()
+            let outcome = await analyse(batch, client: client, model: model)
+            switch outcome {
+            case .analysed(let result):
+                let answered = Set(result.analyses.map(\.key))
+                var fresh = result.analyses
+                var again: [MailMessage] = []
+                // A mail the answer left out is asked about once more on its own.
+                for m in batch where !answered.contains(m.key) {
+                    if batch.count > 1, !askedAgain.contains(m.key) {
+                        askedAgain.insert(m.key)
+                        again.append(m)
+                    } else {
+                        fresh.append(MailAnalysis.notAnalysed(key: m.key, now: Date()))
+                    }
+                }
+                storeAnalyses(fresh)
+                if let question = result.question { consider(question) }
+                done += batch.count - again.count
+                if !again.isEmpty { queue.append(again) }
+            case .split:
+                let half = batch.count / 2
+                queue.insert(Array(batch[half...]), at: 0)
+                queue.insert(Array(batch[..<half]), at: 0)
+            case .failed(let failure):
+                problem = failure.message
+                print("Theo: mail: the run stopped: \(failure.message)")
+                queue.removeAll()
+            }
+            phase = .analyzing(done: min(done, todo.count), total: todo.count)
+        }
+    }
+
+    private func analyse(_ batch: [MailMessage], client: ClaudeClient, model: ClaudeModel) async -> BatchOutcome {
+        var tries = 0
+        while true {
+            tries += 1
+            let request = MailBrain.request(model: model, settings: settings, rules: allRules, memory: allMemory, mails: batch,
+                                            today: Date(), calendar: .current,
+                                            fallbacks: ClaudeClient.fallbacksAllowed(for: model.id))
+            do {
+                let reply = try await client.send(request)
+                countUsage(reply)
+                if let failure = reply.failure { throw failure }
+                let seed = MailKey.hash(batch.map(\.key).joined(separator: "\n"))
+                let result = try MailBrain.parse(reply.text, keys: batch.map(\.key), now: Date(), idSeed: seed)
+                return .analysed(result)
+            } catch let failure as ClaudeFailure {
+                switch failure {
+                case .refusal:
+                    // Most likely one mail of the batch: the others are asked about apart.
+                    if batch.count > 1 { return .split }
+                    return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
+                                                      question: nil))
+                case .schemaFailed, .truncated, .unparseable:
+                    if tries < 2 { continue }
+                    if batch.count > 1 { return .split }
+                    return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
+                                                      question: nil))
+                default:
+                    return .failed(failure)
+                }
+            } catch {
+                return .failed(ClaudeFailure.network(error.localizedDescription))
+            }
+        }
+    }
+
+    private func storeAnalyses(_ fresh: [MailAnalysis]) {
+        guard !fresh.isEmpty else { return }
+        var byKey: [String: MailAnalysis] = [:]
+        for a in allAnalyses { byKey[a.key] = a }
+        for var analysis in fresh {
+            // Dated after the version it replaces (a tombstone from a device whose clock is ahead).
+            if let old = byKey[analysis.key] { analysis.updatedAt = Self.after(old.updatedAt, analysis.updatedAt) }
+            byKey[analysis.key] = analysis
+        }
+        allAnalyses = sync(Array(byKey.values), key: MailCloudKeys.analyses, prune: Self.prunedAnalyses)
+        publishAnalyses()
+    }
+
+    /// A question from Claude, unless two are open already, it was asked before, or an open one
+    /// is about the same mails.
+    private func consider(_ question: MailQuestion) {
+        guard MailQuestion.shouldAsk(question, existing: allQuestions) else { return }
+        let matchers = Self.matchers(of: question)
+        if !matchers.isEmpty {
+            let repeats = allQuestions.filter(\.isOpen).contains { old in
+                Self.matchers(of: old).contains { oldMatcher in matchers.contains { $0.isSame(as: oldMatcher) } }
+            }
+            if repeats { return }
+        }
+        allQuestions = sync(allQuestions + [question], key: MailCloudKeys.questions, prune: Self.prunedQuestions)
+        publishQuestions()
+    }
+
+    private static func matchers(of question: MailQuestion) -> [MailMatcher] {
+        question.options.compactMap { option -> MailMatcher? in
+            if case .rule(_, let matcher) = option.effect { return matcher }
+            return nil
+        }
+    }
+
+    // MARK: Claude
+
+    /// A client with the stored key; nil without one (and always in demo mode).
+    func claudeClient() -> ClaudeClient? {
+        guard persists, let key = MailKeychain.claudeKey() else { return nil }
+        return ClaudeClient(apiKey: key)
+    }
+
+    /// The chosen model with its capabilities: the models list is loaded once when this device
+    /// doesn't know the model yet (it was chosen on another one). nil when none is chosen.
+    func resolvedModel() async -> ClaudeModel? {
+        guard let id = settings.modelID, !id.isEmpty else { return nil }
+        if !models.contains(where: { $0.id == id }), !triedModels {
+            triedModels = true
+            _ = await loadModels()
+        }
+        return chosenModel
+    }
+
+    /// Counts a reply's tokens for "Usage this month" (the buddy's too).
+    func countUsage(_ reply: ClaudeReply) {
+        guard persists else { return }
+        usage.add(reply, now: Date(), calendar: .current)
+        MailFiles.write(usage, name: MailFiles.usageName)
+    }
+
+    // MARK: - Owner's decisions
+
+    func setCategory(_ category: MailCategory, for key: String, note: String?) {
+        guard !inert else { return }
+        let old = allDecisions.first { $0.key == key }
+        var decision = old ?? MailDecision(key: key, updatedAt: Date())
+        decision.category = category
+        decision.deleted = false
+        decision.updatedAt = Self.after(old?.updatedAt, Date())
+        putDecision(decision)
+        if let m = message(key: key) {
+            let text = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+            remember(MailMemoryItem(kind: .correction, about: m, date: Date(), aiCategory: analyses[key]?.category,
+                                    ownerCategory: category, text: (text?.isEmpty ?? true) ? nil : text))
+        }
+    }
+
+    func tellTheo(_ note: String, about key: String) {
+        guard !inert else { return }
+        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if let m = message(key: key) {
+            remember(MailMemoryItem(kind: .note, about: m, date: Date(), aiCategory: analyses[key]?.category, text: text))
+        } else {
+            remember(MailMemoryItem(kind: .note, date: Date(), mailKey: key, text: text))
+        }
+    }
+
+    /// Adds the suggestion (or its edited form) to the "Mails" group as a task, with the mail's
+    /// summary and origin in its notes and a link back to it. One toast, whose Undo takes the
+    /// task back (and the group, when this made it) and puts the suggestion back.
+    @discardableResult
+    func addTask(for key: String, edited: TaskSuggestion?) -> TaskItem? {
+        guard !inert, let app, let m = message(key: key) else { return nil }
+        let analysis = analyses[key]
+        guard let suggestion = edited ?? analysis?.task else { return nil }
+        let title = suggestion.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return nil }
+        let hash = MailKey.hash(key)
+        let store = app.store
+        // Added already, here or on another device: that task, and no second one.
+        if let existing = store.task(withMailKey: hash) {
+            markAdded(key: key, taskID: existing.uuid)
+            return existing
+        }
+        app.refreshDay()
+        let madeGroup = store.mailGroup(creating: false) == nil
+        guard let group = store.mailGroup(creating: true) else { return nil }
+        let calendar = Calendar.current
+        let due = suggestion.deadlineDate(calendar: calendar).map { calendar.startOfDay(for: $0) }
+        let notes = m.taskNotes(summary: analysis?.summary, suggestionNotes: suggestion.notes, calendar: calendar)
+        let entry = ParsedEntry(title: title, due: due, dueHasTime: false, groupID: group.uuid,
+                                estimate: suggestion.powerHours > 0 ? suggestion.powerHours : nil, notes: notes)
+        let link = account(id: m.accountID).flatMap { MailLinks.open(m, account: $0) }?.absoluteString
+        let task: TaskItem = Motion.animate(Motion.list) { () -> TaskItem in
+            store.holdingSaves { () -> TaskItem in
+                let made = store.addTask(entry, defaultGroupID: group.uuid, placement: .bottom)
+                made.mailKey = hash
+                made.mailURL = link
+                store.save()
+                return made
+            }
+        }
+        let previous = allDecisions.first { $0.key == key }
+        markAdded(key: key, taskID: task.uuid)
+        let chosen = TaskSuggestion(title: title, notes: suggestion.notes, deadline: suggestion.deadline,
+                                    powerHours: suggestion.powerHours, why: suggestion.why)
+        var changed = false
+        if edited != nil, let suggested = analysis?.task {
+            changed = suggested.title != chosen.title || suggested.deadline != chosen.deadline
+                || suggested.powerHours != chosen.powerHours
+        }
+        let item = MailMemoryItem(kind: changed ? .taskEdited : .taskAdded, about: m, date: Date(),
+                                  aiCategory: analysis?.category, suggested: analysis?.task, final: chosen)
+        remember(item)
+        app.show("Added to " + group.displayName, symbol: "envelope.badge") { [weak self] in
+            guard let self, let app = self.app else { return }
+            let store = app.store
+            Motion.animate(Motion.list) {
+                store.purge([task])
+                if madeGroup, group.liveTasks.isEmpty { store.purge([group]) }
+            }
+            self.undoAdd(key: key, previous: previous, memoryID: item.id)
+        }
+        return task
+    }
+
+    private func markAdded(key: String, taskID: UUID) {
+        let old = allDecisions.first { $0.key == key }
+        if old?.task == .added, old?.deleted == false { return }
+        var decision = old ?? MailDecision(key: key, updatedAt: Date())
+        decision.task = .added
+        decision.taskID = taskID.uuidString
+        decision.deleted = false
+        decision.updatedAt = Self.after(old?.updatedAt, Date())
+        putDecision(decision)
+    }
+
+    private func undoAdd(key: String, previous: MailDecision?, memoryID: String) {
+        let now = Date()
+        let current = allDecisions.first { $0.key == key }
+        var restored = previous ?? MailDecision(key: key, updatedAt: now, deleted: true)
+        restored.updatedAt = Self.after(current?.updatedAt, now)
+        putDecision(restored)
+        forget(memoryID: memoryID)
+    }
+
+    func discardSuggestion(for key: String) {
+        guard !inert else { return }
+        let old = allDecisions.first { $0.key == key }
+        var decision = old ?? MailDecision(key: key, updatedAt: Date())
+        decision.task = .discarded
+        decision.taskID = nil
+        decision.deleted = false
+        decision.updatedAt = Self.after(old?.updatedAt, Date())
+        putDecision(decision)
+        guard let m = message(key: key) else { return }
+        let item = MailMemoryItem(kind: .taskDiscarded, about: m, date: Date(), aiCategory: analyses[key]?.category,
+                                  suggested: analyses[key]?.task)
+        lastDiscard[key] = item.id
+        remember(item)
+    }
+
+    /// The optional "Why?" after a discard ("Already done", "Not mine").
+    func setDiscardReason(_ reason: String, for key: String) {
+        guard !inert else { return }
+        let text = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let id = lastDiscard[key] ?? allMemory
+            .filter { $0.mailKey == key && $0.kind == .taskDiscarded && !$0.deleted }
+            .max { $0.date < $1.date }?.id
+        guard let id, let index = allMemory.firstIndex(where: { $0.id == id }) else { return }
+        var item = allMemory[index]
+        item.text = text
+        item.updatedAt = Self.after(item.updatedAt, Date())
+        allMemory[index] = item
+        pushMemory()
+    }
+
+    // MARK: Rules
+
+    func addRule(_ action: MailRule.Action, _ matcher: MailMatcher) {
+        guard !inert, matcher.canMatch else { return }
+        let now = Date()
+        allRules = MailRules.adding(MailRule(action: action, matcher: matcher, now: now), to: allRules, now: now)
+        pushRules()
+    }
+
+    func deleteRule(id: String) {
+        guard !inert, let index = allRules.firstIndex(where: { $0.id == id }) else { return }
+        var rule = allRules[index]
+        rule.deleted = true
+        rule.updatedAt = Self.after(rule.updatedAt, Date())
+        allRules[index] = rule
+        pushRules()
+    }
+
+    // MARK: Questions and notices
+
+    /// An answer to a "Theo asks" card; nil is "Not now". Either way the question is closed and
+    /// never asked again.
+    func answer(_ question: MailQuestion, with option: MailQuestionOption?) {
+        guard !inert else { return }
+        let now = Date()
+        var closed = allQuestions.first { $0.id == question.id } ?? question
+        closed.answeredAt = now
+        closed.updatedAt = Self.after(closed.updatedAt, now)
+        allQuestions.removeAll { $0.id == question.id }
+        allQuestions.append(closed)
+        pushQuestions()
+        guard let option else { return }
+        switch option.effect {
+        case .rule(let action, let matcher):
+            addRule(action, matcher)
+        case .instruction(let text):
+            let sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !sentence.isEmpty {
+                let current = settings.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
+                setInstructions(current.isEmpty ? sentence : current + "\n" + sentence)
+            }
+        case .none:
+            break
+        }
+        remember(MailMemoryItem(kind: .answer, date: now, mailKey: question.mailKey,
+                                text: Self.answerLine(question: question.text, answer: option.label)))
+    }
+
+    /// The memory line of an answered question: "Question → Answer".
+    private static func answerLine(question: String, answer: String) -> String {
+        question.trimmingCharacters(in: .whitespacesAndNewlines) + " → " + answer.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func accept(_ notice: MailNotice) {
+        guard !inert else { return }
+        addRule(notice.rule.action, notice.rule.matcher)
+        dismiss(notice)
+    }
+
+    func dismiss(_ notice: MailNotice) {
+        guard !inert else { return }
+        dismissed.insert(notice.id)
+        if persists { UserDefaults.standard.set(Array(dismissed).sorted(), forKey: Self.dismissedKey) }
+        publishNotices()
+    }
+
+    // MARK: - Accounts
+
+    /// Adds or changes an account; a password replaces the stored one (nil keeps it).
+    func saveAccount(_ account: MailAccount, password: String?) {
+        guard !inert else { return }
+        var account = account
+        let old = settings.accounts.first { $0.id == account.id }
+        account.deleted = false
+        account.updatedAt = Self.after(old?.updatedAt, Date())
+        var next = settings
+        if let index = next.accounts.firstIndex(where: { $0.id == account.id }) {
+            next.accounts[index] = account
+        } else {
+            next.accounts.append(account)
+        }
+        setSettings(next)
+        if var typed = password?.trimmingCharacters(in: .whitespacesAndNewlines), !typed.isEmpty {
+            // Google shows app passwords in groups of four; the password itself has no spaces.
+            if account.provider.isGmail { typed = typed.replacingOccurrences(of: " ", with: "") }
+            if isDemo || MailKeychain.setPassword(typed, accountID: account.id) {
+                storedPasswords.insert(account.id)
+            }
+            accountProblems[account.id] = nil
+        }
+        pushSettings()
+    }
+
+    /// Removes the account, its password and its mails on this device.
+    func deleteAccount(id: String) {
+        guard !inert, let index = settings.accounts.firstIndex(where: { $0.id == id }) else { return }
+        var next = settings
+        next.accounts[index].deleted = true
+        next.accounts[index].updatedAt = Self.after(next.accounts[index].updatedAt, Date())
+        setSettings(next)
+        if persists { MailKeychain.deletePassword(accountID: id) }
+        storedPasswords.remove(id)
+        accountProblems[id] = nil
+        cursors[id] = nil
+        setMessages(messages.filter { $0.accountID != id })
+        saveCache()
+        pushSettings()
+    }
+
+    /// Settings' "Check": logs in with the typed password (or the stored one) and opens the inbox.
+    func checkAccount(_ account: MailAccount, password: String?) async -> Result<String, MailCheckFailure> {
+        guard !inert else { return .failure(MailCheckFailure(message: "Mail isn't available here.")) }
+        if isDemo {
+            try? await Task.sleep(for: .milliseconds(600))
+            return .success(Self.worksText(1234))
+        }
+        var typed = password?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if account.provider.isGmail { typed = typed.replacingOccurrences(of: " ", with: "") }
+        let stored: String? = typed.isEmpty ? MailKeychain.password(accountID: account.id) : typed
+        guard let secret = stored else {
+            return .failure(MailCheckFailure(message: "Enter the app password first."))
+        }
+        do {
+            let count = try await IMAPClient.check(account: account, password: secret)
+            accountProblems[account.id] = nil
+            return .success(Self.worksText(count))
+        } catch let failure as IMAPFailure {
+            return .failure(MailCheckFailure(message: failure.message))
+        } catch {
+            return .failure(MailCheckFailure(message: "Couldn't reach " + account.host + "."))
+        }
+    }
+
+    private static func worksText(_ count: Int) -> String {
+        "Works: " + count.formatted() + (count == 1 ? " mail in Inbox" : " mails in Inbox")
+    }
+
+    // MARK: Groups
+
+    func saveGroup(_ group: MailGroup) {
+        guard !inert else { return }
+        let old = settings.groups.first { $0.id == group.id }
+        let saved = MailGroup(id: group.id, name: group.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                              members: group.members, updatedAt: Self.after(old?.updatedAt, Date()))
+        var next = settings
+        if let index = next.groups.firstIndex(where: { $0.id == group.id }) {
+            next.groups[index] = saved
+        } else {
+            next.groups.append(saved)
+        }
+        setSettings(next)
+        pushSettings()
+    }
+
+    func deleteGroup(id: String) {
+        guard !inert, let index = settings.groups.firstIndex(where: { $0.id == id }) else { return }
+        var next = settings
+        next.groups[index].deleted = true
+        next.groups[index].updatedAt = Self.after(next.groups[index].updatedAt, Date())
+        setSettings(next)
+        if selectedGroupID == id { selectedGroupID = nil }
+        pushSettings()
+    }
+
+    /// "Add to group": a sender address or "@domain".
+    func addToGroup(groupID: String, member: String) {
+        guard !inert, let normalized = MailGroup.member(member),
+              var group = settings.groups.first(where: { $0.id == groupID && !$0.deleted }),
+              !group.members.contains(normalized) else { return }
+        group.members.append(normalized)
+        saveGroup(group)
+    }
+
+    // MARK: Single settings
+
+    func setInstructions(_ text: String) {
+        updateScalars { $0.instructions = text }
+    }
+
+    func setLanguage(_ language: MailLanguage) {
+        updateScalars { $0.language = language }
+    }
+
+    func setInterval(_ interval: MailInterval) {
+        updateScalars { $0.interval = interval }
+    }
+
+    func setModel(id: String?) {
+        let chosen = id.flatMap { $0.isEmpty ? nil : $0 }
+        updateScalars { $0.modelID = chosen }
+        if chosen != nil, problem == ClaudeFailure.noModel.message { problem = nil }
+    }
+
+    private func updateScalars(_ change: (inout MailSettings) -> Void) {
+        guard !inert else { return }
+        var next = settings
+        change(&next)
+        guard next != settings else { return }
+        next.scalarsUpdatedAt = Self.after(settings.scalarsUpdatedAt, Date())
+        setSettings(next)
+        pushSettings()
+    }
+
+    // MARK: Claude key and models
+
+    /// Checks the key by loading the models it can use, then keeps it in the Keychain. nil when
+    /// saved and checked; else what went wrong (a key Claude refused isn't kept).
+    func saveClaudeKey(_ key: String) async -> String? {
+        let typed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return "Paste the key first." }
+        guard !inert else { return "Claude isn't available here." }
+        if isDemo {
+            hasClaudeKey = true
+            claudeKeyHint = MailKeychain.hint(for: typed)
+            return nil
+        }
+        do {
+            let list = try await ClaudeClient(apiKey: typed).models()
+            guard keep(typed) else { return "The Keychain didn't take the key. Try again." }
+            setModels(list)
+            return nil
+        } catch let failure as ClaudeFailure {
+            if failure == .badKey { return failure.message }
+            // The key may well be right: kept, and checked again with the next use.
+            guard keep(typed) else { return "The Keychain didn't take the key. Try again." }
+            return "Saved, but Theo couldn't check it yet. " + failure.message
+        } catch {
+            guard keep(typed) else { return "The Keychain didn't take the key. Try again." }
+            return "Saved, but Theo couldn't check it yet."
+        }
+    }
+
+    private func keep(_ key: String) -> Bool {
+        guard MailKeychain.setClaudeKey(key) else { return false }
+        hasClaudeKey = true
+        claudeKeyHint = MailKeychain.hint(for: key)
+        if problem == ClaudeFailure.badKey.message { problem = nil }
+        return true
+    }
+
+    func removeClaudeKey() {
+        guard !inert else { return }
+        if persists {
+            MailKeychain.deleteClaudeKey()
+            UserDefaults.standard.removeObject(forKey: Self.modelsKey)
+        }
+        hasClaudeKey = false
+        claudeKeyHint = nil
+        models = []
+    }
+
+    /// Loads the models the key can use. nil when that worked.
+    func loadModels() async -> String? {
+        guard !inert else { return "Claude isn't available here." }
+        if isDemo { return nil }
+        guard let client = claudeClient() else { return "Add your Claude key first." }
+        do {
+            let list = try await client.models()
+            setModels(list)
+            return nil
+        } catch let failure as ClaudeFailure {
+            return failure.message
+        } catch {
+            return ClaudeFailure.network(error.localizedDescription).message
+        }
+    }
+
+    private func setModels(_ list: [ClaudeModel]) {
+        models = ClaudeModel.sorted(list)
+        if persists, let data = try? JSONEncoder().encode(models) {
+            UserDefaults.standard.set(data, forKey: Self.modelsKey)
+        }
+    }
+
+    /// The key or a password may have arrived through iCloud Keychain since the last look.
+    private func refreshKeychainState() {
+        guard persists else { return }
+        let key = MailKeychain.claudeKey()
+        hasClaudeKey = key != nil
+        claudeKeyHint = key.map { MailKeychain.hint(for: $0) }
+        storedPasswords = Set(settings.liveAccounts.map(\.id).filter { MailKeychain.password(accountID: $0) != nil })
+    }
+
+    // MARK: - Respond
+
+    func respondOptions(for key: String) -> [MailRespond] {
+        guard let m = message(key: key), let account = self.account(id: m.accountID) else { return [] }
+        var options: [MailRespond] = []
+        if MailLinks.open(m, account: account) != nil {
+            options.append(account.provider.isGmail ? .openInGmail : .openWebmail)
+        }
+        if MailLinks.mailtoReply(m) != nil { options.append(.reply) }
+        return options
+    }
+
+    /// Opens the mail in Gmail (the app when it claims the link, else the browser) or the
+    /// webmail, or starts a reply (the Gmail app on iPhone and iPad for Gmail, else the default
+    /// mail app).
+    func respond(_ action: MailRespond, key: String) {
+        // The demo's mailboxes don't exist.
+        guard persists, let m = message(key: key), let account = self.account(id: m.accountID) else { return }
+        switch action {
+        case .openInGmail, .openWebmail:
+            guard let url = MailLinks.open(m, account: account) else { return }
+            Self.openLink(url, appFirst: action == .openInGmail, otherwise: nil)
+        case .reply:
+            let mailto = MailLinks.mailtoReply(m)
+            #if os(iOS)
+            if account.provider.isGmail, let gmail = MailLinks.gmailReply(m) {
+                Self.openLink(gmail, appFirst: false, otherwise: mailto)
+                return
+            }
+            #endif
+            if let mailto { Self.openLink(mailto, appFirst: false, otherwise: nil) }
+        }
+    }
+
+    /// `appFirst`: only as a universal link (the app that claims it), then in the browser.
+    /// `otherwise`: tried when nothing opened the first.
+    private static func openLink(_ url: URL, appFirst: Bool, otherwise: URL?) {
+        #if os(iOS)
+        Task { @MainActor in
+            let options: [UIApplication.OpenExternalURLOptionsKey: Any] = appFirst ? [.universalLinksOnly: true] : [:]
+            let opened = await UIApplication.shared.open(url, options: options)
+            guard !opened else { return }
+            if appFirst {
+                _ = await UIApplication.shared.open(url, options: [:])
+            } else if let otherwise {
+                _ = await UIApplication.shared.open(otherwise, options: [:])
+            }
+        }
+        #elseif os(macOS)
+        if !NSWorkspace.shared.open(url), let otherwise {
+            NSWorkspace.shared.open(otherwise)
+        }
+        #endif
+    }
+
+    // MARK: - Lists
+
+    private func putDecision(_ decision: MailDecision) {
+        allDecisions.removeAll { $0.key == decision.key }
+        allDecisions.append(decision)
+        allDecisions = sync(allDecisions, key: MailCloudKeys.decisions, prune: Self.prunedDecisions)
+        publishDecisions()
+    }
+
+    private func remember(_ item: MailMemoryItem) {
+        allMemory.removeAll { $0.id == item.id }
+        allMemory.append(item)
+        pushMemory()
+    }
+
+    private func forget(memoryID: String) {
+        guard let index = allMemory.firstIndex(where: { $0.id == memoryID }) else { return }
+        var item = allMemory[index]
+        item.deleted = true
+        item.updatedAt = Self.after(item.updatedAt, Date())
+        allMemory[index] = item
+        pushMemory()
+    }
+
+    private func pushMemory() {
+        allMemory = sync(allMemory, key: MailCloudKeys.memory, prune: Self.prunedMemory)
+        publishMemory()
+    }
+
+    private func pushRules() {
+        allRules = sync(allRules, key: MailCloudKeys.rules, prune: Self.prunedRules)
+        publishRules()
+    }
+
+    private func pushQuestions() {
+        allQuestions = sync(allQuestions, key: MailCloudKeys.questions, prune: Self.prunedQuestions)
+        publishQuestions()
+    }
+
+    private func pushSettings() {
+        guard persists else { return }
+        let cloud = NSUbiquitousKeyValueStore.default
+        var merged = settings
+        if let remote = MailSync.decode(MailSettings.self, from: cloud.string(forKey: MailCloudKeys.settings)) {
+            merged = MailSync.merge(settings, remote)
+        }
+        merged = Self.prunedSettings(merged)
+        if merged != settings { setSettings(merged) }
+        write(MailSync.encode(merged), key: MailCloudKeys.settings)
+    }
+
+    /// The list merged with iCloud's, trimmed, and written back when that changed anything.
+    private func sync<T: MailSyncItem & Decodable>(_ list: [T], key: String, prune: ([T]) -> [T]) -> [T] {
+        guard persists else { return list }
+        let cloud = NSUbiquitousKeyValueStore.default
+        let remote = MailSync.decodeList(T.self, from: cloud.string(forKey: key)) ?? []
+        let merged = prune(MailSync.merge(list, remote))
+        write(MailSync.encode(merged), key: key)
+        return merged
+    }
+
+    private func write(_ text: String, key: String) {
+        let cloud = NSUbiquitousKeyValueStore.default
+        guard !text.isEmpty, cloud.string(forKey: key) != text else { return }
+        cloud.set(text, forKey: key)
+        cloud.synchronize()
+    }
+
+    /// iCloud's lists merged into this device's (`keys`: only those; nil: all).
+    private func pull(_ keys: Set<String>?) {
+        guard persists else { return }
+        let cloud = NSUbiquitousKeyValueStore.default
+        func wanted(_ key: String) -> Bool { keys?.contains(key) ?? true }
+        if wanted(MailCloudKeys.settings),
+           let remote = MailSync.decode(MailSettings.self, from: cloud.string(forKey: MailCloudKeys.settings)) {
+            let merged = MailSync.merge(settings, remote)
+            if merged != settings { setSettings(merged) }
+        }
+        if wanted(MailCloudKeys.rules), let remote = MailSync.decodeList(MailRule.self, from: cloud.string(forKey: MailCloudKeys.rules)) {
+            allRules = MailSync.merge(allRules, remote)
+            publishRules()
+        }
+        if wanted(MailCloudKeys.memory), let remote = MailSync.decodeList(MailMemoryItem.self, from: cloud.string(forKey: MailCloudKeys.memory)) {
+            allMemory = MailSync.merge(allMemory, remote)
+            publishMemory()
+        }
+        if wanted(MailCloudKeys.decisions),
+           let remote = MailSync.decodeList(MailDecision.self, from: cloud.string(forKey: MailCloudKeys.decisions)) {
+            allDecisions = MailSync.merge(allDecisions, remote)
+            publishDecisions()
+        }
+        if wanted(MailCloudKeys.analyses),
+           let remote = MailSync.decodeList(MailAnalysis.self, from: cloud.string(forKey: MailCloudKeys.analyses)) {
+            allAnalyses = MailSync.merge(allAnalyses, remote)
+            publishAnalyses()
+        }
+        if wanted(MailCloudKeys.questions),
+           let remote = MailSync.decodeList(MailQuestion.self, from: cloud.string(forKey: MailCloudKeys.questions)) {
+            allQuestions = MailSync.merge(allQuestions, remote)
+            publishQuestions()
+        }
+    }
+
+    // MARK: Publishing
+
+    private func setSettings(_ next: MailSettings) {
+        let accountsChanged = next.accounts != settings.accounts
+        settings = next
+        revision += 1
+        // An account deleted on another device: its mails go here too.
+        if accountsChanged, loaded {
+            let live = Set(next.liveAccounts.map(\.id))
+            if messages.contains(where: { !live.contains($0.accountID) }) {
+                setMessages(messages)
+                saveCache()
+            }
+        }
+    }
+
+    /// The cache as kept: live accounts, the last 14 days, the newest 500, newest first.
+    private func setMessages(_ list: [MailMessage]) {
+        let live = Set(settings.liveAccounts.map(\.id))
+        let oldest = Date().addingTimeInterval(-Self.cacheDays * Self.day)
+        let kept = list
+            .filter { (isDemo || live.contains($0.accountID)) && $0.date >= oldest }
+            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.key < $1.key }
+        messages = Array(kept.prefix(Self.cacheLimit))
+        revision += 1
+    }
+
+    private func saveCache() {
+        guard persists else { return }
+        MailFiles.write(MailCacheFile(messages: messages, cursors: cursors, lastFetch: lastFetch), name: MailFiles.cacheName)
+    }
+
+    private func publishRules() {
+        rules = allRules.filter { !$0.deleted }.sorted { $0.createdAt != $1.createdAt ? $0.createdAt < $1.createdAt : $0.id < $1.id }
+        revision += 1
+        publishNotices()
+    }
+
+    private func publishMemory() {
+        memory = allMemory.filter { !$0.deleted }.sorted { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
+        publishNotices()
+    }
+
+    private func publishDecisions() {
+        var live: [String: MailDecision] = [:]
+        for decision in allDecisions where !decision.deleted { live[decision.key] = decision }
+        decisions = live
+        revision += 1
+    }
+
+    private func publishAnalyses() {
+        var live: [String: MailAnalysis] = [:]
+        for analysis in allAnalyses where !analysis.deleted { live[analysis.key] = analysis }
+        analyses = live
+        revision += 1
+    }
+
+    private func publishQuestions() {
+        questions = Array(allQuestions.filter(\.isOpen).sorted { $0.askedAt != $1.askedAt ? $0.askedAt < $1.askedAt : $0.id < $1.id }.prefix(2))
+    }
+
+    private func publishNotices() {
+        notices = Array(MailPatterns.notices(memory: allMemory, rules: allRules, dismissed: dismissed, now: Date()).prefix(2))
+    }
+
+    // MARK: Trimming (spec: analyses ≤ 300, memory ≤ 150, decisions ≤ 600, 45 days; tombstones 30 days)
+
+    private static func prunedAnalyses(_ list: [MailAnalysis]) -> [MailAnalysis] {
+        MailSync.prune(list, keep: 300, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: { $0.analyzedAt })
+    }
+
+    private static func prunedMemory(_ list: [MailMemoryItem]) -> [MailMemoryItem] {
+        MailSync.prune(list, keep: 150, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: { $0.date })
+    }
+
+    private static func prunedDecisions(_ list: [MailDecision]) -> [MailDecision] {
+        MailSync.prune(list, keep: 600, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: { $0.updatedAt })
+    }
+
+    private static func prunedQuestions(_ list: [MailQuestion]) -> [MailQuestion] {
+        MailSync.prune(list, keep: 60, now: Date(), maxAge: keepAge, tombstoneAge: tombstoneAge, date: { $0.askedAt })
+    }
+
+    /// Rules are the owner's own: kept until he deletes them.
+    private static func prunedRules(_ list: [MailRule]) -> [MailRule] {
+        MailSync.prune(list, keep: 1000, now: Date(), maxAge: .greatestFiniteMagnitude, tombstoneAge: tombstoneAge,
+                       date: { $0.updatedAt })
+    }
+
+    private static func prunedSettings(_ settings: MailSettings) -> MailSettings {
+        let now = Date()
+        var trimmed = settings
+        trimmed.accounts = settings.accounts.filter { !$0.deleted || now.timeIntervalSince($0.updatedAt) <= tombstoneAge }
+        trimmed.groups = settings.groups.filter { !$0.deleted || now.timeIntervalSince($0.updatedAt) <= tombstoneAge }
+        return trimmed
+    }
+
+    /// `now`, but at least a millisecond after `previous` (the sync keeps dates to the
+    /// millisecond): the newer version wins on every device, also against a clock that's ahead.
+    static func after(_ previous: Date?, _ now: Date) -> Date {
+        guard let previous else { return now }
+        return max(now, previous.addingTimeInterval(0.001))
+    }
+
+    // MARK: - Demo
+
+    /// Made-up mailboxes and mail for demo mode and the screenshots. `-TheoMailEmpty` shows the
+    /// first-run state instead (no account yet).
+    private func loadDemo() {
+        let now = Date()
+        loaded = true
+        if ProcessInfo.processInfo.arguments.contains("-TheoMailEmpty") { return }
+        settings = MailDemo.settings(now: now)
+        allRules = MailDemo.rules(now: now)
+        allMemory = MailDemo.memory(now: now)
+        allAnalyses = Array(MailDemo.analyses(now: now).values)
+        allQuestions = MailDemo.questions(now: now)
+        models = ClaudeModel.sorted(MailDemo.models(now: now))
+        usage = MailDemo.usage(now: now)
+        hasClaudeKey = true
+        claudeKeyHint = "…D3mo"
+        storedPasswords = Set(settings.accounts.map(\.id))
+        lastFetch = now.addingTimeInterval(-4 * 60)
+        setMessages(MailDemo.messages(now: now))
+        publishRules()
+        publishMemory()
+        publishDecisions()
+        publishAnalyses()
+        publishQuestions()
+    }
+}
