@@ -205,3 +205,35 @@ extension NotesImport {
         return result
     }
 }
+
+extension NotesImport {
+    /// A note's line as Import reads it (`parseOptions`); the preview and the import both use
+    /// this. A deadline written as a day and month with no year ("bis 20.12.", "bis 3. Dezember")
+    /// is the nearer of this year's and next year's: in a note carried over from day to day, a
+    /// day that has passed is overdue, not next year's. Typed entry still reads such a day as
+    /// next year's.
+    public static func read(_ title: String, now: Date, clock: Date = Date(), calendar: Calendar = .current) -> ParsedEntry {
+        var entry = QuickParser.parse(title, groups: [], options: parseOptions, now: now, clock: clock, calendar: calendar)
+        let today = calendar.startOfDay(for: now)
+        guard let due = entry.due, let text = entry.dueText, namesDayWithoutYear(text),
+              calendar.component(.year, from: due) > calendar.component(.year, from: today),
+              let earlier = calendar.date(byAdding: .year, value: -1, to: due),
+              today.timeIntervalSince(earlier) < due.timeIntervalSince(today) else { return entry }
+        entry.due = earlier
+        return entry
+    }
+
+    /// The words of a deadline name a day and month and no year: "20.12.", "bis 20. Dezember",
+    /// "15.Dez", "15th of December", "Dec 20". "20.12.2026", "20.12.26" and "2026-12-20" have one.
+    static func namesDayWithoutYear(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        if lower.range(of: #"\d{4}|\d{1,2}\.\d{1,2}\.\d{2}"#, options: .regularExpression) != nil { return false }
+        let month = "(?:jan|jän|feb|mär|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)"
+        let dotted = #"\d{1,2}\.\s?\d{1,2}"#
+        let dayMonth: String = #"\d{1,2}(?:st|nd|rd|th)?\.?\s*(?:of\s+)?"# + month
+        let monthDay: String = month + #"[a-zä]*\.?\s+\d{1,2}"#
+        return lower.range(of: dotted, options: .regularExpression) != nil
+            || lower.range(of: dayMonth, options: .regularExpression) != nil
+            || lower.range(of: monthDay, options: .regularExpression) != nil
+    }
+}

@@ -251,7 +251,7 @@ struct ImportView: View {
                 .padding(.leading, CGFloat(line.indent) * 20 + 26)
         } else {
             // Read as the import reads it (only the lines shown, at most `previewLimit`).
-            let entry = QuickParser.parse(line.title, groups: [], options: NotesImport.parseOptions, now: app.dayStart)
+            let entry = NotesImport.read(line.title, now: app.dayStart)
             let understood = Self.understood(entry, done: line.done, today: app.dayStart)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: line.done ? "checkmark.circle.fill" : "circle")
