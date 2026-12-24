@@ -106,7 +106,8 @@ final class MailCenter {
     /// New mails kept per account and fetch.
     static let fetchLimit = 80
     /// Mails sent to Claude per automatic run; the rest waits for the next one. A run the owner
-    /// started (Check Mail, pull down, opening Mail, finishing the setup) sorts them all.
+    /// started (Check Mail, pull down, opening Mail when it's set to "Only when I open Mail",
+    /// finishing the setup) sorts them all.
     static let mailsPerRun = 48
     /// Only the newest mails are sent at all. With at most 300 analyses kept (dropped oldest
     /// first), a larger window could drop an analysis that is still needed, send the mail again
