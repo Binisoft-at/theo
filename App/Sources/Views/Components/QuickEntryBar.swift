@@ -74,6 +74,8 @@ struct QuickEntryBar: View {
     #endif
     /// Esc hid the picks for exactly this text; typing on brings them back.
     @State private var suggestionsHiddenFor: String?
+    /// The open tasks' tags, counted once per `#tag` word being typed.
+    @State private var tagCountCache = TagCountCache()
     /// This bar's entry in `AppModel.composerHeights` (iPhone and iPad), which lifts the toast
     /// above it, and its height as last measured, put back when the page shows again.
     @State private var liftID = UUID()
@@ -576,9 +578,13 @@ struct QuickEntryBar: View {
 
     /// What the strip above the field offers for the `@group` or `#tag` being typed (up to 6).
     private var suggestions: [ComposerSuggestion] {
-        guard focused, suggestionsHiddenFor != text, let token = TokenCompletion.activeToken(in: text) else { return [] }
+        guard focused, suggestionsHiddenFor != text, let token = TokenCompletion.activeToken(in: text) else {
+            tagCountCache.counts = nil
+            return []
+        }
         switch token.kind {
         case .group:
+            tagCountCache.counts = nil
             // A "- " subtask goes under its parent, whatever group is typed.
             return subtaskParent == nil ? groupSuggestions(token.prefix) : []
         case .tag:
@@ -606,11 +612,24 @@ struct QuickEntryBar: View {
         }
     }
 
+    /// The open tasks' tag counts, read once per `#tag` word instead of on every keystroke and
+    /// redraw (a reference, so filling it never redraws the view). Let go of when no `#tag` is
+    /// being typed.
+    final class TagCountCache {
+        var counts: [String: Int]?
+    }
+
     /// Tags of the open tasks, with how many have each.
     private func tagSuggestions(_ query: String) -> [ComposerSuggestion] {
-        let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false })
-        let openTasks = (try? app.store.context.fetch(descriptor)) ?? []
-        let counts = TokenCompletion.tagCounts(openTasks.map { $0.tags })
+        let counts: [String: Int]
+        if let known = tagCountCache.counts {
+            counts = known
+        } else {
+            let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate<TaskItem> { $0.deletedAt == nil && $0.isDone == false })
+            let openTasks = (try? app.store.context.fetch(descriptor)) ?? []
+            counts = TokenCompletion.tagCounts(openTasks.map { $0.tags })
+            tagCountCache.counts = counts
+        }
         return TokenCompletion.tags(matching: query, counts: counts).map { found in
             ComposerSuggestion(
                 id: "t-" + found.tag,

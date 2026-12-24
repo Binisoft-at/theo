@@ -33,7 +33,10 @@ enum WidgetBridge {
         // where the tasks sync through iCloud: the watch's own copy has to catch up from there.
         if Persistence.storeKind == .cloud {
             PhoneWatchLink.start()
-            WidgetSnapshotWriter.didWrite = { snapshot in PhoneWatchLink.send(snapshot) }
+            // An iPad has no watch: no second snapshot for one during a Focus.
+            if PhoneWatchLink.isRunning {
+                WidgetSnapshotWriter.didWrite = { snapshot in PhoneWatchLink.send(snapshot) }
+            }
         }
         #endif
         writer = WidgetSnapshotWriter(container: app.container)

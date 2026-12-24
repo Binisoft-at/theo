@@ -29,11 +29,42 @@ public enum TaskSearch {
     /// How German writes an umlaut (or ß) without it.
     private static let spelledOut = ["ae", "oe", "ue", "ss"]
 
+    /// A task's text folded (and spelled out), by its raw text: a search runs over every task
+    /// again for each word typed, and each store change while results show, so a task is folded
+    /// once per change of its text instead of once per query. Keyed on the raw text, so an edit
+    /// is folded anew and an answer is never stale. NSCache is thread-safe and lets go of
+    /// entries under pressure.
+    private final class Folded {
+        let value: String
+        init(_ value: String) { self.value = value }
+    }
+
+    nonisolated(unsafe) private static let plainCache: NSCache<NSString, Folded> = {
+        let cache = NSCache<NSString, Folded>()
+        cache.countLimit = 12_000
+        return cache
+    }()
+
+    nonisolated(unsafe) private static let germanCache: NSCache<NSString, Folded> = {
+        let cache = NSCache<NSString, Folded>()
+        cache.countLimit = 12_000
+        return cache
+    }()
+
+    private static func cached(_ text: String, in cache: NSCache<NSString, Folded>, _ make: (String) -> String) -> String {
+        let key = NSString(string: text)
+        if let known = cache.object(forKey: key) { return known.value }
+        let value = make(text)
+        cache.setObject(Folded(value), forKey: key)
+        return value
+    }
+
     public static func matches(_ query: String, title: String, notes: String = "", tags: [String] = [],
                                groupNames: [String] = [], idLabels: [String] = []) -> Bool {
         let words = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         guard !words.isEmpty else { return true }
-        let text = fold(([title, notes] + groupNames).joined(separator: " "))
+        let haystack = ([title, notes] + groupNames).joined(separator: " ")
+        let text = cached(haystack, in: plainCache, fold)
         let foldedTags = tags.map(fold)
         let ids = Set(idLabels.map { $0.uppercased() })
         // The umlauts spelled out, made only for a word the plain rule misses.
@@ -51,7 +82,7 @@ public enum TaskSearch {
             let spelled = transliterated(word)
             guard spelled != folded || Self.spelledOut.contains(where: { folded.contains($0) }) else { return false }
             if german == nil {
-                german = (text: transliterated(([title, notes] + groupNames).joined(separator: " ")), tags: tags.map(transliterated))
+                german = (text: cached(haystack, in: germanCache, transliterated), tags: tags.map(transliterated))
             }
             if let german, german.text.contains(spelled) || german.tags.contains(where: { $0.contains(spelled) }) { continue }
             return false

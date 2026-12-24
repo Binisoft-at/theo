@@ -39,6 +39,8 @@ final class TaskNumbering {
     private var groupsToRecord = Set<UUID?>()
     /// When the last pass ran (nil: not yet since launch).
     private var lastRunAt: Date?
+    /// When the pass that coming back to Theo booked is due (`becameActive`).
+    private var activationPassAt: Date?
     /// Tasks first saved on this device since launch: numbered right away. A task that came from
     /// elsewhere (the watch, another device) waits until it has been quiet for two minutes, so the
     /// iPhone, iPad and Mac don't all number it at once, each writing its whole extras from its
@@ -104,14 +106,26 @@ final class TaskNumbering {
             MainActor.assumeIsolated { self?.becameActive() }
         })
         #endif
-        scheduleSoon(after: 3)
+        // The safety pass for a launch without an iCloud import: the launch's own import runs
+        // the pass when it settles (and cancels this one), so it doesn't run twice.
+        scheduleSoon(after: 45)
     }
 
-    /// Theo came to the front: a pass when one is owed (an import or subtasks still to record,
-    /// none yet since launch) or the last one is an hour old.
+    /// Theo came to the front: a pass when one is owed (an import or subtasks still to record),
+    /// or, later, when none ran yet since launch or the last one is an hour old (an import
+    /// coming meanwhile runs it sooner and cancels this one).
     private func becameActive() {
-        let stale = Date().timeIntervalSince(lastRunAt ?? .distantPast) > Self.activationInterval
-        if importedSinceLastRun || !groupsToRecord.isEmpty || stale { scheduleSoon() }
+        let now = Date()
+        let stale = now.timeIntervalSince(lastRunAt ?? .distantPast) > Self.activationInterval
+        if importedSinceLastRun || !groupsToRecord.isEmpty {
+            scheduleSoon()
+        } else if stale {
+            // Booked once: coming back again meanwhile (every click into a Mac's window) doesn't
+            // push it further out.
+            if let booked = activationPassAt, booked > now { return }
+            activationPassAt = now.addingTimeInterval(20)
+            scheduleSoon(after: 20)
+        }
     }
 
     /// Saves and imports have settled: a pass now when one is owed (an import, something to
@@ -214,8 +228,13 @@ final class TaskNumbering {
     private func upkeep(_ context: ModelContext) -> Bool {
         let store = TaskStore(context: context)
         var changed = false
-        // After an import: the live tasks read once for the repairs below, not once each.
-        let live: [TaskItem] = importedSinceLastRun ? store.liveTasks() : []
+        // Every task read once for the whole pass (the repairs only change fields, so the same
+        // rows serve the numbering below); only the one-time passes, which may add rows, read again.
+        let oneTimeDue = !UserDefaults.standard.bool(forKey: Self.witlAdoptedKey)
+            || !UserDefaults.standard.bool(forKey: Self.lessonsRecountedKey)
+        let everyTask = (try? context.fetch(FetchDescriptor<TaskItem>(sortBy: [SortDescriptor(\TaskItem.sortOrder)]))) ?? []
+        // After an import: the live tasks (in stored order, as `liveTasks()`) for the repairs.
+        let live: [TaskItem] = importedSinceLastRun ? everyTask.filter { $0.deletedAt == nil } : []
         if !UserDefaults.standard.bool(forKey: TaskStore.parentsRecordedKey) {
             // The first time: what's there now is the starting point.
             changed = store.recordParents(in: store.liveTasks()) || changed
@@ -247,7 +266,7 @@ final class TaskNumbering {
             UserDefaults.standard.set(true, forKey: Self.lessonsRecountedKey)
         }
         let groups = (try? context.fetch(FetchDescriptor<TaskGroup>())) ?? []
-        let tasks = (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []
+        let tasks = oneTimeDue ? ((try? context.fetch(FetchDescriptor<TaskItem>())) ?? []) : everyTask
 
         // Prefixes for groups that have none yet, oldest group first, never two alike.
         var taken = Set(groups.compactMap(\.idPrefix))

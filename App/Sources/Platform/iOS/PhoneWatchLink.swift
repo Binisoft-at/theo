@@ -41,6 +41,10 @@ enum PhoneWatchLink {
     /// same for the watch and isn't sent again (the day's transfers are few).
     private static var lastHanded: WidgetSnapshot?
 
+    /// The connection to the watch is set up (never on an iPad, which has none): only then is
+    /// a snapshot built for it.
+    static var isRunning: Bool { delegate != nil }
+
     /// Sets up the connection to the watch (iPhone only: an iPad has none).
     static func start() {
         guard delegate == nil, WCSession.isSupported() else { return }

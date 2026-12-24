@@ -247,6 +247,8 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
                 AppModel.shared?.tickFocus()
             }
         }
+        // A few seconds' leeway lets the Mac group this wakeup with others (saves battery).
+        dayTimer?.tolerance = 6
         // CloudKit's silent pushes: changes from the iPhone arrive within seconds instead of
         // whenever the Mac happens to check.
         NSApplication.shared.registerForRemoteNotifications()

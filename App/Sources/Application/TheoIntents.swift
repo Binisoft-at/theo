@@ -91,6 +91,11 @@ struct TaskEntity: AppEntity, IndexedEntity {
 
     /// "SL-3 · Work › Admin".
     var subtitle: String {
+        Self.subtitleText(idLabel: idLabel, groupPath: groupPath)
+    }
+
+    /// `subtitle` from its parts (Spotlight's check reads it without making an entity).
+    static func subtitleText(idLabel: String, groupPath: String) -> String {
         [idLabel, groupPath].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -116,6 +121,11 @@ struct TaskEntity: AppEntity, IndexedEntity {
     /// Everything Spotlight has of the task: a change re-indexes it. (The day it's planned for
     /// isn't in it, so a new day doesn't re-index every task.)
     var indexSignature: String {
+        Self.signatureText(title: title, subtitle: subtitle, due: due, tags: tags, priority: priority)
+    }
+
+    /// `indexSignature` from its parts (`TaskSpotlight` compares it without making an entity).
+    static func signatureText(title: String, subtitle: String, due: Date?, tags: [String], priority: Int) -> String {
         let dueKey = due.map { String(Int($0.timeIntervalSince1970)) } ?? ""
         return [title, subtitle, dueKey, tags.joined(separator: ","), String(priority)].joined(separator: "\n")
     }

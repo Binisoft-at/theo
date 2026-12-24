@@ -38,7 +38,7 @@ struct RootView: View {
     @SceneStorage("mac.sidebarHidden") private var sidebarHidden = false
     #endif
 
-    private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+    private let clock = Timer.publish(every: 30, tolerance: 3, on: .main, in: .common).autoconnect()
 
     private var appearance: AppearanceChoice { AppearanceChoice(rawValue: appearanceRaw) ?? .system }
     private var accent: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .standard }
