@@ -905,6 +905,10 @@ struct GetTodayTasksIntent: AppIntent {
         if let group {
             let ids = Set([group] + GroupTree.descendants(of: group, in: groups).map(\.uuid))
             onPlan = onPlan.filter { task in task.groupID.map { ids.contains($0) } ?? false }
+        } else {
+            // During a system Focus, the groups it shows, as Today and What's Left Today count
+            // them (a group asked for by name is given whole).
+            onPlan = onPlan.focusFiltered(groups, ids: app.focusFilterShown)
         }
         guard !onPlan.isEmpty else { return [] }
         // Ranked like Today, nested by the real parents.

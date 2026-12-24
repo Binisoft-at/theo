@@ -446,7 +446,8 @@ struct OverviewView: View {
     /// One routine and when it was last checked off; orange once that's over a week ago
     /// (or, never done, once it's been around for over a week). Opens the task.
     private func ongoingRow(_ task: TaskItem, lastDone: Date?, today: Date) -> some View {
-        let stale = DateText.dayDelta(lastDone ?? task.createdAt, today: today) < -7
+        // In Theo's days: a check-off at 1 a.m. was the day before's.
+        let stale = DayBoundary.current.days(from: lastDone ?? task.createdAt, to: today) > 7
         return Button {
             app.reveal(task)
         } label: {
@@ -454,7 +455,7 @@ struct OverviewView: View {
                 Text(Self.title(of: task))
                     .lineLimit(1)
                 Spacer()
-                Text(lastDone.map { "last " + DateText.dueInline($0, hasTime: false, today: today) } ?? "not done yet")
+                Text(lastDone.map { "last " + DateText.dueInline(DayBoundary.current.start(of: $0), hasTime: false, today: today) } ?? "not done yet")
                     .theoFont(.caption)
                     .foregroundStyle(stale ? Color.orange : Color.secondary)
             }

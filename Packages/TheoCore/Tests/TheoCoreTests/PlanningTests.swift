@@ -84,6 +84,13 @@ struct PowerHoursTests {
         ]
         #expect(PowerHours.total(lines, where: \.isDone) == 0.5)
     }
+
+    /// "Groceries" (1 PH) with a step of 0,5 PH shows 0,5 beside it, as the totals count it.
+    @Test func aLineShowsWhatTheTotalsCount() {
+        #expect(PowerHours.lineHours(blockOpen: 0.5, ownSetAside: true, own: 1) == 0.5)
+        #expect(PowerHours.lineHours(blockOpen: 0, ownSetAside: true, own: 1) == 0)
+        #expect(PowerHours.lineHours(blockOpen: 0, ownSetAside: false, own: 0.25) == 0.25)
+    }
 }
 
 @Suite("Recurrence")

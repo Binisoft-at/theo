@@ -613,15 +613,10 @@ struct TaskMetaLine: View {
         return tags.filter { $0 != hidden }
     }
 
-    /// "Ongoing · yesterday": an ongoing task and when it was last checked off.
+    /// "Ongoing · yesterday": an ongoing task and when it was last checked off, in Theo's days
+    /// (a check-off at 1 a.m. was yesterday's, as the counts and the watch have it).
     private var ongoingText: String {
-        guard let last = task.lastDoneAt else { return "Ongoing" }
-        let days = -DateText.dayDelta(last, today: today)
-        switch days {
-        case ...0: return "Ongoing · done today"
-        case 1: return "Ongoing · yesterday"
-        default: return "Ongoing · \(days)d ago"
-        }
+        OngoingText.lastDone(task.lastDoneAt, today: today, boundary: .current)
     }
 
     /// The day it's planned for, unless that's also the deadline's day (the deadline says it).

@@ -127,6 +127,10 @@ public struct TaskQuery: Codable, Equatable, Hashable, Sendable {
     /// All Tasks' starting point: open tasks, by group, by priority and deadline.
     public static let standard = TaskQuery()
 
+    /// "Within 7 days", "due in 7 days": today and the six days after it, as Upcoming lists
+    /// them (a deadline a week out is next week). "Within 14 days" is two of them.
+    public static let weekDays = 7
+
     /// How many filters narrow the list (for the "Filters · 2" badge).
     public var filterCount: Int {
         var count = 0
@@ -245,8 +249,8 @@ public struct TaskQuery: Codable, Equatable, Hashable, Sendable {
         case .any: break
         case .overdue: guard let days = task.daysUntilDue, days < 0 else { return false }
         case .today: guard let days = task.daysUntilDue, days <= 0 else { return false }
-        case .week: guard let days = task.daysUntilDue, days <= 7 else { return false }
-        case .twoWeeks: guard let days = task.daysUntilDue, days <= 14 else { return false }
+        case .week: guard let days = task.daysUntilDue, days < Self.weekDays else { return false }
+        case .twoWeeks: guard let days = task.daysUntilDue, days < 2 * Self.weekDays else { return false }
         case .some: if task.daysUntilDue == nil { return false }
         case .none: if task.daysUntilDue != nil { return false }
         }

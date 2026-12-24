@@ -116,6 +116,13 @@ public enum PowerHours {
         return sum
     }
 
+    /// What a line shows beside it (Today's row, the menu bar, the widgets): a parent's open
+    /// block total, else its own Power Hours unless a step's set them aside.
+    public static func lineHours(blockOpen: Double, ownSetAside: Bool, own: Double) -> Double {
+        if blockOpen > 0 { return blockOpen }
+        return ownSetAside ? 0 : own
+    }
+
     /// Focus hours and tutoring hours (WITL) of a total: together they are the Power Hours.
     public struct Split: Equatable, Sendable {
         public var focus: Double

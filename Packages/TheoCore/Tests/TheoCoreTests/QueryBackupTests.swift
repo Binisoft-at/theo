@@ -21,6 +21,19 @@ struct TaskQueryTests {
         #expect(query.grouping == .group && query.sort == .priorityDeadline)
     }
 
+    /// "Within 7 days" is the same span as the "due in 7 days" tiles and Upcoming: today and the
+    /// six days after it.
+    @Test func aWeekIsTodayAndTheSixDaysAfter() {
+        var query = TaskQuery()
+        query.deadline = .week
+        #expect(query.matches(facts("in six days", due: 6)))
+        #expect(!query.matches(facts("in seven days", due: 7)))
+        #expect(query.matches(facts("overdue", due: -1)))
+        query.deadline = .twoWeeks
+        #expect(query.matches(facts("in 13 days", due: 13)))
+        #expect(!query.matches(facts("in 14 days", due: 14)))
+    }
+
     @Test func filtersNarrowDown() {
         var query = TaskQuery()
         query.groupIDs = [work]

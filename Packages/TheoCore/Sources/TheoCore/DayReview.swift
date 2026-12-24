@@ -24,10 +24,14 @@ public enum DayReview {
         return days.reduce(0) { $0 + $1.powerHours } / Double(days.count)
     }
 
+    /// Days with work needed before there is a usual day: the same on Today, Plan, the Day
+    /// Review and the This Week widget.
+    public static let usualMinimumDays = 2
+
     /// What a usual working day gets done: the average Power Hours of the days that had anything
     /// finished, so days off and the days before Theo was used don't pull it down. 0 while fewer
     /// than `minimumDays` such days are known: one day says little.
-    public static func activeAverage(_ days: [Day], minimumDays: Int = 2) -> Double {
+    public static func activeAverage(_ days: [Day], minimumDays: Int = DayReview.usualMinimumDays) -> Double {
         let active = days.filter { $0.done > 0 }
         guard !active.isEmpty, active.count >= minimumDays else { return 0 }
         return active.reduce(0) { $0 + $1.powerHours } / Double(active.count)
@@ -61,6 +65,30 @@ public enum DayReview {
         if abs(delta) < 0.005 { return "±" + PowerHours.format(0, locale: locale) }
         return (delta > 0 ? "+" : "−") + PowerHours.format(abs(delta), locale: locale)
     }
+}
+
+/// How far a day's plan got, counted the same way wherever its ring is drawn (Today, the Day
+/// Review, the widgets, the watch): what is still open, what got done on the plan, and what got
+/// done without being planned (shown apart, as "done beyond the plan").
+public struct PlanProgress: Equatable, Sendable {
+    public var open = 0
+    public var plannedDone = 0
+    public var extraDone = 0
+
+    public init() {}
+
+    public mutating func add(isDone: Bool, wasPlanned: Bool) {
+        if !isDone {
+            open += 1
+        } else if wasPlanned {
+            plannedDone += 1
+        } else {
+            extraDone += 1
+        }
+    }
+
+    /// The ring and "of the plan": done on the plan out of the plan.
+    public var share: Double { DayReview.share(done: plannedDone, open: open) }
 }
 
 /// Spreadsheet text. Fields are quoted when they need it (RFC 4180).

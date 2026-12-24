@@ -128,6 +128,16 @@ struct DayBoundaryTests {
         #expect(boundary.days(from: date(2026, 10, 30, 5), to: date(2026, 10, 30, 23)) == 0)
     }
 
+    /// An ongoing task checked off at 1:40 counts for the day before, as History counts it.
+    @Test func ongoingLabelFollowsTheosDay() {
+        let boundary = DayBoundary(startHour: 4, calendar: calendar)
+        let today = date(2026, 12, 23, 4)
+        #expect(OngoingText.lastDone(nil, today: today, boundary: boundary) == "Ongoing")
+        #expect(OngoingText.lastDone(date(2026, 12, 23, 1, 40), today: today, boundary: boundary) == "Ongoing · yesterday")
+        #expect(OngoingText.lastDone(date(2026, 12, 23, 9), today: today, boundary: boundary) == "Ongoing · done today")
+        #expect(OngoingText.lastDone(date(2026, 12, 20, 12), today: today, boundary: boundary) == "Ongoing · 3d ago")
+    }
+
     @Test func dayStartArithmetic() {
         let boundary = DayBoundary(startHour: 4, calendar: calendar)
         let start = date(2026, 10, 30, 4)

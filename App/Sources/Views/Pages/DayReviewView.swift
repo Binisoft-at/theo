@@ -44,7 +44,10 @@ struct DayReviewView: View {
         let full = Dictionary(grouping: tasks, by: \.groupID)
         let split = PageBuilder.estimateSplits(done, fullSections: full).done
         let powerHours = split.total
-        let open = stillOpen(done: done)
+        // The ring counts the day's plan as Today's does: the groups that are on (and, during a
+        // Focus, the groups it shows), tasks finished without a plan left out of it.
+        let shown = FocusFilterState.shown(app.focusFilterShown, in: groups)
+        let plan = planProgress(open: stillOpen(done: done, shown: shown), done: done, shown: shown)
         let history = starts.map { start -> DayReview.Day in
             let items = byDay[start] ?? []
             let itemSplit = PageBuilder.estimateSplits(items, fullSections: full).done
@@ -54,7 +57,7 @@ struct DayReviewView: View {
 
         List {
             Section {
-                summary(powerHours: powerHours, split: split, done: done.count, open: open.count, history: history)
+                summary(powerHours: powerHours, split: split, done: done.count, plan: plan, history: history)
                     // Washed in the accent, like Today's summary card.
                     .listRowBackground(
                         LinearGradient(colors: [accent.opacity(0.18), accent.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -203,16 +206,28 @@ struct DayReviewView: View {
         return result
     }
 
-    /// What was on the day's page and isn't done (today: still open; earlier: left open then).
-    private func stillOpen(done: [TaskItem]) -> [TaskItem] {
+    /// What was on the day's page and isn't done (today: still open; earlier: left open then),
+    /// in the groups that are on and, during a Focus, the groups it shows (`shown`).
+    private func stillOpen(done: [TaskItem], shown: Set<UUID>?) -> [TaskItem] {
         let end = boundary.end(ofDayStarting: day)
         let finished = Set(done.map(\.uuid))
-        return tasks.filter { task in
+        return tasks.activeOnly(groups).focusFiltered(to: shown).filter { task in
             guard !finished.contains(task.uuid) else { return false }
             if isToday { return !task.isDone && PageBuilder.isOnToday(task, dayStart: day) }
             // Also what was carried over to a later day: it was on this day's plan.
             return task.wasPlanned(on: day) && (!task.isDone || (task.completedAt ?? .distantPast) >= end)
         }
+    }
+
+    /// The day's plan as its ring counts it: what was left open, what got done on the plan and
+    /// what got done without one (out of the ring, as on Today), in the groups Today shows.
+    private func planProgress(open: [TaskItem], done: [TaskItem], shown: Set<UUID>?) -> PlanProgress {
+        var progress = PlanProgress()
+        for _ in open { progress.add(isDone: false, wasPlanned: true) }
+        for task in done.activeOnly(groups).focusFiltered(to: shown) {
+            progress.add(isDone: true, wasPlanned: task.wasPlanned(on: day))
+        }
+        return progress
     }
 
     /// The stands noted during the day (where tasks were left), in the order they were noted.
@@ -269,10 +284,12 @@ struct DayReviewView: View {
             .modifier(RollingFigures(text: title))
     }
 
-    private func summary(powerHours: Double, split: PowerHours.Split, done: Int, open: Int, history: [DayReview.Day]) -> some View {
+    private func summary(powerHours: Double, split: PowerHours.Split, done: Int, plan: PlanProgress, history: [DayReview.Day]) -> some View {
         // A usual day as Today's header counts it: the days that had work done (days off and
-        // the days before Theo don't pull it down).
-        let average = DayReview.activeAverage(history, minimumDays: 1)
+        // the days before Theo don't pull it down), and none until two of them.
+        let average = DayReview.activeAverage(history)
+        // The figure shown for it ("~1 PH"), which the "vs. a usual day" line compares with.
+        let shownUsual = (average * 4).rounded() / 4
         let ratio = DayReview.ratio(powerHours, average: average)
         let rank = DayReview.rank(of: powerHours, among: history)
         return VStack(alignment: .leading, spacing: 12) {
@@ -283,18 +300,18 @@ struct DayReviewView: View {
                     HStack(alignment: .center, spacing: Space.m) {
                         TheoBuddy(mood: done > 0 ? .happy : .neutral, detail: .avatar)
                             .frame(width: 56, height: 56)
-                        figuresRow(powerHours: powerHours, done: done, open: open)
+                        figuresRow(powerHours: powerHours, done: done, plan: plan)
                     }
-                    figuresRow(powerHours: powerHours, done: done, open: open)
+                    figuresRow(powerHours: powerHours, done: done, plan: plan)
                 }
             } else {
-                figuresRow(powerHours: powerHours, done: done, open: open)
+                figuresRow(powerHours: powerHours, done: done, plan: plan)
             }
             if showPowerHours, split.witl > 0.0001 {
                 splitLine(split)
             }
             if showComparison, showPowerHours, average > 0 {
-                comparisonLine(delta: powerHours - average, average: average)
+                comparisonLine(delta: powerHours - (shownUsual > 0 ? shownUsual : average), average: average)
                 if rank == 1, powerHours > 0, let ratio, ratio > 1.05 {
                     bestDayLine
                 }
@@ -305,7 +322,7 @@ struct DayReviewView: View {
 
     /// The day's Power Hours and tasks done, and how much of the plan got done. At the largest
     /// text sizes one under the other, so the big figure stays whole on its line.
-    private func figuresRow(powerHours: Double, done: Int, open: Int) -> some View {
+    private func figuresRow(powerHours: Double, done: Int, plan: PlanProgress) -> some View {
         let layout: AnyLayout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
@@ -317,8 +334,8 @@ struct DayReviewView: View {
             if !typeSize.isAccessibilitySize {
                 Spacer(minLength: 0)
             }
-            if showShare, done + open > 0 {
-                shareRing(DayReview.share(done: done, open: open))
+            if showShare, plan.plannedDone + plan.open > 0 {
+                shareRing(plan.share)
             }
         }
     }
@@ -416,7 +433,7 @@ struct DayReviewView: View {
     private func comparisonLine(delta: Double, average: Double) -> some View {
         let ahead = delta >= 0
         let text = "\(DayReview.signed(delta)) vs. a usual day"
-        let usual = "Usual day ~\(PowerHours.format((average * 100).rounded() / 100)): the average of the days with work in the last \(compareDays) days"
+        let usual = "Usual day " + PowerHours.usualDay(average) + ": the average of the days with work in the last \(compareDays) days"
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: ahead ? "arrow.up.right" : "arrow.down.right")
                 .contentTransition(.symbolEffect(.replace))
@@ -452,7 +469,7 @@ struct DayReviewView: View {
 
     private func comparisonChart(today: DayReview.Day, history: [DayReview.Day]) -> some View {
         let days = (history.reversed() + [today])
-        let average = DayReview.activeAverage(history, minimumDays: 1)
+        let average = DayReview.activeAverage(history)
         // A week gets short weekday names (Tue and Thu look different, unlike "T" and "T");
         // 14 or 30 days get a date on every 7th day.
         let isWeek = days.count <= 8
