@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 29
+    public static let version = 30
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -625,6 +625,26 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "tidy-tags", since: 30, symbol: "tag",
+            title: "Tidy tags and groups",
+            body: "On a tag's page, \u{22EF} \u{2192} Rename Tag\u{2026} changes it on every task, and renaming it to a tag you already use merges the two. Remove Tag from All Tasks takes it off everywhere, with Undo. Subtasks on Search, Upcoming and tag pages show \u{21B3} and the task they belong to. In Move\u{2026}, type to narrow the groups. Search finds \u{201C}M\u{00FC}ller\u{201D} when you type \u{201C}Mueller\u{201D}.",
+            macBody: "On a tag's page, \u{22EF} \u{2192} Rename Tag\u{2026} changes it on every task (renaming it to a tag you already use merges the two), and Remove Tag from All Tasks takes it off everywhere, with Undo. Both are also in a tag's right-click menu in the sidebar. Drag a subgroup out of its parent in the sidebar to make it a group of its own. In Move to\u{2026} (\u{21E7}\u{2318}M), type to narrow the groups.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "heavy-days", since: 30, symbol: "chart.bar",
+            title: "See the heavy days",
+            body: "Plan's day strip and Plan for\u{2026} show a day's Power Hours in orange when it holds clearly more than a usual day, so a task can go to a lighter one. A task whose subtasks have Power Hours counts only the subtasks, on every page. Move Open Tasks to Tomorrow leaves today's finished subtasks on today.",
+            macBody: "Plan's day strip and Plan for\u{2026} (\u{2325}\u{2318}K) show a day's Power Hours in orange when it holds clearly more than a usual day. Place in Matrix (\u{2325}\u{2318}M) works from the keys: \u{2191} \u{2193} for importance, \u{2190} \u{2192} for sooner or later, Return to place it, Esc to cancel. After a move on the Matrix, the note says what changed.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "watch-day", since: 30, symbol: "applewatch",
+            title: "Faster on the wrist",
+            body: "On the watch, Bring Over puts the tasks left from earlier days on today's plan in one tap. Tomorrow or Today on a task, and checking off an ongoing task, show Undo for a few seconds. Say \u{201C}Start focus in Theo\u{201D} or \u{201C}Stop focus in Theo\u{201D} on the wrist, or put Start Focus on the Ultra's Action button. Tasks checked off while the iPhone is away reach it without opening Theo.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "details-line", since: 29, symbol: "info.circle",
             title: "Details in one tap",
             body: "Tap the small line under a task's title, anywhere but its Power Hours, to open its details; tapping the title still edits it. The Power Hours on that line (\u{201C}0,25 PH\u{201D}) open a menu of amounts, and a deadline that has passed opens one that moves it. Touch and hold a task with a deadline, then Reminders: at the time, 15 minutes, an hour or a day before, or give the deadline a time.",
@@ -795,6 +815,8 @@ public enum TutorialCatalog {
         "widgets-keys": .connections,
         // Version 29.
         "details-line": .basics, "end-the-day": .planning,
+        // Version 30.
+        "tidy-tags": .lists, "heavy-days": .planning, "watch-day": .devices,
     ]
 }
 

@@ -188,7 +188,12 @@ extension AppModel {
         case .page, .group, .savedView, .tag:
             #if os(iOS)
             // From the icon, a widget or Siri: a sheet left open would stay in front of the page.
-            if hasOpenSheet { closeSheets() }
+            // One holding typed work (a stand, a group being edited, Import) stays, and so does
+            // the page behind it, as for a new task from outside.
+            if hasOpenSheet {
+                guard !sheetHoldsWork else { return }
+                closeSheets()
+            }
             #endif
             if let item = SidebarItem(link: link), let live = liveLinkTarget(item) {
                 go(live)

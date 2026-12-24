@@ -15,11 +15,54 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.22: safer work, tidy tags, honest numbers, the wrist and access for everyone
+
+- **Nothing typed gets lost**: while you write a stand, edit a group or have notes pasted into
+  Import, a widget's "+", the New Task control, Siri, the Action button or a reminder banner
+  waits instead of closing that sheet. Details close by themselves when another device deletes
+  the task. "Delete for Good" on a group in Recently Deleted asks first and says how many
+  deleted tasks go with it. "Replace open tasks" makes a backup first and stops if it can't,
+  and with "Skip ticked lines" off, old ticked lines are no longer booked as done today. A
+  restored task lands where it was. Restore a Backup… lists the weekly and monthly backups
+  under Older Backups, and signed out of iCloud, Theo says plainly where the tasks are.
+- **Tags and groups**: on a tag's page, ⋯ → Rename Tag… changes it on every task (renaming to a
+  tag you already use merges the two), and Remove Tag from All Tasks takes it off everywhere,
+  both with Undo and also in the sidebar's menu for a tag. A subgroup dragged out of its parent
+  in the sidebar stays where you drop it. In Move…, typing narrows the groups.
+- **Finding things**: subtasks on Search, Upcoming, Priority, tag pages and Today's other
+  groupings show "↳" and the task they belong to. Search also looks through the group path
+  ("work expense" finds a task in Work › Admin), finished matches say when they were finished,
+  and "Mueller" finds "Müller". A line you're typing in no longer jumps or vanishes from the
+  results. All Tasks and saved views stay quick with a long history, equal titles keep one
+  order on every device, and Siri finds tasks and groups the way the app's search does.
+- **Power Hours that add up**: once a task's subtasks have Power Hours, only the subtasks count,
+  on Today, Plan, the day strip, History, the Day Review, widgets, the watch, Siri and Thalia.
+  Plan's day strip and Plan for… show a day's Power Hours in orange when it holds clearly more
+  than a usual day, and "a usual day" is the same number everywhere. Move Open Tasks to
+  Tomorrow leaves today's finished subtasks on today. Plan's "Most important" lists the
+  important ones, in the same order as Today. After a move on the Matrix, the note says what
+  changed ("deadline Friday · importance 7"), and Place in Matrix (⌥⌘M) works from the keys.
+  The day start and the change to summer time no longer make two days overlap.
+- **Apple Watch**: Bring Over puts the tasks left from earlier days on today's plan in one tap.
+  Tomorrow or Today on a task, and checking off an ongoing task, show Undo; a task that closes
+  subtasks says how many. A tap check-off is saved at once, and tasks checked off while the
+  iPhone is away reach it without opening Theo. Say "Start focus in Theo" / "Stop focus in
+  Theo" ("Fokus in Theo starten" / "beenden") on the wrist, or put Start Focus on the Ultra's
+  Action button. The focus timer has its own symbol, complications mark a subtask as one, and
+  a project's deadline stays on one line.
+- **For VoiceOver, Voice Control and large text**: a double-tap on a task edits it again (it
+  doesn't open Details), and More / Fewer Power Hours are in a task's actions. Undo notes are
+  read aloud and stay while VoiceOver or Switch Control is on. The focus time is read as
+  "48 minutes, 5 seconds left", and a two-finger double-tap pauses or resumes it. Voice Control
+  answers to the words on the composer's chips and the Details pills. Plan's lines say whether
+  they're on the day, widgets say "overdue" in words, the open check circle is easier to see,
+  and the focus dial and the Day Review ring grow with the text.
+
 ## New in 1.21: details in one tap, the day ends in two, the iPad and the words
 
-- **Details in one tap**: tap the small line under a task's title (its deadline, Power Hours,
-  group) and its details open; tapping the title still edits it. Tap the Power Hours on that
-  line ("0,25 PH") to pick another amount. Touch and hold a task with a deadline, then
+- **Details in one tap**: tap the small line under a task's title, anywhere but its Power
+  Hours, and its details open; tapping the title still edits it. The Power Hours on that line
+  ("0,25 PH") open a menu of amounts, and a passed deadline one that moves it. Touch and hold a task with a deadline, then
   Reminders: at the time, 15 minutes, an hour or a day before, or "Add Time" for a deadline
   without one. On the Mac: click the Power Hours; Control-click a task (or right-click →
   More) for Reminders.
