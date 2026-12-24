@@ -99,7 +99,12 @@ final class CalendarBridge {
                                                                 object: cloud, queue: .main) { [weak self] note in
             // Only another device's focus time: no rules or ledger came with it.
             if FocusLog.onlyFocusLogs(note) { return }
-            MainActor.assumeIsolated { self?.pullFromCloud() }
+            let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String] ?? []
+            MainActor.assumeIsolated {
+                // Only the writing device's sign of life (twice a day): nothing to read again.
+                if CalendarExporter.onlyWriterSeen(keys) { return }
+                self?.pullFromCloud()
+            }
         })
         // Access allowed (or taken away) in the system's settings while Theo ran: the Mac
         // doesn't relaunch Theo for it, and iOS doesn't always.

@@ -194,6 +194,12 @@ final class CalendarExporter {
         cloud.set(now.timeIntervalSince1970, forKey: Self.writerSeenKey)
     }
 
+    /// An iCloud change that brought only that sign of life: no rules or answers for
+    /// `CalendarBridge` to read again.
+    static func onlyWriterSeen(_ keys: [String]) -> Bool {
+        !keys.isEmpty && keys.allSatisfy { $0 == writerSeenKey }
+    }
+
     // MARK: - Settings
 
     func setEnabled(_ on: Bool) {
