@@ -209,17 +209,31 @@ public enum CalendarAssign {
 
     // MARK: - What to ask about
 
-    /// The appointments Theo asks about: over by `now`, with a length, not all-day, and not
-    /// answered yet. Oldest first.
+    /// Longer than this, an appointment isn't asked about (left out like an all-day one): a
+    /// timed one over several days (a trip, a conference) would be one task with a week's
+    /// Power Hours on its last day. A long working day of 12 hours is still asked about.
+    public static let longestAsked: TimeInterval = 12 * 3600
+
+    /// The appointments Theo asks about: over by `now`, with a length of at most
+    /// `longestAsked`, not all-day, and not answered yet. Oldest first.
     public static func pending(_ events: [Event], ledger: Ledger, now: Date) -> [Event] {
         events
             .filter { !$0.isAllDay && $0.end <= now && $0.end > $0.start && ledger.target(for: $0.key) == nil }
+            .filter { $0.end.timeIntervalSince($0.start) <= longestAsked }
             .sorted { ($0.start, $0.key) < ($1.start, $1.key) }
     }
 
-    /// The pending ones a rule answers, with its target.
-    public static func automatic(_ pending: [Event], rules: [Rule]) -> [(event: Event, target: Target)] {
-        pending.compactMap { event in rule(for: event.title, in: rules).map { (event, $0.target) } }
+    /// The pending ones a rule answers, with its target. `liveGroups`: the groups that still
+    /// exist; a rule for a group not among them (deleted) answers nothing, so Theo asks instead
+    /// of filing the work under Quick Entry. Nil: not checked. Quick Entry and "not work"
+    /// always apply.
+    public static func automatic(_ pending: [Event], rules: [Rule], liveGroups: Set<UUID>? = nil)
+        -> [(event: Event, target: Target)] {
+        pending.compactMap { event -> (event: Event, target: Target)? in
+            guard let match = rule(for: event.title, in: rules) else { return nil }
+            if let liveGroups, case .group(let id?) = match.target, !liveGroups.contains(id) { return nil }
+            return (event: event, target: match.target)
+        }
     }
 
     /// Others like `event` among `pending` (same first word), not counting itself.

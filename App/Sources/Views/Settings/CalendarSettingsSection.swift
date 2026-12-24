@@ -36,8 +36,13 @@ struct CalendarSettingsSection: View {
             if export.isEnabled && export.showsCalendar {
                 exportCalendarPicker
             }
-            if !export.isEnabled, let other = export.otherWriter {
-                Text("Your \(other) adds them now. Turning this on adds them from this device instead.")
+            if export.isEnabled && export.showsCalendar && export.calendarMissing {
+                Text("The calendar Theo added to isn't on this device anymore (deleted, or its account was removed). Pick one above: Theo then adds every upcoming task with a time there.")
+                    .theoFont(.footnote)
+                    .foregroundStyle(Tint.todayInk)
+            }
+            if !export.isEnabled, let note = export.otherWriterNote {
+                Text(note)
                     .theoFont(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -263,7 +268,10 @@ struct CalendarSettingsSection: View {
         switch target {
         case .ignore: return "→ not work"
         case .group(let id):
-            return "→ " + (groups.first { $0.uuid == id }.map { GroupTree.path(of: $0, in: groups) } ?? "Quick Entry")
+            guard let id else { return "→ Quick Entry" }
+            // Gone (deleted, or not on this device yet): `CalendarAssign.automatic` skips it.
+            guard let group = groups.first(where: { $0.uuid == id }) else { return "→ a deleted group (Theo asks instead)" }
+            return "→ " + GroupTree.path(of: group, in: groups)
         }
     }
 }

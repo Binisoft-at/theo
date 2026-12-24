@@ -88,6 +88,31 @@ struct CalendarAssignTests {
         #expect(automatic.first?.target == .group(group))
     }
 
+    @Test func appointmentsLongerThanADaysWorkArentAsked() {
+        let workshop = appointment("w", "Workshop", from: 0, to: 56)
+        let lesson = appointment("l", "Nachhilfe", from: 0, to: 1)
+        let longDay = appointment("d", "Messe", from: 2, to: 14)
+        #expect(CalendarAssign.pending([workshop, lesson], ledger: CalendarAssign.Ledger(), now: calendarTime(60)).map(\.key) == ["l"])
+        // A working day of 12 hours is still asked about.
+        #expect(CalendarAssign.pending([longDay], ledger: CalendarAssign.Ledger(), now: calendarTime(60)).map(\.key) == ["d"])
+    }
+
+    @Test func aRuleForADeletedGroupAsksInstead() {
+        let gone = UUID()
+        let here = UUID()
+        let rules = [CalendarAssign.Rule(keyword: "Nachhilfe", target: .group(gone)),
+                     CalendarAssign.Rule(keyword: "Team", target: .group(here)),
+                     CalendarAssign.Rule(keyword: "Zahnarzt", target: .ignore),
+                     CalendarAssign.Rule(keyword: "Einkauf", target: .group(nil))]
+        let events = [appointment("1", "Nachhilfe Max", from: 0, to: 1), appointment("2", "Team sync", from: 2, to: 3),
+                      appointment("3", "Zahnarzt", from: 4, to: 5), appointment("4", "Einkauf Markt", from: 6, to: 7)]
+        let checked = CalendarAssign.automatic(events, rules: rules, liveGroups: [here]).map { $0.event.key }
+        #expect(checked == ["2", "3", "4"])
+        // Not checked: every rule answers, as before.
+        let unchecked = CalendarAssign.automatic(events, rules: rules).map { $0.event.key }
+        #expect(unchecked == ["1", "2", "3", "4"])
+    }
+
     @Test func similarAppointmentsShareTheFirstWord() {
         let max = appointment("a", "Nachhilfe Max", from: 0, to: 1)
         let anna = appointment("b", "nachhilfe Anna", from: 2, to: 3)
