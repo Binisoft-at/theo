@@ -15,6 +15,47 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.23: text in and out, Thalia and the calendar you can trust, a quicker start
+
+- **Paste and copy**: a list pasted into a line reads Power Hours like "(0,5PH)", "!!", #tags
+  and deadlines like "bis Freitag", as the bottom bar does, and the note that says how many came
+  in has Undo. Numbered lists, "•" bullets, "> " notes under a line and open lines under a
+  ticked one come in as they do in Import; headings and lines that are only a date stay out,
+  and a bare day like "Montag" stays part of the title. Copy takes each task's subtasks along.
+  On the Mac, ⌘X and then ⌘V moves the tasks themselves: finished steps, Power Hours,
+  deadlines, reminders and numbers stay, with Undo. A long list goes in at once instead of
+  line by line.
+- **Import from Notes**: the preview shows under each line what Theo makes of it (deadline,
+  priority, Power Hours, tags). Deadlines written as "bis 23.12." or "deadline Freitag" are
+  read, the note's date line stays out, and a new task keeps its subtasks even when a step of
+  the same name is already somewhere in Theo. The note at the end says how many were already
+  there.
+- **Thalia**: switching off "An Thalia liefern" now takes the values out of Thalia. A change to
+  a past day after "Alles neu an Thalia senden" (or after the repair 1.22 did by itself) reaches
+  Thalia again, and so does a subtask that gets Power Hours later. The button says "Wird
+  gesendet …" and then when it sent everything, and on a device that hasn't heard from iCloud
+  for a while it asks first. Restoring a backup sends every day again, so removed work leaves
+  Thalia too. Thalia's numbers are worked out away from the screen, so typing doesn't stall.
+- **Calendar**: if the calendar Theo adds your tasks to is gone, Settings → Calendar says so and
+  asks you to pick another, instead of quietly switching. When the device that adds the
+  appointments hasn't done so for a few days (a new iPhone, Theo reinstalled), Settings says so
+  and lets this one take over. Appointments longer than 12 hours (a holiday, a trip) aren't
+  offered as Power Hours, and a remembered answer for a deleted group asks again instead of
+  filing lessons in Quick Entry. Theo reads only the calendars it can write to when it looks
+  for its own appointments.
+- **Nothing cut off**: a reminder or focus banner tapped, Siri asked to open a task, or a widget
+  tapped while you write a stand, edit a group or import now opens once you close that sheet
+  (before, the tap was lost). A link to a task in Recently Deleted, or one that hasn't arrived
+  from iCloud yet, says so, and on iPhone Copy Link pastes the task's title as the link.
+- **Tags**: renaming a tag also renames the saved view made from its page, and Rename and Remove
+  reach tasks in Recently Deleted, so restoring one doesn't bring the old tag back. The Mac's
+  menu bar counts each task's Power Hours the way its total does.
+- **Quicker**: Theo shows its first page before it reads the calendar or numbers new tasks, the
+  daily backup is read and written away from the screen, Search stays quick with a long history
+  (also for German words), Spotlight is kept up to date with less work, typing a #tag no longer
+  reads every task, during a focus the watch's updates skip the week they don't show, and the
+  Mac's timers can rest together to save battery.
+
 ## New in 1.22: safer work, tidy tags, honest numbers, the wrist and access for everyone
 
 - **Nothing typed gets lost**: while you write a stand, edit a group or have notes pasted into
@@ -861,7 +902,7 @@
 ## What's extra
 
 - **Natural-language entry**: `Call mom tomorrow 5pm !! #family @home` sets a deadline, priority, tag and group, in English or German (`Mama anrufen morgen 17 Uhr`). Live chips show what Theo understood; tap a chip to undo that part. Typing `@` or `#` offers your groups and tags; `@Work/Admin` files into a subgroup.
-- **One-tap composer**: buttons above the entry bar set priority (tap to raise, hold to pick), deadline and group. Start a line with `- ` to add it as a subtask of the task you just added. Pasting an indented list keeps the nesting (ticked lines like `- [x]` are skipped, and the chips show only what applies to every line). Every add can be undone from the confirmation line.
+- **One-tap composer**: buttons above the entry bar set priority (tap to raise, hold to pick), deadline and group. Start a line with `- ` to add it as a subtask of the task you just added. Pasting an indented list keeps the nesting (ticked lines like `- [x]` are skipped and the open lines under them come in a level higher, headings and lines that are only a date stay out, and the chips show only what applies to every line). Every add can be undone from the confirmation line.
 - **Subtasks**: Add Subtask from the menu, the keyboard bar or the details sheet. Return creates the next line, and Return on an empty subtask steps back out (like Notes). Tab / Shift-Tab indent and outdent. Parents show a `2/5` badge that folds their subtasks away.
 - **Priority in one tap**: a `! !! !!!` row in the context menu and the Quick Edit panel, the keyboard-bar button, `!!` typed at the end of a line, or ⌥⌘1–3 / ⌥⌘P on the Mac.
 - **Power Hours**: estimate tasks in PH (1 PH = 50 focused minutes): type `0,5ph`, tap the PH chip (0,25 · 0,5 · 0,75 · 1 · 2 · custom), or use the menu. Today shows what's left and what's done, headings show what's open, History shows what got done. A parent's estimate only counts when its subtasks have none.
@@ -891,7 +932,7 @@
 - **Group Today your way**: ranked, by group, by group and subgroup, priority, deadline, tag or size (Power Hours). Expand All and Collapse All work in every layout.
 - **Swipe right = subtask** of the line above (again to take it back out); swipe left for Delete, Today (or Tomorrow when it's already on today) and +1 Day / Deadline.
 - **Navigation**: Liquid Glass tab bar on iPhone (Today, Plan, Overview, Lists, Search); sidebar on iPad and Mac with the shortcuts in grey, and ⌘F search on every page. The sidebar's Plan count is what's planned for tomorrow.
-- **Subgroups**: groups can sit inside groups (New Subgroup…, or "Inside" in the group editor). They appear nested on Today, in the sidebar and on the parent's page, and fold away with the parent. Import understands `#` groups and `##` subgroups, `(0,25PH)` estimates and `📅 2026-11-04` deadlines.
+- **Subgroups**: groups can sit inside groups (New Subgroup…, or "Inside" in the group editor). They appear nested on Today, in the sidebar and on the parent's page, and fold away with the parent. Import understands `#` groups and `##` subgroups, `(0,25PH)` estimates, `📅 2026-11-04` deadlines and deadlines written as `bis 23.12.` or `deadline Freitag`, and its preview shows what each line becomes.
 - **Forgiving**: shake to undo (⌘Z on Mac) for any change, Undo on deletes, moves, plan changes, completions and adds, and empty lines vanish on their own.
 - **Interactive tour**: shown on first launch (later versions show a short "What's new"), replayable from Settings (Take the Tour, or What's New for just the latest steps), Today's ⋯ menu or Help → Theo Tour. You practise on a sample page, and each step ticks itself off once you've done it.
 - **Gestures**:

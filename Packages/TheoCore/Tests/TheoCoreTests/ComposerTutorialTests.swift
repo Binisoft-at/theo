@@ -353,12 +353,27 @@ struct TutorialTests {
     }
 
     /// 1.19: one step on the icon menus, Shortcuts, the watch and Recently Deleted.
-    @Test func whatsNewInVersion30() {
-        let steps = TutorialCatalog.steps(newerThan: 29)
-        #expect(TutorialCatalog.version == 30)
+    @Test func whatsNewInVersion31() {
+        let steps = TutorialCatalog.steps(newerThan: 30)
+        #expect(TutorialCatalog.version == 31)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["tidy-tags", "heavy-days", "watch-day"])
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["paste-lists", "notes-import", "waits-for-you"])
+        #expect(TutorialCatalog.chapter(for: "paste-lists") == .typing)
+        #expect(TutorialCatalog.chapter(for: "notes-import") == .typing)
+        #expect(TutorialCatalog.chapter(for: "waits-for-you") == .connections)
+        let paste = TutorialCatalog.steps.first { $0.id == "paste-lists" }
+        #expect(paste?.body.contains("bis Freitag") == true)
+        #expect(paste?.macBody.contains("\u{2318}X") == true)
+    }
+
+    @Test func whatsNewInVersion30() {
+        let steps = TutorialCatalog.steps(newerThan: 29)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("tidy-tags"))
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("heavy-days"))
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("watch-day"))
         #expect(TutorialCatalog.chapter(for: "tidy-tags") == .lists)
         #expect(TutorialCatalog.chapter(for: "heavy-days") == .planning)
         #expect(TutorialCatalog.chapter(for: "watch-day") == .devices)

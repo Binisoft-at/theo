@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 30
+    public static let version = 31
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -625,6 +625,26 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "paste-lists", since: 31, symbol: "list.clipboard",
+            title: "Paste lists the way you wrote them",
+            body: "Copy takes a task\u{2019}s subtasks along. A list pasted into a line reads Power Hours like \u{201C}(0,5PH)\u{201D}, \u{201C}!!\u{201D}, #tags and deadlines like \u{201C}bis Freitag\u{201D}, as the bottom bar does, and the note that says how many came in has Undo. Headings and lines that are only a date stay out, and a bare day like \u{201C}Montag\u{201D} stays part of the title.",
+            macBody: "\u{2318}X and then \u{2318}V moves the tasks themselves into the list you paste into: finished steps, Power Hours, deadlines, reminders and numbers stay, with Undo. \u{2318}C takes each task\u{2019}s subtasks along. A pasted list reads \u{201C}(0,5PH)\u{201D}, \u{201C}!!\u{201D}, #tags and deadlines like \u{201C}bis Freitag\u{201D}, as the bottom bar does.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "notes-import", since: 31, symbol: "square.and.arrow.down",
+            title: "See what an import makes",
+            body: "Today \u{2192} \u{22EF} \u{2192} Import from Notes shows under each line what Theo makes of it: deadline, priority, Power Hours and tags. It reads deadlines written as \u{201C}bis 23.12.\u{201D} or \u{201C}deadline Freitag\u{201D}, leaves out the note\u{2019}s date line, and keeps the open lines under a ticked one.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "waits-for-you", since: 31, symbol: "bell.badge",
+            title: "Nothing you type gets cut off",
+            body: "Tap a reminder or the focus banner, ask Siri to open a task, or tap a widget while you\u{2019}re writing a stand, editing a group or importing: Theo keeps what you typed and opens it as soon as you close that sheet. A link to a task in Recently Deleted says so, and Copy Link pastes the task\u{2019}s title as the link.",
+            macBody: "The menu bar counts each task\u{2019}s Power Hours the way its total does. A link to a task in Recently Deleted says so. Renaming a tag also renames the saved view made from its page.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "tidy-tags", since: 30, symbol: "tag",
             title: "Tidy tags and groups",
             body: "On a tag's page, \u{22EF} \u{2192} Rename Tag\u{2026} changes it on every task, and renaming it to a tag you already use merges the two. Remove Tag from All Tasks takes it off everywhere, with Undo. Subtasks on Search, Upcoming and tag pages show \u{21B3} and the task they belong to. In Move\u{2026}, type to narrow the groups. Search finds \u{201C}M\u{00FC}ller\u{201D} when you type \u{201C}Mueller\u{201D}.",
@@ -817,6 +837,8 @@ public enum TutorialCatalog {
         "details-line": .basics, "end-the-day": .planning,
         // Version 30.
         "tidy-tags": .lists, "heavy-days": .planning, "watch-day": .devices,
+        // Version 31.
+        "paste-lists": .typing, "notes-import": .typing, "waits-for-you": .connections,
     ]
 }
 

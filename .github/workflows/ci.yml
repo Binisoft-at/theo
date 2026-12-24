@@ -273,6 +273,8 @@ jobs:
           # Calendar: the made-up appointments waiting to be answered, and Settings → Calendar.
           shoot calendar-light -TheoScreen calendar
           UNTIL="settings section on screen" shoot settings-calendar-light -TheoScreen settings-calendar
+          # The picked calendar is gone: Settings says so instead of switching quietly.
+          UNTIL="settings section on screen" shoot settings-calendar-gone-light -TheoScreen settings-calendar -TheoCalendarGone
           shoot today-inbox-open-light -TheoScreen today -TheoInboxOpen
           shoot today-ax-light -TheoScreen today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot alltasks-ax-light -TheoScreen alltasks -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
