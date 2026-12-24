@@ -149,7 +149,7 @@ final class MailCenter {
     private static let refusalRetry: TimeInterval = 3 * 3600
     /// As long as the live copies it cancels can last: a device away that long brings nothing back.
     private static let tombstoneAge: TimeInterval = 45 * day
-    /// Tombstones of what never ages out (accounts, groups, rules): a device away longer than
+    /// Tombstones of what never ages out (accounts, groups, rules, Tell Theo notes): a device away longer than
     /// this would bring the item back.
     private static let foreverTombstoneAge: TimeInterval = 400 * day
     private static let keepAge: TimeInterval = 45 * day
@@ -1553,7 +1553,7 @@ final class MailCenter {
         let now = Date()
         let date: (MailMemoryItem) -> Date = { $0.date }
         let notes = MailSync.prune(list.filter { $0.kind == .note }, keep: 50, now: now, maxAge: .greatestFiniteMagnitude,
-                                   tombstoneAge: tombstoneAge, date: date)
+                                   tombstoneAge: foreverTombstoneAge, date: date)
         let rest = MailSync.prune(list.filter { $0.kind != .note }, keep: 150, now: now, maxAge: keepAge,
                                   tombstoneAge: tombstoneAge, date: date)
         let kept = MailSync.capped(notes, maxBytes: 40_000, date: date) + MailSync.capped(rest, maxBytes: 120_000, date: date)
