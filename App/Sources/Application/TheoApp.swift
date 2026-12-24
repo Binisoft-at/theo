@@ -287,12 +287,16 @@ struct TheoCommands: Commands {
     }
 
     /// A sheet a page presents itself (All Tasks' Filters, a Matrix cell's list) or an alert:
-    /// AppModel doesn't track it. The search field's controller while it's typed in isn't one.
+    /// AppModel doesn't track it. The search field's controller while it's typed in isn't one,
+    /// nor is one on its way out (a sheet closing, a menu just picked from): a key pressed then
+    /// still opens its sheet, as before, once that one is gone.
     private static var untrackedSheetUp: Bool {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.contains { scene in
             guard scene.activationState == .foregroundActive else { return false }
             var presented = scene.keyWindow?.rootViewController?.presentedViewController
-            while let search = presented as? UISearchController { presented = search.presentedViewController }
+            while let shown = presented, shown is UISearchController || shown.isBeingDismissed {
+                presented = shown.presentedViewController
+            }
             return presented != nil
         }
     }
