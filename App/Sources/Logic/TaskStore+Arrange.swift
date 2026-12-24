@@ -298,10 +298,16 @@ extension TaskStore {
                 droppingNotes = true
                 continue
             }
-            let parsed = QuickParser.parse(line.title, groups: [], options: NotesImport.parseOptions, now: today)
+            let parsed = NotesImport.read(line.title, now: today)
             // Already there (the same note imported twice): left out, with what's under it.
-            let titleKey = (currentGroup?.uuid.uuidString ?? "-") + "|" + TaskSearch.fold(parsed.title.trimmingCharacters(in: .whitespaces))
-            if line.indent == 0, existingTitles.contains(titleKey) {
+            let groupKey = currentGroup?.uuid.uuidString ?? "-"
+            var titleKeys = [groupKey + "|" + TaskSearch.fold(parsed.title.trimmingCharacters(in: .whitespaces))]
+            // Imported before 1.23, a written deadline stayed in the title ("Steuer bis 20.12.").
+            if line.indent == 0, parsed.dueText != nil {
+                let older = QuickParser.parse(line.title, groups: [], options: NotesImport.parseOptions.subtracting(.markedDates), now: today)
+                titleKeys.append(groupKey + "|" + TaskSearch.fold(older.title.trimmingCharacters(in: .whitespaces)))
+            }
+            if line.indent == 0, titleKeys.contains(where: { existingTitles.contains($0) }) {
                 skippedBelow = line.indent
                 skippingDuplicate = true
                 droppingNotes = true

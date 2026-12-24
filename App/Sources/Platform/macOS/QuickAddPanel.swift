@@ -752,7 +752,7 @@ private struct QuickAddPanelView: View {
     @ViewBuilder
     private func preview(_ lines: [Composer.Line]) -> some View {
         if lines.isEmpty {
-            row("checkmark.circle", .secondary, Text("Every line is ticked off: nothing to add").foregroundStyle(.secondary))
+            row("checkmark.circle", .secondary, Text("No open task in these lines: nothing to add").foregroundStyle(.secondary))
         } else if lines.count == 1 {
             singlePreview(lines[0].title)
         } else if let steps = QuickAddCapture.steps(lines) {

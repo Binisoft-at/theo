@@ -136,4 +136,60 @@ struct ImportOptionsTests {
         #expect(entry.due == nil)
         #expect(entry.title == "Präsentation Montag besprechen")
     }
+
+    // A note carried over from day to day: a deadline that has passed stays overdue.
+    static func imported(_ text: String) -> ParsedEntry {
+        NotesImport.read(text, now: CaptureFixture.today, clock: CaptureFixture.clock, calendar: CaptureFixture.calendar)
+    }
+
+    @Test func aPassedDeadlineStaysOverdue() {
+        let entry = Self.imported("Steuer abgeben bis 5.11.")
+        #expect(entry.title == "Steuer abgeben")
+        #expect(entry.due == CaptureFixture.date(2026, 11, 5))
+    }
+
+    @Test func aPassedDeadlineWithAMonthNameStaysOverdue() {
+        let entry = Self.imported("Geschenke kaufen bis 3. November")
+        #expect(entry.title == "Geschenke kaufen")
+        #expect(entry.due == CaptureFixture.date(2026, 11, 3))
+    }
+
+    @Test func aDeadlineEarlyNextYearStaysNextYear() {
+        let entry = Self.imported("Urlaub buchen bis 5.1.")
+        #expect(entry.due == CaptureFixture.date(2027, 1, 5))
+    }
+
+    @Test func aDeadlineLaterThisYearStays() {
+        let entry = Self.imported("Steuer abgeben bis 13.11.")
+        #expect(entry.due == CaptureFixture.date(2026, 11, 13))
+    }
+
+    @Test func aWrittenYearStays() {
+        let entry = Self.imported("Steuer abgeben bis 5.11.2027")
+        #expect(entry.due == CaptureFixture.date(2027, 11, 5))
+    }
+
+    // Over New Year (3 January 2027): last December's deadline is overdue, not next December's.
+    @Test func lastDecembersDeadlineStaysOverdue() {
+        let entry = NotesImport.read("Steuer abgeben bis 20.12.", now: CaptureFixture.date(2027, 1, 3, 4),
+                                     clock: CaptureFixture.date(2027, 1, 3, 8), calendar: CaptureFixture.calendar)
+        #expect(entry.title == "Steuer abgeben")
+        #expect(entry.due == CaptureFixture.date(2026, 12, 20))
+    }
+
+    @Test func aDeadlineThisSpringStaysAfterNewYear() {
+        let entry = NotesImport.read("Urlaub buchen bis 20.5.", now: CaptureFixture.date(2027, 1, 3, 4),
+                                     clock: CaptureFixture.date(2027, 1, 3, 8), calendar: CaptureFixture.calendar)
+        #expect(entry.due == CaptureFixture.date(2027, 5, 20))
+    }
+
+    @Test(arguments: ["bis 20.12.", "bis 20.12", "bis 20. Dezember", "bis 15.Dez", "by 15th of December", "by Dec 20"])
+    func dayWithoutAYear(_ text: String) {
+        #expect(NotesImport.namesDayWithoutYear(text))
+    }
+
+    @Test(arguments: ["bis 20.12.2026", "bis 20.12.26", "📅 2026-12-20", "bis Dec 20, 2027", "bis Freitag"])
+    func dayWithAYearOrNone(_ text: String) {
+        #expect(!NotesImport.namesDayWithoutYear(text))
+    }
 }
