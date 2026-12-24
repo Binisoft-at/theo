@@ -11,6 +11,8 @@ extension SidebarItem {
         case .today: .page(.today)
         case .plan: .page(.plan)
         case .overview: .page(.overview)
+        case .mail: .page(.mail)
+        case .buddy: .page(.buddy)
         case .allTasks: .page(.allTasks)
         case .view(let id): .savedView(id)
         case .upcoming: .page(.upcoming)
@@ -38,6 +40,8 @@ extension SidebarItem {
             case .priority: self = .priority
             case .matrix: self = .matrix
             case .overview: self = .overview
+            case .mail: self = .mail
+            case .buddy: self = .buddy
             case .allTasks: self = .allTasks
             case .history: self = .history
             case .quickEntryList: self = .quickEntry

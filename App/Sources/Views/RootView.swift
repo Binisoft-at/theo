@@ -83,19 +83,10 @@ struct RootView: View {
                     PlanView(today: app.dayStart, isActive: app.phoneTab == .plan)
                 }
             }
-            Tab("Overview", systemImage: "chart.pie", value: PhoneTab.overview) {
+            Tab("Mail", systemImage: "envelope.fill", value: PhoneTab.mail) {
                 NavigationStack {
-                    OverviewView()
-                        // Back from a page pushed here: the Overview is in front again.
-                        .onAppear { if app.phoneTab == .overview { app.selection = .overview } }
-                        .navigationDestination(for: SidebarItem.self) { item in
-                            DetailRouter(selection: item, dayStart: app.dayStart)
-                                .onAppear { app.selection = item }
-                        }
-                        // History (pushed from "done in 7 days") opens its days in place.
-                        .navigationDestination(for: DayRef.self) { day in
-                            DayPageView(day: day)
-                        }
+                    // Behind another tab, Mail checks for nothing (see `MailPage.isActive`).
+                    MailPage(isActive: app.phoneTab == .mail)
                 }
             }
             Tab("Lists", systemImage: "list.bullet", value: PhoneTab.lists) {
@@ -126,7 +117,7 @@ struct RootView: View {
             switch tab {
             case .today: app.selection = .today
             case .plan: app.selection = .plan
-            case .overview: app.selection = .overview
+            case .mail: app.selection = .mail
             case .lists: if app.phonePath.isEmpty { app.selection = nil }
             case .search: app.selection = nil
             }
@@ -643,6 +634,8 @@ struct AppChrome: ViewModifier {
                     .tint(accent)
                     .theoStoredTextSize()
             }
+            // A mail's details, its suggested task and the Mail page's editors (`MailSheets`).
+            .modifier(MailSheets(app: app, accent: accent))
             .sheet(item: $app.reviewDay) { day in
                 NavigationStack {
                     DayReviewView(day: day.start)
@@ -890,6 +883,10 @@ struct DetailRouter: View {
             PlanView(today: dayStart)
         case .overview:
             OverviewView()
+        case .mail:
+            MailPage(isActive: true)
+        case .buddy:
+            BuddyPage()
         case .allTasks:
             AllTasksView()
         case .view(let id):

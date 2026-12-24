@@ -102,6 +102,8 @@ struct HandoffActivities: ViewModifier {
         case .today: return "Today"
         case .plan: return "Plan"
         case .overview: return "Overview"
+        case .mail: return "Mail"
+        case .buddy: return "Buddy"
         case .allTasks: return "All Tasks"
         case .view(let id): return app.store.liveViews().first { $0.uuid == id }?.displayName ?? "Saved View"
         case .upcoming: return "Upcoming"

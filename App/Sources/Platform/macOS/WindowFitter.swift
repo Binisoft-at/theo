@@ -417,7 +417,8 @@ enum WindowCheck {
         app.showInspector = true
         await pause(1000)
         let pages: [(String, SidebarItem)] = [
-            ("today", .today), ("plan", .plan), ("overview", .overview), ("all tasks", .allTasks),
+            ("today", .today), ("plan", .plan), ("overview", .overview), ("mail", .mail), ("buddy", .buddy),
+            ("all tasks", .allTasks),
             ("upcoming", .upcoming), ("matrix", .matrix), ("quick entry", .quickEntry),
             ("priority", .priority), ("history", .history), ("recently deleted", .trash),
         ]

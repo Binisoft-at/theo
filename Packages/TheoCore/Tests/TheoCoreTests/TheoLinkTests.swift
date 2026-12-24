@@ -17,6 +17,8 @@ struct TheoLinkTests {
         #expect(link("theo://priority") == .page(.priority))
         #expect(link("theo://matrix") == .page(.matrix))
         #expect(link("theo://overview") == .page(.overview))
+        #expect(link("theo://mail") == .page(.mail))
+        #expect(link("theo://buddy") == .page(.buddy))
         #expect(link("theo://alltasks") == .page(.allTasks))
         #expect(link("theo://all-tasks") == .page(.allTasks))
         #expect(link("theo://history") == .page(.history))

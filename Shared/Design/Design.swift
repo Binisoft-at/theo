@@ -70,6 +70,14 @@ enum Tint {
     static let move: Color = .brown
     static let priority: Color = .purple
     static let ongoing: Color = .teal
+    /// Mail: its page, its sidebar line and its tab.
+    static let mail: Color = .cyan
+    /// A mail Theo sorted as important: a calm indigo, so it never reads as overdue.
+    static let mailImportant: Color = .indigo
+    /// A task Theo suggests from a mail, before it's added.
+    static let mailSuggestion: Color = .mint
+    /// Theo's take on the tasks (the Buddy page).
+    static let buddy: Color = .green
 }
 
 /// A tile, chip or card that gives way a little under the finger and springs back, like

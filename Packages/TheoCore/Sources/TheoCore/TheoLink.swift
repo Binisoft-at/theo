@@ -3,8 +3,8 @@ import Foundation
 /// A `theo://` link: what the widgets, Control Center, Shortcuts ("Open URL"), Handoff and the
 /// notes of Theo's calendar appointments open. Written in lower case; any case is read.
 ///
-/// - Pages: `theo://today`, `plan`, `upcoming`, `priority`, `matrix`, `overview`, `alltasks`,
-///   `history`, `quick` (the Quick Entry list), `trash`.
+/// - Pages: `theo://today`, `plan`, `upcoming`, `priority`, `matrix`, `overview`, `mail`,
+///   `buddy`, `alltasks`, `history`, `quick` (the Quick Entry list), `trash`.
 /// - `theo://group/<id>`, `theo://view/<id>` (a saved view), `theo://tag/<name>`.
 /// - `theo://task/<id>`: that task's details.
 /// - `theo://quick-entry`: the cursor in the new-task field; `theo://quick-add`: the Mac's
@@ -28,6 +28,10 @@ public enum TheoLink: Equatable, Sendable {
         case priority
         case matrix
         case overview
+        /// The Mail page.
+        case mail
+        /// Theo's take on the open tasks.
+        case buddy
         case allTasks = "alltasks"
         case history
         /// The list of tasks without a group.
