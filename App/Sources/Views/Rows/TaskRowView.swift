@@ -26,6 +26,10 @@ struct TaskRowView: View {
     /// Move Up / Move Down as the line's actions for VoiceOver, Switch Control and Voice
     /// Control (nil: the line can't be moved here).
     var onMove: ((TaskStore.Direction) -> Void)? = nil
+    /// Text pasted into this line while it was empty, as the line splits it (its title, then the
+    /// lines after the break): true when it was what ⌘X cut on the Mac and those lines came back
+    /// themselves, so the line stays empty.
+    var onPasteCut: ((String, [String]) -> Bool)? = nil
 
     @AppStorage(Prefs.showAge) private var showAge = true
     @AppStorage(Prefs.showNotesPreview) private var showNotesPreview = true
@@ -91,6 +95,8 @@ struct TaskRowView: View {
                     // room beside it for the details.
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
+                    // The iPad's pointer: the line lights up as what a click opens.
+                    .hoverEffect(.highlight)
                     .onTapGesture { if !isEditing && !app.isSelecting { onInfo() } }
                     #endif
             }
@@ -475,11 +481,26 @@ struct TaskRowView: View {
         Binding(
             get: { task.title },
             set: { newValue in
+                #if os(macOS)
+                // ⌘V into an empty line of what ⌘X just cut: the cut lines themselves come back
+                // (`onPasteCut`), and this line stays empty, to go once it's left.
+                if task.title.isEmpty, newValue.count > 1, let onPasteCut {
+                    let parts = newValue.components(separatedBy: CharacterSet.newlines)
+                    if onPasteCut(parts.first ?? "", Array(parts.dropFirst())) { return }
+                }
+                #endif
                 if newValue.contains(where: \.isNewline) {
+                    // A Return typed splits the line; a line break that came with more text was
+                    // pasted.
+                    let typed = Composer.returnTyped(old: task.title, new: newValue) != nil
                     let parts = newValue.components(separatedBy: CharacterSet.newlines)
                     task.title = parts.first ?? ""
                     task.touch()
-                    onSplit(Array(parts.dropFirst()))
+                    var rest = Array(parts.dropFirst())
+                    // Two lines pasted (a note's date and one task) are read as a list too
+                    // (`pasteLines`: the date stays out, list marks go, a ticked line too).
+                    if !typed, rest.count == 1, !rest[0].trimmingCharacters(in: .whitespaces).isEmpty { rest.append("") }
+                    onSplit(rest)
                 } else if newValue != task.title {
                     task.title = newValue
                     task.touch()

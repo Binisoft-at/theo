@@ -26,6 +26,15 @@ struct ComposerTests {
         #expect(Composer.returnTyped(old: "Water plants", new: "Water") == nil)
     }
 
+    /// Two lines pasted into a line (a note's date and one task) are a paste, not Return: the
+    /// line reads them as a list, without the date and the list mark, a ticked line as done.
+    @Test func twoPastedLinesAreReadAsAList() {
+        let pasted = "Wednesday, December 23\n- [ ] Call the bank"
+        #expect(Composer.returnTyped(old: "", new: pasted) == nil)
+        #expect(Composer.lines(pasted).map(\.title) == ["Call the bank"])
+        #expect(Composer.lines("- [x] Water the plants\nCall the bank").map(\.done) == [true, false])
+    }
+
     @Test func markerAloneIsAnEmptySubtask() {
         #expect(Composer.subtaskBody("- ") == "")
     }

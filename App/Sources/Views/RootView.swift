@@ -1,6 +1,9 @@
 import SwiftUI
 import SwiftData
 import Combine
+#if os(iOS)
+import GameController
+#endif
 
 struct RootView: View {
     @Environment(AppModel.self) private var app
@@ -173,6 +176,25 @@ struct RootView: View {
         #endif
     }
 
+    #if os(iOS)
+    /// Return in the iPad's search field (`.onSubmit(of: .search)`). When the results weren't
+    /// showing yet, their list is first built, then asked for the cursor a moment later.
+    private func submitSearch() {
+        let wasShowing = !searchQuery.isEmpty
+        searchQuery = app.searchText
+        guard GCKeyboard.coalesced != nil else { return }
+        if wasShowing {
+            app.requestLineCursor(first: true)
+        } else {
+            let model = app
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(50))
+                model.requestLineCursor(first: true)
+            }
+        }
+    }
+    #endif
+
     /// The search field's text becomes the query once typing pauses for a moment (as in the
     /// Search tab); an emptied field at once.
     private func followSearch() async {
@@ -221,6 +243,10 @@ struct RootView: View {
                 // clears it.
                 .searchable(text: $app.searchText, placement: .toolbar, prompt: "Search all tasks")
                 .searchFocused($searchFocused)
+                // Return with a keyboard attached: the cursor goes into the first result's line,
+                // so the keys go on in the results (the on-screen Search key only closes the
+                // keyboard). The search runs at once then, without waiting for the pause.
+                .onSubmit(of: .search) { submitSearch() }
                 // iPad: a task's details open as a sheet, as on the iPhone (`AppChrome`). A
                 // column beside the list didn't work out in the split view: the system's
                 // inspector took the page's whole bar away (title, buttons, search), and a
@@ -540,6 +566,16 @@ struct AppChrome: ViewModifier {
                             if task.modelContext != nil, !task.isDeleted, app.detailTask !== task {
                                 app.store.discardIfEmpty(task)
                             }
+                            #if os(iOS)
+                            // Opened with ⌘I from the line being typed in: typing goes on there.
+                            if let resume = app.resumeLineID {
+                                app.resumeLineID = nil
+                                if app.detailTask == nil, task.modelContext != nil, !task.isDeleted,
+                                   task.uuid == resume, task.deletedAt == nil, !task.isDone {
+                                    app.pendingEditTaskID = resume
+                                }
+                            }
+                            #endif
                         }
                     }
             }

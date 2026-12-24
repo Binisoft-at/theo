@@ -21,10 +21,8 @@ struct CheckCircle: View {
     /// Increase Contrast: the open ring in full grey and a little thicker, so it stands out
     /// from the card (the faint one is under 2:1).
     @Environment(\.colorSchemeContrast) private var contrast
-    #if os(macOS)
-    /// The pointer is over it: a faint check shows what a click does.
+    /// The pointer is over it (the Mac's, the iPad's): a faint check shows what a click does.
     @State private var hovering = false
-    #endif
 
     private var onHighlight: Bool { prominence == .increased }
 
@@ -79,13 +77,11 @@ struct CheckCircle: View {
                 Circle()
                     .strokeBorder(ringColor, lineWidth: ringWidth)
                     .opacity(done ? 0 : 1)
-                #if os(macOS)
                 CheckmarkShape()
                     .stroke(ringColor.opacity(0.55), style: StrokeStyle(lineWidth: max(1.6, size * 0.09), lineCap: .round, lineJoin: .round))
                     .frame(width: size * 0.46, height: size * 0.36)
                     .offset(y: size * 0.01)
                     .opacity(hovering && !done ? 1 : 0)
-                #endif
                 Circle()
                     .fill(fillStyle)
                     .scaleEffect(done ? 1 : 0.3)
@@ -113,10 +109,11 @@ struct CheckCircle: View {
         .onChange(of: done) { old, new in
             if new && !old { bursts += 1 }
         }
-        #if os(macOS)
+        // Only a pointer hovers (on iPad a trackpad, a mouse or Apple Pencil): a finger never.
         .onHover { inside in
             Motion.animate(Motion.hover) { hovering = inside }
         }
+        #if os(macOS)
         .help(done ? "Mark as Not Done" : "Mark as Done (Space)")
         #endif
     }

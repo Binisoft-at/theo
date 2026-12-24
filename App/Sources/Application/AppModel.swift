@@ -40,6 +40,23 @@ struct MoveRequest: Equatable {
     let up: Bool
 }
 
+/// Mark as Done (⌘Return) on lines the list on screen shows (`AppModel.rowIDsOnScreen`): that
+/// list checks them off as Space does and moves on to the next open line.
+struct CheckRequest: Equatable {
+    let id = UUID()
+    let taskIDs: [UUID]
+    /// The line was being typed in: on iPhone and iPad typing goes on in the next open line, on
+    /// the Mac the keys go back to the list.
+    var typedLine = false
+}
+
+/// A keyboard on iPhone or iPad: the cursor goes into a line of the list on screen, its first
+/// open one (Return in the search field) or its last (↑ in the empty bottom bar).
+struct LineCursorRequest: Equatable {
+    let id = UUID()
+    let first: Bool
+}
+
 /// ⌘← / ⌘→ on Plan: Plan's day one day back or on (Plan takes it and resets it). Its own id, so
 /// the same step twice still counts as a change.
 struct PlanStep: Equatable {
@@ -207,9 +224,17 @@ final class AppModel {
     /// Set by the list on screen: inserts a task where the + was dropped; false if nowhere.
     @ObservationIgnored var insertHandler: ((CGPoint, ParsedEntry?) -> Bool)?
     @ObservationIgnored var insertHandlerOwner: UUID?
+    /// Set by the same list: ⌘V of the last ⌘X into the bottom bar (Mac) brings those lines back
+    /// to this page (`lastCut`); false when the text is anything else.
+    @ObservationIgnored var cutPasteHandler: ((String) -> Bool)?
+    /// The rows that list shows, so Mark as Done knows whether the list can check its tasks off
+    /// and move on (`checkRequest`).
+    @ObservationIgnored var rowIDsOnScreen: Set<String> = []
     /// Swipe-style indent / outdent requested from the menu bar; the list on screen resolves it.
     var indentRequest: IndentRequest?
     var moveRequest: MoveRequest?
+    /// Mark as Done from the menu on lines the list on screen shows; that list resolves it.
+    var checkRequest: CheckRequest?
     /// The task whose line is being typed in (set by the list on screen), so ⌘] / ⌘[ in the
     /// Mac's menu can indent it: the menu gets those keys before the line does.
     var editingTaskID: UUID?
@@ -229,11 +254,19 @@ final class AppModel {
     private(set) var collapsedTaskIDs: Set<UUID> = []
     /// A task that should start inline editing as soon as its list shows it.
     var pendingEditTaskID: UUID?
+    #if os(iOS)
+    /// Details opened with ⌘I from the line being typed in: once they close, typing goes on in
+    /// that line (`pendingEditTaskID`).
+    @ObservationIgnored var resumeLineID: UUID?
+    #endif
     /// Screenshots (-TheoPeek): the subtask whose place opens once its row shows.
     var peekAtLaunchID: UUID?
 
     /// Set to focus the quick entry field; the field resets it once focused.
     var wantsQuickEntryFocus = false
+    /// iPhone and iPad with a keyboard: the list on screen puts the cursor in one of its lines
+    /// (`requestLineCursor(first:)`), takes it and resets it.
+    var lineCursorRequest: LineCursorRequest?
     /// Mac: set to hand the keyboard to the list on screen (after Esc in a line, a page picked
     /// from the Go menu, a search sent), so ↑↓, Space and Return work at once. The list on
     /// screen takes it and resets it. Set it on `commandTarget`, so the tour's practice list
@@ -656,6 +689,64 @@ final class AppModel {
     func endSelection() {
         isSelecting = false
         selectedRowIDs = []
+    }
+
+    /// iPhone and iPad with a keyboard: the cursor goes into the first or the last open line of
+    /// the list on screen. A request no list took soon is dropped, so a list shown later never
+    /// takes the keyboard.
+    func requestLineCursor(first: Bool) {
+        let request = LineCursorRequest(first: first)
+        lineCursorRequest = request
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            if self?.lineCursorRequest == request { self?.lineCursorRequest = nil }
+        }
+    }
+
+    /// ⌘V of the text the last ⌘X put on the clipboard (the Mac), while every cut line is still in
+    /// Recently Deleted: the lines themselves come back (finished steps, Power Hours, deadlines,
+    /// descriptions, reminders and numbers as they were), filed at the bottom of `groupID`, or
+    /// where they were when that's their group (`keepsGroups`: each where it was), and on the plan
+    /// of `plansFor` (a day's page). False when the text is anything else (another app's, edited,
+    /// a second ⌘V): then it's pasted as new lines.
+    func putBackCut(_ text: String, toGroup groupID: UUID?, keepsGroups: Bool, plansFor: Date?) -> Bool {
+        guard let mark = lastCut, TaskClipboard.sameText(text, mark.text) else { return false }
+        let store = self.store
+        let lines = mark.lineIDs.compactMap { store.task(id: $0) }
+        guard lines.count == mark.lineIDs.count, lines.allSatisfy({ $0.deletedAt != nil }) else { return false }
+        lastCut = nil
+        let roots = mark.rootIDs.compactMap { store.task(id: $0) }
+        var moved = false
+        Motion.animate(Motion.list) {
+            store.restore(lines)
+            // Pasted on a day's page: on that day's plan, as pasted lines are.
+            if let plansFor {
+                let unplanned = roots.filter { !$0.isDone && !$0.isPlanned(for: plansFor) }
+                if !unplanned.isEmpty { store.plan(unplanned, for: plansFor) }
+            }
+            // Its toast offers Undo (back where they were before the cut).
+            let moving: [TaskItem] = keepsGroups ? [] : roots.filter { $0.groupID != groupID }
+            if !moving.isEmpty {
+                self.move(moving, toGroup: groupID)
+                moved = true
+            }
+        }
+        if !moved {
+            show("Put back " + Counted.text(roots.count, "task"), symbol: "arrow.uturn.backward") { [weak self] in
+                Motion.animate(Motion.list) { _ = store.delete(lines) }
+                // Cut again: ⌘V brings these same lines back once more (the line the Mac
+                // selects then is noted afresh, `TaskListView.followSelection`).
+                var again = mark
+                again.followRowID = nil
+                self?.lastCut = again
+            }
+        }
+        #if os(iOS)
+        if isSelecting { selectedRowIDs = Set(roots.map(\.rowID)) }
+        #else
+        selectedRowIDs = Set(roots.map(\.rowID))
+        #endif
+        return true
     }
 
     func show(_ message: String, symbol: String = "checkmark.circle.fill", undo: (() -> Void)? = nil) {

@@ -660,7 +660,16 @@ struct QuickEntryBar: View {
     /// ↓ / ↑ move the highlight through the picks (and round again).
     private func moveHighlight(by step: Int) -> KeyPress.Result {
         let count = suggestions.count
-        guard count > 0 else { return .ignored }
+        guard count > 0 else {
+            #if os(iOS)
+            // ↑ in the empty bar (a keyboard's): into the list's last line, as in Notes.
+            if step < 0 && text.isEmpty {
+                app.requestLineCursor(first: false)
+                return .handled
+            }
+            #endif
+            return .ignored
+        }
         #if os(iOS)
         // The first arrow shows the highlight, on the best pick.
         if !keyPicking {
@@ -1495,6 +1504,17 @@ struct QuickEntryBar: View {
             focused = false
             return
         }
+        #if os(macOS)
+        // What the last ⌘X cut, pasted here: the cut lines themselves come back to this page
+        // (with their finished steps, Power Hours, deadlines and numbers), not new ones. Plan has
+        // no list of its own for that: there they go back to their groups, on the day's plan.
+        if let mark = app.lastCut, TaskClipboard.sameText(raw, mark.text),
+           app.cutPasteHandler?(raw) ?? (plansFor != nil && app.putBackCut(raw, toGroup: defaultGroupID, keepsGroups: true, plansFor: plansFor)) {
+            text = ""
+            resetChoices()
+            return
+        }
+        #endif
         let created: [TaskItem]
         var parent: TaskItem?
         // Tasks typed with their own plan day ("plan Monday") stay off this page's day.
