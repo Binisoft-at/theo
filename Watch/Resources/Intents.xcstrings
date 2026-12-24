@@ -81,12 +81,42 @@
         }
       }
     },
+    "Already focusing on “%@” until %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus auf „%@“ läuft schon bis %@."
+          }
+        }
+      }
+    },
+    "Focusing on “%@” until %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus auf „%@“ bis %@."
+          }
+        }
+      }
+    },
     "Nothing open on today's plan" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nichts offen auf dem Plan für heute"
+          }
+        }
+      }
+    },
+    "Nothing open on today's plan to focus on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem Plan für heute ist nichts offen, worauf du dich fokussieren kannst."
           }
         }
       }
@@ -111,6 +141,56 @@
         }
       }
     },
+    "Start Focus" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus starten"
+          }
+        }
+      }
+    },
+    "Starts Theo's focus timer on the top task of today's plan, or opens the timer that's running." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet Theos Fokus-Timer für die oberste Aufgabe auf dem Plan für heute oder öffnet den laufenden Timer."
+          }
+        }
+      }
+    },
+    "Stop Focus" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus beenden"
+          }
+        }
+      }
+    },
+    "Stopped focusing on “%@”. Today: %@ focused." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus auf „%@“ beendet. Heute: %@ fokussiert."
+          }
+        }
+      }
+    },
+    "Stops Theo's focus timer and books the time focused on its task." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beendet Theos Fokus-Timer und bucht die fokussierte Zeit auf seine Aufgabe."
+          }
+        }
+      }
+    },
     "Task" : {
       "localizations" : {
         "de" : {
@@ -127,6 +207,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sagt dir, wie viele Aufgaben auf dem Plan für heute noch offen sind, wie viele Power Hours übrig sind und was als Nächstes kommt."
+          }
+        }
+      }
+    },
+    "The focus timer isn't running." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Fokus-Timer läuft gerade nicht."
           }
         }
       }

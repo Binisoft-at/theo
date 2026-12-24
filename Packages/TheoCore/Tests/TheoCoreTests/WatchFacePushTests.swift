@@ -36,6 +36,19 @@ struct WatchFacePushSpacingTests {
     @Test func aClockSetBackCountsAsJustSent() {
         #expect(waits(WatchFacePush.wait(remaining: 40, lastSent: now.addingTimeInterval(300), now: now), 60))
     }
+
+    /// Theo only in the Smart Stack, or the day's transfers used up: the application context
+    /// goes instead, a minute apart without a complication, half an hour apart with one.
+    @Test func theContextIsSpacedToo() {
+        #expect(WatchFacePush.contextWait(complicationOnFace: false, lastSent: nil, now: now) == 0)
+        #expect(WatchFacePush.contextWait(complicationOnFace: true, lastSent: nil, now: now) == 0)
+        #expect(abs(WatchFacePush.contextWait(complicationOnFace: false, lastSent: now.addingTimeInterval(-20), now: now) - 40) < 0.001)
+        #expect(WatchFacePush.contextWait(complicationOnFace: false, lastSent: now.addingTimeInterval(-60), now: now) == 0)
+        #expect(abs(WatchFacePush.contextWait(complicationOnFace: true, lastSent: now.addingTimeInterval(-60), now: now) - 29 * 60) < 0.001)
+        #expect(WatchFacePush.contextWait(complicationOnFace: true, lastSent: now.addingTimeInterval(-31 * 60), now: now) == 0)
+        // A clock set back counts as just sent.
+        #expect(abs(WatchFacePush.contextWait(complicationOnFace: false, lastSent: now.addingTimeInterval(300), now: now) - 60) < 0.001)
+    }
 }
 
 @Suite("The iPhone's snapshot on the watch face")

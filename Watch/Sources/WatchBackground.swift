@@ -63,13 +63,28 @@ enum WatchBackground {
     /// doesn't wait for an import that usually never comes. Only one that is already running
     /// (a launch in the background starts one) gets to finish first; otherwise the
     /// complications are written right away, and only when a rebuild waits or it's a new day.
+    /// Something saved here that hasn't reached iCloud yet (ticked off on a walk without the
+    /// iPhone) gets the rest of the 10 seconds to go up, so the iPhone and Mac see it without
+    /// Theo being opened on the watch again.
     static func refresh() async {
+        let deadline = Date().addingTimeInterval(10)
         // A launch in the background starts iCloud's import within a moment.
         try? await Task.sleep(for: .seconds(1))
         if WatchSyncState.shared.importing {
             await catchUp()
         } else {
             writer?.flushIfPending()
+        }
+        await sendUnsent(until: deadline)
+    }
+
+    /// Something saved on this watch hasn't reached iCloud ("Waiting to sync"): a wake in the
+    /// background waits for the upload that takes it, until `deadline` at most. Only for the
+    /// real iCloud store.
+    static func sendUnsent(until deadline: Date) async {
+        guard Persistence.storeKind == .cloud, !Persistence.isDemo else { return }
+        while WatchSyncState.shared.hasUnsentChanges && Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(500))
         }
     }
 

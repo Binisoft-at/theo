@@ -33,6 +33,17 @@ public enum WatchFacePush {
         let since = max(0, now.timeIntervalSince(lastSent))
         return max(0, gap(remaining: remaining) - since)
     }
+
+    /// Seconds to wait before the snapshot may go as the application context instead (0: now):
+    /// without a Theo complication on the face (Theo only in the Smart Stack), or once the day's
+    /// transfers are used up. That has no daily cap, but each one the watch takes keeps it
+    /// awake a few seconds, so they are spaced too: a minute apart without a complication on
+    /// the face, half an hour apart once the allowance is used up (`complicationOnFace`).
+    public static func contextWait(complicationOnFace: Bool, lastSent: Date?, now: Date) -> TimeInterval {
+        guard let lastSent else { return 0 }
+        let since = max(0, now.timeIntervalSince(lastSent))
+        return max(0, (complicationOnFace ? longGap : shortGap) - since)
+    }
 }
 
 /// What the watch makes of a snapshot the iPhone sent (`WatchFacePush`). The face takes it only

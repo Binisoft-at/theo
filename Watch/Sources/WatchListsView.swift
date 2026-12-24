@@ -293,7 +293,8 @@ struct WatchGroupView: View {
     /// The project's whole name (the title cuts a long one short) and its deadline.
     private func projectProgress(_ group: TaskGroup) -> some View {
         let progress = GroupTree.progress(of: group, in: groups)
-        let due = group.dueDate.map { DateText.due($0, hasTime: false, today: model.dayStart) }
+        // The date stays on one line ("1 Jan 2027"): a long name breaks after the "·" instead.
+        let due = group.dueDate.map { DateText.due($0, hasTime: false, today: model.dayStart).replacingOccurrences(of: " ", with: "\u{00A0}") }
         let caption = due.map { group.displayName + " · " + $0 } ?? group.displayName
         return WatchProgressRow(caption: caption, done: progress.done, total: progress.total)
     }

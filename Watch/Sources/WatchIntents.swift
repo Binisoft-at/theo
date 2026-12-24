@@ -83,23 +83,11 @@ struct WatchTodaySummaryIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let container = try WatchIntentError.container()
-        let context = container.mainContext
         let today = DayBoundary.current.start(of: Date())
-        // Open tasks and those finished in the last two weeks, as on Today.
-        let since = DayBoundary.current.dayStart(byAdding: -14, to: today)
-        let past = Date.distantPast
-        let descriptor = FetchDescriptor<TaskItem>(
-            predicate: #Predicate<TaskItem> { task in
-                task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
-            },
-            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
-        )
-        let tasks = (try? context.fetch(descriptor)) ?? []
-        let groups = TaskStore(context: context).liveGroups()
-        // What Today shows: tasks planned for today, outside switched-off groups.
-        let active = tasks.activeOnly(groups)
-        let page = active.filter { $0.isOnPage(of: today) }
-        let result = WatchPage.today(page, sections: Dictionary(grouping: tasks, by: \.groupID), dayStart: today)
+        let read = Self.readToday(in: container.mainContext, on: today)
+        let active = read.active
+        let page = read.page
+        let result = read.ranked
         let open = page.filter { !$0.isDone }.count
         let earlier = active.filter { $0.isLeftOver(before: today) }.count
 
@@ -130,6 +118,107 @@ struct WatchTodaySummaryIntent: AppIntent {
         let message = IntentText.joined(parts)
         return .result(dialog: "\(message)")
     }
+
+    /// Today's page as the watch's Today has it: the tasks outside switched-off groups (open,
+    /// or finished in the last two weeks), those on today's page, and the page ranked
+    /// (`WatchPage.today`; its first row is the complication's "Up Next").
+    @MainActor
+    static func readToday(in context: ModelContext, on today: Date)
+        -> (active: [TaskItem], page: [TaskItem], ranked: (rows: [WatchRow], hours: (open: Double, done: Double))) {
+        // Open tasks and those finished in the last two weeks, as on Today.
+        let since = DayBoundary.current.dayStart(byAdding: -14, to: today)
+        let past = Date.distantPast
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { task in
+                task.deletedAt == nil && (task.isDone == false || (task.completedAt ?? past) >= since)
+            },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder)]
+        )
+        let tasks = (try? context.fetch(descriptor)) ?? []
+        let groups = TaskStore(context: context).liveGroups()
+        // What Today shows: tasks planned for today, outside switched-off groups.
+        let active = tasks.activeOnly(groups)
+        let page = active.filter { $0.isOnPage(of: today) }
+        let ranked = WatchPage.today(page, sections: Dictionary(grouping: tasks, by: \.groupID), dayStart: today)
+        return (active: active, page: page, ranked: ranked)
+    }
+}
+
+/// "Start focus in Theo" on the wrist, or the Action button: the focus timer on the top task of
+/// today's plan (the complication's "Up Next"); a paused timer goes on, a running one just
+/// shows. Opens Theo on the timer. The timer is the watch's own (`WatchModel.focus`), and its
+/// time is booked only in the watch's real store.
+struct WatchStartFocusIntent: AppIntent {
+    static let title: LocalizedStringResource = LocalizedStringResource("Start Focus", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Starts Theo's focus timer on the top task of today's plan, or opens the timer that's running.", table: "Intents"))
+    static let openAppWhenRun: Bool = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let container = try WatchIntentError.container()
+        guard let model = WatchModel.current else { throw WatchIntentError.notReady }
+        model.refreshDay()
+        // A timer that ran out while Theo was away is booked first.
+        model.finishFocusIfOver()
+        let already = model.focus.map { !$0.isPaused } ?? false
+        if model.focus?.isPaused == true {
+            model.resumeFocus()
+        } else if model.focus == nil {
+            let today = DayBoundary.current.start(of: Date())
+            let rows = Self.rows(in: container.mainContext, today: today)
+            guard let next = rows.first(where: { !$0.task.trimmedTitle.isEmpty })?.task ?? rows.first?.task else {
+                throw WatchIntentError.nothingToFocus
+            }
+            model.startFocus(on: next)
+        }
+        if model.path != [.focus] { model.path = [.focus] }
+        guard let session = model.focus else {
+            let message = String(localized: "The focus timer isn't running.", table: "Intents")
+            return .result(dialog: "\(message)")
+        }
+        let title = session.title
+        let end = session.end.formatted(date: .omitted, time: .shortened)
+        let message = already
+            ? String(localized: "Already focusing on “\(title)” until \(end).", table: "Intents")
+            : String(localized: "Focusing on “\(title)” until \(end).", table: "Intents")
+        return .result(dialog: "\(message)")
+    }
+
+    /// Today's open rows, ranked as on the watch's Today.
+    @MainActor
+    private static func rows(in context: ModelContext, today: Date) -> [WatchRow] {
+        WatchTodaySummaryIntent.readToday(in: context, on: today).ranked.rows
+    }
+}
+
+/// "Stop focus in Theo": ends the watch's focus timer, books the time on its task and says the
+/// day's total, as on iPhone. Runs without opening Theo.
+struct WatchStopFocusIntent: AppIntent {
+    static let title: LocalizedStringResource = LocalizedStringResource("Stop Focus", table: "Intents")
+    static let description = IntentDescription(LocalizedStringResource("Stops Theo's focus timer and books the time focused on its task.", table: "Intents"))
+    static let openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        _ = try WatchIntentError.container()
+        guard let model = WatchModel.current else { throw WatchIntentError.notReady }
+        // A timer that ran out while Theo was away is booked (it isn't running any more).
+        model.finishFocusIfOver()
+        guard let session = model.focus else {
+            let message = String(localized: "The focus timer isn't running.", table: "Intents")
+            return .result(dialog: "\(message)")
+        }
+        let name = session.title
+        // The timer's page closes by itself (`WatchFocusView`).
+        model.stopFocus()
+        // The time booked reaches the complications and iCloud before watchOS suspends Theo.
+        WatchBackground.writer?.writeNow()
+        WatchUploadHold.holdAfterSave()
+        let hours = FocusLog.seconds(on: Date()) / (PowerHours.minutesPerPH * 60)
+        let total = PowerHours.spokenAmount(hours)
+        let message = String(localized: "Stopped focusing on “\(name)”. Today: \(total) focused.", table: "Intents")
+        return .result(dialog: "\(message)")
+    }
 }
 
 /// The phrases Siri understands on the watch, and what the Shortcuts app and the Action button
@@ -155,6 +244,23 @@ struct WatchShortcuts: AppShortcutsProvider {
             shortTitle: LocalizedStringResource("What's Left Today", table: "Intents"),
             systemImageName: "sun.max"
         )
+        AppShortcut(
+            intent: WatchStartFocusIntent(),
+            phrases: [
+                "Start focus in \(.applicationName)",
+                "Focus with \(.applicationName)",
+            ],
+            shortTitle: LocalizedStringResource("Start Focus", table: "Intents"),
+            systemImageName: "scope"
+        )
+        AppShortcut(
+            intent: WatchStopFocusIntent(),
+            phrases: [
+                "Stop focus in \(.applicationName)",
+            ],
+            shortTitle: LocalizedStringResource("Stop Focus", table: "Intents"),
+            systemImageName: "stop.circle"
+        )
     }
 }
 
@@ -165,6 +271,8 @@ enum WatchIntentError: Error, CustomLocalizedStringResourceConvertible {
     /// The store fell back to memory: anything added would be gone after a restart.
     case storageUnavailable
     case nothingToAdd
+    /// Start Focus with nothing open on today's plan.
+    case nothingToFocus
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -174,6 +282,8 @@ enum WatchIntentError: Error, CustomLocalizedStringResourceConvertible {
             LocalizedStringResource("Theo couldn't open your tasks on this watch, so nothing would be kept. Open Theo to see what's wrong.", table: "Intents")
         case .nothingToAdd:
             LocalizedStringResource("There's no task to add. Say it, for example “Call Anna tomorrow at 5”.", table: "Intents")
+        case .nothingToFocus:
+            LocalizedStringResource("Nothing open on today's plan to focus on.", table: "Intents")
         }
     }
 

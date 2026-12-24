@@ -65,17 +65,19 @@ struct WatchTaskRow: View {
                     // and a stuck tick would hide that the task is open. The haptic plays
                     // straight away: the row leaves before a view could play it.
                     WKInterfaceDevice.current().play(.success)
-                    Motion.animate { store.setDone([task], true) }
-                    model.noteChecked(task)
+                    let record = Motion.animate { store.checkOff(task) }
+                    model.noteChecked(record)
                 } label: {
                     Label("Done", systemImage: "checkmark")
                 }
                 .tint(Tint.done)
-                // A click straight away, as on a carry-over row: the line may leave the page.
+                // A click straight away, as on a carry-over row: the line may leave the page
+                // (with Undo at the top for a few seconds).
                 if task.isPlanned(for: model.dayStart) {
                     Button {
                         WKInterfaceDevice.current().play(.click)
-                        Motion.animate { store.plan([task], for: DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart)) }
+                        let record = Motion.animate { store.planRecording([task], for: DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart)) }
+                        model.notePlanned(record)
                     } label: {
                         Label("Tomorrow", systemImage: "moon.zzz.fill")
                     }
@@ -83,7 +85,8 @@ struct WatchTaskRow: View {
                 } else {
                     Button {
                         WKInterfaceDevice.current().play(.click)
-                        Motion.animate { store.plan([task], for: model.dayStart) }
+                        let record = Motion.animate { store.planRecording([task], for: model.dayStart) }
+                        model.notePlanned(record)
                     } label: {
                         Label("Today", systemImage: "sun.max.fill")
                     }
@@ -162,18 +165,22 @@ struct WatchTaskRow: View {
         }
         guard !checkedPreview else { return }
         checkCount += 1
+        // Saved with the time of the tap, also when Theo leaves the screen within the beat
+        // (`WatchModel.commitPendingChecks` saves it then).
+        model.beginPendingCheck(task, at: Date())
         // The circle fills and the title greys out at once; the line leaves a beat later.
         Motion.animate(Motion.tap) { checkedPreview = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(650))
-            // Meanwhile it may have been ticked off another way, deleted, or synced away.
-            guard task.modelContext != nil, task.deletedAt == nil, !task.isDone else {
+            // Meanwhile it may have been saved as Theo left the screen, ticked off another way,
+            // deleted, or synced away.
+            guard let tappedAt = model.endPendingCheck(task), task.modelContext != nil, task.deletedAt == nil, !task.isDone else {
                 checkedPreview = false
                 return
             }
-            Motion.animate { store.setDone([task], true) }
+            let record = Motion.animate { store.checkOff(task, at: tappedAt) }
             checkedPreview = false
-            model.noteChecked(task)
+            model.noteChecked(record)
         }
     }
 }
@@ -411,11 +418,12 @@ enum WatchCapture {
 }
 
 /// Undo for what was just done with a tap or a swipe, as the page's first row for a few
-/// seconds: a task deleted ("Deleted · Undo") or checked off ("Done · Undo"; pages that list
-/// finished tasks anyway leave it out with `showsChecked`). One tap brings it back.
+/// seconds: a task deleted ("Deleted · Undo"), checked off ("Done · Undo", "Logged · Undo",
+/// "Done with 2 subtasks · Undo") or moved to another day ("Planned for tomorrow · Undo"; pages
+/// that keep those tasks in view leave these two out with `showsChecked`). One tap takes it back.
 struct WatchUndoRow: View {
-    /// Also offers to take back a check-off (not on a group page, where the finished task stays
-    /// and a tap on it takes it back).
+    /// Also offers to take back a check-off or a move to another day (not on a group page,
+    /// where the task stays and a tap on it takes it back).
     var showsChecked = true
 
     @Environment(WatchModel.self) private var model
@@ -424,17 +432,25 @@ struct WatchUndoRow: View {
     var body: some View {
         let deleted = model.undoableDeleted
         if let first = deleted.first {
-            row(deleted.count > 1 ? "Deleted with \(deleted.count - 1) subtasks · Undo" : "Deleted · Undo", title: first) {
+            row(deleted.count > 1 ? "Deleted with \(Counted.text(deleted.count - 1, "subtask")) · Undo" : "Deleted · Undo", title: first) {
                 TaskStore(context: context).restore(deleted)
                 model.lastDeleted = []
             }
             .accessibilityLabel(Text("Undo: bring back \(Self.title(of: first))"))
         } else if showsChecked, let checked = model.undoableChecked {
-            row("Done · Undo", title: checked) {
-                TaskStore(context: context).setDone([checked], false)
+            row(LocalizedStringKey(UndoText.checkedOff(openSteps: checked.openSteps, ongoing: checked.ongoing)), title: checked.task) {
+                TaskStore(context: context).undo(checked)
                 model.lastChecked = nil
             }
-            .accessibilityLabel(Text("Undo: mark \(Self.title(of: checked)) as not done"))
+            .accessibilityLabel(checked.ongoing ? Text("Undo: take back the log of \(Self.title(of: checked.task))")
+                                : Text("Undo: mark \(Self.title(of: checked.task)) as not done"))
+        } else if showsChecked, let planned = model.undoablePlanned, let first = planned.tasks.first {
+            let delta = planned.day.map { DateText.dayDelta($0, today: model.dayStart) }
+            row(LocalizedStringKey(UndoText.planned(count: planned.tasks.count, dayDelta: delta)), title: first) {
+                TaskStore(context: context).undo(planned)
+                model.lastPlanned = nil
+            }
+            .accessibilityLabel(Text("Undo: move \(Self.title(of: first)) back"))
         }
     }
 
