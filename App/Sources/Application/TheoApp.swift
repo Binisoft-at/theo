@@ -139,9 +139,16 @@ extension AppModel {
     /// What the Task menu acts on: the selected lines. On iPhone and iPad a list selects only in
     /// Select mode, so with none selected it's the line being typed in: a hardware keyboard's
     /// ⌘Return, ⌘I or ⌥⌘T work on it. With no line typed in either, the task whose details are
-    /// open (the sheet). (The Mac keeps its selection, which its details column shows, and
-    /// refuses the commands while typing.)
+    /// open (the sheet). On the Mac, while a line of the list is typed in, it's that line (none
+    /// while it's still empty), never the selection, which can be another line; typing anywhere
+    /// else (the bottom bar, the search field, the details column) the commands are refused.
     var commandTasks: [TaskItem] {
+        #if os(macOS)
+        if let id = editingTaskID, NSApp.keyWindow?.firstResponder is NSTextView {
+            guard let task = store.task(id: id), task.deletedAt == nil, !task.trimmedTitle.isEmpty else { return [] }
+            return [task]
+        }
+        #endif
         let selected = selectedTasks
         #if os(iOS)
         if selected.isEmpty, let id = editingTaskID, let task = store.task(id: id),
@@ -161,6 +168,10 @@ extension AppModel {
     var hasCommandTasks: Bool {
         #if os(iOS)
         if editingTaskID != nil || (detailTask != nil && detailTaskTakesCommands) { return true }
+        #elseif os(macOS)
+        // The line being typed in, also with nothing selected. (Which field has the keys isn't
+        // something the menu sees change; `run` and `commandTasks` check that when a key comes.)
+        if editingTaskID != nil { return true }
         #endif
         return hasSelectedTasks
     }
@@ -350,14 +361,20 @@ struct TheoCommands: Commands {
     }
 
     /// Runs a Task command on the selected tasks. On the Mac a ⌘ shortcut reaches the menu before
-    /// the field being typed in, so while text is edited the commands do nothing: typing never
-    /// finishes, moves or changes a task that may not even be in sight. Nor while Settings,
-    /// Keyboard Shortcuts or the menu bar panel is in front: the selection is the main window's,
-    /// out of sight behind them.
+    /// the field being typed in: while a line of the list is typed in, the commands act on that
+    /// line (`commandTasks`), which becomes the selected one, so a line selected before can't
+    /// take the next key; while text is edited anywhere else (the bottom bar, the search field,
+    /// the details column) they do nothing, so typing never finishes, moves or changes a task
+    /// that may not even be in sight. Nor while Settings, Keyboard Shortcuts or the menu bar
+    /// panel is in front: the selection is the main window's, out of sight behind them.
     private func run(_ action: (AppModel) -> Void) {
         #if os(macOS)
-        guard !isEditingText else { return }
+        let typing = isEditingText
+        guard !typing || target.editingTaskID != nil else { return }
         guard MainWindow.ownsKeyWindow else { return }
+        if typing, let task = target.commandTasks.first, target.selectedRowIDs != [task.rowID] {
+            target.selectedRowIDs = [task.rowID]
+        }
         #endif
         // A priority, deadline or plan from the menu re-ranks the line: it glides there.
         Motion.animate(Motion.list) { action(target) }
@@ -405,13 +422,11 @@ struct TheoCommands: Commands {
             Divider()
         }
 
-        #if os(macOS)
         // Today's Group By and Finished Tasks, under Show / Hide Sidebar, where a Mac app keeps
-        // how its content is shown (still in Today's ⋯ menu too).
+        // how its content is shown (still in Today's ⋯ menu too); the iPad's View menu too.
         CommandGroup(after: .sidebar) {
             TodayViewOptions()
         }
-        #endif
 
         CommandMenu("Go") {
             // Searches every task from any page (the field at the top of the Mac's sidebar, the
@@ -496,18 +511,28 @@ struct TheoCommands: Commands {
             Button("Mark as Done / Not Done") {
                 run { target in
                     let tasks = target.commandTasks
+                    guard !tasks.isEmpty else { return }
+                    let typedID = tasks.count == 1 ? target.editingTaskID : nil
+                    #if os(macOS)
+                    let typed = isEditingText && typedID == tasks[0].uuid
+                    // Typed in a line: the line is left first, so what was typed in it counts.
+                    if typed { _ = NSApp.keyWindow?.makeFirstResponder(nil) }
+                    #else
+                    let typed = !target.hasSelectedTasks && typedID == tasks[0].uuid
+                    #endif
+                    // Lines of the list on screen: checked off as Space does (ongoing ones are
+                    // logged), and on to the next open line.
+                    if tasks.allSatisfy({ target.rowIDsOnScreen.contains($0.rowID) }) {
+                        target.checkRequest = CheckRequest(taskIDs: tasks.map(\.uuid), typedLine: typed)
+                        return
+                    }
                     #if os(iOS)
                     // The line being typed in (none selected): typing ends first.
-                    if !tasks.isEmpty && !target.hasSelectedTasks { endTyping() }
+                    if !target.hasSelectedTasks { endTyping() }
                     #endif
-                    if tasks.count == 1 {
-                        // The row's checkbox: Undo when it does more than tick the line.
-                        target.toggle(tasks[0])
-                    } else if !tasks.isEmpty && tasks.allSatisfy(\.isDone) {
-                        target.store.setDone(tasks, false)
-                    } else {
-                        target.complete(tasks)
-                    }
+                    // One line as its checkbox (Undo when it does more than tick the line);
+                    // several together, ongoing ones logged, as Space does.
+                    target.markDone(tasks, !tasks.allSatisfy(\.isDone))
                 }
             }
             .keyboardShortcut(.return, modifiers: .command)
@@ -522,6 +547,10 @@ struct TheoCommands: Commands {
             Button("Details…") {
                 run { target in
                     if let task = target.commandTasks.first {
+                        #if os(iOS)
+                        // From the line being typed in: typing goes on there once they close.
+                        if !target.hasSelectedTasks && target.editingTaskID == task.uuid { target.resumeLineID = task.uuid }
+                        #endif
                         target.showDetails(task)
                         #if os(macOS)
                         // The cursor goes to the description in the details column. A request
@@ -739,7 +768,6 @@ struct TheoCommands: Commands {
     }
 }
 
-#if os(macOS)
 /// View → Group Today By and Finished Tasks, each a submenu with the current choice ticked,
 /// the same settings as Today's ⋯ menu.
 private struct TodayViewOptions: View {
@@ -762,6 +790,7 @@ private struct TodayViewOptions: View {
     }
 }
 
+#if os(macOS)
 /// Theo's accent and its Light / Dark setting, live (picked in Settings or arriving from another
 /// device), for the windows outside RootView, which sets them for the main window: Settings,
 /// Keyboard Shortcuts and the menu bar panel.

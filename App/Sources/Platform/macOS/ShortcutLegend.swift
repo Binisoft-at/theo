@@ -50,7 +50,7 @@ struct ShortcutLegend: View {
                 LegendItem(action: "In / out", keys: "⌘]  ⌘["),
                 LegendItem(action: "Fold / unfold", keys: "←  →"),
                 LegendItem(action: "Duplicate", keys: "⌘D"),
-            ]),
+            ], note: "While typing in a line, ⌘Return and the Task menu's keys act on that line."),
         ]
         var right = [
             LegendSection(title: "Planning", items: [

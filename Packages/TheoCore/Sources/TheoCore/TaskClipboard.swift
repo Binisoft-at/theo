@@ -58,4 +58,13 @@ public enum TaskClipboard {
         }
         return tidy(pasted) == tidy(copied)
     }
+
+    /// Text pasted into a line, as the line splits it (its title, then the lines after the
+    /// break), that is the text Theo cut: words typed before the paste make it other text.
+    /// Line endings another app gave it ("\r\n" splits into a line and an empty one) don't count;
+    /// Theo's own text has no empty lines.
+    public static func isCutText(title: String, rest: [String], cut: String) -> Bool {
+        let lines = ([title] + rest).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return sameText(lines.joined(separator: "\n"), cut)
+    }
 }

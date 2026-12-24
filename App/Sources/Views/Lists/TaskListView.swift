@@ -44,6 +44,8 @@ struct TaskListView<Header: View>: View {
     @State private var editingRowID: String?
     @State private var groupPendingDelete: TaskGroup?
     @State private var lastSplit: (id: String, time: Date)?
+    /// The empty line a cut was pasted back into, and the cut's text (`pastesCut`).
+    @State private var cutPasteLine: (id: String, text: String)?
     /// Row frames in global coordinates, for dropping the composer's + between rows.
     @State private var frames = RowFrames()
     @State private var insertAfterID: String?
@@ -225,6 +227,7 @@ struct TaskListView<Header: View>: View {
             let newIDs = rows.map(\.id)
             followSelection(from: listedIDs.ids, to: newIDs)
             listedIDs.ids = newIDs
+            if isVisible, app.insertHandlerOwner == token { app.rowIDsOnScreen = Set(newIDs) }
         }
         .onChange(of: focusedID) { oldValue, newValue in
             if newValue != nil { ShotLog.note("line typed in") }
@@ -278,6 +281,8 @@ struct TaskListView<Header: View>: View {
             #if os(macOS)
             startRightClick()
             takeListFocusIfAsked(appearing: true)
+            #else
+            takeLineCursorIfAsked()
             #endif
             runInsertDemoIfAsked()
         }
@@ -285,7 +290,18 @@ struct TaskListView<Header: View>: View {
         .onChange(of: app.wantsListFocus) { _, wants in
             if wants { takeListFocusIfAsked() }
         }
+        #else
+        .onChange(of: app.lineCursorRequest) { takeLineCursorIfAsked() }
         #endif
+        // The bottom bar's ⌘V of a cut follows the day and the group the page shows now.
+        .onChange(of: plansFor) { if isVisible { registerInsertHandler() } }
+        .onChange(of: defaultGroupID) { if isVisible { registerInsertHandler() } }
+        .onChange(of: app.checkRequest) { _, request in
+            // The list whose rows Mark as Done saw (`AppModel.rowIDsOnScreen`) takes it.
+            guard isVisible, app.insertHandlerOwner == token, let request else { return }
+            app.checkRequest = nil
+            checkOff(request)
+        }
         .onDisappear {
             finishTypingOnLeave()
             #if os(macOS)
@@ -295,6 +311,8 @@ struct TaskListView<Header: View>: View {
             if app.insertHandlerOwner == token {
                 app.insertHandler = nil
                 app.insertHandlerOwner = nil
+                app.cutPasteHandler = nil
+                app.rowIDsOnScreen = []
             }
             // Typing here ended with the page: the bottom bars come back (iPhone hides them
             // while a line is typed in). Only this list's own line, not another list's.
@@ -378,22 +396,31 @@ struct TaskListView<Header: View>: View {
             .overlay(alignment: .top) {
                 if linesAbove { InsertionLine(leading: leading, edge: .top) }
             }
-        #if os(macOS)
         // Near a divider it lights up with a + tab; a click on the tab adds a task (or
         // subtask) right there. A click anywhere else on the row still selects it.
         // Only a task as the first row offers its top edge: above a heading there's
         // no section for a new line to join.
         let offersTop: Bool = row.task != nil && isFirst
-        let zoned = lined.modifier(HoverInsertZone(leading: leading, offersTop: offersTop) { edge in
+        let hoverZone = HoverInsertZone(leading: leading, offersTop: offersTop) { edge in
             if edge == .top {
                 insertTask(between: (above: rowBefore(row), below: row), entry: nil)
             } else {
                 insertTask(between: (above: row, below: rowAfter(row)), entry: nil)
             }
-        })
-        let carried = zoned.itemProvider(provider)
+        }
+        #if os(macOS)
+        let carried = lined.modifier(hoverZone).itemProvider(provider)
         #else
-        let carried = lined.itemProvider(provider)
+        // The iPad's pointer (a trackpad, a mouse, Apple Pencil hovering) gets it too; an
+        // iPhone has nothing that hovers.
+        let carried = Group {
+            if Self.isPad {
+                lined.modifier(hoverZone)
+            } else {
+                lined
+            }
+        }
+        .itemProvider(provider)
         #endif
         // The row's place in the list last, on the outside of everything above, where the list
         // reads them: no margins above or below (its edges are its dividers) and which of its
@@ -542,7 +569,10 @@ struct TaskListView<Header: View>: View {
         // lines go back to their own groups.
         let followed = app.lastCut?.followRowID
         let putsBack = followed != nil && anchor?.rowID == followed && app.selectedRowIDs.count == 1
-        if case .selection = target, pasteCut(text, toGroup: anchor != nil ? anchor?.groupID : defaultGroupID, keepsGroups: putsBack) {
+        // Nothing selected on a page that isn't one group's list (a day, a tag, a search): the cut
+        // lines go back to their own groups too (and onto the day's plan on a day's page).
+        let keepsOwn = putsBack || (anchor == nil && cutKeepsGroups)
+        if case .selection = target, pasteCut(text, toGroup: anchor != nil ? anchor?.groupID : defaultGroupID, keepsGroups: keepsOwn) {
             return
         }
         let lines = QuickEntryBar.openLines(Composer.lines(text))
@@ -640,6 +670,28 @@ struct TaskListView<Header: View>: View {
         return true
     }
 
+    /// A page that isn't one group's list (a day, a tag, a search): the cut lines pasted with no
+    /// line picked (⌘V with none selected, the bottom bar) go back to their own groups.
+    private var cutKeepsGroups: Bool { plansFor != nil || !acceptsInserts }
+
+    /// ⌘V into an empty line of what the last ⌘X cut (`TaskRowView.onPasteCut`, the Mac): the cut
+    /// lines themselves come back, into this line's group, instead of new ones made from the
+    /// text. The empty line goes once the cursor leaves it, and the keys go back to the list.
+    private func pastesCut(title: String, rest: [String], into task: TaskItem) -> Bool {
+        // The same paste handed over once more as the field lets go of it: done already.
+        if let done = cutPasteLine, done.id == task.rowID, TaskClipboard.isCutText(title: title, rest: rest, cut: done.text) {
+            return true
+        }
+        guard let mark = app.lastCut, TaskClipboard.isCutText(title: title, rest: rest, cut: mark.text),
+              pasteCut(mark.text, toGroup: task.groupID) else { return false }
+        cutPasteLine = (task.rowID, mark.text)
+        focusedID = nil
+        #if os(macOS)
+        returnKeysToList()
+        #endif
+        return true
+    }
+
     /// The tasks a drag of `task` takes, read when the drag starts: the selected lines on this
     /// list in their order when it's one of several selected, else just this one.
     private func draggedIDs(_ task: TaskItem) -> [UUID] {
@@ -713,7 +765,8 @@ struct TaskListView<Header: View>: View {
                 // VoiceOver, Switch Control and Voice Control: Move Up / Move Down where a drag
                 // could move the line (the rule of `moveDisabled` below).
                 onMove: allowsReorder && !task.isDone && !(rankOnly && depth > 0)
-                    ? { (direction: TaskStore.Direction) in moveByAction(task, direction) } : nil
+                    ? { (direction: TaskStore.Direction) in moveByAction(task, direction) } : nil,
+                onPasteCut: { title, rest in pastesCut(title: title, rest: rest, into: task) }
             )
             // On a ranked list a subtask snaps back under its parent anyway.
             .moveDisabled(!allowsReorder || task.isDone || isEditing(task) || (rankOnly && depth > 0))
@@ -1166,7 +1219,14 @@ struct TaskListView<Header: View>: View {
                 task.title = ([task.title] + texts).joined(separator: " ")
                 task.touch()
             }
+            #if os(macOS)
+            // The keys go back to the list, on this line, as after Esc.
+            app.selectedRowIDs = [task.rowID]
+            #endif
             focusedID = nil
+            #if os(macOS)
+            returnKeysToList()
+            #endif
             return
         }
         if task.trimmedTitle.isEmpty && restIsEmpty {
@@ -1176,7 +1236,15 @@ struct TaskListView<Header: View>: View {
                 Motion.animate(Motion.tap) { app.store.indent(task, by: -1) }
                 beginEdit(task)
             } else {
+                #if os(macOS)
+                // The keys go back to the list, on the line above (the empty one goes as the
+                // cursor leaves it), as after Esc.
+                if let above = neighbourRow(of: task, by: -1) { app.selectedRowIDs = [above.rowID] }
+                #endif
                 focusedID = nil
+                #if os(macOS)
+                returnKeysToList()
+                #endif
             }
             return
         }
@@ -1232,8 +1300,16 @@ struct TaskListView<Header: View>: View {
         }
         app.store.applyInlineShortcuts(task)
         if let row = rows.first(where: { $0.task?.rowID == task.rowID }) {
+            #if os(macOS)
+            // The keys go back to the list, on the pasted lines (`paste` selects them), else on
+            // this line.
+            app.selectedRowIDs = [task.rowID]
+            #endif
             paste(rest.joined(separator: "\n"), below: .below(row))
             focusedID = nil
+            #if os(macOS)
+            returnKeysToList()
+            #endif
             return
         }
         // Not on this page's rows: line by line after it, as before.
@@ -1256,6 +1332,9 @@ struct TaskListView<Header: View>: View {
         }
         app.show(lines.count == 1 ? "Added 1 line" : "Added \(lines.count) lines", symbol: "list.bullet.indent")
         focusedID = nil
+        #if os(macOS)
+        returnKeysToList()
+        #endif
     }
 
     /// A blank line at the top or bottom of a section: the section opens if it was folded, and
@@ -1406,12 +1485,35 @@ struct TaskListView<Header: View>: View {
         } else {
             Motion.animate(Motion.list) { app.delete([task]) }
         }
-        if let above { beginEdit(above) } else { focusedID = nil }
+        if let above {
+            beginEdit(above)
+        } else {
+            focusedID = nil
+            #if os(macOS)
+            returnKeysToList()
+            #endif
+        }
     }
 
-    /// ↑ / ↓ while typing: editing moves to the open line above or below.
+    /// ↑ / ↓ while typing: editing moves to the open line above or below. On iPhone and iPad (a
+    /// keyboard's ↓; the on-screen one sends no key presses) ↓ on the last line goes on to the
+    /// bottom bar, as ↑ there comes back.
     private func moveEditing(from task: TaskItem, by step: Int) {
-        guard let next = neighbourRow(of: task, by: step) else { return }
+        guard let next = neighbourRow(of: task, by: step) else {
+            #if os(iOS)
+            if step > 0 {
+                focusedID = nil
+                // A page without a bar lets the request go, so a bar shown later doesn't take it.
+                let model = app
+                model.wantsQuickEntryFocus = true
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(600))
+                    model.wantsQuickEntryFocus = false
+                }
+            }
+            #endif
+            return
+        }
         // A line its typed "!!" or "#tag" moves glides to its place.
         Motion.animate(Motion.list) { app.store.applyInlineShortcuts(task) }
         beginEdit(next)
@@ -1620,6 +1722,34 @@ struct TaskListView<Header: View>: View {
     private static var isEditingText: Bool {
         NSApp.keyWindow?.firstResponder is NSTextView
     }
+
+    /// Typing ended with Return, a paste or a check-off instead of Esc: the keys go back to the
+    /// list as after Esc, on what's selected now (the line above, the pasted lines, the next open
+    /// line), so ↓, Space and Return work at once. With nothing selected the list picks its
+    /// first line (`takeListFocusIfAsked`).
+    private func returnKeysToList() {
+        guard !app.selectedRowIDs.isEmpty else {
+            app.wantsListFocus = true
+            return
+        }
+        // After this update, once the cursor has left the line; not if a line took it again.
+        Task { @MainActor in
+            guard isVisible, focusedID == nil else { return }
+            listFocused = true
+        }
+    }
+    #else
+    /// A keyboard's ↑ in the empty bottom bar or Return in the search field
+    /// (`AppModel.lineCursorRequest`): the cursor goes into this list's last or first open line.
+    private func takeLineCursorIfAsked() {
+        guard isVisible, let request = app.lineCursorRequest else { return }
+        app.lineCursorRequest = nil
+        let open = rows.compactMap(\.task).filter { !$0.isDone }
+        if let task = request.first ? open.first : open.last { beginEdit(task) }
+    }
+
+    /// An iPad: its pointer gets the + between the lines, as the Mac's does (`HoverInsertZone`).
+    private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
     #endif
 
     /// Which rows are listed, in order, as one number: the list compares this on every pass
@@ -1651,6 +1781,14 @@ struct TaskListView<Header: View>: View {
             guard accepts else { return false }
             return insertTask(at: location, entry: entry)
         }
+        // ⌘V of the last ⌘X into the bottom bar (the Mac): the cut lines come back to this page,
+        // as ⌘V on the list with no line selected brings them (`paste`).
+        let home = defaultGroupID
+        let keeps = cutKeepsGroups
+        app.cutPasteHandler = { text in
+            pasteCut(text, toGroup: home, keepsGroups: keeps)
+        }
+        app.rowIDsOnScreen = Set(rows.map(\.id))
     }
 
     /// Drops a new task between two rows, ranked right between them (see `Matrix.insertion`)
@@ -1757,6 +1895,7 @@ struct TaskListView<Header: View>: View {
         }
         return nil
     }
+    #endif
 
     /// The line to select once `tasks` are checked off: the next open one below the last of
     /// them (their subtasks close with them, so they're skipped), else the closest open one above.
@@ -1790,6 +1929,32 @@ struct TaskListView<Header: View>: View {
         return rows[..<first].last(where: isOpenLine)?.id
     }
 
+    /// Mark as Done (⌘Return) on lines of this list (`AppModel.checkRequest`): checked off as Space
+    /// checks them (ongoing ones are logged), and on to the next open line. On the Mac that line is
+    /// selected; on iPhone and iPad, when the line was being typed in, typing goes on there.
+    private func checkOff(_ request: CheckRequest) {
+        let tasks = request.taskIDs.compactMap { lookupTask("t-" + $0.uuidString) }
+        guard !tasks.isEmpty else { return }
+        let done = !tasks.allSatisfy(\.isDone)
+        let next = done ? nextOpenRow(afterChecking: tasks) : nil
+        Motion.animate(Motion.list) { app.markDone(tasks, done) }
+        #if os(macOS)
+        if let next { app.selectedRowIDs = [next] }
+        if request.typedLine {
+            focusedID = nil
+            returnKeysToList()
+        }
+        #else
+        guard request.typedLine else { return }
+        if let next, let task = lookupTask(next) {
+            beginEdit(task)
+        } else {
+            focusedID = nil
+        }
+        #endif
+    }
+
+    #if os(macOS)
     /// The first open line after the last of `gone` (in the old order) that's still listed,
     /// else the closest one before the first of them.
     private func openRow(near gone: Set<String>, in oldIDs: [String]) -> String? {
@@ -2164,11 +2329,13 @@ final class ListWindowView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
+#endif
 
-/// The Mac's hover insert: with the pointer near a row's bottom edge (or the first row's top
-/// edge) the divider there lights up with a + tab, and a click on the tab adds a task right
-/// there. The tab sits inside this row and is the only part that takes clicks, so a click
-/// anywhere else still selects the row and a double-click still edits it.
+/// The hover insert of the Mac and the iPad's pointer: with the pointer near a row's bottom edge
+/// (or the first row's top edge) the divider there lights up with a + tab, and a click on the tab
+/// adds a task right there. The tab sits inside this row and is the only part that takes clicks,
+/// so a click anywhere else still selects (on iPad edits) the row and a double-click still edits
+/// it. Touch never hovers, so a finger never sees it.
 struct HoverInsertZone: ViewModifier {
     let leading: CGFloat
     /// The first row also offers its top edge (a task above it).
@@ -2234,7 +2401,6 @@ struct HoverInsertZone: ViewModifier {
         return nil
     }
 }
-#endif
 
 /// Where a new task will land: the divider itself in the accent colour, from where the text
 /// starts to the end, with a small + tab sitting on it just before the text.
@@ -2362,6 +2528,15 @@ struct SelectionBar: View {
         actionButton("Move", "folder.fill", .brown, enabled: !tasks.isEmpty) {
             app.moveBatch = TaskBatch(tasks: tasks)
         }
+        // As text lines for Notes or Mail, nested as shown, each with its subtasks (the Mac's ⌘C).
+        actionButton("Copy", "doc.on.doc", .gray, enabled: !tasks.isEmpty) {
+            let selected = app.selectedRowIDs
+            let picked = rows.compactMap { row -> (task: TaskItem, depth: Int)? in
+                guard case .task(let task, let depth, _) = row, selected.contains(task.rowID) else { return nil }
+                return (task, depth)
+            }
+            TaskClipboardBridge.copy(TaskDrag.blocks(picked, store: app.store).lines, app: app)
+        }
         Menu {
             ForEach(Priority.allCases.reversed()) { priority in
                 Button {
@@ -2417,7 +2592,8 @@ struct SelectionBar: View {
 /// ⌘C / ⌘X / ⌘V on a Mac list while no line is being edited (inside a line the text field takes
 /// them): Copy puts the selected lines on the clipboard as text, Cut does that and deletes
 /// them (with Undo in the toast), Paste adds the clipboard's lines to the list. On iPhone and
-/// iPad, Copy is in a line's menu and a list pasted into a line or the bottom bar becomes lines.
+/// iPad, Copy is in a line's menu and the Select bar, and a list pasted into a line or the bottom
+/// bar becomes lines.
 private struct ListClipboard: ViewModifier {
     let copyText: () -> String
     /// The text for the clipboard; the lines go once it's handed over ("" = nothing to cut).
