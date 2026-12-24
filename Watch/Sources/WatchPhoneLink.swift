@@ -7,10 +7,11 @@ import TheoCore
 
 /// The watch's end of the iPhone's push (`PhoneWatchLink` on the iPhone): a snapshot of today's
 /// page sent the moment the iPhone wrote it. watchOS wakes Theo for it while one of its
-/// complications is on the face; it's written where the complications read it and they reload
-/// at once, so a change made on the iPhone shows on the wrist within seconds. iCloud brings the
-/// same change into the watch's own copy of the tasks a little later, and the watch's own
-/// snapshot follows from there.
+/// complications is on the face (without one, as in the Smart Stack, it comes as the
+/// application context, whenever watchOS hands that over); it's written where the complications
+/// read it and they reload at once, so a change made on the iPhone shows on the wrist within
+/// seconds. iCloud brings the same change into the watch's own copy of the tasks a little later,
+/// and the watch's own snapshot follows from there.
 ///
 /// Taken only while it knows more than the watch's own copy (`PhoneSnapshot`): something just
 /// changed on the wrist wins until the iPhone has it, and the watch never replaces the iPhone's
@@ -167,6 +168,8 @@ enum WatchPhoneLink {
               defaults.object(forKey: uploadedKey) == nil else { return }
         defaults.set(end, forKey: uploadedKey)
         WatchSyncState.shared.hasUnsentChanges = false
+        // A wake for the iPhone's transfer waited for this upload too.
+        finishBackgroundTasksIfDone()
     }
 
     /// A save that inserted, changed or deleted something (as `StoreSettled` counts them); one
@@ -202,12 +205,15 @@ enum WatchPhoneLink {
         finishBackgroundTasksIfDone()
     }
 
-    /// Finishes the background tasks once the session is up, nothing more is on its way and
-    /// what came has been written.
+    /// Finishes the background tasks once the session is up, nothing more is on its way, what
+    /// came has been written and nothing saved on the watch is still waiting for iCloud: the
+    /// iPhone's wake comes when it is in range again, the best moment for a check-off made away
+    /// from it to go up (the 10-second deadline ends the wake all the same).
     fileprivate static func finishBackgroundTasksIfDone() {
         guard !backgroundTasks.isEmpty, let delegate else { return }
         let session = WCSession.default
-        guard session.activationState == .activated, !session.hasContentPending, !delegate.isReceiving else { return }
+        guard session.activationState == .activated, !session.hasContentPending, !delegate.isReceiving,
+              !WatchSyncState.shared.hasUnsentChanges else { return }
         finishBackgroundTasks()
     }
 
@@ -248,6 +254,17 @@ private final class WatchPhoneSessionDelegate: NSObject, WCSessionDelegate, @unc
 
     /// The iPhone's snapshot (`transferCurrentComplicationUserInfo` arrives here).
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        receive(userInfo)
+    }
+
+    /// The same snapshot as the application context: what the iPhone sends while no Theo
+    /// complication is on the face (Theo only in the Smart Stack) or once the day's transfers
+    /// are used up. One that arrives late is left alone (`PhoneSnapshot.accepts`).
+    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        receive(applicationContext)
+    }
+
+    private func receive(_ userInfo: [String: Any]) {
         guard let data = userInfo[WatchFacePush.snapshotKey] as? Data,
               let snapshot = WidgetSnapshot.decode(data) else { return }
         let phoneImport = userInfo[WatchFacePush.phoneImportKey] as? Date

@@ -57,7 +57,11 @@ struct WatchRootView: View {
             if id != nil { takeOpenRequest() }
         }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else { return }
+            guard phase == .active else {
+                // A tap's check-off still in its short beat is saved now, at its own time.
+                model.commitPendingChecks(in: context)
+                return
+            }
             model.refreshDay()
             // A focus timer that ran out while Theo was away: booked now.
             model.finishFocusIfOver()

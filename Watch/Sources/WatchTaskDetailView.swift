@@ -55,7 +55,7 @@ struct WatchTaskDetailView: View {
         List {
             Section {
                 Label {
-                    Text(deleted.count > 1 ? "Deleted with \(deleted.count - 1) subtasks" : "Deleted")
+                    Text(deleted.count > 1 ? "Deleted with \(Counted.text(deleted.count - 1, "subtask"))" : "Deleted")
                 } icon: {
                     Image(systemName: "trash")
                         .foregroundStyle(.secondary)
@@ -278,10 +278,13 @@ struct WatchTaskDetailView: View {
 
     private func toggleDone() {
         let finishing = !task.isDone
-        if finishing { doneCount += 1 }
-        Motion.animate { store.setDone([task], finishing) }
-        guard finishing else { return }
-        model.noteChecked(task)
+        guard finishing else {
+            Motion.animate { store.setDone([task], false) }
+            return
+        }
+        doneCount += 1
+        let record = Motion.animate { store.checkOff(task) }
+        model.noteChecked(record)
         // An ongoing task logs a finished copy and stays open: then the page stays too.
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))

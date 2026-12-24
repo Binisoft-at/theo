@@ -101,7 +101,7 @@ struct WatchTodayView: View {
                 nothingPlanned
             }
             if !waiting.isEmpty {
-                WatchCarryOverSection(tasks: waiting) {
+                WatchCarryOverSection(leftOver: carry.leftOver, due: carry.dueUnplanned) {
                     plannedCount += 1
                 }
             }
@@ -368,17 +368,25 @@ private struct WatchSyncNote: View {
 
 /// What earlier days left open and what's due by today without a plan (the iPhone's carry-over
 /// strip, the complication's lines after the plan), below today's list. The first three (the
-/// most pressing, as CarryOver ranks them) show; the rest fold away under "N More".
+/// most pressing, as CarryOver ranks them) show; the rest fold away under "N More". With two or
+/// more of a kind, one tap puts them all on today's plan, as on iPhone ("Bring Over 4", "Add 2
+/// Due by Today"), with one Undo for the whole move.
 struct WatchCarryOverSection: View {
-    let tasks: [TaskItem]
-    /// A task was put on today's plan.
+    /// Left open on an earlier day's plan.
+    let leftOver: [TaskItem]
+    /// Due by today without a plan.
+    let due: [TaskItem]
+    /// Something was put on today's plan.
     var onPlan: () -> Void = {}
 
     /// Shown before the rest fold away.
     private static let visible = 3
     @AppStorage("watch.showAllWaiting") private var showAll = false
+    @Environment(WatchModel.self) private var model
+    @Environment(\.modelContext) private var context
 
     var body: some View {
+        let tasks = leftOver + due
         let shown = showAll ? tasks : Array(tasks.prefix(Self.visible))
         Section {
             ForEach(shown, id: \.uuid) { task in
@@ -400,9 +408,32 @@ struct WatchCarryOverSection: View {
                     }
                 }
             }
+            if leftOver.count >= 2 {
+                planAllButton(leftOver, title: "Bring Over \(leftOver.count)", symbol: "arrow.uturn.forward", color: Tint.today)
+            }
+            if due.count >= 2 {
+                planAllButton(due, title: "Add \(due.count) Due by Today", symbol: "calendar", color: Tint.overdue)
+            }
         } header: {
             WatchSectionHeader(title: String(localized: "Left from Earlier") + " · \(tasks.count)",
                                symbol: "arrow.uturn.forward", color: Tint.today)
+        }
+    }
+
+    /// Puts all of `list` (with their subtasks) on today's plan in one tap; Undo at the top of
+    /// Today takes the whole move back.
+    private func planAllButton(_ list: [TaskItem], title: LocalizedStringKey, symbol: String, color: Color) -> some View {
+        Button {
+            onPlan()
+            let record = Motion.animate { TaskStore(context: context).planRecording(list, for: model.dayStart) }
+            model.notePlanned(record)
+        } label: {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: symbol)
+                    .foregroundStyle(color)
+            }
         }
     }
 }
@@ -423,7 +454,8 @@ struct WatchCarryOverRow: View {
     var body: some View {
         Button {
             onPlan()
-            Motion.animate { store.plan([task], for: model.dayStart) }
+            let record = Motion.animate { store.planRecording([task], for: model.dayStart) }
+            model.notePlanned(record)
         } label: {
             HStack(alignment: .top, spacing: 10) {
                 // Today's sun on Today's orange, as on the swipe action and in the details.
@@ -447,8 +479,8 @@ struct WatchCarryOverRow: View {
             Button {
                 // Straight away: the row leaves before a view could play it.
                 WKInterfaceDevice.current().play(.success)
-                Motion.animate { store.setDone([task], true) }
-                model.noteChecked(task)
+                let record = Motion.animate { store.checkOff(task) }
+                model.noteChecked(record)
             } label: {
                 Label("Done", systemImage: "checkmark")
             }
@@ -456,7 +488,8 @@ struct WatchCarryOverRow: View {
             // Not today after all: on to tomorrow's plan, out of this list.
             Button {
                 WKInterfaceDevice.current().play(.click)
-                Motion.animate { store.plan([task], for: DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart)) }
+                let record = Motion.animate { store.planRecording([task], for: DayBoundary.current.dayStart(byAdding: 1, to: model.dayStart)) }
+                model.notePlanned(record)
             } label: {
                 Label("Tomorrow", systemImage: "moon.zzz.fill")
             }

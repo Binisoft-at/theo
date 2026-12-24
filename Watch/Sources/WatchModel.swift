@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftData
 import SwiftUI
 import TheoCore
 
@@ -30,6 +31,9 @@ final class WatchModel {
     var opensFirstGroup: GroupPick?
     /// `-TheoAlwaysOn` with the demo data: every page as in Always On (screenshots).
     static let forcesAlwaysOn = Persistence.isDemo && ProcessInfo.processInfo.arguments.contains("-TheoAlwaysOn")
+    /// The app's one model, for Siri and the Action button (`WatchStartFocusIntent`): set as
+    /// Theo launches (`TheoWatchApp`).
+    static var current: WatchModel?
 
     /// Which group the screenshots open.
     enum GroupPick {
@@ -41,9 +45,15 @@ final class WatchModel {
     /// ("Added: Work · due Fri · on today"): a row with Off Plan and Undo for a few seconds.
     var lastAdded: TaskItem?
     var lastAddedText = ""
-    /// Checked off a moment ago: the page offers to take it back for a few seconds
-    /// (`WatchUndoRow`).
-    var lastChecked: TaskItem?
+    /// Checked off a moment ago, with what the check-off did: the page offers to take it back
+    /// for a few seconds (`WatchUndoRow`).
+    var lastChecked: CheckOffRecord?
+    /// Moved to another day's plan a moment ago (Tomorrow, Today, Bring Over): the page offers
+    /// to put it back for a few seconds.
+    var lastPlanned: PlanRecord?
+    /// Tap check-offs still in their short beat (`WatchTaskRow`), by task, with when they were
+    /// tapped: saved at once when Theo leaves the screen first (`commitPendingChecks`).
+    @ObservationIgnored private var pendingChecks: [UUID: (task: TaskItem, at: Date)] = [:]
     /// Deleted with a swipe a moment ago: the page offers to bring it back for a few seconds.
     var lastDeleted: [TaskItem] = []
     /// The focus timer running on this watch (kept across launches; see `WatchFocus.swift`).
@@ -76,16 +86,56 @@ final class WatchModel {
         }
     }
 
-    /// Offers Undo for a task just checked off, for 5 seconds. Not for an ongoing task: it
-    /// logged a finished copy and stays open, so there's nothing to bring back.
-    func noteChecked(_ task: TaskItem) {
-        guard !task.isOngoing else { return }
-        lastChecked = task
+    /// Offers Undo for a task just checked off, for 5 seconds (or until the next check-off or
+    /// move). An ongoing task too: its row may leave Today, and Undo takes the log back.
+    func noteChecked(_ record: CheckOffRecord) {
+        lastChecked = record
+        lastPlanned = nil
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(5))
-            guard let self, self.lastChecked === task else { return }
+            guard let self, self.lastChecked?.id == record.id else { return }
             Motion.animate { self.lastChecked = nil }
         }
+    }
+
+    /// Offers Undo for tasks just moved to another day's plan, for 5 seconds (or until the next
+    /// move or check-off).
+    func notePlanned(_ record: PlanRecord) {
+        guard !record.tasks.isEmpty else { return }
+        lastPlanned = record
+        lastChecked = nil
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard let self, self.lastPlanned?.id == record.id else { return }
+            Motion.animate { self.lastPlanned = nil }
+        }
+    }
+
+    /// A tap check-off begins its short beat (tapped at `at`).
+    func beginPendingCheck(_ task: TaskItem, at: Date) {
+        pendingChecks[task.uuid] = (task: task, at: at)
+    }
+
+    /// The beat is over: when it was tapped, or nil when it was saved already (Theo left the
+    /// screen meanwhile) and there's nothing left to do.
+    func endPendingCheck(_ task: TaskItem) -> Date? {
+        pendingChecks.removeValue(forKey: task.uuid)?.at
+    }
+
+    /// Theo leaves the screen: the check-offs still in their beat are saved now, at the time
+    /// they were tapped, and go to iCloud before watchOS suspends Theo (otherwise they would
+    /// wait for the next launch, and be stamped with that later time).
+    func commitPendingChecks(in context: ModelContext) {
+        guard !pendingChecks.isEmpty else { return }
+        let pending = Array(pendingChecks.values)
+        pendingChecks = [:]
+        let store = TaskStore(context: context)
+        var saved = false
+        for item in pending where item.task.modelContext != nil && item.task.deletedAt == nil && !item.task.isDone {
+            noteChecked(store.checkOff(item.task, at: item.at))
+            saved = true
+        }
+        if saved { WatchUploadHold.holdAfterSave() }
     }
 
     /// Offers Undo for tasks just deleted with a swipe, for 5 seconds (or until the next).
@@ -99,10 +149,23 @@ final class WatchModel {
         }
     }
 
-    /// The task checked off a moment ago, while it's still done and here (not taken back on
-    /// another device or synced away meanwhile).
-    var undoableChecked: TaskItem? {
-        lastChecked.flatMap { $0.modelContext != nil && $0.deletedAt == nil && $0.isDone ? $0 : nil }
+    /// The check-off a moment ago, while it still stands and the task is here (not taken back
+    /// on another device or synced away meanwhile): the task is done, or for an ongoing task,
+    /// its new log is still there.
+    var undoableChecked: CheckOffRecord? {
+        guard let record = lastChecked, record.task.modelContext != nil, record.task.deletedAt == nil else { return nil }
+        if record.ongoing {
+            let logStands = record.newLogs.contains(where: { $0.modelContext != nil && $0.deletedAt == nil && $0.isDone })
+            return logStands ? record : nil
+        }
+        return record.task.isDone ? record : nil
+    }
+
+    /// The move a moment ago, while its first task is still here, open and on that day's plan.
+    var undoablePlanned: PlanRecord? {
+        guard let record = lastPlanned, let first = record.tasks.first, first.modelContext != nil,
+              first.deletedAt == nil, !first.isDone, first.plannedDay == record.day else { return nil }
+        return record
     }
 
     /// The tasks deleted a moment ago, while they're all still deleted and here.
@@ -112,7 +175,7 @@ final class WatchModel {
 
     /// Something to take back: a page shows `WatchUndoRow` first.
     var offersUndo: Bool {
-        undoableChecked != nil || !undoableDeleted.isEmpty
+        undoableChecked != nil || !undoableDeleted.isEmpty || undoablePlanned != nil
     }
 
     /// `-TheoScreen lists|upcoming|priority|tomorrow|group|project|detail|focus` opens a page

@@ -9,12 +9,21 @@ import TheoCore
 /// complications is on the face; the watch writes it for its complications and keeps it until
 /// its own copy of the tasks has caught up (`WatchPhoneLink`, `PhoneSnapshot`).
 ///
-/// Only with a paired watch that has Theo and one of its complications on the face, and only
-/// where the tasks sync through iCloud. watchOS allows about 50 of these a day, so they are
-/// spaced out (`WatchFacePush`). Started by `WidgetBridge`; the writer hands over every
+/// Only with a paired watch that has Theo, and only where the tasks sync through iCloud. With
+/// one of its complications on the face it goes as complication data, which watchOS allows about
+/// 50 times a day, so they are spaced out (`WatchFacePush`). Without one (Theo only in the Smart
+/// Stack), or once the day's allowance is used up, it goes as the application context instead:
+/// no daily cap, only the newest is kept, and watchOS hands it over when it chooses; spaced out
+/// too (`WatchFacePush.contextWait`). Started by `WidgetBridge`; the writer hands over every
 /// snapshot it writes (`WidgetSnapshotWriter.didWrite`).
 @MainActor
 enum PhoneWatchLink {
+    /// How a snapshot reaches the watch: as complication data, or as the application context.
+    private enum Route {
+        case face
+        case context
+    }
+
     /// A snapshot waiting to go, and when iCloud had last delivered to the iPhone as it was made.
     private struct Waiting {
         var snapshot: WidgetSnapshot
@@ -68,9 +77,16 @@ enum PhoneWatchLink {
     fileprivate static func sendWhenAllowed() {
         guard waiting != nil, scheduled == nil else { return }
         let session = WCSession.default
-        guard canReachFace(session),
-              let wait = WatchFacePush.wait(remaining: session.remainingComplicationUserInfoTransfers,
-                                            lastSent: lastSent, now: Date()) else { return }
+        guard let route = reach(session) else { return }
+        let wait: TimeInterval
+        switch route {
+        case .face:
+            guard let faceWait = WatchFacePush.wait(remaining: session.remainingComplicationUserInfoTransfers,
+                                                    lastSent: lastSent, now: Date()) else { return }
+            wait = faceWait
+        case .context:
+            wait = WatchFacePush.contextWait(complicationOnFace: session.isComplicationEnabled, lastSent: lastSent, now: Date())
+        }
         guard wait > 0 else {
             transfer(on: session)
             return
@@ -93,8 +109,7 @@ enum PhoneWatchLink {
     static func sendBeforeSuspension() {
         guard waiting != nil, let booked = scheduled else { return }
         let session = WCSession.default
-        guard canReachFace(session),
-              session.remainingComplicationUserInfoTransfers >= WatchFacePush.plentyLeft else { return }
+        guard mayGoEarly(session, keeping: WatchFacePush.plentyLeft) else { return }
         booked.cancel()
         scheduled = nil
         bookedFor = nil
@@ -113,33 +128,52 @@ enum PhoneWatchLink {
             return
         }
         let session = WCSession.default
-        guard canReachFace(session),
-              session.remainingComplicationUserInfoTransfers >= 2 * WatchFacePush.plentyLeft else { return }
+        guard mayGoEarly(session, keeping: 2 * WatchFacePush.plentyLeft) else { return }
         scheduled?.cancel()
         scheduled = nil
         bookedFor = nil
         transfer(on: session)
     }
 
-    /// The session is up, a watch is paired, Theo is on it, and one of its complications is on
-    /// the face (otherwise nothing would show it, and watchOS wouldn't wake Theo for it).
-    private static func canReachFace(_ session: WCSession) -> Bool {
-        session.activationState == .activated && session.isPaired && session.isWatchAppInstalled
-            && session.isComplicationEnabled
+    /// How the snapshot can reach the watch now: the session is up, a watch is paired and Theo
+    /// is on it. As complication data while one of its complications is on the face and the
+    /// day's allowance lasts (watchOS wakes Theo for it at once), otherwise as the application
+    /// context (Theo only in the Smart Stack). Nil: no watch to send to.
+    private static func reach(_ session: WCSession) -> Route? {
+        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return nil }
+        if session.isComplicationEnabled && session.remainingComplicationUserInfoTransfers > 0 { return .face }
+        return .context
+    }
+
+    /// A booked transfer may go early (Theo is about to be suspended): as complication data
+    /// while at least `minimum` of the day's are left, as the application context while no
+    /// complication is on the face (a minute apart anyway). Once the day's allowance is used
+    /// up with a complication on the face, the context keeps its half hour, like complication
+    /// data that runs low.
+    private static func mayGoEarly(_ session: WCSession, keeping minimum: Int) -> Bool {
+        guard let route = reach(session) else { return false }
+        if route == .context { return !session.isComplicationEnabled }
+        return session.remainingComplicationUserInfoTransfers >= minimum
     }
 
     private static func transfer(on session: WCSession) {
-        guard let item = waiting, let data = try? item.snapshot.encoded() else { return }
+        guard let route = reach(session), let item = waiting, let data = try? item.snapshot.encoded() else { return }
         waiting = nil
-        // Only the newest counts: one still on its way is replaced.
-        for outstanding in session.outstandingUserInfoTransfers where outstanding.isCurrentComplicationInfo {
-            outstanding.cancel()
-        }
         var info: [String: Any] = [WatchFacePush.snapshotKey: data]
         if let phoneImport = item.phoneImport {
             info[WatchFacePush.phoneImportKey] = phoneImport
         }
-        session.transferCurrentComplicationUserInfo(info)
+        switch route {
+        case .face:
+            // Only the newest counts: one still on its way is replaced.
+            for outstanding in session.outstandingUserInfoTransfers where outstanding.isCurrentComplicationInfo {
+                outstanding.cancel()
+            }
+            session.transferCurrentComplicationUserInfo(info)
+        case .context:
+            // Only the newest is kept anyway.
+            try? session.updateApplicationContext(info)
+        }
         lastSent = Date()
     }
 }

@@ -19,7 +19,9 @@ struct TheoWatchApp: App {
         if !Persistence.isDemo { SyncedSettings.start() }
         let container = Persistence.makeContainer()
         self.container = container
-        _model = State(initialValue: WatchModel())
+        let model = WatchModel()
+        WatchModel.current = model
+        _model = State(initialValue: model)
         if Persistence.isDemo || Persistence.storeKind == .memory {
             widgets = nil
         } else {

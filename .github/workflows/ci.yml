@@ -500,6 +500,13 @@ jobs:
           wshoot watch-firstsync -TheoFirstSync
           wshoot watch-group -TheoScreen group
           wshoot watch-project -TheoScreen project
+          # The owner's region (decimal comma, 24-hour clock, German dates; the words stay
+          # English) and the largest text size: what gets cut short on the wrist.
+          wshoot watch-de-today -AppleLanguages "(de)" -AppleLocale de_DE
+          wshoot watch-de-detail -TheoScreen detail -AppleLanguages "(de)" -AppleLocale de_DE
+          wshoot watch-ax-today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          wshoot watch-ax-lists -TheoScreen lists -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          wshoot watch-ax-focus -TheoScreen focus -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           # Always On (wrist down): -TheoAlwaysOn comes last, it takes no value.
           wshoot watch-aod-today -TheoAlwaysOn
           wshoot watch-aod-focus -TheoScreen focus -TheoAlwaysOn
@@ -532,6 +539,7 @@ jobs:
               wshoot watch-small-focus -TheoScreen focus
               wshoot watch-small-group -TheoScreen group
               wshoot watch-small-project -TheoScreen project
+              wshoot watch-small-ax-today -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
               ls -l shots/watch-small-*.png >> "$SMALL_LOG" 2>&1
               xcrun simctl shutdown "$UDID"
               xcrun simctl delete "$UDID"

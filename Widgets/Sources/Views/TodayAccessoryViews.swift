@@ -155,11 +155,14 @@ struct TodayWatchTaskLine: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: line.isPlanned ? "circle" : "circle.dashed")
+            // A step (the task above it is its parent) gets the step arrow, as the iPhone
+            // indents it: two circles would read as two separate tasks.
+            Image(systemName: line.depth > 0 ? "arrow.turn.down.right" : (line.isPlanned ? "circle" : "circle.dashed"))
                 .imageScale(.small)
                 .accessibilityHidden(true)
             Text(WidgetStyle.titleWithMarks(line))
                 .lineLimit(1)
+                .accessibilityLabel(line.depth > 0 ? "Step, " + WidgetStyle.titleWithMarks(line) : WidgetStyle.titleWithMarks(line))
                 .privacySensitive()
             if let time = WidgetStyle.timeOnDay(line, day: day) {
                 Text(time)

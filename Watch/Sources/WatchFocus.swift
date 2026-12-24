@@ -131,8 +131,8 @@ extension WatchModel {
         let store = TaskStore(context: context)
         guard let task = store.task(id: session.taskID), task.deletedAt == nil, !task.isDone else { return }
         WKInterfaceDevice.current().play(.success)
-        Motion.animate { store.setDone([task], true) }
-        noteChecked(task)
+        let record = Motion.animate { store.checkOff(task) }
+        noteChecked(record)
     }
 
     /// The time is up (wherever Theo is, see `WatchRootView`, or when Theo comes back): books it
