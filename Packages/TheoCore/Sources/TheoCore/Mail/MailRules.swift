@@ -36,7 +36,9 @@ public enum MailRules {
 
     /// The rules with a new one added. A category rule replaces the other category rules for
     /// the same mails (they are turned into tombstones), so "always important" and "ignore"
-    /// for one sender never both stand. A rule that already exists changes nothing.
+    /// for one sender never both stand. A rule that already exists changes nothing. Each
+    /// changed rule is dated after the version it replaces, also when that one came from a
+    /// device whose clock is ahead: the sync keeps the newer version.
     public static func adding(_ rule: MailRule, to rules: [MailRule], now: Date) -> [MailRule] {
         if hasEquivalent(rule, in: rules) { return rules }
         var result = rules.map { old -> MailRule in
@@ -44,18 +46,25 @@ public enum MailRules {
                   old.action != rule.action, old.matcher.isSame(as: rule.matcher) else { return old }
             var gone = old
             gone.deleted = true
-            gone.updatedAt = now
+            gone.updatedAt = after(old.updatedAt, now)
             return gone
         }
         var added = rule
         added.deleted = false
         added.updatedAt = max(rule.updatedAt, now)
         if let index = result.firstIndex(where: { $0.id == rule.id }) {
+            added.updatedAt = after(result[index].updatedAt, added.updatedAt)
             result[index] = added
         } else {
             result.append(added)
         }
         return result
+    }
+
+    /// `now`, but at least a millisecond after `previous` (the sync keeps dates to the
+    /// millisecond, so less would read as the same time).
+    static func after(_ previous: Date, _ now: Date) -> Date {
+        max(now, previous.addingTimeInterval(0.001))
     }
 }
 
@@ -85,7 +94,8 @@ public enum MailPatterns {
     /// Notices, most corrections first:
     /// - three or more mails from one sender moved to the same category suggest a rule for the
     ///   sender; from one domain (several senders, not a free mail domain) a rule for the domain;
-    /// - three or more discarded suggestions from one sender suggest "no task suggestions".
+    /// - three or more discarded suggestions from one sender suggest "no task suggestions"
+    ///   (counted since the owner last took a task from that sender).
     /// A pattern is skipped when the owner changed his mind since (his newest correction for that
     /// sender says something else), when an equivalent rule exists, or when its id is dismissed.
     public static func notices(memory: [MailMemoryItem], rules: [MailRule], dismissed: Set<String>, now: Date,
@@ -112,9 +122,14 @@ public enum MailPatterns {
             found.append((notice(action: .forCategory(category), matcher: .domain(domain), count: count, now: now), count))
         }
 
-        let discards = live.filter { $0.kind == .taskDiscarded && !($0.from ?? "").isEmpty }
-        for (sender, items) in Dictionary(grouping: discards, by: { $0.from ?? "" }) {
-            let count = distinctMails(items)
+        // A task the owner took from a sender (as suggested or edited) shows its suggestions
+        // can be useful: only discards after the newest one count.
+        let taskDecisions = live.filter { [.taskAdded, .taskEdited, .taskDiscarded].contains($0.kind) && !($0.from ?? "").isEmpty }
+        for (sender, items) in Dictionary(grouping: taskDecisions, by: { $0.from ?? "" }) {
+            let lastTaken = items.filter { $0.kind != .taskDiscarded }.map(\.date).max()
+            let count = distinctMails(items.filter { item in
+                item.kind == .taskDiscarded && lastTaken.map { item.date > $0 } ?? true
+            })
             guard count >= threshold else { continue }
             found.append((notice(action: .noTasks, matcher: .sender(sender), count: count, now: now), count))
         }

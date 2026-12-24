@@ -115,6 +115,7 @@ struct ClaudeReplyTests {
         #expect(ClaudeReply(stopReason: "max_tokens").failure == .truncated)
         #expect(ClaudeReply(stopReason: "pause_turn").failure == .truncated)
         #expect(ClaudeReply(stopReason: "schema_enforcement_failed").failure == .schemaFailed)
+        #expect(ClaudeReply(stopReason: "model_context_window_exceeded").failure == .truncated)
         #expect(ClaudeReply(stopReason: "stop_sequence").failure == nil)
         #expect(ClaudeReply(stopReason: nil).failure == nil)
     }

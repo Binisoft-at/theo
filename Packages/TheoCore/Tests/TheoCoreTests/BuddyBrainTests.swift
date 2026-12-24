@@ -23,6 +23,9 @@ struct BuddyBrainTests {
         #expect(overdue.digestText == "  SL-12 | Tax return second line | overdue 2d (with a time) | planned in 2d | carried over 3d | 2 WITL | score 0.9 | ongoing | new today | changed 4d ago | #home #steuer")
         #expect(TaskDigestLine(ref: "T-2", title: "x", dueDays: 0, plannedIn: 1).digestText == "T-2 | x | due today | planned tomorrow | score 0")
         #expect(TaskDigestLine(ref: "T-3", title: "x", dueDays: 1, plannedIn: -1).digestText == "T-3 | x | due tomorrow | planned 1d ago | score 0")
+        // A "|" of the owner's own stays inside its field.
+        #expect(TaskDigestLine(ref: "T-4", title: "Call | urgent", groupPath: "Home|Garden", tags: ["a|b"]).digestText
+                == "T-4 | Home/Garden | Call / urgent | score 0 | #a/b")
     }
 
     @Test func theDigestHasTheDayOnTop() {
@@ -134,8 +137,12 @@ struct BuddyBrainTests {
         #expect(answer == BuddyAnswer(question: "Was zuerst?", answer: "Erst T-1, dann T-2.", refs: ["T-1", "T-2"], createdAt: F.now))
         #expect(throws: ClaudeFailure.unparseable) { try BuddyBrain.parseAnswer(#"{"refs":[]}"#, knownRefs: known, question: "q", now: F.now) }
         #expect(throws: ClaudeFailure.unparseable) { try BuddyBrain.parseReport("nothing", knownRefs: known, taskCount: 0, now: F.now) }
-        let bare = try BuddyBrain.parseReport("{}", knownRefs: known, taskCount: 0, now: F.now)
+        let bare = try BuddyBrain.parseReport(#"{"headline":"","startHere":[]}"#, knownRefs: known, taskCount: 0, now: F.now)
         #expect(bare == BuddyReport(headline: "", createdAt: F.now, taskCount: 0))
+        // Not a report: an empty object, or one item of an answer that was cut off.
+        #expect(throws: ClaudeFailure.unparseable) { try BuddyBrain.parseReport("{}", knownRefs: known, taskCount: 0, now: F.now) }
+        let cut = #"{"headline":"Viel offen.","startHere":[{"title":"Mit T-1 anfangen","detail":"Kurz.","refs":["T-1"]},{"title":"Dann"#
+        #expect(throws: ClaudeFailure.unparseable) { try BuddyBrain.parseReport(cut, knownRefs: known, taskCount: 0, now: F.now) }
     }
 
     @Test func theDemoPointsAtTheRefsItIsGiven() {

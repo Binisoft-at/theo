@@ -58,8 +58,8 @@ public struct TaskDigestLine: Sendable, Equatable {
     public var digestText: String {
         var fields: [String] = [ref]
         let path = groupPath.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !path.isEmpty { fields.append(MailText.oneLine(path, limit: 120)) }
-        fields.append(MailText.oneLine(title, limit: 160))
+        if !path.isEmpty { fields.append(TaskDigestLine.field(path, limit: 120)) }
+        fields.append(TaskDigestLine.field(title, limit: 160))
         if let dueDays {
             let time = dueHasTime ? " (with a time)" : ""
             switch dueDays {
@@ -84,9 +84,15 @@ public struct TaskDigestLine: Sendable, Equatable {
         if subtasksTotal > 0 { fields.append("steps \(subtasksDone)/\(subtasksTotal)") }
         if let ageDays { fields.append(ageDays <= 0 ? "new today" : "\(ageDays)d old") }
         if let changedDays, changedDays > 0 { fields.append("changed \(changedDays)d ago") }
-        let tagText = tags.map { $0.hasPrefix("#") ? $0 : "#" + $0 }.joined(separator: " ")
+        let tagText = tags.map { TaskDigestLine.field($0.hasPrefix("#") ? $0 : "#" + $0, limit: 60) }.joined(separator: " ")
         if !tagText.isEmpty { fields.append(tagText) }
         return String(repeating: "  ", count: max(0, min(depth, 6))) + fields.joined(separator: " | ")
+    }
+
+    /// The owner's own text on one line, with "|" (the field separator) written as "/" so a
+    /// title like "Call | urgent" stays one field.
+    static func field(_ text: String, limit: Int) -> String {
+        MailText.oneLine(text.replacingOccurrences(of: "|", with: "/"), limit: limit)
     }
 }
 
@@ -317,7 +323,7 @@ public enum BuddyBrain {
 
     static func request(model: ClaudeModel, language: MailLanguage, digest: String, user: String, schema: String?,
                         fallbacks: Bool) -> ClaudeRequest {
-        ClaudeRequest(model: model.id, maxTokens: min(16000, model.maxTokens ?? 16000),
+        ClaudeRequest(model: model.id, maxTokens: model.outputLimit(16000),
                       system: [ClaudeSystemBlock(text: systemPrompt(language: language), cache: false),
                                ClaudeSystemBlock(text: "The owner's open tasks:\n" + digest, cache: true)],
                       user: user, jsonSchema: schema, effort: model.supportsEffort("high") ? "high" : nil, fallbacks: fallbacks)
@@ -329,7 +335,9 @@ public enum BuddyBrain {
     /// way, a ref is matched without case or dashes: "t57" finds "T-57"), each part is cut to
     /// its size, and items get ids from their place, so the same answer gives the same ids.
     public static func parseReport(_ json: String, knownRefs: Set<String>, taskCount: Int, now: Date) throws -> BuddyReport {
-        guard let root = object(json) else { throw ClaudeFailure.unparseable }
+        // An object without any part of a report is something else: in a reply that was cut
+        // off, the first whole object is often one of its items.
+        guard let root = object(json), reportKeys.contains(where: { root[$0] != nil }) else { throw ClaudeFailure.unparseable }
         let refs = RefMatcher(knownRefs)
         let themes = (ClaudeJSON.array(root["themes"]) ?? []).compactMap(ClaudeJSON.dictionary).compactMap { entry -> (String, Int, String, [String])? in
             guard let name = ClaudeJSON.trimmed(entry["name"]), !name.isEmpty else { return nil }
@@ -347,6 +355,8 @@ public enum BuddyBrain {
                            tidyUp: items(root["tidyUp"], prefix: "tidy", max: maxTidyUp, refs: refs),
                            createdAt: now, taskCount: taskCount)
     }
+
+    static let reportKeys = ["headline", "startHere", "watchOut", "themes", "tidyUp"]
 
     public static func parseAnswer(_ json: String, knownRefs: Set<String>, question: String, now: Date) throws -> BuddyAnswer {
         guard let root = object(json), let answer = ClaudeJSON.trimmed(root["answer"]) else { throw ClaudeFailure.unparseable }

@@ -52,6 +52,25 @@ struct MailRulesTests {
         #expect(back.first { $0.id == important.id }?.deleted == false)
         #expect(back.first { $0.id == ignore.id }?.deleted == true)
     }
+
+    @Test func aChangeIsNewerThanTheVersionItReplaces() throws {
+        // The owner flips a sender to Ignore and back within the same moment, or on a device whose
+        // clock is behind the one that made the earlier change: every new version must still be
+        // newer than the one this device knows, or the next merge brings the old one back.
+        let ahead = F.now.addingTimeInterval(90)
+        let important = MailRule(action: .important, matcher: .sender("news@example.com"), now: ahead)
+        let ignore = MailRule(action: .ignore, matcher: .sender("news@example.com"), now: F.now)
+        let flipped = MailRules.adding(ignore, to: [important], now: F.now)
+        let gone = try #require(flipped.first { $0.id == important.id })
+        #expect(gone.deleted && gone.updatedAt > important.updatedAt)
+        #expect(MailSync.merge(flipped, [important]).first { $0.id == important.id }?.deleted == true)
+
+        let back = MailRules.adding(MailRule(action: .important, matcher: .sender("news@example.com"), now: F.now), to: flipped, now: F.now)
+        let revived = try #require(back.first { $0.id == important.id })
+        #expect(!revived.deleted && revived.updatedAt > gone.updatedAt)
+        #expect(MailSync.merge(back, flipped).first { $0.id == important.id }?.deleted == false)
+        #expect(MailSync.merge(flipped, back).first { $0.id == important.id }?.deleted == false)
+    }
 }
 
 @Suite("Theo noticed")
@@ -111,6 +130,26 @@ struct MailPatternsTests {
         #expect(notices.map(\.id) == ["notice-noTasks-sender-parcel@example.com"])
         #expect(notices[0].rule.action == .noTasks)
         #expect(notices[0].text == "You discarded 3 task suggestions for mails from parcel@example.com. Stop suggesting tasks for them?")
+    }
+
+    @Test func aTaskAddedSinceTheDiscardsStopsTheNotice() {
+        var memory = (1...3).map {
+            MailMemoryItem(id: "d\($0)", kind: .taskDiscarded, date: F.now.addingTimeInterval(-3 * 86400), mailKey: "k\($0)",
+                           from: "parent@example.org", suggested: TaskSuggestion(title: "Antworten"))
+        }
+        memory.append(MailMemoryItem(id: "a1", kind: .taskAdded, date: F.now.addingTimeInterval(-86400), mailKey: "k9", from: "parent@example.org",
+                                     suggested: TaskSuggestion(title: "Termin bestätigen")))
+        #expect(MailPatterns.notices(memory: memory, rules: [], dismissed: [], now: F.now).isEmpty)
+        for i in 1...2 {
+            memory.append(MailMemoryItem(id: "late\(i)", kind: .taskDiscarded, date: F.now.addingTimeInterval(Double(-i) * 60),
+                                         mailKey: "k1\(i)", from: "parent@example.org", suggested: TaskSuggestion(title: "Antworten")))
+            #expect(MailPatterns.notices(memory: memory, rules: [], dismissed: [], now: F.now).isEmpty)
+        }
+        memory.append(MailMemoryItem(id: "late3", kind: .taskDiscarded, date: F.now, mailKey: "k13", from: "parent@example.org",
+                                     suggested: TaskSuggestion(title: "Antworten")))
+        let notices = MailPatterns.notices(memory: memory, rules: [], dismissed: [], now: F.now)
+        #expect(notices.map(\.rule.action) == [.noTasks])
+        #expect(notices.first?.text.hasPrefix("You discarded 3 task suggestions") == true)
     }
 
     @Test func existingRulesAndDismissedNoticesAreSkipped() {

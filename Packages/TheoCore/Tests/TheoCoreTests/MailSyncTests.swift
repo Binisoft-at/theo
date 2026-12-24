@@ -82,11 +82,46 @@ struct MailSyncTests {
     @Test func encodingIsStableJSONWithISODates() {
         let r = MailRule(id: "r1", matcher: .domain("example.org"), action: .other, createdAt: F.now)
         let text = MailSync.encode([r])
-        #expect(text == #"[{"action":"other","createdAt":"2026-12-23T04:26:40Z","deleted":false,"id":"r1","matcher":{"kind":"domain","value":"example.org"},"updatedAt":"2026-12-23T04:26:40Z"}]"#)
+        #expect(text == #"[{"action":"other","createdAt":"2026-12-23T04:26:40.000Z","deleted":false,"id":"r1","matcher":{"kind":"domain","value":"example.org"},"updatedAt":"2026-12-23T04:26:40.000Z"}]"#)
         #expect(MailSync.decode([MailRule].self, from: text) == [r])
         #expect(MailSync.decode([MailRule].self, from: nil) == nil)
         #expect(MailSync.decode([MailRule].self, from: "") == nil)
         #expect(MailSync.decode([MailRule].self, from: "not json") == nil)
+    }
+
+    @Test func aChangeWithinTheSameSecondSurvivesTheTextForm() throws {
+        // Deleted at :40.3 and added back at :40.8 on one device: the other device must see it back.
+        let gone = rule("a", .ignore, at: 0.3, deleted: true)
+        let back = rule("a", .ignore, at: 0.8)
+        let theirs = try #require(MailSync.decodeList(MailRule.self, from: MailSync.encode([gone])))
+        let mine = try #require(MailSync.decodeList(MailRule.self, from: MailSync.encode([back])))
+        #expect(MailSync.merge(theirs, mine).first?.deleted == false)
+        #expect(MailSync.merge(mine, theirs).first?.deleted == false)
+        #expect(MailSync.encode([back]).contains(#""updatedAt":"2026-12-23T04:26:40.800Z""#))
+    }
+
+    @Test func datesAreWrittenToTheMillisecondAndReadInEveryForm() throws {
+        #expect(MailSync.isoText(F.now) == "2026-12-23T04:26:40.000Z")
+        #expect(MailSync.isoText(Date(timeIntervalSince1970: 0)) == "1970-01-01T00:00:00.000Z")
+        #expect(MailSync.isoText(Date(timeIntervalSince1970: -0.25)) == "1969-12-31T23:59:59.750Z")
+        #expect(MailSync.isoText(Date(timeIntervalSince1970: 951_782_399.9996)) == "2000-02-29T00:00:00.000Z")
+        #expect(MailSync.isoText(Date(timeIntervalSince1970: 4_107_542_400)) == "2100-03-01T00:00:00.000Z")
+        #expect(MailSync.isoDate("2026-12-23T04:26:40Z") == F.now)
+        #expect(MailSync.isoDate("2026-12-23T04:26:40.000Z") == F.now)
+        #expect(MailSync.isoDate("2026-12-23T05:26:40+01:00") == F.now)
+        #expect(MailSync.isoDate("2026-12-22T23:26:40-0500") == F.now)
+        let read = try #require(MailSync.isoDate("2026-12-23T04:26:40.8Z"))
+        #expect(abs(read.timeIntervalSince(F.now) - 0.8) < 0.000_01)
+        for bad in ["", "2026-12-23", "2026-12-23T04:26:40", "2026-13-01T00:00:00Z", "2026-12-23T04:26:40.Z",
+                    "2026-12-23T04:26:40Zx", "2026-12-23 04:26:40Z", "２026-12-23T04:26:40Z", "2026-12-23T04:26:40+1"] {
+            #expect(MailSync.isoDate(bad) == nil, "\(bad)")
+        }
+        // Every day of a few years survives the trip.
+        var day = Date(timeIntervalSince1970: 946_684_800)
+        for _ in 0..<1500 {
+            #expect(MailSync.isoDate(MailSync.isoText(day)) == day)
+            day = day.addingTimeInterval(86400 * 7 + 3723.5)
+        }
     }
 
     @Test func listsSkipItemsThisVersionCantRead() {

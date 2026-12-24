@@ -29,6 +29,13 @@ public struct ClaudeModel: Codable, Sendable, Identifiable, Equatable {
 
     public func supportsEffort(_ level: String) -> Bool { effortLevels.contains(level) }
 
+    /// `cap` output tokens, or fewer when the model allows fewer. A limit the list didn't name,
+    /// or one that makes no sense (0 or less), leaves `cap`: "max_tokens": 0 would be refused.
+    public func outputLimit(_ cap: Int) -> Int {
+        guard let maxTokens, maxTokens > 0 else { return cap }
+        return min(cap, maxTokens)
+    }
+
     /// The effort levels in the order the API ranks them; levels it adds later go after these.
     static let knownEffortLevels = ["low", "medium", "high", "xhigh", "max"]
 
@@ -261,7 +268,7 @@ public struct ClaudeReply: Sendable, Equatable {
     public var failure: ClaudeFailure? {
         switch stopReason {
         case "refusal"?: .refusal
-        case "max_tokens"?, "pause_turn"?: .truncated
+        case "max_tokens"?, "pause_turn"?, "model_context_window_exceeded"?: .truncated
         case "schema_enforcement_failed"?: .schemaFailed
         default: nil
         }

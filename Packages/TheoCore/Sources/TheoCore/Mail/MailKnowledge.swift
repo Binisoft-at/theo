@@ -150,22 +150,47 @@ public enum MailMatcher: Codable, Sendable, Equatable, Hashable {
     }
 
     /// The same matcher with its value tidied: addresses and domains lowercased, without
-    /// "mailto:", "@" or angle brackets.
+    /// "mailto:", "@" or angle brackets. Of "News Desk <news@example.com>" (how headers and
+    /// models write a sender, and how a List-Id looks) only the part in brackets counts.
     public var normalized: MailMatcher {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         switch self {
         case .sender:
-            var address = trimmed.lowercased()
+            var address = MailMatcher.bracketed(trimmed).lowercased()
             if address.hasPrefix("mailto:") { address.removeFirst(7) }
             return .sender(address.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")))
         case .domain:
-            var domain = trimmed.lowercased()
+            var domain = MailMatcher.bracketed(trimmed).lowercased()
             if let at = domain.lastIndex(of: "@") { domain = String(domain[domain.index(after: at)...]) }
             return .domain(domain.trimmingCharacters(in: CharacterSet(charactersIn: ". ")))
         case .subject:
             return .subject(MailText.oneLine(trimmed, limit: 120))
         case .listID:
-            return .listID(trimmed.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "<> ")))
+            return .listID(MailMatcher.bracketed(trimmed).lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "<> ")))
+        }
+    }
+
+    /// The text inside the last "<…>" when the text ends with one, else the text.
+    static func bracketed(_ text: String) -> String {
+        guard text.hasSuffix(">"), let open = text.lastIndex(of: "<") else { return text }
+        let inside = text[text.index(after: open)..<text.index(before: text.endIndex)]
+        return inside.trimmingCharacters(in: .whitespaces).isEmpty ? text : String(inside)
+    }
+
+    /// Whether the matcher can pick any mail at all: a sender is one address ("a@example.com"), a
+    /// domain or list id a dotted name without spaces. A model sometimes names a domain as
+    /// the sender, which would make a rule that never applies.
+    public var canMatch: Bool {
+        let v = normalized.value
+        guard !v.isEmpty else { return false }
+        switch self {
+        case .sender:
+            let parts = v.split(separator: "@", omittingEmptySubsequences: false)
+            return parts.count == 2 && !parts[0].isEmpty && parts[1].contains(".") && !v.contains(where: \.isWhitespace)
+        case .domain, .listID:
+            return v.contains(".") && !v.contains("@") && !v.contains(where: \.isWhitespace)
+        case .subject:
+            return !CalendarAssign.words(v).isEmpty
         }
     }
 
