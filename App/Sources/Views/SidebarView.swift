@@ -21,6 +21,9 @@ struct SidebarView: View {
     @Query(filter: #Predicate<SavedView> { $0.deletedAt == nil }, sort: \SavedView.sortOrder)
     private var views: [SavedView]
     @State private var groupPendingDelete: TaskGroup?
+    /// Rename Tag… is open from a tag's row (the tag), and the new name typed there.
+    @State private var tagPendingRename: String?
+    @State private var tagNewName = ""
     /// The iPad's and Mac's sidebar: Tags and Views fold away under their headings (remembered),
     /// so a long list of tags doesn't push History and Recently Deleted out of sight.
     @AppStorage("sidebar.tagsOpen") private var tagsOpen = true
@@ -161,6 +164,8 @@ struct SidebarView: View {
             #endif
         }
         .navigationTitle("Theo")
+        .modifier(TagRenameAlert(tag: $tagPendingRename, name: $tagNewName,
+                                 follows: { tag in usesSelection && app.selection == .tag(tag) }))
         // The Go menu's Favorites (⌃⌘1–9) follow the sidebar's: added, removed, renamed, moved.
         .onChange(of: favoritesSignature, initial: true) { _, _ in
             app.favoritePages = Self.favoritePages(groups: favoriteGroups, views: favoriteViews)
@@ -358,9 +363,7 @@ extension SidebarView {
                 }
             }
             .onMove { source, destination in
-                var reordered = tree.map(\.group)
-                reordered.move(fromOffsets: source, toOffset: destination)
-                app.store.reorderGroups(reordered)
+                moveGroup(in: tree, from: source, to: destination)
             }
             Button {
                 app.groupEditor = .new
@@ -376,6 +379,31 @@ extension SidebarView {
             }
             .buttonStyle(.borderless)
         }
+    }
+
+    /// A group dragged to another place. A subgroup dragged out of its parent's block takes the
+    /// level of where it lands (beside the group above it, or inside it when it lands between a
+    /// group and its first subgroup), as in Finder; within its parent's block it only moves
+    /// among its siblings. Top-level groups only change their order.
+    private func moveGroup(in tree: [(group: TaskGroup, level: Int)], from source: IndexSet, to destination: Int) {
+        let flat = tree.map(\.group)
+        var reordered = flat
+        reordered.move(fromOffsets: source, toOffset: destination)
+        if source.count == 1, let from = source.first, destination != from, destination != from + 1,
+           tree[from].level > 0, let oldParent = flat[from].parentUUID,
+           let at = reordered.firstIndex(where: { $0 === flat[from] }) {
+            let moved = flat[from]
+            let above: TaskGroup? = at > 0 ? reordered[at - 1] : nil
+            let below: TaskGroup? = at + 1 < reordered.count ? reordered[at + 1] : nil
+            let oldBlock = Set([oldParent] + GroupTree.descendants(of: oldParent, in: groups).map(\.uuid))
+            let staysInside = above.map { oldBlock.contains($0.uuid) } ?? false
+            if !staysInside {
+                var parent: UUID? = above?.parentUUID
+                if let above, let below, below.parentUUID == above.uuid { parent = above.uuid }
+                if parent != moved.parentUUID { app.store.setParent(moved, parent) }
+            }
+        }
+        app.store.reorderGroups(reordered)
     }
 
     /// The Tags section. On the iPad's and Mac's sidebar it folds under its heading; the
@@ -403,6 +431,21 @@ extension SidebarView {
                     count: tagCounts[tag] ?? 0,
                     isOwn: true
                 )
+            }
+            // On every task with it (finished ones too), in group defaults and views.
+            .contextMenu {
+                Button {
+                    tagNewName = tag
+                    tagPendingRename = tag
+                } label: {
+                    Label("Rename Tag…", systemImage: "pencil")
+                }
+                Button(role: .destructive) {
+                    let onIt = usesSelection && app.selection == .tag(tag)
+                    Motion.animate(Motion.list) { app.removeTagEverywhere(tag, follow: onIt) }
+                } label: {
+                    Label("Remove Tag from All Tasks", systemImage: "trash")
+                }
             }
         }
     }

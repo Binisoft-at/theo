@@ -236,7 +236,10 @@ struct TaskListView<Header: View>: View {
                 Motion.animate(Motion.list) { editingRowID = focusedRow }
             }
             if isVisible {
-                app.editingTaskID = newValue.flatMap(lookupTask)?.uuid
+                let editing = newValue.flatMap(lookupTask)
+                // Its title as typing begins (also kept between its title and its description).
+                if editing?.uuid != app.editingTaskID { app.editingTaskTitle = editing?.trimmedTitle }
+                app.editingTaskID = editing?.uuid
             } else if newValue == nil, let left = oldValue.flatMap(lookupTask)?.uuid, app.editingTaskID == left {
                 // The cursor left this list's line after the page went (a tab switch): the
                 // bottom bars, hidden on iPhone while a line is typed in, come back.

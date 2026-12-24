@@ -55,6 +55,8 @@ struct RowStyle {
     var hiddenTag: String?
     /// On a page of day sections (Upcoming) the day is the heading: the line shows only a due time.
     var hidesDueDay = false
+    /// A finished line says the day it was finished (search results, views of finished tasks).
+    var showsDoneDay = false
 }
 
 /// The flat row model behind every task list. Headers are rows too, exactly like headings
@@ -337,9 +339,16 @@ enum PageBuilder {
     }
 
     /// Sections that are computed (priority, deadline, tag ...). Not collapsible, not reorderable.
+    /// Every line stands on its own, so a subtask says which task it belongs to ("↳ SL-3 Trip").
     static func labeled(_ sections: [(key: String, title: String, symbol: String, color: Color, tasks: [TaskItem])], options: Options) -> [ListRow] {
         var rows: [ListRow] = []
         let nesting = nestingSections(sections.flatMap { $0.tasks }, options: options)
+        let parentOf = parentTitles(sections.flatMap { $0.tasks }, nesting: nesting)
+        func row(_ task: TaskItem) -> ListRow {
+            var style = options.style
+            style.parentTitle = parentOf[task.uuid]
+            return .task(task, depth: 0, style: style)
+        }
         for section in sections where !section.tasks.isEmpty {
             let open = section.tasks.filter { !$0.isDone }.count
             rows.append(.header(SectionHeaderInfo(
@@ -361,12 +370,32 @@ enum PageBuilder {
             }
             let done1 = section.tasks.filter(\.isDone)
                 .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
-            for task in open1 { rows.append(.task(task, depth: 0, style: options.style)) }
+            for task in open1 { rows.append(row(task)) }
             if options.completed == .bottom {
-                for task in done1 { rows.append(.task(task, depth: 0, style: options.style)) }
+                for task in done1 { rows.append(row(task)) }
             }
         }
         return rows
+    }
+
+    /// "SL-3 Trip" for each subtask among `tasks`: the task it sits under, read from its whole
+    /// group in `nesting` (which the page has read already).
+    private static func parentTitles(_ tasks: [TaskItem], nesting: [UUID?: [TaskItem]]) -> [UUID: String] {
+        var wanted: [UUID?: Set<UUID>] = [:]
+        for task in tasks where task.indent > 0 { wanted[task.groupID, default: []].insert(task.uuid) }
+        var result: [UUID: String] = [:]
+        for (groupID, ids) in wanted {
+            guard let section = nesting[groupID] else { continue }
+            let ordered = section.inManualOrder()
+            let parents = Checklist.parents(depths: Checklist.depths(of: ordered))
+            for index in ordered.indices where ids.contains(ordered[index].uuid) {
+                guard let up = parents[index] else { continue }
+                let parent = ordered[up]
+                let title = parent.trimmedTitle.isEmpty ? "New Task" : parent.trimmedTitle
+                result[ordered[index].uuid] = parent.idLabel.map { $0 + " " + title } ?? title
+            }
+        }
+        return result
     }
 
     /// Sections whose tasks keep their subtasks, each ranked on its own (Today by top group).
@@ -545,10 +574,39 @@ enum PageBuilder {
     }
 
     /// `TaskSearch`'s rule (every word, any order, accents don't matter; tags, groups, IDs).
-    static func matches(_ task: TaskItem, search: String) -> Bool {
-        let groupNames = [task.group].compactMap { $0?.deletedAt == nil ? $0?.name : nil }
-        return TaskSearch.matches(search, title: task.title, notes: task.notes, tags: task.tags,
-                                  groupNames: groupNames, idLabels: task.idLabels)
+    /// `groupPaths` (`groupNamePaths`): the names of the groups a task's group sits in count
+    /// too, as in All Tasks ("work expense" finds an expense in Work › Admin). `title`: what to
+    /// read instead of the task's own title (the line being typed in, as it was called when
+    /// typing began, so it stays among the results).
+    static func matches(_ task: TaskItem, search: String, groupPaths: [UUID: [String]]? = nil, title: String? = nil) -> Bool {
+        let groupNames: [String]
+        if let groupPaths, let id = task.groupID {
+            groupNames = groupPaths[id] ?? []
+        } else {
+            groupNames = [task.group].compactMap { $0?.deletedAt == nil ? $0?.name : nil }
+        }
+        // Every ID reads "SL-12": only a search with a dash in it can be one.
+        let idLabels = search.contains("-") ? task.idLabels : []
+        return TaskSearch.matches(search, title: title ?? task.title, notes: task.notes, tags: task.tags,
+                                  groupNames: groupNames, idLabels: idLabels)
+    }
+
+    /// Each group's name with the names of the groups it sits in (its own first), for search.
+    static func groupNamePaths(_ groups: [TaskGroup]) -> [UUID: [String]] {
+        let byID = Dictionary(groups.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        var result: [UUID: [String]] = [:]
+        for group in groups {
+            var names: [String] = []
+            var seen = Set<UUID>()
+            var current: TaskGroup? = group
+            while let value = current, !seen.contains(value.uuid) {
+                seen.insert(value.uuid)
+                names.append(value.name)
+                current = value.parentUUID.flatMap { byID[$0] }
+            }
+            result[group.uuid] = names
+        }
+        return result
     }
 }
 

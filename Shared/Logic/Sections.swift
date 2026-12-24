@@ -136,12 +136,14 @@ enum Sections {
         return result
     }
 
+    /// The tasks are sorted into their groups in one pass, not read once for every group.
     static func byGroup(_ tasks: [TaskItem], groups: [TaskGroup]) -> [LabeledSection] {
         var result: [LabeledSection] = []
-        let quick = tasks.filter { $0.groupID == nil }.inManualOrder()
+        let byID = Dictionary(grouping: tasks, by: \.groupID)
+        let quick = (byID[nil] ?? []).inManualOrder()
         result.append((key: "quick", title: "Quick Entry", symbol: "tray.and.arrow.down.fill", color: .secondary, tasks: quick))
         for (group, _) in GroupTree.ordered(groups) {
-            let items = tasks.filter { $0.groupID == group.uuid }.inManualOrder()
+            let items = (byID[group.uuid] ?? []).inManualOrder()
             result.append((key: group.uuid.uuidString, title: GroupTree.path(of: group, in: groups), symbol: group.symbol, color: group.color.color, tasks: items))
         }
         return result
@@ -149,14 +151,29 @@ enum Sections {
 
     /// One section per top-level group, holding its subgroups' tasks too (Quick Entry first).
     static func byTopGroup(_ tasks: [TaskItem], groups: [TaskGroup]) -> [LabeledSection] {
+        let ordered = GroupTree.ordered(groups)
+        // Each group's top-level group, read off the page order (subgroups follow their parent).
+        var top: [UUID: UUID] = [:]
+        var head: UUID?
+        for item in ordered {
+            if item.level == 0 { head = item.group.uuid }
+            if let head { top[item.group.uuid] = head }
+        }
+        var quick: [TaskItem] = []
+        var byTop: [UUID: [TaskItem]] = [:]
+        for task in tasks {
+            guard let id = task.groupID else {
+                quick.append(task)
+                continue
+            }
+            if let topID = top[id] { byTop[topID, default: []].append(task) }
+        }
         var result: [LabeledSection] = [
-            (key: "quick", title: "Quick Entry", symbol: "tray.and.arrow.down.fill", color: .secondary, tasks: tasks.filter { $0.groupID == nil })
+            (key: "quick", title: "Quick Entry", symbol: "tray.and.arrow.down.fill", color: .secondary, tasks: quick)
         ]
-        for item in GroupTree.ordered(groups) where item.level == 0 {
-            let inside = Set([item.group.uuid] + GroupTree.descendants(of: item.group.uuid, in: groups).map(\.uuid))
-            let items = tasks.filter { task in task.groupID.map { inside.contains($0) } ?? false }
+        for item in ordered where item.level == 0 {
             result.append((key: item.group.uuid.uuidString, title: item.group.displayName, symbol: item.group.symbol,
-                           color: item.group.color.color, tasks: items))
+                           color: item.group.color.color, tasks: byTop[item.group.uuid] ?? []))
         }
         return result
     }
@@ -164,13 +181,13 @@ enum Sections {
     /// One section per tag, most used first; a task with several tags sits under its first.
     static func byTag(_ tasks: [TaskItem]) -> [LabeledSection] {
         var result: [LabeledSection] = []
-        var placed = Set<ObjectIdentifier>()
+        // Each task's tags read once: by its first tag (nil: none).
+        let byFirst = Dictionary(grouping: tasks, by: { $0.tags.first })
         for tag in Self.tags(in: tasks) {
-            let items = tasks.filter { !placed.contains(ObjectIdentifier($0)) && $0.tags.first == tag }
-            items.forEach { placed.insert(ObjectIdentifier($0)) }
+            let items = byFirst[tag] ?? []
             result.append((key: "tag-" + tag, title: "#" + tag, symbol: "number", color: TheoColor.forTag(tag).color, tasks: items))
         }
-        let untagged = tasks.filter { !placed.contains(ObjectIdentifier($0)) }
+        let untagged = byFirst[nil] ?? []
         result.append((key: "tag-none", title: "No Tag", symbol: "circle.dashed", color: .secondary, tasks: untagged))
         return result
     }

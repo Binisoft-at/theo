@@ -18,23 +18,16 @@ struct MoveSheet: View {
     #endif
 
     var body: some View {
+        let typed = newGroupName.trimmingCharacters(in: .whitespaces)
+        let matching = self.matching(typed)
+        let target = self.target(matching)
+        // Several groups fit what's typed and none is called exactly that: pick one below.
+        let undecided = target == nil && !matching.isEmpty
         NavigationStack {
             List {
-                Section {
-                    row(title: "Quick Entry", symbol: "tray.and.arrow.down.fill", color: .teal, id: nil)
-                    ForEach(GroupTree.ordered(groups), id: \.group.uuid) { item in
-                        row(title: item.group.displayName, symbol: item.group.symbol, color: item.group.color.color, id: item.group.uuid,
-                            adds: traits(of: item.group).summary)
-                            .padding(.leading, CGFloat(item.level) * 16)
-                    }
-                } footer: {
-                    if groups.isEmpty {
-                        Text(batch.tasks.count == 1
-                            ? "No groups yet. Name one below and the task moves into it."
-                            : "No groups yet. Name one below and the tasks move into it.")
-                    }
-                }
-                Section("New Group") {
+                // Typing narrows the list below; Return moves into the one group left, or makes
+                // a new group when none fits.
+                Section("Find or Create") {
                     Label {
                         HStack {
                             TextField("Group name", text: $newGroupName)
@@ -42,12 +35,46 @@ struct MoveSheet: View {
                                 #if os(macOS)
                                 .focused($nameFocused)
                                 #endif
-                            // A name a group already has moves the tasks there.
-                            Button(existingGroup == nil ? "Create" : "Move", action: createAndMove)
-                                .disabled(newGroupName.trimmingCharacters(in: .whitespaces).isEmpty)
+                            Button(target == nil && matching.isEmpty ? "Create" : "Move", action: createAndMove)
+                                .disabled(typed.isEmpty || undecided)
                         }
                     } icon: {
-                        MoveSheetGroupDisc(symbol: "plus", color: .gray)
+                        MoveSheetGroupDisc(symbol: typed.isEmpty || matching.isEmpty ? "plus" : "magnifyingglass", color: .gray)
+                    }
+                }
+                Section {
+                    if typed.isEmpty {
+                        row(title: "Quick Entry", symbol: "tray.and.arrow.down.fill", color: .teal, id: nil)
+                    }
+                    ForEach(matching, id: \.group.uuid) { item in
+                        // Narrowed down, a subgroup says where it sits ("Work › Admin").
+                        row(title: typed.isEmpty ? item.group.displayName : GroupTree.path(of: item.group, in: groups),
+                            symbol: item.group.symbol, color: item.group.color.color, id: item.group.uuid,
+                            adds: traits(of: item.group).summary)
+                            .padding(.leading, typed.isEmpty ? CGFloat(item.level) * 16 : 0)
+                    }
+                    // Other groups hold what's typed ("Haushalt" for "Haus"): a group of just
+                    // that name can still be made.
+                    if !typed.isEmpty && !matching.isEmpty && existingGroup == nil {
+                        Button(action: createTyped) {
+                            Label {
+                                Text("New Group “\(typed)”")
+                                    .foregroundStyle(.primary)
+                            } icon: {
+                                MoveSheetGroupDisc(symbol: "plus", color: .gray)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } footer: {
+                    if groups.isEmpty {
+                        Text(batch.tasks.count == 1
+                            ? "No groups yet. Name one above and the task moves into it."
+                            : "No groups yet. Name one above and the tasks move into it.")
+                    } else if !typed.isEmpty && matching.isEmpty {
+                        Text("No group is called that yet. Create makes it.")
                     }
                 }
             }
@@ -132,15 +159,50 @@ struct MoveSheet: View {
         return GroupNames.existing(named: newGroupName, in: refs)
     }
 
+    /// The groups whose name, or the name of a group they sit in, has every word typed (the
+    /// rule of every search); all of them while nothing is typed.
+    private func matching(_ typed: String) -> [(group: TaskGroup, level: Int)] {
+        let tree = GroupTree.ordered(groups)
+        guard !typed.isEmpty else { return tree }
+        return tree.filter { TaskSearch.matches(typed, title: GroupTree.path(of: $0.group, in: groups)) }
+    }
+
+    /// Where Return moves the tasks: the group called exactly what's typed, else the one group
+    /// that fits; nil when none or several do.
+    private func target(_ matching: [(group: TaskGroup, level: Int)]) -> UUID? {
+        if let existing = existingGroup { return existing.id }
+        return matching.count == 1 ? matching.first?.group.uuid : nil
+    }
+
     private func createAndMove() {
         let name = newGroupName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
+        let matching = self.matching(name)
         let target: UUID
-        if let existing = existingGroup {
-            target = existing.id
+        if let found = self.target(matching) {
+            target = found
+        } else if matching.isEmpty {
+            target = newGroup(named: name)
         } else {
-            target = app.store.addGroup(name: name, symbol: "list.bullet", color: TheoColor.forTag(name.lowercased())).uuid
+            // Several fit: the list shows them to pick from.
+            return
         }
+        finish(movingTo: target)
+    }
+
+    /// The list's "New Group “…”": a group called exactly what's typed, also while other
+    /// groups' names hold the words, and the tasks in it.
+    private func createTyped() {
+        let name = newGroupName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        finish(movingTo: newGroup(named: name))
+    }
+
+    private func newGroup(named name: String) -> UUID {
+        app.store.addGroup(name: name, symbol: "list.bullet", color: TheoColor.forTag(name.lowercased())).uuid
+    }
+
+    private func finish(movingTo target: UUID) {
         Motion.animate(Motion.list) { app.move(batch.tasks, toGroup: target) }
         #if os(iOS)
         app.endSelection()

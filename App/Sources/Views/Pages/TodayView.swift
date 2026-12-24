@@ -1564,8 +1564,17 @@ struct SearchResultsView: View {
     private var groups: [TaskGroup]
 
     var body: some View {
+        // The names of the groups a group sits in count too ("work expense" finds Work › Admin).
+        let paths = PageBuilder.groupNamePaths(groups)
+        // The line being typed in is searched as it was called when typing began, so it stays
+        // among the results until it's left.
+        let editing = app.editingTaskID
+        let editingTitle = app.editingTaskTitle
         // The cheap text match first: reading `loggedFor` decodes the task's extras.
-        let matches = tasks.filter { PageBuilder.matches($0, search: query) && $0.loggedFor == nil }
+        let matches = tasks.filter { task in
+            let title: String? = task.uuid == editing ? editingTitle : nil
+            return PageBuilder.matches(task, search: query, groupPaths: paths, title: title) && task.loggedFor == nil
+        }
         let open = matches.filter { !$0.isDone }
         let finished = matches.filter(\.isDone)
         if matches.isEmpty {
@@ -1582,7 +1591,8 @@ struct SearchResultsView: View {
         if showsFinished || open.isEmpty {
             sections.append((key: "finished", title: "Finished", symbol: "checkmark.circle", color: Tint.done, tasks: finished))
         }
-        return PageBuilder.labeled(sections, options: PageBuilder.Options(completed: .bottom, rankDay: app.dayStart))
+        // A finished match says when it was finished.
+        return PageBuilder.labeled(sections, options: PageBuilder.Options(completed: .bottom, style: RowStyle(showsDoneDay: true), rankDay: app.dayStart))
     }
 
     /// "3 open" and the switch for the finished matches. The count rolls as the search narrows.

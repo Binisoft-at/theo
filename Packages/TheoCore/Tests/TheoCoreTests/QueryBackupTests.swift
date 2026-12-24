@@ -87,6 +87,21 @@ struct TaskQueryTests {
         #expect(sorted == ["high", "low soon", "low later"])
     }
 
+    /// Two lines with the same title (imported into different groups) keep one order on every
+    /// device: the tasks' IDs decide, not the order the store hands them over in.
+    @Test func equalTitlesKeepOneOrder() {
+        let a = TaskQuery.Facts(title: "Call", isDone: false, groupPath: [], tags: [], level: 5, daysUntilDue: nil,
+                                plannedIn: nil, isOngoing: false, estimate: 0, tieKey: "A")
+        let b = TaskQuery.Facts(title: "Call", isDone: false, groupPath: [], tags: [], level: 5, daysUntilDue: nil,
+                                plannedIn: nil, isOngoing: false, estimate: 0, tieKey: "B")
+        for sort in [TaskQuery.Sort.priorityDeadline, .rank, .priority, .title] {
+            var query = TaskQuery()
+            query.sort = sort
+            #expect(query.precedes(a, b))
+            #expect(!query.precedes(b, a))
+        }
+    }
+
     @Test func roundTripsAndToleratesOldData() {
         var query = TaskQuery()
         query.tags = ["a"]

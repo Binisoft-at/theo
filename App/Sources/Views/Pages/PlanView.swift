@@ -1084,6 +1084,8 @@ struct PlanView: View {
         var found = Set<UUID>()
         var options = PageBuilder.Options()
         options.fullSections = full
+        // The names of the groups a group sits in count too, as in every other search.
+        let paths: [UUID: [String]]? = needle.isEmpty ? nil : PageBuilder.groupNamePaths(groups)
         for section in Dictionary(grouping: open, by: \.groupID).values {
             var root: TaskItem?
             for row in PageBuilder.taskRows(section, options: options) {
@@ -1093,7 +1095,7 @@ struct PlanView: View {
                     roots.append(task)
                     root = task
                 }
-                if !needle.isEmpty, let root, !found.contains(root.uuid), PageBuilder.matches(task, search: needle) {
+                if !needle.isEmpty, let root, !found.contains(root.uuid), PageBuilder.matches(task, search: needle, groupPaths: paths) {
                     found.insert(root.uuid)
                 }
             }

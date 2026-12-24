@@ -436,6 +436,8 @@ jobs:
           # Select's bar with an action's Undo toast above it, not on it.
           UNTIL="toast up" pshoot ipad-select-toast-light -TheoScreen select-toast
           pshoot ipad-search-light -TheoScreen today -TheoSearch re
+          # A subtask found by search says which task it belongs to ("↳ Groceries").
+          pshoot ipad-search-sub-light -TheoScreen today -TheoSearch spinach
           pshoot ipad-plan-light -TheoScreen plan
           UNTIL="settings on screen" pshoot ipad-settings-light -TheoScreen settings
           # The navy canvas, the glass sidebar and the details sheet in dark mode, and the

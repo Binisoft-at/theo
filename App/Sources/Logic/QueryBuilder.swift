@@ -60,11 +60,77 @@ enum QueryBuilder {
         return count
     }
 
-    static func build(tasks: [TaskItem], groups: [TaskGroup], query: TaskQuery, today: Date, collapsed: Set<UUID>) -> Result {
-        // Nesting per group, the way every page derives it.
+    /// `editing`: the line being typed in and its title when typing began. The search and the
+    /// order read that title, so the line stays where it is (and among the results) until it's
+    /// left, instead of moving or dropping out with every letter.
+    static func build(tasks: [TaskItem], groups: [TaskGroup], query: TaskQuery, today: Date, collapsed: Set<UUID>,
+                      editing: (id: UUID, title: String)? = nil) -> Result {
+        // Groups switched off stay out, the same rule as a group's page: a group the query names
+        // shows (even inside a group that's off), and so do its subgroups, except the ones that
+        // are off themselves; ticking one of those by name brings it back too.
+        let named = Set(query.groupIDs)
+        let off: Set<UUID> = query.quickEntryOnly ? [] : GroupTree.inactiveIDs(groups.filter { !named.contains($0.uuid) })
+        let byID = Dictionary(groups.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        var paths: [UUID: [UUID]] = [:]
+        func path(_ id: UUID?) -> [UUID] {
+            guard let id else { return [] }
+            if let known = paths[id] { return known }
+            var result: [UUID] = []
+            var current: UUID? = id
+            while let value = current, !result.contains(value), let group = byID[value] {
+                result.append(value)
+                current = group.parentUUID
+            }
+            paths[id] = result
+            return result
+        }
+        var facts: [ObjectIdentifier: TaskQuery.Facts] = [:]
+        var scores: [ObjectIdentifier: Double] = [:]
+        var matched: [TaskItem] = []
+        for task in tasks {
+            // The status first: a list of open tasks doesn't work through the whole history.
+            switch query.status {
+            case .open: if task.isDone { continue }
+            case .done: if !task.isDone { continue }
+            case .all: break
+            }
+            if let id = task.groupID, off.contains(id) { continue }
+            let groupPath = path(task.groupID)
+            let title: String
+            if let editing, editing.id == task.uuid {
+                title = editing.title
+            } else {
+                title = task.trimmedTitle
+            }
+            let fact = TaskQuery.Facts(
+                title: title,
+                notes: task.notes,
+                isDone: task.isDone,
+                groupPath: groupPath,
+                tags: task.tags,
+                level: task.importanceLevel,
+                daysUntilDue: task.isDone ? nil : Matrix.daysUntil(task.dueLocal, today: today),
+                plannedIn: task.plannedDayLocal.map { DateText.dayDelta($0, today: today) },
+                isOngoing: task.isOngoing,
+                estimate: task.estimate,
+                created: task.createdAt,
+                groupNames: groupPath.compactMap { byID[$0]?.name },
+                idLabels: query.search.isEmpty ? [] : task.idLabels,
+                tieKey: task.uuid.uuidString
+            )
+            guard query.matches(fact) else { continue }
+            // Only the matches are sorted, so only theirs are kept.
+            let key = ObjectIdentifier(task)
+            facts[key] = fact
+            scores[key] = task.matrixScore(today: today)
+            matched.append(task)
+        }
+
+        // Nesting per group, the way every page derives it: only in the groups with a match.
+        let wanted = Set(matched.map(\.groupID))
         var parent: [ObjectIdentifier: TaskItem] = [:]
         var children: [ObjectIdentifier: [TaskItem]] = [:]
-        for section in Dictionary(grouping: tasks, by: \.groupID).values {
+        for (key, section) in Dictionary(grouping: tasks, by: \.groupID) where wanted.contains(key) {
             let ordered = section.inManualOrder()
             let depths = Checklist.depths(of: ordered)
             var stack: [TaskItem] = []
@@ -77,47 +143,6 @@ enum QueryBuilder {
                 }
                 stack.append(task)
             }
-        }
-
-        // Groups switched off stay out, the same rule as a group's page: a group the query names
-        // shows (even inside a group that's off), and so do its subgroups, except the ones that
-        // are off themselves; ticking one of those by name brings it back too.
-        let named = Set(query.groupIDs)
-        let off: Set<UUID> = query.quickEntryOnly ? [] : GroupTree.inactiveIDs(groups.filter { !named.contains($0.uuid) })
-        let byID = Dictionary(groups.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        func path(_ id: UUID?) -> [UUID] {
-            var result: [UUID] = []
-            var current = id
-            while let value = current, !result.contains(value), let group = byID[value] {
-                result.append(value)
-                current = group.parentUUID
-            }
-            return result
-        }
-        var facts: [ObjectIdentifier: TaskQuery.Facts] = [:]
-        var scores: [ObjectIdentifier: Double] = [:]
-        var matched: [TaskItem] = []
-        for task in tasks {
-            if let id = task.groupID, off.contains(id) { continue }
-            let fact = TaskQuery.Facts(
-                title: task.trimmedTitle,
-                notes: task.notes,
-                isDone: task.isDone,
-                groupPath: path(task.groupID),
-                tags: task.tags,
-                level: task.importanceLevel,
-                daysUntilDue: task.isDone ? nil : Matrix.daysUntil(task.dueLocal, today: today),
-                plannedIn: task.plannedDayLocal.map { DateText.dayDelta($0, today: today) },
-                isOngoing: task.isOngoing,
-                estimate: task.estimate,
-                created: task.createdAt,
-                groupNames: path(task.groupID).compactMap { byID[$0]?.name },
-                idLabels: query.search.isEmpty ? [] : task.idLabels
-            )
-            let key = ObjectIdentifier(task)
-            facts[key] = fact
-            scores[key] = task.matrixScore(today: today)
-            if query.matches(fact) { matched.append(task) }
         }
         let matchedIDs = Set(matched.map(ObjectIdentifier.init))
         let roots = matched.filter { task in
@@ -137,6 +162,8 @@ enum QueryBuilder {
             var style = RowStyle(showGroup: query.grouping != .group && query.grouping != .topGroup)
             // A subtask under its parent doesn't repeat the parent's group.
             if depth > 0 { style.showGroup = false }
+            // A view of finished tasks says when each was finished.
+            if query.status != .open { style.showsDoneDay = true }
             style.subtaskCount = all.count
             style.subtasksDone = all.filter(\.isDone).count
             style.subtasksFolded = !all.isEmpty && collapsed.contains(task.uuid)

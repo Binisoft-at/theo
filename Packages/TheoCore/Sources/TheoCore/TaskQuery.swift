@@ -204,12 +204,16 @@ public struct TaskQuery: Codable, Equatable, Hashable, Sendable {
         public var groupNames: [String]
         /// Its IDs ("SL-12"), so a view's search finds a task by its ID as every search does.
         public var idLabels: [String]
+        /// The last word on the order (the task's own ID): two lines with the same title come out
+        /// the same way round on every device.
+        public var tieKey: String
 
         public init(title: String, notes: String = "", isDone: Bool, groupPath: [UUID], tags: [String], level: Int,
                     daysUntilDue: Int?, plannedIn: Int?, isOngoing: Bool, estimate: Double, created: Date = .distantPast,
-                    groupNames: [String] = [], idLabels: [String] = []) {
+                    groupNames: [String] = [], idLabels: [String] = [], tieKey: String = "") {
             self.groupNames = groupNames
             self.idLabels = idLabels
+            self.tieKey = tieKey
             self.title = title
             self.notes = notes
             self.isDone = isDone
@@ -261,12 +265,17 @@ public struct TaskQuery: Codable, Equatable, Hashable, Sendable {
     }
 
     /// True when `a` comes before `b` in this query's order. Ties fall back to the deadline,
-    /// then the title, so the order is always the same.
+    /// then the title, then `tieKey`, so the order is always the same, on every device.
     public func precedes(_ a: Facts, _ b: Facts, scoreA: Double = 0, scoreB: Double = 0) -> Bool {
         func dueKey(_ facts: Facts) -> Int { facts.daysUntilDue ?? Int.max }
+        func titleThenID() -> Bool {
+            let order = a.title.localizedCaseInsensitiveCompare(b.title)
+            if order != .orderedSame { return order == .orderedAscending }
+            return a.tieKey < b.tieKey
+        }
         func tieBreak() -> Bool {
             if dueKey(a) != dueKey(b) { return dueKey(a) < dueKey(b) }
-            return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
+            return titleThenID()
         }
         switch sort {
         case .priorityDeadline:
@@ -281,7 +290,7 @@ public struct TaskQuery: Codable, Equatable, Hashable, Sendable {
             return tieBreak()
         case .priority:
             if a.level != b.level { return a.level > b.level }
-            return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
+            return titleThenID()
         case .estimate:
             if abs(a.estimate - b.estimate) > 0.0001 { return a.estimate > b.estimate }
             return tieBreak()
@@ -289,7 +298,7 @@ public struct TaskQuery: Codable, Equatable, Hashable, Sendable {
             if a.created != b.created { return a.created > b.created }
             return tieBreak()
         case .title:
-            return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
+            return titleThenID()
         }
     }
 

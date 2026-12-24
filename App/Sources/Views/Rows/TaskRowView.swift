@@ -587,7 +587,16 @@ struct TaskMetaLine: View {
         if facts.recurrence != nil || facts.estimate != nil { return true }
         if !facts.tags.isEmpty || task.isOngoing || facts.planned != nil { return true }
         if style.showGroup && task.group != nil { return true }
+        if doneDay != nil { return true }
         return style.parentTitle != nil || task.traitProposalGroupID != nil
+    }
+
+    /// "Yesterday", "3 Nov": the (Theo) day a finished line was finished, where the page asks
+    /// for it (`RowStyle.showsDoneDay`). A check-off at 1 a.m. counts for the day before, as in
+    /// History.
+    private var doneDay: String? {
+        guard style.showsDoneDay, task.isDone, let done = task.completedAt else { return nil }
+        return DateText.due(DayBoundary.current.start(of: done), hasTime: false, today: today)
     }
 
     /// On a page of day sections (Upcoming) the deadline's day is the heading above the line:
@@ -666,6 +675,12 @@ struct TaskMetaLine: View {
                 ? AnyLayout(FlowLayout(spacing: 10, lineSpacing: 2))
                 : AnyLayout(MetaLineLayout(spacing: 10))
             layout {
+                if let day = doneDay {
+                    Label(day, systemImage: "checkmark.circle")
+                        .fixedSize()
+                        .layoutPriority(2)
+                        .accessibilityLabel("Finished " + day)
+                }
                 if let due = facts.due, !(dueDayIsHeading(due) && !task.dueHasTime) {
                     dueLabel(due)
                         .layoutPriority(2)
@@ -773,6 +788,10 @@ struct TaskMetaLine: View {
     var spokenParts: [String] {
         let facts = readFacts()
         var parts: [String] = []
+        // "Done, finished yesterday": the row says "Done" already.
+        if let day = doneDay {
+            parts.append("Finished " + day)
+        }
         if let due = facts.due {
             if !task.isDone && DateText.dayDelta(due, today: today) < 0 {
                 parts.append("Was due " + DateText.dueInline(due, hasTime: false, today: today))

@@ -203,6 +203,9 @@ final class AppModel {
     /// The task whose line is being typed in (set by the list on screen), so ⌘] / ⌘[ in the
     /// Mac's menu can indent it: the menu gets those keys before the line does.
     var editingTaskID: UUID?
+    /// That line's title when typing in it began: search results and lists sorted by title read
+    /// it, so the line stays put while it's typed in (it moves, or leaves, once it's left).
+    var editingTaskTitle: String?
     /// The bottom bar's field and the search field have the cursor. Observed, so the Task
     /// menu dims with them: on iPad its keys and Esc fall back to the open Details task only
     /// when nothing is being typed anywhere.
