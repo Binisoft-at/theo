@@ -703,6 +703,52 @@ final class AppModel {
         }
     }
 
+    /// ⌘V of the text the last ⌘X put on the clipboard (the Mac), while every cut line is still in
+    /// Recently Deleted: the lines themselves come back (finished steps, Power Hours, deadlines,
+    /// descriptions, reminders and numbers as they were), filed at the bottom of `groupID`, or
+    /// where they were when that's their group (`keepsGroups`: each where it was), and on the plan
+    /// of `plansFor` (a day's page). False when the text is anything else (another app's, edited,
+    /// a second ⌘V): then it's pasted as new lines.
+    func putBackCut(_ text: String, toGroup groupID: UUID?, keepsGroups: Bool, plansFor: Date?) -> Bool {
+        guard let mark = lastCut, TaskClipboard.sameText(text, mark.text) else { return false }
+        let store = self.store
+        let lines = mark.lineIDs.compactMap { store.task(id: $0) }
+        guard lines.count == mark.lineIDs.count, lines.allSatisfy({ $0.deletedAt != nil }) else { return false }
+        lastCut = nil
+        let roots = mark.rootIDs.compactMap { store.task(id: $0) }
+        var moved = false
+        Motion.animate(Motion.list) {
+            store.restore(lines)
+            // Pasted on a day's page: on that day's plan, as pasted lines are.
+            if let plansFor {
+                let unplanned = roots.filter { !$0.isDone && !$0.isPlanned(for: plansFor) }
+                if !unplanned.isEmpty { store.plan(unplanned, for: plansFor) }
+            }
+            // Its toast offers Undo (back where they were before the cut).
+            let moving: [TaskItem] = keepsGroups ? [] : roots.filter { $0.groupID != groupID }
+            if !moving.isEmpty {
+                self.move(moving, toGroup: groupID)
+                moved = true
+            }
+        }
+        if !moved {
+            show("Put back " + Counted.text(roots.count, "task"), symbol: "arrow.uturn.backward") { [weak self] in
+                Motion.animate(Motion.list) { _ = store.delete(lines) }
+                // Cut again: ⌘V brings these same lines back once more (the line the Mac
+                // selects then is noted afresh, `TaskListView.followSelection`).
+                var again = mark
+                again.followRowID = nil
+                self?.lastCut = again
+            }
+        }
+        #if os(iOS)
+        if isSelecting { selectedRowIDs = Set(roots.map(\.rowID)) }
+        #else
+        selectedRowIDs = Set(roots.map(\.rowID))
+        #endif
+        return true
+    }
+
     func show(_ message: String, symbol: String = "checkmark.circle.fill", undo: (() -> Void)? = nil) {
         let toast = Toast(message: message, symbol: symbol, undo: undo)
         Motion.animate(Motion.layout) { self.toast = toast }

@@ -1499,8 +1499,10 @@ struct QuickEntryBar: View {
         }
         #if os(macOS)
         // What the last ⌘X cut, pasted here: the cut lines themselves come back to this page
-        // (with their finished steps, Power Hours, deadlines and numbers), not new ones.
-        if let mark = app.lastCut, TaskClipboard.sameText(raw, mark.text), app.cutPasteHandler?(raw) == true {
+        // (with their finished steps, Power Hours, deadlines and numbers), not new ones. Plan has
+        // no list of its own for that: there they go back to their groups, on the day's plan.
+        if let mark = app.lastCut, TaskClipboard.sameText(raw, mark.text),
+           app.cutPasteHandler?(raw) ?? (plansFor != nil && app.putBackCut(raw, toGroup: defaultGroupID, keepsGroups: true, plansFor: plansFor)) {
             text = ""
             resetChoices()
             return

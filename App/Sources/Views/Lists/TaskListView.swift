@@ -402,6 +402,8 @@ struct TaskListView<Header: View>: View {
         // no section for a new line to join.
         let offersTop: Bool = row.task != nil && isFirst
         let hoverZone = HoverInsertZone(leading: leading, offersTop: offersTop) { edge in
+            // Not while selecting (iPad): the new line would never get the cursor, and stay.
+            guard !app.isSelecting else { return }
             if edge == .top {
                 insertTask(between: (above: rowBefore(row), below: row), entry: nil)
             } else {
@@ -625,49 +627,11 @@ struct TaskListView<Header: View>: View {
     }
 
     /// ⌘V of the text the last ⌘X put on the clipboard, while every cut line is still in Recently
-    /// Deleted: the lines themselves come back (finished steps, Power Hours, deadlines,
-    /// descriptions, reminders and numbers as they were), filed at the bottom of `groupID`, or
-    /// where they were when that's their group (`keepsGroups`: each where it was). False when the
-    /// text is anything else (another app's, edited, a second ⌘V): then it's pasted as new lines.
+    /// Deleted: the lines themselves come back, filed at the bottom of `groupID`, or where they
+    /// were (`keepsGroups`), and on this page's day (`AppModel.putBackCut`). False when the text
+    /// is anything else: then it's pasted as new lines.
     private func pasteCut(_ text: String, toGroup groupID: UUID?, keepsGroups: Bool = false) -> Bool {
-        guard let mark = app.lastCut, TaskClipboard.sameText(text, mark.text) else { return false }
-        let store = app.store
-        let lines = mark.lineIDs.compactMap { store.task(id: $0) }
-        guard lines.count == mark.lineIDs.count, lines.allSatisfy({ $0.deletedAt != nil }) else { return false }
-        app.lastCut = nil
-        let roots = mark.rootIDs.compactMap { store.task(id: $0) }
-        var moved = false
-        Motion.animate(Motion.list) {
-            store.restore(lines)
-            // Pasted on a day's page: on that day's plan, as pasted lines are.
-            if let plansFor {
-                let unplanned = roots.filter { !$0.isDone && !$0.isPlanned(for: plansFor) }
-                if !unplanned.isEmpty { store.plan(unplanned, for: plansFor) }
-            }
-            // Its toast offers Undo (back where they were before the cut).
-            let moving: [TaskItem] = keepsGroups ? [] : roots.filter { $0.groupID != groupID }
-            if !moving.isEmpty {
-                app.move(moving, toGroup: groupID)
-                moved = true
-            }
-        }
-        if !moved {
-            let model = app
-            app.show("Put back " + Counted.text(roots.count, "task"), symbol: "arrow.uturn.backward") {
-                Motion.animate(Motion.list) { _ = store.delete(lines) }
-                // Cut again: ⌘V brings these same lines back once more (the line the Mac
-                // selects then is noted afresh, `followSelection`).
-                var again = mark
-                again.followRowID = nil
-                model.lastCut = again
-            }
-        }
-        #if os(iOS)
-        if app.isSelecting { app.selectedRowIDs = Set(roots.map(\.rowID)) }
-        #else
-        app.selectedRowIDs = Set(roots.map(\.rowID))
-        #endif
-        return true
+        app.putBackCut(text, toGroup: groupID, keepsGroups: keepsGroups, plansFor: plansFor)
     }
 
     /// A page that isn't one group's list (a day, a tag, a search): the cut lines pasted with no
@@ -675,15 +639,16 @@ struct TaskListView<Header: View>: View {
     private var cutKeepsGroups: Bool { plansFor != nil || !acceptsInserts }
 
     /// ⌘V into an empty line of what the last ⌘X cut (`TaskRowView.onPasteCut`, the Mac): the cut
-    /// lines themselves come back, into this line's group, instead of new ones made from the
-    /// text. The empty line goes once the cursor leaves it, and the keys go back to the list.
+    /// lines themselves come back, into this line's group (on a ranked list, where a line's place
+    /// picks no group, each into its own), instead of new ones made from the text. The empty
+    /// line goes once the cursor leaves it, and the keys go back to the list.
     private func pastesCut(title: String, rest: [String], into task: TaskItem) -> Bool {
         // The same paste handed over once more as the field lets go of it: done already.
         if let done = cutPasteLine, done.id == task.rowID, TaskClipboard.isCutText(title: title, rest: rest, cut: done.text) {
             return true
         }
         guard let mark = app.lastCut, TaskClipboard.isCutText(title: title, rest: rest, cut: mark.text),
-              pasteCut(mark.text, toGroup: task.groupID) else { return false }
+              pasteCut(mark.text, toGroup: task.groupID, keepsGroups: rankOnly) else { return false }
         cutPasteLine = (task.rowID, mark.text)
         focusedID = nil
         #if os(macOS)

@@ -520,16 +520,18 @@ struct TheoCommands: Commands {
                     #else
                     let typed = !target.hasSelectedTasks && typedID == tasks[0].uuid
                     #endif
+                    let onScreen = tasks.allSatisfy { target.rowIDsOnScreen.contains($0.rowID) }
+                    #if os(iOS)
+                    // None selected (the line being typed in, the details' fields): typing ends
+                    // first, unless the list takes the typed line on to the next one.
+                    if !target.hasSelectedTasks && !(typed && onScreen) { endTyping() }
+                    #endif
                     // Lines of the list on screen: checked off as Space does (ongoing ones are
                     // logged), and on to the next open line.
-                    if tasks.allSatisfy({ target.rowIDsOnScreen.contains($0.rowID) }) {
+                    if onScreen {
                         target.checkRequest = CheckRequest(taskIDs: tasks.map(\.uuid), typedLine: typed)
                         return
                     }
-                    #if os(iOS)
-                    // The line being typed in (none selected): typing ends first.
-                    if !target.hasSelectedTasks { endTyping() }
-                    #endif
                     // One line as its checkbox (Undo when it does more than tick the line);
                     // several together, ongoing ones logged, as Space does.
                     target.markDone(tasks, !tasks.allSatisfy(\.isDone))
