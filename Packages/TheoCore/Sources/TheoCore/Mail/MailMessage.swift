@@ -1,0 +1,187 @@
+import Foundation
+
+/// Mail keys: how analyses, decisions, memory and tasks refer to one mail. A key is
+/// "<account id>|<message id>", so it is the same on every device (the Message-ID header is
+/// global); a mail without one falls back to its IMAP UID, which only that mailbox knows.
+public enum MailKey {
+    public static func make(accountID: String, messageID: String?, uidValidity: UInt32, uid: UInt32) -> String {
+        if let id = messageID.map(normalizedMessageID), !id.isEmpty {
+            return accountID + "|" + id
+        }
+        return accountID + "|uid:" + String(uidValidity) + ":" + String(uid)
+    }
+
+    /// A Message-ID as keys use it: trimmed, without angle brackets, lowercased.
+    public static func normalizedMessageID(_ text: String) -> String {
+        var id = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if id.hasPrefix("<") { id.removeFirst() }
+        if id.hasSuffix(">") { id.removeLast() }
+        return id.trimmingCharacters(in: .whitespaces).lowercased()
+    }
+
+    /// A short fixed-length form of a key for a task's extras: FNV-1a (64 bit) over the UTF-8
+    /// bytes as 16 lowercase hex digits. Written by hand because Swift's own hashing is seeded
+    /// per process, and the value must be the same on every device and every launch.
+    public static func hash(_ key: String) -> String {
+        var value: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in key.utf8 {
+            value ^= UInt64(byte)
+            value = value &* 0x0000_0100_0000_01b3
+        }
+        let hex = String(value, radix: 16)
+        return String(repeating: "0", count: max(0, 16 - hex.count)) + hex
+    }
+}
+
+/// One mail as Theo keeps it: the headers it shows and sorts by, the address it came to and
+/// its text. Kept in the local cache only (not synced); everything synced refers to `key`.
+public struct MailMessage: Codable, Sendable, Identifiable, Equatable {
+    public var key: String
+    public var accountID: String
+    public var uid: UInt32
+    public var uidValidity: UInt32
+    /// The Message-ID without angle brackets, as sent (for Gmail's search link).
+    public var messageID: String?
+    public var gmailMessageID: UInt64?
+    public var gmailThreadID: UInt64?
+    public var date: Date
+    public var from: MailAddress?
+    public var replyTo: MailAddress?
+    public var to: [MailAddress]
+    public var cc: [MailAddress]
+    /// The address the mail came to, for the account chip: an alias or second address when
+    /// the headers show one, else the account's own address.
+    public var receivedAt: String
+    public var subject: String
+    public var listID: String?
+    public var isAutomated: Bool
+    public var text: String
+
+    public var id: String { key }
+
+    public init(key: String, accountID: String, uid: UInt32 = 0, uidValidity: UInt32 = 0, messageID: String? = nil,
+                gmailMessageID: UInt64? = nil, gmailThreadID: UInt64? = nil, date: Date, from: MailAddress? = nil,
+                replyTo: MailAddress? = nil, to: [MailAddress] = [], cc: [MailAddress] = [], receivedAt: String,
+                subject: String = "", listID: String? = nil, isAutomated: Bool = false, text: String = "") {
+        self.key = key
+        self.accountID = accountID
+        self.uid = uid
+        self.uidValidity = uidValidity
+        self.messageID = messageID
+        self.gmailMessageID = gmailMessageID
+        self.gmailThreadID = gmailThreadID
+        self.date = date
+        self.from = from
+        self.replyTo = replyTo
+        self.to = to
+        self.cc = cc
+        self.receivedAt = receivedAt
+        self.subject = subject
+        self.listID = listID
+        self.isAutomated = isAutomated
+        self.text = text
+    }
+
+    /// A fetched mail of an account. `now` stands in for a mail without any usable date.
+    public init(fetched: FetchedMail, account: MailAccount, uidValidity: UInt32, now: Date = Date()) {
+        self.init(key: MailKey.make(accountID: account.id, messageID: fetched.messageID, uidValidity: uidValidity, uid: fetched.uid),
+                  accountID: account.id, uid: fetched.uid, uidValidity: uidValidity, messageID: fetched.messageID,
+                  gmailMessageID: fetched.gmailMessageID, gmailThreadID: fetched.gmailThreadID, date: fetched.date ?? now,
+                  from: fetched.from, replyTo: fetched.replyTo, to: fetched.to, cc: fetched.cc,
+                  receivedAt: MailMessage.receivedAddress(fetched: fetched, account: account), subject: fetched.subject,
+                  listID: fetched.listID, isAutomated: fetched.isAutomated, text: fetched.text)
+    }
+
+    /// Who sent it, for showing and for groups: From, or Reply-To when there is no From.
+    public var sender: MailAddress? { from ?? replyTo }
+
+    /// Who a reply goes to: Reply-To when the mail names one, else From.
+    public var replyAddress: MailAddress? { replyTo ?? from }
+
+    /// The address a fetched mail came to. Delivered-To wins (the server wrote it, and it shows
+    /// an alias or forwarded address); then To/Cc naming the account itself; then the first To
+    /// address at the account's domain (an alias on an own domain); else the account address.
+    static func receivedAddress(fetched: FetchedMail, account: MailAccount) -> String {
+        if let delivered = fetched.deliveredTo.flatMap(plainAddress) { return delivered }
+        let own = account.address.lowercased()
+        let named = fetched.to + fetched.cc
+        if named.contains(where: { $0.address == own }) { return own }
+        let domain = MailAddress(address: own).domain
+        if !domain.isEmpty, let alias = fetched.to.first(where: { $0.domain == domain }) { return alias.address }
+        return own
+    }
+
+    /// The address inside a Delivered-To value. Some providers write more than the address
+    /// ("GMX delivery to alex@example.net"), so this takes the one word with an "@".
+    static func plainAddress(_ value: String) -> String? {
+        let words = value.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == "," || $0 == ";" })
+        guard let word = words.last(where: { $0.contains("@") }) else { return nil }
+        let cleaned = word.trimmingCharacters(in: CharacterSet(charactersIn: "<>\"'()"))
+        let address = MailAddress(address: cleaned)
+        return address.domain.isEmpty ? nil : address.address
+    }
+
+    /// The notes of a task made from this mail: the summary (or the suggestion's own notes),
+    /// then where it came from, so the task still makes sense once the mail is gone.
+    public func taskNotes(summary: String?, suggestionNotes: String = "", calendar: Calendar) -> String {
+        var parts: [String] = []
+        let summaryText = (summary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !summaryText.isEmpty { parts.append(summaryText) }
+        let extra = suggestionNotes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !extra.isEmpty && extra != summaryText { parts.append(extra) }
+        var origin: [String] = []
+        if let sender {
+            origin.append("From: " + (sender.name.map { $0 + " <" + sender.address + ">" } ?? sender.address))
+        }
+        let subjectText = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !subjectText.isEmpty { origin.append("Subject: " + subjectText) }
+        origin.append("Received: " + MailText.dayAndTime(date, calendar: calendar))
+        parts.append(origin.joined(separator: " · "))
+        return parts.joined(separator: "\n")
+    }
+}
+
+/// Small text helpers shared by the mail and AI code. Dates are written by hand (not with a
+/// formatter) so they read the same on every platform and in every region.
+enum MailText {
+    static let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+    static func padded(_ value: Int, _ width: Int) -> String {
+        let text = String(value)
+        return String(repeating: "0", count: max(0, width - text.count)) + text
+    }
+
+    /// "2026-12-22".
+    static func day(_ date: Date, calendar: Calendar) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return padded(c.year ?? 0, 4) + "-" + padded(c.month ?? 0, 2) + "-" + padded(c.day ?? 0, 2)
+    }
+
+    /// "2026-12-22 09:14".
+    static func dayAndTime(_ date: Date, calendar: Calendar) -> String {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        return day(date, calendar: calendar) + " " + padded(c.hour ?? 0, 2) + ":" + padded(c.minute ?? 0, 2)
+    }
+
+    /// "Tuesday" (in English, as the prompts are).
+    static func weekday(_ date: Date, calendar: Calendar) -> String {
+        let index = calendar.component(.weekday, from: date) - 1
+        return weekdays.indices.contains(index) ? weekdays[index] : ""
+    }
+
+    /// One line: newlines and runs of spaces become one space, cut to `limit` with "…".
+    static func oneLine(_ text: String, limit: Int) -> String {
+        let words = text.split(whereSeparator: { $0.isWhitespace })
+        let line = words.joined(separator: " ")
+        guard line.count > limit else { return line }
+        return String(line.prefix(max(0, limit - 1))) + "…"
+    }
+
+    /// A number as the prompts write it: at most two decimals, no trailing zeros ("0.25", "1").
+    static func number(_ value: Double) -> String {
+        guard value.isFinite else { return "0" }
+        let rounded = (value * 100).rounded() / 100
+        if rounded == rounded.rounded(), abs(rounded) < 1e15 { return String(Int64(rounded)) }
+        return String(rounded)
+    }
+}
