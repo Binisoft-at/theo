@@ -208,6 +208,11 @@ final class AppModel {
     let calendar: CalendarBridge
     /// Tasks with a deadline and a time as appointments in a calendar (Settings → Calendar).
     let calendarExport: CalendarExporter
+    /// The Mail page: mailboxes, the mail fetched here, Claude's sorting and suggestions
+    /// (Settings → Connections → Mail and Claude).
+    let mail: MailCenter
+    /// "Theo's take" on the open tasks (the Buddy page), with Mail's Claude key and model.
+    let buddy: BuddyCenter
 
     /// The composer's + being dragged over a list (global position), to insert a task there.
     var insertDragLocation: CGPoint?
@@ -388,6 +393,9 @@ final class AppModel {
         // Not on the practice page, nor on the empty fallback store (its tasks would be lost).
         self.calendar = CalendarBridge(inert: isSandbox || (!Persistence.isDemo && Persistence.storeKind == .memory))
         self.calendarExport = CalendarExporter(inert: isSandbox || (!Persistence.isDemo && Persistence.storeKind == .memory))
+        // The same: no mail, no Claude, no iCloud or Keychain on the practice page or the fallback.
+        self.mail = MailCenter(inert: isSandbox || (!Persistence.isDemo && Persistence.storeKind == .memory))
+        self.buddy = BuddyCenter(inert: isSandbox || (!Persistence.isDemo && Persistence.storeKind == .memory))
         guard !isSandbox else { return }
         focus = Self.loadFocus()
         // A Focus that turned on while Theo wasn't running (RootView asks the system again once
@@ -418,6 +426,8 @@ final class AppModel {
         AppModel.shared = self
         calendar.start(app: self)
         calendarExport.start(app: self)
+        mail.start(app: self)
+        buddy.start(app: self)
     }
 
     var store: TaskStore { TaskStore(context: container.mainContext) }

@@ -249,6 +249,9 @@ final class TaskNumbering {
             changed = store.mergeDuplicateRepeats(in: live) || changed
             // Two devices that assigned the same appointment: whichever synced last, keep one.
             changed = store.removeDuplicateCalendarWork(in: live, saving: false) || changed
+            // Two devices that added a mail suggestion before they synced: one "Mails" group,
+            // one task per mail.
+            changed = store.removeDuplicateMailGroups(in: live, saving: false) || changed
             repairing = false
         }
         importedSinceLastRun = false

@@ -366,6 +366,8 @@ struct RootView: View {
             app.offerTourIfNeeded()
             // The daily backup at launch (a scene's first phase sends no change).
             app.backups.backUpIfDue()
+            // New mail at launch, when the interval in Settings says it's time.
+            app.mail.refreshPerInterval()
             #if os(macOS)
             if app.opensSettingsAtLaunch {
                 app.opensSettingsAtLaunch = false
@@ -388,6 +390,8 @@ struct RootView: View {
             app.refreshDay()
             app.tickFocus()
             app.backups.backUpIfDue()
+            // Mail per the interval in Settings while Theo is in front.
+            app.mail.refreshPerInterval()
         }
         .onChange(of: scenePhase) { _, phase in
             // Hand changes to iCloud before the app goes to sleep.
@@ -397,6 +401,7 @@ struct RootView: View {
                 app.refreshDay()
                 app.tickFocus()
                 app.reminders?.scheduleSoon()
+                app.mail.refreshPerInterval()
                 // A system Focus that turned on or off while Theo wasn't running (or whose
                 // groups weren't on this device yet): Today and Plan follow it.
                 Task { await TheoFocusFilter.reconcile(app) }
