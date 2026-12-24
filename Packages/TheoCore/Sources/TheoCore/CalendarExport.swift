@@ -133,6 +133,53 @@ public enum CalendarExport {
                      notes: notes(source.description, taskID: source.taskID))
     }
 
+    /// Which calendar the writing device adds to.
+    public enum CalendarChoice: Equatable, Sendable {
+        /// The picked one: it's there and takes appointments.
+        case use(String)
+        /// None picked yet: the device's default calendar becomes the pick.
+        case pickDefault
+        /// The picked one is gone (deleted, its account removed) or no longer takes
+        /// appointments: nothing is written, and Settings says so, rather than another calendar
+        /// quietly taking its place.
+        case missing
+    }
+
+    /// `picked`: the calendar ID Settings holds; `usable`: the IDs of the calendars on this
+    /// device that take appointments.
+    public static func choice(picked: String?, usable: Set<String>) -> CalendarChoice {
+        guard let picked, !picked.isEmpty else { return .pickDefault }
+        return usable.contains(picked) ? .use(picked) : .missing
+    }
+
+    /// The writing device hasn't brought the calendar in line for this long: other devices say
+    /// so instead of "adds them now".
+    public static let writerQuietAfter: TimeInterval = 3 * 24 * 3600
+
+    /// Settings' line on a device that doesn't add the appointments while `name` ("iPhone")
+    /// does. `lastSeen`: when that device last brought the calendar in line (nil: unknown, it
+    /// may run an older Theo). `sameKind`: this device is one too, so the writer may be this very
+    /// one before Theo was reinstalled (its ID went with the old install).
+    public static func otherWriterNote(name: String, lastSeen: Date?, now: Date, sameKind: Bool = false) -> String {
+        let who = "Theo on another \(name), or on this one before it was reinstalled,"
+        guard let lastSeen else {
+            if sameKind {
+                return "\(who) adds them, as far as Theo knows. If no other \(name) runs Theo, turn this on here."
+            }
+            return "Your \(name) adds them, as far as Theo knows. If it no longer runs Theo, or Theo was reinstalled there, turn this on here."
+        }
+        if now.timeIntervalSince(lastSeen) > writerQuietAfter {
+            if sameKind {
+                return "\(who) was adding them but hasn't for a while. Turn this on to add them from this \(name)."
+            }
+            return "Your \(name) was adding them but hasn't for a while (a new \(name), or Theo reinstalled there?). Turn this on to add them from this device."
+        }
+        if sameKind {
+            return "\(who) adds them now. Turning this on adds them from this \(name) instead."
+        }
+        return "Your \(name) adds them now. Turning this on adds them from this device instead."
+    }
+
     /// Tasks due longer ago than this get no new appointment (nothing is filled in backwards).
     public static let addsFrom: TimeInterval = -24 * 3600
     /// A finished task's appointment is left alone (and forgotten) once it's this old.

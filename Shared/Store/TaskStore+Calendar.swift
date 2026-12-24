@@ -16,11 +16,20 @@ extension TaskStore {
     /// of its list, checked off when the appointment ended (so it counts on that day, in the day
     /// review and in Thalia), counted in lessons as Power Hours, with its description as notes.
     /// Nothing new when a task for the appointment exists already (another device made it).
+    /// `existing` (`calendarWorkByKey()`) and `groups` (the live groups' records): read once by
+    /// a caller that adds several, instead of once per appointment.
     @discardableResult
-    func addCalendarWork(_ event: CalendarAssign.Event, groupID: UUID?) -> TaskItem? {
-        if let existing = liveTasks().first(where: { $0.calendarEventKey == event.key }) {
+    func addCalendarWork(_ event: CalendarAssign.Event, groupID: UUID?, existing: [String: TaskItem]? = nil,
+                         groups: [TheoExchange.GroupRecord]? = nil) -> TaskItem? {
+        let found: TaskItem?
+        if let existing {
+            found = existing[event.key]
+        } else {
+            found = liveTasks().first(where: { $0.calendarEventKey == event.key })
+        }
+        if let found {
             // Assigned anew: it moves to the group now picked.
-            if existing.groupID != groupID { move([existing], toGroup: groupID) }
+            if found.groupID != groupID { move([found], toGroup: groupID) }
             return nil
         }
         let group = self.group(id: groupID)
@@ -35,8 +44,19 @@ extension TaskStore {
         let notes = event.taskNotes
         if !notes.isEmpty { task.notes = notes }
         task.calendarEventKey = event.key
-        keepDoneContext(task, groups: liveGroups().map(\.exchangeRecord))
+        keepDoneContext(task, groups: groups ?? liveGroups().map(\.exchangeRecord))
         return task
+    }
+
+    /// The live tasks made from appointments, by the appointment's key (the first in stored
+    /// order, the one `addCalendarWork` finds on its own).
+    func calendarWorkByKey() -> [String: TaskItem] {
+        var byKey: [String: TaskItem] = [:]
+        for task in liveTasks() {
+            guard let key = task.calendarEventKey, byKey[key] == nil else { continue }
+            byKey[key] = task
+        }
+        return byKey
     }
 
     /// Before 1.8 an appointment counted by the hour (100 minutes: 1,67 PH); lessons count now

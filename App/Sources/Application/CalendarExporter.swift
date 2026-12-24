@@ -28,11 +28,21 @@ final class CalendarExporter {
     private static let linksKey = "calendarExport.links"
     /// In iCloud: "<device id>|<device name>" of the device that writes.
     private static let writerKey = "calendarExport.writer"
+    /// In iCloud: when the writing device last brought the calendar in line (seconds since
+    /// 1970), so the others can tell when it went quiet (Theo reinstalled there, a new iPhone).
+    private static let writerSeenKey = "calendarExport.writerSeen"
+    /// The writer notes that it's alive at most this often.
+    private static let writerSeenInterval: TimeInterval = 12 * 3600
 
     /// Adds tasks to the calendar from this device.
     private(set) var isEnabled: Bool
     /// Another device writes ("Mac"); nil when it's this one or none.
     private(set) var otherWriter: String?
+    /// When that device last brought the calendar in line (nil: not known).
+    private(set) var otherWriterSeen: Date?
+    /// The picked calendar is gone (deleted, its account removed) or no longer takes
+    /// appointments: nothing is written until another is picked or it comes back.
+    private(set) var calendarMissing = false
     /// The last write the calendar refused, shown in Settings.
     private(set) var problem: String?
     /// Redraws Settings after the calendars changed (EventKit's aren't observable).
@@ -76,7 +86,11 @@ final class CalendarExporter {
     func start(app: AppModel) {
         guard !inert, observers.isEmpty else { return }
         self.app = app
-        guard !isDemo else { return }
+        guard !isDemo else {
+            // Screenshots: Settings with the picked calendar gone (`-TheoCalendarGone`).
+            calendarMissing = ProcessInfo.processInfo.arguments.contains("-TheoCalendarGone")
+            return
+        }
         readWriter()
         let center = NotificationCenter.default
         let context = app.container.mainContext
@@ -150,6 +164,8 @@ final class CalendarExporter {
         let id = parts.first ?? ""
         if !id.isEmpty, id != Self.deviceID {
             otherWriter = parts.count > 1 ? parts[1] : "another device"
+            let seen = NSUbiquitousKeyValueStore.default.double(forKey: Self.writerSeenKey)
+            otherWriterSeen = seen > 0 ? Date(timeIntervalSince1970: seen) : nil
             if isEnabled {
                 isEnabled = false
                 UserDefaults.standard.set(false, forKey: Self.enabledKey)
@@ -158,7 +174,30 @@ final class CalendarExporter {
             }
         } else {
             otherWriter = nil
+            otherWriterSeen = nil
         }
+    }
+
+    /// Settings' line while another device adds the appointments: whether it still does, as far
+    /// as iCloud tells.
+    var otherWriterNote: String? {
+        guard let otherWriter else { return nil }
+        return CalendarExport.otherWriterNote(name: otherWriter, lastSeen: otherWriterSeen, now: Date(),
+                                              sameKind: otherWriter == Self.deviceName)
+    }
+
+    /// After a sync that went through: tells the other devices this one still writes, at most
+    /// every 12 hours (not at every launch: each write wakes the other devices' iCloud readers).
+    private func noteWriterSeen(_ now: Date) {
+        let cloud = NSUbiquitousKeyValueStore.default
+        guard now.timeIntervalSince1970 - cloud.double(forKey: Self.writerSeenKey) >= Self.writerSeenInterval else { return }
+        cloud.set(now.timeIntervalSince1970, forKey: Self.writerSeenKey)
+    }
+
+    /// An iCloud change that brought only that sign of life: no rules or answers for
+    /// `CalendarBridge` to read again.
+    static func onlyWriterSeen(_ keys: [String]) -> Bool {
+        !keys.isEmpty && keys.allSatisfy { $0 == writerSeenKey }
     }
 
     // MARK: - Settings
@@ -169,6 +208,7 @@ final class CalendarExporter {
         if on {
             cloud.set(Self.deviceID + "|" + Self.deviceName, forKey: Self.writerKey)
             otherWriter = nil
+            otherWriterSeen = nil
             isEnabled = true
             UserDefaults.standard.set(true, forKey: Self.enabledKey)
             if Self.hasAccess {
@@ -243,12 +283,15 @@ final class CalendarExporter {
         guard !inert, !isDemo, id != calendarID else { return }
         removeUpcoming()
         UserDefaults.standard.set(id, forKey: Self.calendarKey)
+        calendarMissing = false
         ticks += 1
         syncSoon()
     }
 
+    /// Only when none is picked yet: a picked calendar that's gone is said in Settings, not
+    /// quietly replaced.
     private func pickDefaultCalendarIfNeeded() {
-        guard calendar == nil, let eventStore else { return }
+        guard (calendarID ?? "").isEmpty, let eventStore else { return }
         let fallback = eventStore.defaultCalendarForNewEvents.flatMap { $0.allowsContentModifications ? $0 : nil }
             ?? eventStore.calendars(for: .event).first(where: \.allowsContentModifications)
         if let fallback { UserDefaults.standard.set(fallback.calendarIdentifier, forKey: Self.calendarKey) }
@@ -318,7 +361,20 @@ final class CalendarExporter {
 
     private func sync() {
         guard isEnabled, otherWriter == nil, Self.hasAccess, let app, let eventStore else { return }
-        pickDefaultCalendarIfNeeded()
+        // The picked calendar first, before anything is looked at or removed: when it's gone,
+        // nothing is written (and nothing taken out of the other calendars) until another is
+        // picked or it comes back, its links still valid.
+        let writable = eventStore.calendars(for: .event).filter(\.allowsContentModifications)
+        switch CalendarExport.choice(picked: calendarID, usable: Set(writable.map(\.calendarIdentifier))) {
+        case .missing:
+            if !calendarMissing { calendarMissing = true }
+            return
+        case .pickDefault:
+            pickDefaultCalendarIfNeeded()
+        case .use:
+            break
+        }
+        if calendarMissing { calendarMissing = false }
         guard let calendar else { return }
         let now = Date()
         let context = app.container.mainContext
@@ -349,7 +405,13 @@ final class CalendarExporter {
         let lastTimed = sources.compactMap { $0.dueHasTime && !$0.isDone && !$0.isDeleted ? $0.due : nil }.max() ?? now
         let until = wide ? now.addingTimeInterval(400 * 86_400) : max(now, lastTimed).addingTimeInterval(2 * 86_400)
         lookedEverywhereFor = calendar.calendarIdentifier
-        let predicate = eventStore.predicateForEvents(withStart: from, end: until, calendars: wide ? nil : [calendar])
+        // The wide look reads the calendars that take appointments only: Theo's can't be in a
+        // read-only one (birthdays, holidays, subscriptions), and those would be most of 400 days.
+        var searched: [EKCalendar] = [calendar]
+        if wide {
+            searched += writable.filter { $0.calendarIdentifier != calendar.calendarIdentifier }
+        }
+        let predicate = eventStore.predicateForEvents(withStart: from, end: until, calendars: searched)
         for event in eventStore.events(matching: predicate) {
             guard let eventID = event.eventIdentifier, !seen.contains(eventID),
                   let taskID = CalendarExport.taskID(in: event.url?.absoluteString) ?? CalendarExport.taskID(in: event.notes) else { continue }
@@ -428,6 +490,7 @@ final class CalendarExporter {
         }
         if problem != failure { problem = failure }
         lastSyncAt = failure == nil ? Date() : nil
+        if failure == nil { noteWriterSeen(Date()) }
     }
 
     /// A task as the export reads it; nil for a finished copy (an ongoing task's log, a stand's

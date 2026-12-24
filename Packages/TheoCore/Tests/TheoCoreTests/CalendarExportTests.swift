@@ -122,6 +122,28 @@ struct CalendarExportTests {
         #expect(twice.links[id]?.eventID == "A")
     }
 
+    @Test func aPickedCalendarThatsGoneIsNeverSwappedSilently() {
+        #expect(CalendarExport.choice(picked: "gone", usable: ["work"]) == .missing)
+        #expect(CalendarExport.choice(picked: nil, usable: ["work"]) == .pickDefault)
+        #expect(CalendarExport.choice(picked: "", usable: ["work"]) == .pickDefault)
+        #expect(CalendarExport.choice(picked: "work", usable: ["work"]) == .use("work"))
+        #expect(CalendarExport.choice(picked: "work", usable: []) == .missing)
+    }
+
+    @Test func aWriterThatWentQuietIsCalledOut() {
+        let day: TimeInterval = 24 * 3600
+        let recent = CalendarExport.otherWriterNote(name: "iPhone", lastSeen: now.addingTimeInterval(-day), now: now)
+        #expect(recent.contains("adds them now"))
+        let quiet = CalendarExport.otherWriterNote(name: "iPhone", lastSeen: now.addingTimeInterval(-5 * day), now: now)
+        #expect(quiet.contains("hasn't for a while"))
+        let unknown = CalendarExport.otherWriterNote(name: "iPhone", lastSeen: nil, now: now)
+        #expect(unknown.contains("reinstalled"))
+        // The writer is named like this device: it may be this one, before Theo was reinstalled.
+        let sameKind = CalendarExport.otherWriterNote(name: "iPhone", lastSeen: now.addingTimeInterval(-day), now: now, sameKind: true)
+        #expect(sameKind.contains("another iPhone"))
+        #expect(sameKind.contains("reinstalled"))
+    }
+
     @Test func anUnknownTasksAppointmentStays() {
         // Its task may still be on its way from iCloud.
         let stranger = CalendarExport.Found(eventID: "E9", taskID: UUID(), title: "Plan the trip", start: now, end: now)

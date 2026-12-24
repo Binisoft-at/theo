@@ -70,6 +70,8 @@ final class CalendarBridge {
     /// Appointments a rule answered and Undo took back: asked about instead while Theo runs.
     @ObservationIgnored private var askInstead: Set<String> = []
     @ObservationIgnored private var lastLook: Date?
+    /// The look after a burst of calendar changes (its own sync, Theo's appointments written).
+    @ObservationIgnored private var changeRefresh: Task<Void, Never>?
 
     init(inert: Bool) {
         self.inert = inert
@@ -91,13 +93,18 @@ final class CalendarBridge {
         rules = CalendarAssign.decodeRules(cloud.string(forKey: Self.rulesKey))
         ledger = CalendarAssign.Ledger(encoded: cloud.string(forKey: Self.ledgerKey))
         observers.append(NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated { self?.refreshAfterCalendarChange() }
         })
         observers.append(NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                                                 object: cloud, queue: .main) { [weak self] note in
             // Only another device's focus time: no rules or ledger came with it.
             if FocusLog.onlyFocusLogs(note) { return }
-            MainActor.assumeIsolated { self?.pullFromCloud() }
+            let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String] ?? []
+            MainActor.assumeIsolated {
+                // Only the writing device's sign of life (twice a day): nothing to read again.
+                if CalendarExporter.onlyWriterSeen(keys) { return }
+                self?.pullFromCloud()
+            }
         })
         // Access allowed (or taken away) in the system's settings while Theo ran: the Mac
         // doesn't relaunch Theo for it, and iOS doesn't always.
@@ -112,7 +119,23 @@ final class CalendarBridge {
             MainActor.assumeIsolated { self?.recheckAccess() }
         })
         #endif
-        refresh()
+        // The first look waits until Today is on screen: reading the calendar (and what the
+        // rules answer) is no part of the launch. Until then the clock's look waits too.
+        lastLook = Date()
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            self?.refresh()
+        }
+    }
+
+    /// The calendar changed: one look once the burst is over (a sync brings many at once).
+    private func refreshAfterCalendarChange() {
+        changeRefresh?.cancel()
+        changeRefresh = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.refresh()
+        }
     }
 
     // MARK: - Access
@@ -215,7 +238,15 @@ final class CalendarBridge {
         let now = Date()
         let events = isDemo ? Self.demoEvents(now: now) : readEvents(now: now)
         let open = CalendarAssign.pending(events, ledger: ledger, now: now)
-        let automatic = isDemo ? [] : CalendarAssign.automatic(open.filter { !askInstead.contains($0.key) }, rules: rules)
+        let candidates = open.filter { !askInstead.contains($0.key) }
+        let automatic: [(event: CalendarAssign.Event, target: CalendarAssign.Target)]
+        if isDemo || candidates.isEmpty || rules.isEmpty {
+            automatic = []
+        } else {
+            // A rule for a deleted group answers nothing: Theo asks instead of filing under Quick Entry.
+            let live = app.map { Set($0.store.liveGroups().map(\.uuid)) }
+            automatic = CalendarAssign.automatic(candidates, rules: rules, liveGroups: live)
+        }
         guard !automatic.isEmpty else {
             // Only a real change redraws the pages that show the count.
             if pending != open { pending = open }
@@ -293,7 +324,14 @@ final class CalendarBridge {
     private func record(_ events: [CalendarAssign.Event], as target: CalendarAssign.Target) -> Change {
         var made: [TaskItem] = []
         if case .group(let groupID) = target, let store = app?.store {
-            made = events.compactMap { store.addCalendarWork($0, groupID: groupID) }
+            // One read of the tasks and groups for the whole answer, not one per appointment.
+            var existing = store.calendarWorkByKey()
+            let records = store.liveGroups().map(\.exchangeRecord)
+            for event in events {
+                guard let task = store.addCalendarWork(event, groupID: groupID, existing: existing, groups: records) else { continue }
+                existing[event.key] = task
+                made.append(task)
+            }
             store.save()
         }
         for event in events { ledger.set(target, for: event) }
