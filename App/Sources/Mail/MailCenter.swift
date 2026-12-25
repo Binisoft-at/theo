@@ -317,7 +317,7 @@ final class MailCenter {
         return ids.contains(selectedPage) ? selectedPage : .important
     }
 
-    /// Chooses the page (a tab tapped, a swipe, ⌥⌘← or ⌥⌘→) and remembers it on this device.
+    /// Chooses the page (a tab tapped, a swipe, ⌃⌘← or ⌃⌘→) and remembers it on this device.
     func selectPage(_ page: MailPageID) {
         guard page != selectedPage else { return }
         selectedPage = page

@@ -4,7 +4,7 @@ import TheoCore
 /// The mail Theo read, as pages: Important first (what needs the owner, with summaries, why and
 /// suggested tasks), then one page per topic (Direct, Planning, Finance, Orders, Info,
 /// Promotions), each bundled by sender. Swipe between them, or tap the names on top (on the Mac
-/// click them, or ⌥⌘← and ⌥⌘→). Above them: what Theo is doing, and the owner's address groups.
+/// click them, or ⌃⌘← and ⌃⌘→). Above them: what Theo is doing, and the owner's address groups.
 /// Read-only: Theo never deletes, moves or marks anything in a mailbox.
 struct MailPage: View {
     /// Behind another iPhone tab the page stays alive: it checks for mail only while in front.
@@ -64,7 +64,7 @@ struct MailPage: View {
             }
         }
         #if os(iOS)
-        // ⌥⌘← and ⌥⌘→ with an iPad's keyboard (the Mac has them on the arrows beside the names).
+        // ⌃⌘← and ⌃⌘→ with an iPad's keyboard (the Mac has them on the arrows beside the names).
         .background {
             if showsHeader {
                 HStack {
@@ -115,7 +115,7 @@ struct MailPage: View {
         }
     }
 
-    /// A tab tapped, ⌥⌘← or ⌥⌘→: the pages glide there (with Reduce Motion they're simply there).
+    /// A tab tapped, ⌃⌘← or ⌃⌘→: the pages glide there (with Reduce Motion they're simply there).
     private func select(_ id: MailPageID) {
         if Motion.reduceMotion {
             app.mail.selectPage(id)
@@ -235,7 +235,7 @@ struct MailPager<Page: View>: View {
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: position)
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         // One page only: nothing to swipe to, so no rubber band either.
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
@@ -256,8 +256,14 @@ struct MailPageHeader: View {
         VStack(alignment: .leading, spacing: Space.s) {
             MailStatusHeader(openMailSettings: openMailSettings)
                 .padding(.horizontal, Space.l + Space.xs)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            // Like a tab bar, the names stop growing at the largest standard size, so with the
+            // largest text the header doesn't take the whole screen from the pages: touch and
+            // hold a name to see it large.
             MailGroupChips()
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             MailPageSelector(pages: pages, importantCount: importantCount, shown: shown, select: select)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .padding(.top, Space.xs)
         .padding(.bottom, Space.s)
@@ -370,7 +376,7 @@ struct MailGroupChips: View {
 /// The pages' names: "★ Important 2", "Direct 3", "Finance 5"… on a quiet track, the page shown
 /// filled in the mail colour, the fill gliding from name to name. It scrolls when the names
 /// don't fit (large text, a narrow window) and keeps the page shown in view. On the Mac ‹ and ›
-/// beside it step through the pages (⌥⌘← and ⌥⌘→), as a mouse wheel can't scroll sideways.
+/// beside it step through the pages (⌃⌘← and ⌃⌘→), as a mouse wheel can't scroll sideways.
 struct MailPageSelector: View {
     let pages: MailPagesResult
     let importantCount: Int
@@ -473,6 +479,9 @@ struct MailPageSelector: View {
         .buttonStyle(.plain)
         .help(title)
         .accessibilityLabel(Text(verbatim: title + ", " + spokenCount + ", page " + String(number) + " of " + String(total)))
+        .accessibilityShowsLargeContentViewer {
+            Label(title, systemImage: symbol)
+        }
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
@@ -483,7 +492,7 @@ struct MailPageSelector: View {
     }
 }
 
-/// The page before or after (⌥⌘← and ⌥⌘→): on the Mac a ‹ or › beside the names, dimmed at
+/// The page before or after (⌃⌘← and ⌃⌘→): on the Mac a ‹ or › beside the names, dimmed at
 /// either end; on iPad only the keys (the button is invisible).
 struct MailPageStepButton: View {
     let back: Bool
@@ -504,9 +513,9 @@ struct MailPageStepButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
-        .keyboardShortcut(back ? KeyEquivalent.leftArrow : KeyEquivalent.rightArrow, modifiers: [.command, .option])
+        .keyboardShortcut(back ? KeyEquivalent.leftArrow : KeyEquivalent.rightArrow, modifiers: [.command, .control])
         .disabled(target == nil)
         .opacity(target == nil ? 0.3 : 1)
-        .help(back ? "Previous page (⌥⌘←)" : "Next page (⌥⌘→)")
+        .help(back ? "Previous page (⌃⌘←)" : "Next page (⌃⌘→)")
     }
 }

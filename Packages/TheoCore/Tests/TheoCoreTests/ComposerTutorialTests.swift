@@ -388,7 +388,7 @@ struct TutorialTests {
         let pages = TutorialCatalog.steps.first { $0.id == "mail-pages" }
         #expect(pages?.body.contains("Important") == true && pages?.body.contains("Finance") == true)
         #expect(pages?.macBody.contains("Important") == true && pages?.macBody.contains("Finance") == true)
-        #expect(pages?.macBody.contains("\u{2325}\u{2318}") == true)
+        #expect(pages?.macBody.contains("\u{2303}\u{2318}") == true)
         #expect(pages?.body.contains("Touch and hold") == true && pages?.macBody.contains("Right-click") == true)
         // The 1.25 step on groups says what they are now: your own addresses.
         let buddy = TutorialCatalog.steps.first { $0.id == "buddy-take" }

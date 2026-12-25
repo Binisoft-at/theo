@@ -670,7 +670,7 @@ public enum TutorialCatalog {
             id: "mail-pages", since: 34, symbol: "rectangle.stack",
             title: "Mail by topic",
             body: "Mail opens on Important: what needs you, with a summary and why. Swipe left, or tap the names on top, for Direct, Planning, Finance, Orders, Info and Promotions, each bundled by sender, so all of one shop or service sits together. Groups are your own addresses: make one for, say, your tutoring addresses, and tapping it shows only mail sent to them. Touch and hold a mail to move it to another topic; Theo learns from that.",
-            macBody: "Mail opens on Important: what needs you, with a summary and why. Click the names on top (\u{2325}\u{2318}\u{2190} and \u{2325}\u{2318}\u{2192}) for Direct, Planning, Finance, Orders, Info and Promotions, each bundled by sender, so all of one shop or service sits together. Groups are your own addresses: make one for, say, your tutoring addresses, and clicking it shows only mail sent to them. Right-click a mail to move it to another topic; Theo learns from that.",
+            macBody: "Mail opens on Important: what needs you, with a summary and why. Click the names on top (\u{2303}\u{2318}\u{2190} and \u{2303}\u{2318}\u{2192}) for Direct, Planning, Finance, Orders, Info and Promotions, each bundled by sender, so all of one shop or service sits together. Groups are your own addresses: make one for, say, your tutoring addresses, and clicking it shows only mail sent to them. Right-click a mail to move it to another topic; Theo learns from that.",
             goal: .none
         ),
         TutorialStep(

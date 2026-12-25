@@ -22,7 +22,7 @@
   the tasks Theo found in your other mail, so none of them hides on another page.
 - **A page per topic**: swipe left, or tap the names on top, for **Direct** (people writing to
   you), **Planning**, **Finance**, **Orders**, **Info** and **Promotions**. Each name shows how
-  many mails it holds. On the Mac, click the names or press ⌥⌘← and ⌥⌘→ (with a keyboard on the
+  many mails it holds. On the Mac, click the names or press ⌃⌘← and ⌃⌘→ (with a keyboard on the
   iPad too). Theo remembers the page you were on.
 - **Bundled by sender**: on each page all mail from one shop or service sits together, named the
   way you'd say it ("PayPal 3", "Apple 2"), even when it writes from different addresses. Tap a

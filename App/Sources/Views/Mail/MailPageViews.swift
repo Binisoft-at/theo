@@ -65,8 +65,8 @@ enum MailPageText {
 
 // MARK: - Important
 
-/// The first page: what needs the owner. The setup cards, Theo's questions, the important mails
-/// as cards (summary, why, the suggested task), then the other mails' suggestions, so a
+/// The first page: what needs the owner. The setup cards, the important mails as cards (summary,
+/// why, the suggested task), Theo's questions, then the other mails' suggestions, so a
 /// suggested task never hides on a topic page only. When nothing needs the owner: a calm word and
 /// the way to the rest. At the end the ignored mail and what isn't sorted yet.
 struct MailImportantPage: View {
@@ -94,15 +94,17 @@ struct MailImportantPage: View {
             if let need {
                 MailSetupCard(need: need)
             }
-            if !empty {
-                MailAskCards()
-            }
+            // The mails that need the owner come first; Theo's questions about how to sort
+            // (they teach him, nothing waits on them) follow.
             if !pages.important.isEmpty {
                 MailPageTitle(title: "Important", symbol: "star.fill", color: Tint.mailImportant,
                               detail: MailPageText.mails(pages.important.count))
                 ForEach(pages.important) { entry in
                     MailEntryCard(entry: entry)
                 }
+            }
+            if !empty {
+                MailAskCards()
             }
             if !suggestions.isEmpty {
                 SectionHeading("More Suggestions", symbol: "checklist", color: Tint.mailSuggestion) {
