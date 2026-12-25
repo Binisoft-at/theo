@@ -377,13 +377,31 @@ struct TutorialTests {
         #expect(asks?.body.contains("bis 20.12.") == true)
     }
 
+    /// 1.26: one step on the Mail page's topic pages and groups of your own addresses.
+    @Test func whatsNewInVersion34() {
+        let steps = TutorialCatalog.steps(newerThan: 33)
+        #expect(TutorialCatalog.version == 34)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["mail-pages"])
+        #expect(TutorialCatalog.chapter(for: "mail-pages") == .connections)
+        let pages = TutorialCatalog.steps.first { $0.id == "mail-pages" }
+        #expect(pages?.body.contains("Important") == true && pages?.body.contains("Finance") == true)
+        #expect(pages?.macBody.contains("Important") == true && pages?.macBody.contains("Finance") == true)
+        #expect(pages?.macBody.contains("\u{2325}\u{2318}") == true)
+        #expect(pages?.body.contains("Touch and hold") == true && pages?.macBody.contains("Right-click") == true)
+        // The 1.25 step on groups says what they are now: your own addresses.
+        let buddy = TutorialCatalog.steps.first { $0.id == "buddy-take" }
+        #expect(buddy?.body.contains("sent to their addresses") == true)
+    }
+
     /// 1.25: one step on the Mail page and one on the Buddy page.
     @Test func whatsNewInVersion33() {
         let steps = TutorialCatalog.steps(newerThan: 32)
-        #expect(TutorialCatalog.version == 33)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["mail-sorted", "buddy-take"])
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("mail-sorted"))
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("buddy-take"))
         #expect(TutorialCatalog.chapter(for: "mail-sorted") == .connections)
         #expect(TutorialCatalog.chapter(for: "buddy-take") == .planning)
         let mail = TutorialCatalog.steps.first { $0.id == "mail-sorted" }

@@ -224,15 +224,13 @@ struct MailModelTests {
     }
 
     @Test func groupsHoldAddressesAndDomains() {
-        let group = MailGroup(id: "g", name: "Nachhilfe", members: ["Parent@Example.org", "example.net", "@school.example.com", "nonsense", ""],
+        let group = MailGroup(id: "g", name: "Tutoring", members: ["Tutor@Example.org", "example.net", "@school.example.com", "nonsense", ""],
                               updatedAt: F.now)
-        #expect(group.members == ["parent@example.org", "@example.net", "@school.example.com"])
-        #expect(group.contains(F.mail("a", from: "parent@example.org")))
-        #expect(group.contains(F.mail("b", from: "anyone@example.net")))
-        #expect(group.contains(F.mail("c", from: "office@class.school.example.com")))
-        #expect(group.contains(F.mail("d", from: "robot@example.com", replyTo: "parent@example.org")))
-        #expect(!group.contains(F.mail("e", from: "parent@example.com")))
-        #expect(!group.contains(F.mail("f", from: "x@highschool.example.com")))
+        #expect(group.members == ["tutor@example.org", "@example.net", "@school.example.com"])
+        // The mailbox it came to counts, never who sent it.
+        #expect(group.contains(F.mail("a", account: F.gmx), account: F.gmx))
+        #expect(!group.contains(F.mail("b", from: "tutor@example.org"), account: F.gmail))
+        #expect(!group.contains(F.mail("c", from: "anyone@example.net"), account: F.gmail))
         #expect(MailGroup.member("mailto:<A@B.example>") == "a@b.example")
         #expect(MailGroup.member("two words@example.org") == nil)
         #expect(MailGroup.member("@") == nil)
@@ -258,6 +256,14 @@ struct MailModelTests {
         #expect(added.promptLine == "Task added as suggested: from sam@example.org, subject \"Bill\": \"Pay bill\" (0.25 PH)")
         let long = MailMemoryItem(id: "7", kind: .note, date: F.now, text: String(repeating: "word ", count: 200))
         #expect(long.promptLine.count <= 400)
+        let moved = MailMemoryItem(id: "8", kind: .correction, about: F.mail("b", from: "Service@Zahlfix.example.com", subject: "Geld \"erhalten\""),
+                                   date: F.now, aiTopic: .info, ownerTopic: .finance)
+        #expect(moved.promptLine == "Topic correction: moved mail from service@zahlfix.example.com (\"Geld 'erhalten'\") from info to finance")
+        let bare = MailMemoryItem(id: "9", kind: .correction, date: F.now, ownerTopic: .orders, text: "receipts")
+        #expect(bare.promptLine == "Topic correction: moved a mail from no topic to orders — receipts")
+        let both = MailMemoryItem(id: "10", kind: .correction, date: F.now, from: "a@example.com", aiCategory: .normal, ownerCategory: .other,
+                                  aiTopic: .direct, ownerTopic: .promotions)
+        #expect(both.promptLine == "Correction: from a@example.com: you said normal, owner says other, and moved it from direct to promotions")
     }
 
     @Test func questionsAreNotRepeated() {

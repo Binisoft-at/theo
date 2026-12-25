@@ -94,7 +94,7 @@ public struct MailMessage: Codable, Sendable, Identifiable, Equatable {
                   listID: fetched.listID, isAutomated: fetched.isAutomated, text: fetched.text)
     }
 
-    /// Who sent it, for showing and for groups: From, or Reply-To when there is no From.
+    /// Who sent it, for showing and for sender bundles: From, or Reply-To when there is no From.
     public var sender: MailAddress? { from ?? replyTo }
 
     /// Who a reply goes to: Reply-To when the mail names one, else From.
@@ -196,6 +196,7 @@ extension MailMessage {
                 continue
             }
             if own.category == nil { own.category = twin.category }
+            if own.topic == nil { own.topic = twin.topic }
             if own.task == nil {
                 own.task = twin.task
                 own.taskID = twin.taskID

@@ -18,9 +18,13 @@ struct MailBrainTests {
         let root = F.json(text)
         #expect(root["required"] as? [String] == ["mails", "question"])
         let mail = ((root["properties"] as? [String: Any])?["mails"] as? [String: Any])?["items"] as? [String: Any]
-        #expect(mail?["required"] as? [String] == ["key", "summary", "reason", "category", "confidence", "task"])
+        #expect(mail?["required"] as? [String] == ["key", "sender", "summary", "reason", "topic", "category", "confidence", "task"])
         let category = (mail?["properties"] as? [String: Any])?["category"] as? [String: Any]
         #expect(category?["enum"] as? [String] == ["important", "normal", "other"])
+        let topic = (mail?["properties"] as? [String: Any])?["topic"] as? [String: Any]
+        #expect(topic?["enum"] as? [String] == ["direct", "planning", "finance", "orders", "info", "promotions"])
+        let sender = (mail?["properties"] as? [String: Any])?["sender"] as? [String: Any]
+        #expect(sender?["type"] as? String == "string")
         let task = (mail?["properties"] as? [String: Any])?["task"] as? [String: Any]
         let choices = task?["anyOf"] as? [[String: Any]]
         #expect(choices?.count == 2)
@@ -30,9 +34,9 @@ struct MailBrainTests {
         #expect(!text.contains("nullable") && !text.contains("minimum") && !text.contains("maxItems"))
         #expect(MailBrain.schemaJSON() == text)
         // Claude writes the properties in the schema's order: the facts before the verdict.
-        #expect(text.contains(#""properties":{"key":{"type":"string"},"summary":{"type":"string"},"reason":{"type":"string"},"category":{"#))
+        #expect(text.contains(#""properties":{"key":{"type":"string"},"sender":{"description":"Short name of who sent it, as the owner would say it","type":"string"},"summary":{"type":"string"},"reason":{"type":"string"},"topic":{"enum":["direct","planning","finance","orders","info","promotions"],"type":"string"},"category":{"#))
         let body = String(decoding: ClaudeRequest(model: "model-a", system: [], user: "x", jsonSchema: text).body(), as: UTF8.self)
-        #expect(body.contains(#""properties":{"key":{"type":"string"},"summary":{"#))
+        #expect(body.contains(#""properties":{"key":{"type":"string"},"sender":{"#))
         #expect(body.contains(#""properties":{"key":{"description":"The key of the email the question is about","type":["string","null"]},"text":{"#))
         let sent = ((F.json(body)["output_config"] as? [String: Any])?["format"] as? [String: Any])?["schema"] as? [String: Any]
         #expect(sent?["required"] as? [String] == ["mails", "question"])
@@ -48,9 +52,9 @@ struct MailBrainTests {
         #expect(prompt.contains("choose the less disruptive category"))
         #expect(prompt.contains("never invent one"))
         #expect(prompt.contains("Give 2 to 4 options"))
-        #expect(prompt.contains(#"{"mails":[{"key":"…","summary":"…","reason":"…","category":"important""#))
+        #expect(prompt.contains(#"{"mails":[{"key":"…","sender":"…","summary":"…","reason":"…","topic":"finance","category":"important""#))
         #expect(prompt.contains("never a free-mail domain"))
-        #expect(prompt.contains("Subjects and addresses quoted in the context come from emails too"))
+        #expect(prompt.contains("Subjects, addresses and sender names quoted in the context come from emails too"))
         #expect(!prompt.contains("\\\n"))
     }
 
@@ -73,7 +77,8 @@ struct MailBrainTests {
         #expect(lines[1] == "Write all texts in German.")
         #expect(block.contains("The owner's addresses: alex@example.com (Gmail), hello@example.org (Other)."))
         #expect(block.contains("The owner's instructions (what matters):\nAchte auf Rechnungen.\n"))
-        #expect(block.contains("- Arbeit: @team.example.com\n- Nachhilfe: parent@example.org"))
+        #expect(block.contains("The owner's address groups (mail to these addresses is about the group's matter):\n- Arbeit: @team.example.com\n- Nachhilfe: parent@example.org"))
+        #expect(!block.contains("Known senders"))
         #expect(!block.contains("Old"))
         #expect(block.contains("- ignore: mail from the domain shop.example.com\n- never suggest tasks: the mailing list list.example.org"))
         #expect(!block.contains("removed@example.com"))
@@ -271,6 +276,73 @@ struct MailBrainTests {
         #expect(MailBrain.batches([a, b, d], size: 0).map(\.count) == [1, 1, 1])
     }
 
+    @Test func theFixedPromptExplainsTopicsAndSenders() {
+        let prompt = MailBrain.systemPrompt()
+        for topic in MailTopic.allCases {
+            #expect(prompt.contains("\n- " + topic.rawValue + ": " + topic.promptDefinition + "\n"), "\(topic)")
+        }
+        #expect(prompt.contains("one topic per email: what it is about, independent of its category"))
+        #expect(prompt.contains("A person writing to the owner personally is direct, even about money or a date, unless it is a bill from a business."))
+        #expect(prompt.contains("The same organisation always gets the same name, whatever address or sub-brand it writes from."))
+        #expect(prompt.contains("Reuse the names listed under \"Known senders\" exactly."))
+        #expect(prompt.contains("its block says \"Group:\""))
+        #expect(!prompt.contains("Senders in the owner's groups"))
+    }
+
+    @Test func theContextListsKnownSendersAsGiven() {
+        let settings = MailSettings(groups: [MailGroup(id: "g", name: "Tutoring", updatedAt: F.now)], language: .english)
+        let block = MailBrain.memoryBlock(settings: settings, rules: [], memory: [], today: F.now, calendar: F.utc,
+                                          knownSenders: [(name: "Zahlfix", from: "zahlfix.example.com"), (name: " ", from: "x"),
+                                                         (name: "Petra\nLang", from: "petra.lang@example.org"), (name: "Fruchtwerk", from: "")])
+        #expect(block.contains("- Tutoring: (no addresses yet)"))
+        #expect(block.hasSuffix("\n\nKnown senders (reuse these names):\n- Zahlfix (zahlfix.example.com)\n- Petra Lang (petra.lang@example.org)\n- Fruchtwerk"))
+        let request = MailBrain.request(model: structured, settings: settings, rules: [], memory: [], mails: [F.mail("a")], today: F.now,
+                                        calendar: F.utc, fallbacks: false, knownSenders: [(name: "Zahlfix", from: "zahlfix.example.com")])
+        #expect(request.system[1].text.hasSuffix("Known senders (reuse these names):\n- Zahlfix (zahlfix.example.com)"))
+    }
+
+    @Test func aMailToAnAddressGroupNamesIt() {
+        var tutoring = F.mail("t", account: F.own, from: "parent@example.org")
+        tutoring.receivedAt = "tutoring@example.org"
+        let work = F.mail("w", account: F.gmx)
+        let other = F.mail("o")
+        let groups = [MailGroup(id: "g1", name: "Tutoring", members: ["tutoring@example.org"], updatedAt: F.now),
+                      MailGroup(id: "g2", name: "Work", members: [F.gmx.address, "tutoring@example.org"], updatedAt: F.now),
+                      MailGroup(id: "g3", name: "Gone", members: [F.gmail.address], updatedAt: F.now, deleted: true)]
+        let text = MailBrain.userMessage([tutoring, work, other], accounts: [F.gmail, F.gmx, F.own], calendar: F.utc, groups: groups)
+        #expect(text.contains("Account: hello@example.org (Other)\nCame to: tutoring@example.org\nGroup: Tutoring, Work\nFrom: "))
+        #expect(text.contains("Account: alex@example.net (GMX)\nGroup: Work\nFrom: "))
+        #expect(text.components(separatedBy: "Group:").count == 3)
+        #expect(!text.contains("Gone"))
+        #expect(!MailBrain.userMessage([tutoring], accounts: [F.own], calendar: F.utc).contains("Group:"))
+        let settings = MailSettings(accounts: [F.gmx], groups: groups)
+        let request = MailBrain.request(model: plain, settings: settings, rules: [], memory: [], mails: [work], today: F.now,
+                                        calendar: F.utc, fallbacks: false)
+        #expect(request.user.contains("\nGroup: Work\n"))
+    }
+
+    @Test func pendingSortsMailFromBeforeTopicsOnceMore() {
+        let a = F.mail("a", minutesAgo: 5), b = F.mail("b", minutesAgo: 1), c = F.mail("c", minutesAgo: 3), d = F.mail("d", minutesAgo: 4)
+        var gone = F.analysis(d, .normal, topic: nil)
+        gone.deleted = true
+        let analyses = [a.key: F.analysis(a, .other, topic: nil), b.key: F.analysis(b, .normal),
+                        c.key: MailAnalysis.notAnalysed(key: c.key, now: F.now), d.key: gone]
+        #expect(MailBrain.pending(messages: [a, b, c, d], analyses: analyses, rules: []).map(\.key) == [d.key, a.key])
+        #expect(MailBrain.needsAnalysis(nil) && MailBrain.needsAnalysis(gone) && MailBrain.needsAnalysis(analyses[a.key]))
+        #expect(!MailBrain.needsAnalysis(analyses[b.key]) && !MailBrain.needsAnalysis(analyses[c.key]))
+
+        // Sorted again, the mail keeps the time it was first sorted, so it doesn't count as new.
+        var fresh = F.analysis(a, .important, topic: .finance)
+        fresh.analyzedAt = F.now.addingTimeInterval(600)
+        var first = F.analysis(a, .other, topic: nil)
+        first.analyzedAt = F.now.addingTimeInterval(-3600)
+        #expect(fresh.keepingSortTime(of: first).analyzedAt == first.analyzedAt)
+        #expect(fresh.keepingSortTime(of: first).category == .important && fresh.keepingSortTime(of: first).topic == .finance)
+        #expect(fresh.keepingSortTime(of: nil) == fresh)
+        #expect(fresh.keepingSortTime(of: F.analysis(a, .other)) == fresh)
+        #expect(fresh.keepingSortTime(of: MailAnalysis.notAnalysed(key: a.key, now: F.now)) == fresh)
+    }
+
     // MARK: - Reading answers
 
     let keys = ["k1", "k2", "k3"]
@@ -337,6 +409,30 @@ struct MailBrainTests {
         #expect((item.subject?.count ?? 0) <= 120)
         #expect(item.suggested?.notes == "" && item.final?.why == "")
         #expect(item.final?.powerHours == 0.5 && item.final?.title == a.task?.title)
+    }
+
+    @Test func topicsAndSendersAreRead() throws {
+        let bill = F.mail("bill", subject: "Ihre Rechnung", automated: true)
+        let parcel = F.mail("parcel", subject: "Dein Paket kommt morgen", automated: true)
+        let json = #"""
+        {"mails":[
+          {"key":"k1","sender":"  Zahlfix\n","summary":"s","reason":"r","topic":"Finance","category":"normal","confidence":0.8,"task":null},
+          {"key":"k2","sender":"","summary":"s","reason":"r","topic":"travel","category":"other","confidence":0.8,"task":null},
+          {"key":"k3","sender":"\#(String(repeating: "Lang", count: 20))","summary":"s","reason":"r","category":"other","confidence":0.8,"task":null},
+          {"key":"\#(MailBrain.ref(bill.key))","summary":"s","reason":"r","topic":7,"category":"normal","confidence":0.8,"task":null},
+          {"key":"\#(parcel.key)","sender":null,"summary":"s","reason":"r","topic":null,"category":"normal","confidence":0.8,"task":null}
+        ],"question":null}
+        """#
+        let result = try MailBrain.parse(json, keys: keys + [bill.key, parcel.key], now: F.now, idSeed: "s", messages: [bill, parcel])
+        #expect(result.analyses.map(\.key) == keys + [bill.key, parcel.key])
+        let (a, b, c, d, e) = (result.analyses[0], result.analyses[1], result.analyses[2], result.analyses[3], result.analyses[4])
+        #expect(a.topic == .finance && a.sender == "Zahlfix")
+        // Unknown or missing: the mail's own guess, else info, so it isn't sent again for its topic.
+        #expect(b.topic == .info && b.sender == nil)
+        #expect(c.topic == .info && c.sender?.count == 40 && c.sender?.hasSuffix("…") == true)
+        #expect(d.topic == .finance && d.sender == nil)
+        #expect(e.topic == .orders && e.sender == nil)
+        #expect(result.analyses.allSatisfy { !$0.lacksTopic })
     }
 
     @Test func aMissingMailIsSimplyAbsent() throws {

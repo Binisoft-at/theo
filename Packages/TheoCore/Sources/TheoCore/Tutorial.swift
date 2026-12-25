@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 33
+    public static let version = 34
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -667,10 +667,17 @@ public enum TutorialCatalog {
             goal: .none
         ),
         TutorialStep(
+            id: "mail-pages", since: 34, symbol: "rectangle.stack",
+            title: "Mail by topic",
+            body: "Mail opens on Important: what needs you, with a summary and why. Swipe left, or tap the names on top, for Direct, Planning, Finance, Orders, Info and Promotions, each bundled by sender, so all of one shop or service sits together. Groups are your own addresses: make one for, say, your tutoring addresses, and tapping it shows only mail sent to them. Touch and hold a mail to move it to another topic; Theo learns from that.",
+            macBody: "Mail opens on Important: what needs you, with a summary and why. Click the names on top (\u{2325}\u{2318}\u{2190} and \u{2325}\u{2318}\u{2192}) for Direct, Planning, Finance, Orders, Info and Promotions, each bundled by sender, so all of one shop or service sits together. Groups are your own addresses: make one for, say, your tutoring addresses, and clicking it shows only mail sent to them. Right-click a mail to move it to another topic; Theo learns from that.",
+            goal: .none
+        ),
+        TutorialStep(
             id: "buddy-take", since: 33, symbol: "sparkles",
             title: "Theo's take on your tasks",
-            body: "Lists \u{2192} Buddy: tap Look at My Tasks and Theo reads your open tasks and says where to start, what to watch out for, which themes run through them and what could be tidied up. It only recommends: nothing changes until you do it. Tap a task it names to open it, or ask Theo a question about your tasks. Mail groups like \u{201C}Nachhilfe\u{201D} on the Mail page show only the mails from their addresses, and What Matters to Me in the Mail page\u{2019}s \u{22EF} menu tells Theo what to look out for in your mail.",
-            macBody: "Buddy (\u{21E7}\u{2318}B): click Look at My Tasks and Theo reads your open tasks and says where to start, what to watch out for, which themes run through them and what could be tidied up. It only recommends: nothing changes until you do it. Click a task it names to open it, or ask Theo a question about your tasks. Mail groups like \u{201C}Nachhilfe\u{201D} on the Mail page show only the mails from their addresses, and What Matters to Me in the Mail page\u{2019}s \u{22EF} menu tells Theo what to look out for in your mail.",
+            body: "Lists \u{2192} Buddy: tap Look at My Tasks and Theo reads your open tasks and says where to start, what to watch out for, which themes run through them and what could be tidied up. It only recommends: nothing changes until you do it. Tap a task it names to open it, or ask Theo a question about your tasks. Mail groups like \u{201C}Nachhilfe\u{201D} on the Mail page show only the mail sent to their addresses, and What Matters to Me in the Mail page\u{2019}s \u{22EF} menu tells Theo what to look out for in your mail.",
+            macBody: "Buddy (\u{21E7}\u{2318}B): click Look at My Tasks and Theo reads your open tasks and says where to start, what to watch out for, which themes run through them and what could be tidied up. It only recommends: nothing changes until you do it. Click a task it names to open it, or ask Theo a question about your tasks. Mail groups like \u{201C}Nachhilfe\u{201D} on the Mail page show only the mail sent to their addresses, and What Matters to Me in the Mail page\u{2019}s \u{22EF} menu tells Theo what to look out for in your mail.",
             goal: .none
         ),
         TutorialStep(
@@ -872,6 +879,8 @@ public enum TutorialCatalog {
         "keys-in-lists": .devices, "asks-first": .basics,
         // Version 33.
         "mail-sorted": .connections, "buddy-take": .planning,
+        // Version 34.
+        "mail-pages": .connections,
     ]
 }
 

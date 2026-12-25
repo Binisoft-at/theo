@@ -37,10 +37,11 @@ struct MailDemoTests {
         #expect(keys.count == messages.count)
         #expect(Set(analyses.keys).isSubset(of: keys))
         #expect(analyses.values.allSatisfy { keys.contains($0.key) })
-        #expect(messages.count >= 12)
+        #expect(messages.count >= 22)
         #expect(Set(settings.accounts.map(\.id)) == Set(messages.map(\.accountID)))
         #expect(settings.accounts.map(\.provider) == [.gmail, .gmx, .custom])
-        #expect(settings.liveGroups.map(\.name) == ["Nachhilfe", "Arbeit"])
+        #expect(settings.liveGroups.map(\.name) == ["Tutoring", "Work"])
+        #expect(settings.liveGroups.map(\.members) == [["nachhilfe@example.org"], ["alex@example.net"]])
         #expect(settings.language == .german && !settings.instructions.isEmpty)
     }
 
@@ -50,16 +51,42 @@ struct MailDemoTests {
         #expect(result.unsorted.count == 2)
         #expect(result.ignored.count == 1)
         #expect(result.important.count >= 3 && result.normal.count >= 3 && result.other.count >= 3)
-        #expect(result.suggestions.count == 3)
+        #expect(result.important.count == 3)
+        #expect(result.suggestions.count == 4)
         #expect(result.all.count == messages.count)
         #expect(result.all.allSatisfy { $0.account != nil })
-        let tutoring = settings.groups.first { $0.name == "Nachhilfe" }
+        // The groups are the owner's own addresses: the tutoring alias and the work mailbox.
+        let tutoring = settings.groups.first { $0.name == "Tutoring" }
         let filtered = MailSections.build(messages: messages, analyses: analyses, decisions: [:], rules: [], accounts: settings.accounts,
                                           group: tutoring)
-        #expect(filtered.all.count == 2)
-        let work = settings.groups.first { $0.name == "Arbeit" }
-        #expect(MailSections.build(messages: messages, analyses: analyses, decisions: [:], rules: [], accounts: settings.accounts,
-                                   group: work).all.count >= 2)
+        #expect(filtered.all.count == 3)
+        #expect(filtered.all.allSatisfy { $0.message.receivedAt == "nachhilfe@example.org" })
+        let work = settings.groups.first { $0.name == "Work" }
+        let workMail = MailSections.build(messages: messages, analyses: analyses, decisions: [:], rules: [], accounts: settings.accounts,
+                                          group: work)
+        #expect(workMail.all.count == 3)
+        #expect(workMail.all.allSatisfy { $0.message.accountID == MailDemo.gmxAccountID })
+    }
+
+    @Test func everyTopicHasAPageWithBundles() {
+        let sections = MailSections.build(messages: messages, analyses: analyses, decisions: [:], rules: MailDemo.rules(now: F.now),
+                                          accounts: settings.accounts, group: nil)
+        let pages = MailPagesResult.build(sections)
+        #expect(pages.topics.map(\.topic) == MailTopic.allCases)
+        #expect(pages.important.count == 3 && pages.unsortedCount == 2 && pages.ignored.count == 1)
+        #expect(!pages.moreSuggestions.isEmpty)
+        #expect(pages.page(.finance).map { $0.count >= 4 && $0.importantCount == 1 } == true)
+        let bundles = pages.topics.flatMap(\.bundles)
+        for key in ["zahlfix", "paketblitz", "fruchtwerk", "seitenweise"] {
+            #expect(bundles.contains { $0.id == key && (2...4).contains($0.entries.count) }, "\(key)")
+        }
+        // A bundle of only Other mail comes after the rest of its page.
+        let orders = pages.page(.orders)?.bundles ?? []
+        #expect(orders.last?.id == "fruchtwerk")
+        #expect(analyses.values.allSatisfy { $0.topic != nil && !($0.sender ?? "").isEmpty })
+        #expect(sections.unsorted.allSatisfy { $0.topicIsGuess })
+        let ids = pages.pageIDs.map(\.rawValue)
+        #expect(ids.first == "important" && ids.contains("finance"))
     }
 
     @Test func theDemoIsBelievable() {
@@ -69,7 +96,8 @@ struct MailDemoTests {
         #expect(messages.contains { $0.subject.lowercased().contains("slides") })
         #expect(messages.allSatisfy { $0.date <= F.now && $0.date > F.now.addingTimeInterval(-7 * 86400) })
         let tasks = analyses.values.compactMap(\.task)
-        #expect(tasks.allSatisfy { TaskSuggestion.validDay($0.deadline) != nil && TaskSuggestion.powerHourSteps.contains($0.powerHours) })
+        #expect(tasks.allSatisfy { ($0.deadline == nil || TaskSuggestion.validDay($0.deadline) != nil) && TaskSuggestion.powerHourSteps.contains($0.powerHours) })
+        #expect(tasks.filter { $0.deadline != nil }.count == 3)
         #expect(analyses.values.allSatisfy { !$0.summary.isEmpty && !$0.reason.isEmpty && (0...1).contains($0.confidence) })
         #expect(messages.filter { $0.accountID == MailDemo.gmailAccountID }.contains { $0.gmailMessageID != nil })
         #expect(MailDemo.key("lesson") == messages.first { $0.subject.contains("Nachhilfe") }?.key)

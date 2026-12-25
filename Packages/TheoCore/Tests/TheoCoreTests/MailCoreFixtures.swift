@@ -32,9 +32,11 @@ enum MailCoreFixture {
                            listID: listID, isAutomated: automated, text: text)
     }
 
-    static func analysis(_ m: MailMessage, _ category: MailCategory, task: TaskSuggestion? = nil) -> MailAnalysis {
+    /// An analysis as Claude writes it now; `topic: nil` for one from before topics existed (1.25).
+    static func analysis(_ m: MailMessage, _ category: MailCategory, task: TaskSuggestion? = nil, topic: MailTopic? = .info,
+                         sender: String? = nil) -> MailAnalysis {
         MailAnalysis(key: m.key, category: category, confidence: 0.8, summary: "Summary of " + m.subject, reason: "A reason.",
-                     task: task, analyzedAt: now)
+                     task: task, topic: topic, sender: sender, analyzedAt: now)
     }
 
     static func correction(_ id: String, from: String, to category: MailCategory, mail: String? = nil, daysAgo: Double = 1) -> MailMemoryItem {

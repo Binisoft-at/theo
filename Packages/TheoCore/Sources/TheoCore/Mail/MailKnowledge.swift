@@ -75,18 +75,26 @@ public struct MailAnalysis: Codable, Sendable, Equatable {
     /// Why it is in its category.
     public var reason: String
     public var task: TaskSuggestion?
+    /// What the mail is about; nil only in analyses written before topics existed (1.25).
+    public var topic: MailTopic?
+    /// Who sent it, as the owner would name them: "Zahlfix", "Fruchtwerk", "Petra Lang". The
+    /// same organisation gets the same name whatever address it writes from.
+    public var sender: String?
     public var analyzedAt: Date
     public var updatedAt: Date
     public var deleted: Bool
 
     public init(key: String, category: MailCategory, confidence: Double = 0.5, summary: String = "", reason: String = "",
-                task: TaskSuggestion? = nil, analyzedAt: Date, updatedAt: Date? = nil, deleted: Bool = false) {
+                task: TaskSuggestion? = nil, topic: MailTopic? = nil, sender: String? = nil, analyzedAt: Date,
+                updatedAt: Date? = nil, deleted: Bool = false) {
         self.key = key
         self.category = category
         self.confidence = confidence
         self.summary = summary
         self.reason = reason
         self.task = task
+        self.topic = topic
+        self.sender = sender
         self.analyzedAt = analyzedAt
         self.updatedAt = updatedAt ?? analyzedAt
         self.deleted = deleted
@@ -95,6 +103,47 @@ public struct MailAnalysis: Codable, Sendable, Equatable {
     /// The stand-in for a mail Claude declined to look at: listed as normal, never sent again.
     public static func notAnalysed(key: String, now: Date) -> MailAnalysis {
         MailAnalysis(key: key, category: .normal, confidence: 0, summary: "(not analysed)", analyzedAt: now)
+    }
+
+    /// An analysis made before topics existed, which Claude is asked about once more (the
+    /// "not analysed" stand-in never is).
+    public var lacksTopic: Bool { !deleted && topic == nil && confidence > 0 }
+
+    /// This analysis, replacing `old`: when it only adds the topic to one written before topics
+    /// existed, it keeps the old sorting time, so mail the owner has already seen doesn't count
+    /// as newly sorted.
+    public func keepingSortTime(of old: MailAnalysis?) -> MailAnalysis {
+        guard let old, old.lacksTopic, old.analyzedAt < analyzedAt else { return self }
+        var copy = self
+        copy.analyzedAt = old.analyzedAt
+        return copy
+    }
+
+    // Synced: a topic a later version adds reads as none, rather than losing the analysis.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        key = try c.decode(String.self, forKey: .key)
+        category = try c.decode(MailCategory.self, forKey: .category)
+        confidence = try c.decode(Double.self, forKey: .confidence)
+        summary = try c.decode(String.self, forKey: .summary)
+        reason = try c.decode(String.self, forKey: .reason)
+        task = try c.decodeIfPresent(TaskSuggestion.self, forKey: .task)
+        topic = MailTopic.lenient(c, .topic)
+        sender = (try? c.decodeIfPresent(String.self, forKey: .sender)) ?? nil
+        analyzedAt = try c.decode(Date.self, forKey: .analyzedAt)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        deleted = try c.decode(Bool.self, forKey: .deleted)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case key, category, confidence, summary, reason, task, topic, sender, analyzedAt, updatedAt, deleted
+    }
+}
+
+extension MailTopic {
+    /// A stored topic, or nil when there is none or this version doesn't know it.
+    static func lenient<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) -> MailTopic? {
+        ((try? c.decodeIfPresent(String.self, forKey: key)) ?? nil).flatMap(MailTopic.init(rawValue:))
     }
 }
 
@@ -459,12 +508,13 @@ public struct MailQuestion: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
-/// The owner's grouping of senders ("Nachhilfe": the parents' addresses). Choosing a group on
-/// the Mail page shows only its mail.
+/// A group of the owner's own addresses ("Tutoring": the tutoring mailbox and
+/// tutoring@example.org). Choosing a group on the Mail page shows only the mail sent to them.
 public struct MailGroup: Codable, Sendable, Identifiable, Equatable {
     public var id: String
     public var name: String
-    /// Addresses ("parent@example.org") and whole domains ("@example.org"), lowercased.
+    /// Your addresses ("tutoring@example.org") and whole domains of yours ("@example.org"),
+    /// lowercased.
     public var members: [String]
     public var updatedAt: Date
     public var deleted: Bool
@@ -492,14 +542,19 @@ public struct MailGroup: Codable, Sendable, Identifiable, Equatable {
         return value.contains(".") && !value.hasPrefix(".") && !value.hasSuffix(".") ? "@" + value : nil
     }
 
-    /// Whether the mail's sender (From or Reply-To) is a member, by address or by domain.
-    public func contains(_ m: MailMessage) -> Bool {
-        let senders = [m.from, m.replyTo].compactMap { $0 }
+    /// Whether the mail came to one of the group's addresses: its account's own address is a member,
+    /// or `receivedAt`, a To or a Cc address is a member (domains: the address's domain is within it).
+    /// Who sent it doesn't count.
+    public func contains(_ m: MailMessage, account: MailAccount?) -> Bool {
+        guard !members.isEmpty else { return false }
+        var addresses = [m.receivedAt.trimmingCharacters(in: .whitespaces).lowercased()] + (m.to + m.cc).map(\.address)
+        if let account { addresses.append(account.address) }
+        addresses = addresses.filter { !$0.isEmpty }
         for member in members {
             if member.hasPrefix("@") {
                 let domain = String(member.dropFirst())
-                if senders.contains(where: { MailMatcher.domain($0.domain, isWithin: domain) }) { return true }
-            } else if senders.contains(where: { $0.address == member }) {
+                if addresses.contains(where: { MailMatcher.domain(MailAddress(address: $0).domain, isWithin: domain) }) { return true }
+            } else if addresses.contains(member) {
                 return true
             }
         }
@@ -535,6 +590,9 @@ public struct MailMemoryItem: Codable, Sendable, Identifiable, Equatable {
     public var subject: String?
     public var aiCategory: MailCategory?
     public var ownerCategory: MailCategory?
+    /// A correction of the topic: what Claude said and where the owner moved the mail.
+    public var aiTopic: MailTopic?
+    public var ownerTopic: MailTopic?
     public var suggested: TaskSuggestion?
     public var final: TaskSuggestion?
     /// The owner's note, the discard reason or the answer.
@@ -544,6 +602,7 @@ public struct MailMemoryItem: Codable, Sendable, Identifiable, Equatable {
 
     public init(id: String = UUID().uuidString, kind: Kind, date: Date, mailKey: String? = nil, from: String? = nil,
                 subject: String? = nil, aiCategory: MailCategory? = nil, ownerCategory: MailCategory? = nil,
+                aiTopic: MailTopic? = nil, ownerTopic: MailTopic? = nil,
                 suggested: TaskSuggestion? = nil, final: TaskSuggestion? = nil, text: String? = nil,
                 updatedAt: Date? = nil, deleted: Bool = false) {
         self.id = id
@@ -554,6 +613,8 @@ public struct MailMemoryItem: Codable, Sendable, Identifiable, Equatable {
         self.subject = subject
         self.aiCategory = aiCategory
         self.ownerCategory = ownerCategory
+        self.aiTopic = aiTopic
+        self.ownerTopic = ownerTopic
         self.suggested = suggested
         self.final = final
         self.text = text
@@ -565,11 +626,11 @@ public struct MailMemoryItem: Codable, Sendable, Identifiable, Equatable {
     /// through iCloud's key-value store (1 MB for all of Theo), so only what the prompt reads is
     /// kept: the subject cut short, and of the tasks their title, deadline and Power Hours.
     public init(id: String = UUID().uuidString, kind: Kind, about m: MailMessage, date: Date, aiCategory: MailCategory? = nil,
-                ownerCategory: MailCategory? = nil, suggested: TaskSuggestion? = nil, final: TaskSuggestion? = nil,
-                text: String? = nil) {
+                ownerCategory: MailCategory? = nil, aiTopic: MailTopic? = nil, ownerTopic: MailTopic? = nil,
+                suggested: TaskSuggestion? = nil, final: TaskSuggestion? = nil, text: String? = nil) {
         self.init(id: id, kind: kind, date: date, mailKey: m.key, from: m.sender?.address, subject: MailText.oneLine(m.subject, limit: 120),
-                  aiCategory: aiCategory, ownerCategory: ownerCategory, suggested: MailMemoryItem.short(suggested),
-                  final: MailMemoryItem.short(final), text: text)
+                  aiCategory: aiCategory, ownerCategory: ownerCategory, aiTopic: aiTopic, ownerTopic: ownerTopic,
+                  suggested: MailMemoryItem.short(suggested), final: MailMemoryItem.short(final), text: text)
     }
 
     /// A task as memory keeps it: what `promptLine` reads.
@@ -578,23 +639,29 @@ public struct MailMemoryItem: Codable, Sendable, Identifiable, Equatable {
     }
 
     /// One line for the prompt: "Correction: from x, subject "y": you said other, owner says
-    /// important — note".
+    /// important — note"; for a topic: "Topic correction: moved mail from x ("y") from info to
+    /// finance".
     public var promptLine: String {
         var about: [String] = []
         if let from, !from.isEmpty { about.append("from " + from) }
         // The sender wrote the subject: no quote in it may end the quoted part and make the
         // rest read like one of the owner's decisions.
-        if let subject = subject.map({ MailText.oneLine($0.replacingOccurrences(of: "[\"“”„]", with: "'", options: .regularExpression), limit: 90) }),
-           !subject.isEmpty {
-            about.append("subject \"" + subject + "\"")
-        }
+        let quoted = subject.map({ MailText.oneLine($0.replacingOccurrences(of: "[\"“”„]", with: "'", options: .regularExpression), limit: 90) })
+            .flatMap { $0.isEmpty ? nil : $0 }
+        if let quoted { about.append("subject \"" + quoted + "\"") }
         let what = about.joined(separator: ", ")
         let note = text.map { MailText.oneLine($0, limit: 200) } ?? ""
         var line: String
         switch kind {
+        case .correction where ownerTopic != nil && ownerCategory == nil:
+            var mail = "moved " + (from.map { $0.isEmpty ? "a mail" : "mail from " + $0 } ?? "a mail")
+            if let quoted { mail += " (\"" + quoted + "\")" }
+            line = "Topic correction: " + mail + " from " + (aiTopic?.rawValue ?? "no topic") + " to " + (ownerTopic?.rawValue ?? "?")
+            if !note.isEmpty { line += " — " + note }
         case .correction:
             line = "Correction: " + (what.isEmpty ? "a mail" : what) + ": you said " + (aiCategory?.rawValue ?? "nothing")
                 + ", owner says " + (ownerCategory?.rawValue ?? "?")
+            if let ownerTopic { line += ", and moved it from " + (aiTopic?.rawValue ?? "no topic") + " to " + ownerTopic.rawValue }
             if !note.isEmpty { line += " — " + note }
         case .taskAdded:
             line = "Task added as suggested: " + (what.isEmpty ? "a mail" : what) + ": " + MailMemoryItem.describe(final ?? suggested)
@@ -620,9 +687,34 @@ public struct MailMemoryItem: Codable, Sendable, Identifiable, Equatable {
         details.append(MailText.number(task.powerHours) + " PH")
         return "\"" + MailText.oneLine(task.title, limit: 100) + "\" (" + details.joined(separator: ", ") + ")"
     }
+
+    // Synced: a topic a later version adds reads as none, rather than losing the item.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        kind = try c.decode(Kind.self, forKey: .kind)
+        date = try c.decode(Date.self, forKey: .date)
+        mailKey = try c.decodeIfPresent(String.self, forKey: .mailKey)
+        from = try c.decodeIfPresent(String.self, forKey: .from)
+        subject = try c.decodeIfPresent(String.self, forKey: .subject)
+        aiCategory = try c.decodeIfPresent(MailCategory.self, forKey: .aiCategory)
+        ownerCategory = try c.decodeIfPresent(MailCategory.self, forKey: .ownerCategory)
+        aiTopic = MailTopic.lenient(c, .aiTopic)
+        ownerTopic = MailTopic.lenient(c, .ownerTopic)
+        suggested = try c.decodeIfPresent(TaskSuggestion.self, forKey: .suggested)
+        final = try c.decodeIfPresent(TaskSuggestion.self, forKey: .final)
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        deleted = try c.decode(Bool.self, forKey: .deleted)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, date, mailKey, from, subject, aiCategory, ownerCategory, aiTopic, ownerTopic, suggested, final, text, updatedAt, deleted
+    }
 }
 
-/// The owner's decisions about one mail: a category he set and what happened to its suggestion.
+/// The owner's decisions about one mail: a category or topic he set and what happened to its
+/// suggestion.
 public struct MailDecision: Codable, Sendable, Equatable {
     public enum TaskState: String, Codable, Sendable {
         case added, discarded
@@ -631,19 +723,36 @@ public struct MailDecision: Codable, Sendable, Equatable {
     public var key: String
     /// The category he chose; nil keeps Claude's or the rule's.
     public var category: MailCategory?
+    /// The topic he moved it to; wins over Claude's.
+    public var topic: MailTopic?
     public var task: TaskState?
     /// The task made from the suggestion, when added.
     public var taskID: String?
     public var updatedAt: Date
     public var deleted: Bool
 
-    public init(key: String, category: MailCategory? = nil, task: TaskState? = nil, taskID: String? = nil,
+    public init(key: String, category: MailCategory? = nil, topic: MailTopic? = nil, task: TaskState? = nil, taskID: String? = nil,
                 updatedAt: Date, deleted: Bool = false) {
         self.key = key
         self.category = category
+        self.topic = topic
         self.task = task
         self.taskID = taskID
         self.updatedAt = updatedAt
         self.deleted = deleted
     }
+
+    // Synced: a topic a later version adds reads as none, rather than losing the decision.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        key = try c.decode(String.self, forKey: .key)
+        category = try c.decodeIfPresent(MailCategory.self, forKey: .category)
+        topic = MailTopic.lenient(c, .topic)
+        task = try c.decodeIfPresent(TaskState.self, forKey: .task)
+        taskID = try c.decodeIfPresent(String.self, forKey: .taskID)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        deleted = try c.decode(Bool.self, forKey: .deleted)
+    }
+
+    enum CodingKeys: String, CodingKey { case key, category, topic, task, taskID, updatedAt, deleted }
 }
