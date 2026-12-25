@@ -259,6 +259,8 @@ struct MailEntryHeader: View {
     let entry: MailEntry
     var avatarSide = MailAvatarSide()
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         let sender = MailEntryText.sender(entry)
         let chip = MailAccountChip(address: entry.message.receivedAt, color: MailLook.accountColor(entry.account))
@@ -270,7 +272,12 @@ struct MailEntryHeader: View {
             .theoFont(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)
-        HStack(alignment: .center, spacing: MailAvatarSide.gap) {
+        // With the largest text the avatar goes above, so the address, topic and time have the
+        // card's whole width instead of being cut short beside it.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: MailAvatarSide.gap))
+        layout {
             MailSenderAvatar(name: sender, key: MailSenders.key(for: entry), side: avatarSide.value)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: sender)
@@ -289,6 +296,11 @@ struct MailEntryHeader: View {
                             topic
                             when
                         }
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        chip
+                        topic
+                        when
                     }
                 }
             }
