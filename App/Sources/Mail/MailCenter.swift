@@ -899,20 +899,19 @@ final class MailCenter {
         if let current = entry(key: key), current.topic == topic { return nil }
         let previous = allDecisions.first { $0.key == key }
         // A deleted decision's old choices don't come back with the topic.
-        var decision = previous.flatMap { $0.deleted ? nil : $0 } ?? MailDecision(key: key, updatedAt: Date())
+        let live: MailDecision? = previous?.deleted == false ? previous : nil
+        var decision = live ?? MailDecision(key: key, updatedAt: Date())
         decision.topic = topic
         decision.deleted = false
         decision.updatedAt = Self.after(previous?.updatedAt, Date())
         putDecision(decision)
-        var memoryID: String?
-        if let m = message(key: key) {
-            // A topic move, not a category correction: no categories, so the "Theo noticed"
-            // patterns (which read the categories) leave it alone.
-            let item = MailMemoryItem(kind: .correction, about: m, date: Date(), aiTopic: analyses[key]?.topic,
-                                      ownerTopic: topic)
-            memoryID = item.id
-            remember(item)
+        // A topic move, not a category correction: no categories, so the "Theo noticed" patterns
+        // (which read the categories) leave it alone.
+        let item = message(key: key).map { m in
+            MailMemoryItem(kind: .correction, about: m, date: Date(), aiTopic: analyses[key]?.topic, ownerTopic: topic)
         }
+        if let item { remember(item) }
+        let memoryID = item?.id
         return { [weak self] in
             guard let self else { return }
             let current = self.allDecisions.first { $0.key == key }
