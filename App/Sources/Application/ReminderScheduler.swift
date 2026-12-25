@@ -218,6 +218,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 intentIdentifiers: [],
                 options: []
             ),
+            UNNotificationCategory(identifier: FocusAlerts.quietDoneCategory, actions: [], intentIdentifiers: [], options: []),
             UNNotificationCategory(
                 identifier: FocusAlerts.breakCategory,
                 actions: [
@@ -799,6 +800,13 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 MariaLink.openUltraRest()
                 quiet.call()
             }
+            return
+        }
+        #endif
+        #if os(macOS)
+        // "Focus done" while Theo runs with the break screen on: the screen says it.
+        if notification.request.content.categoryIdentifier == FocusAlerts.quietDoneCategory {
+            MainThreadCompletion { completionHandler([.list]) }.call()
             return
         }
         #endif

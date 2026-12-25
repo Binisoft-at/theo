@@ -51,31 +51,70 @@ struct FocusBreakTests {
 
     @Test func anotherDevicesComingBreakIsBookedForItsStart() {
         let start = now.addingTimeInterval(600)
-        #expect(FocusBreakPlan.alert(for: beacon(), ownDevice: "iphone-1", now: now, alerted: nil) == .at(start))
+        #expect(FocusBreakPlan.alert(for: beacon(), ownDevice: "iphone-1", now: now, alerted: []) == .at(start))
         // Booked already: booked again for the same moment (it replaces itself).
-        #expect(FocusBreakPlan.alert(for: beacon(), ownDevice: "iphone-1", now: now, alerted: start) == .at(start))
+        #expect(FocusBreakPlan.alert(for: beacon(), ownDevice: "iphone-1", now: now, alerted: [start]) == .at(start))
     }
 
     @Test func ownPausedOrStoppedTimersAskForNothing() {
-        #expect(FocusBreakPlan.alert(for: beacon(), ownDevice: "mac-1", now: now, alerted: nil) == .none)
-        #expect(FocusBreakPlan.alert(for: beacon(at: nil), ownDevice: "iphone-1", now: now, alerted: nil) == .none)
-        #expect(FocusBreakPlan.alert(for: nil, ownDevice: "iphone-1", now: now, alerted: nil) == .none)
+        #expect(FocusBreakPlan.alert(for: beacon(), ownDevice: "mac-1", now: now, alerted: []) == .none)
+        #expect(FocusBreakPlan.alert(for: beacon(at: nil), ownDevice: "iphone-1", now: now, alerted: []) == .none)
+        #expect(FocusBreakPlan.alert(for: nil, ownDevice: "iphone-1", now: now, alerted: []) == .none)
         // A clock that's far off.
-        #expect(FocusBreakPlan.alert(for: beacon(at: 7 * 3600), ownDevice: "iphone-1", now: now, alerted: nil) == .none)
+        #expect(FocusBreakPlan.alert(for: beacon(at: 7 * 3600), ownDevice: "iphone-1", now: now, alerted: []) == .none)
     }
 
     @Test func aBreakLearnedLateIsSaidOnceAndOnlyEarlyOn() {
         // Began a minute ago, nobody said so here: now.
-        #expect(FocusBreakPlan.alert(for: beacon(at: -60), ownDevice: "iphone-1", now: now, alerted: nil) == .now)
+        #expect(FocusBreakPlan.alert(for: beacon(at: -60), ownDevice: "iphone-1", now: now, alerted: []) == .now)
         // Said already.
         #expect(FocusBreakPlan.alert(for: beacon(at: -60), ownDevice: "iphone-1", now: now,
-                                     alerted: now.addingTimeInterval(-60)) == .none)
+                                     alerted: [now.addingTimeInterval(-60)]) == .none)
         // An earlier break was said; this is a new one.
         #expect(FocusBreakPlan.alert(for: beacon(at: -60), ownDevice: "iphone-1", now: now,
-                                     alerted: now.addingTimeInterval(-3600)) == .now)
+                                     alerted: [now.addingTimeInterval(-3600)]) == .now)
         // Too far into the break, or over.
-        #expect(FocusBreakPlan.alert(for: beacon(at: -240), ownDevice: "iphone-1", now: now, alerted: nil) == .none)
-        #expect(FocusBreakPlan.alert(for: beacon(at: -120, minutes: 1), ownDevice: "iphone-1", now: now, alerted: nil) == .none)
+        #expect(FocusBreakPlan.alert(for: beacon(at: -240), ownDevice: "iphone-1", now: now, alerted: []) == .none)
+        #expect(FocusBreakPlan.alert(for: beacon(at: -120, minutes: 1), ownDevice: "iphone-1", now: now, alerted: []) == .none)
+    }
+
+    @Test func anotherDevicesNothingNeverTakesBackTheMacsBreak() {
+        let mac = beacon("mac-1", at: 600, written: 0)
+        // The iPad's old paused timer, written later.
+        let pad = FocusBeacon(device: "ipad-1", place: "iPad", breakAt: nil, breakMinutes: 10, title: "Focus",
+                              updatedAt: now.addingTimeInterval(30))
+        let decision = FocusBreakPlan.decide([mac, pad], ownDevice: "iphone-1", now: now, alerted: [])
+        #expect(decision.alert == .at(now.addingTimeInterval(600)))
+        #expect(decision.beacon == mac)
+        // The Mac's own newer word does take it back.
+        let stopped = beacon("mac-1", at: nil, written: 40)
+        #expect(FocusBreakPlan.decide([mac, pad, stopped], ownDevice: "iphone-1", now: now, alerted: []).alert == .none)
+        // This iPhone's own word is never followed.
+        #expect(FocusBreakPlan.decide([beacon("iphone-1")], ownDevice: "iphone-1", now: now, alerted: []).alert == .none)
+        #expect(FocusBreakPlan.decide([], ownDevice: "iphone-1", now: now, alerted: []) == BreakDecision(alert: .none, beacon: nil))
+    }
+
+    @Test func aBreakToSayNowComesBeforeOneAhead() {
+        let soon = beacon("mac-1", at: 300)
+        let later = FocusBeacon(device: "ipad-1", place: "iPad", breakAt: now.addingTimeInterval(900), breakMinutes: 10,
+                                title: "Focus", updatedAt: now)
+        #expect(FocusBreakPlan.decide([later, soon], ownDevice: "iphone-1", now: now, alerted: []).alert == .at(now.addingTimeInterval(300)))
+        let begun = FocusBeacon(device: "ipad-1", place: "iPad", breakAt: now.addingTimeInterval(-30), breakMinutes: 10,
+                                title: "Focus", updatedAt: now)
+        let decision = FocusBreakPlan.decide([soon, begun], ownDevice: "iphone-1", now: now, alerted: [])
+        #expect(decision.alert == .now)
+        #expect(decision.beacon == begun)
+    }
+
+    @Test func saidBreaksAreRememberedAFew() {
+        var alerted: [Date] = []
+        for minute in 0..<10 { alerted = FocusBreakPlan.remembering(now.addingTimeInterval(Double(minute) * 60), in: alerted) }
+        #expect(alerted.count == FocusBreakPlan.rememberedAlerts)
+        #expect(alerted.last == now.addingTimeInterval(540))
+        // The same start again isn't kept twice.
+        let again = FocusBreakPlan.remembering(now.addingTimeInterval(540.3), in: alerted)
+        #expect(again.count == FocusBreakPlan.rememberedAlerts)
+        #expect(again.filter { abs($0.timeIntervalSince(now.addingTimeInterval(540))) < 1 }.count == 1)
     }
 
     @Test func holdingCountsUpToTenSeconds() {

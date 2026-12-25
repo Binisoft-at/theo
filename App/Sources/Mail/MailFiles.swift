@@ -75,12 +75,13 @@ enum MailCloudKeys {
     /// list, and `pull` has nothing to merge for it.
     static let sorting = "mail.sorting"
 
-    /// An iCloud key-value change that brought only mail lists or other devices' focus time.
+    /// An iCloud key-value change that brought only mail lists, other devices' focus time or
+    /// their next break (`FocusBreakShare`).
     /// Mail writes come with every analysis batch and every Add, ✕ or correction elsewhere: the
     /// calendar bridges, which look again at every change, have nothing to do for them.
     static func onlyMailOrFocus(_ note: Notification) -> Bool {
         guard let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String], !keys.isEmpty else { return false }
-        return keys.allSatisfy { $0.hasPrefix("mail.") || FocusLog.isLogKey($0) }
+        return keys.allSatisfy { $0.hasPrefix("mail.") || FocusLog.isLogKey($0) || $0.hasPrefix("focusBreak.") }
     }
 }
 

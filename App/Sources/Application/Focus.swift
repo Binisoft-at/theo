@@ -47,6 +47,11 @@ struct FocusSession: Codable, Equatable {
 enum FocusAlerts {
     /// "Focus done" (the break has started): Skip Break, Stop Focus.
     static let doneCategory = "theo.focus.done"
+    /// "Focus done" on a Mac with the break screen: no buttons (Skip Break would be a way
+    /// around the screen), and it goes once the screen is up (`BreakScreen`).
+    static let quietDoneCategory = "theo.focus.done.quiet"
+    /// The pending "Focus done" banner.
+    static let doneIdentifier = "theo.focus"
     /// "Break's over": Start Focus, Stop Focus.
     static let breakCategory = "theo.focus.break"
     /// Skip Break and Start Focus: the next focus stretch starts now.
@@ -65,7 +70,7 @@ enum FocusAlerts {
 
 extension AppModel {
     private static let focusKey = "focusSession"
-    private static let focusNotificationID = "theo.focus"
+    private static let focusNotificationID = FocusAlerts.doneIdentifier
 
     var focusMinutes: Double {
         let value = UserDefaults.standard.integer(forKey: Prefs.focusMinutes)
@@ -346,7 +351,7 @@ extension AppModel {
         #if os(iOS)
         // The break begins while Theo is on the iPhone's screen: Maria's Ultra-Rest opens by
         // itself (not for a break that began a while ago, caught up only now).
-        if ranOut, session.phase == .rest, now.timeIntervalSince(session.startedAt) < 30,
+        if ranOut, mirrorsFocus, session.phase == .rest, now.timeIntervalSince(session.startedAt) < 30,
            UIApplication.shared.applicationState == .active, MariaLink.opensBreaks {
             MariaLink.openUltraRest()
         }
@@ -403,14 +408,7 @@ extension AppModel {
         var requests: [UNNotificationRequest] = []
         switch session.phase {
         case .focus:
-            #if os(macOS)
-            // The break screen says it, over every screen, with a sound: no banner (whose Skip
-            // Break would be a way around it).
-            let banner = !BreakScreen.isOn
-            #else
-            let banner = true
-            #endif
-            if banner {
+            do {
                 let content = UNMutableNotificationContent()
                 content.title = "Focus done"
                 #if os(iOS)
@@ -422,6 +420,11 @@ extension AppModel {
                 #endif
                 content.sound = .default
                 content.categoryIdentifier = FocusAlerts.doneCategory
+                #if os(macOS)
+                // The break screen says it, over every screen: the banner only for a Theo that
+                // isn't running then, without Skip Break (a way around the screen).
+                if BreakScreen.isOn && mirrorsFocus { content.categoryIdentifier = FocusAlerts.quietDoneCategory }
+                #endif
                 content.threadIdentifier = FocusAlerts.thread
                 content.userInfo = [FocusAlerts.userInfoKey: FocusAlerts.doneKind]
                 requests.append(UNNotificationRequest(identifier: Self.focusNotificationID, content: content,

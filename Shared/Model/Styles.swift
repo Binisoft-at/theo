@@ -288,6 +288,9 @@ enum Prefs {
     /// iPhone: a break (this iPhone's or another device's) opens Maria's Ultra-Rest. This
     /// iPhone only, on unless turned off.
     static let breakInMaria = "breakInMaria"
+    /// iPhone: rings when another device's focus timer (the Mac's) gives a break. This iPhone
+    /// only, on unless turned off.
+    static let breaksFromOtherDevices = "breaksFromOtherDevices"
     /// Power Hours every new task starts with (0 = none).
     static let defaultEstimate = "defaultEstimate"
     /// Theo's text size (`TextSizeChoice`).

@@ -2,6 +2,7 @@
 import AppKit
 import SwiftUI
 import TheoCore
+import UserNotifications
 
 /// The break on the Mac: when a focus stretch runs out, a sound plays and every screen is
 /// covered until the break is over, so the timer no longer slides into the break unnoticed.
@@ -58,21 +59,37 @@ final class BreakScreen {
     // MARK: - Covering the screens
 
     private func raise() {
-        guard windows.isEmpty else { return }
+        // No screen (a closed lid waking up): the screens' change covers them once they're back.
+        guard windows.isEmpty, !NSScreen.screens.isEmpty else { return }
         model.endHold()
         windows = NSScreen.screens.map(makeWindow(on:))
-        NSApp.activate()
+        // Key without activating Theo, as the Quick Add panel: the app in front stays in front
+        // (and gets the keyboard back afterwards), while the cover takes the clicks and the
+        // Space key. A hidden Theo (⌘H) shows it too.
+        NSApp.unhideWithoutActivation()
         let main = windows.first { $0.screen == NSScreen.main } ?? windows.first
         for window in windows {
             window.orderFrontRegardless()
         }
-        main?.makeKeyAndOrderFront(nil)
+        main?.makeKey()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.6
             for window in windows { window.animator().alphaValue = 1 }
         }
         NSSound(named: "Glass")?.play()
+        clearDoneBanner()
         ShotLog.note("break screen up on \(windows.count) screen(s)")
+    }
+
+    /// The "Focus done" banner (booked in case Theo isn't running when the stretch ends) goes:
+    /// the cover says it. Once more a moment later, for a banner that came a little after.
+    private func clearDoneBanner() {
+        let center = UNUserNotificationCenter.current()
+        center.removeDeliveredNotifications(withIdentifiers: [FocusAlerts.doneIdentifier])
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            center.removeDeliveredNotifications(withIdentifiers: [FocusAlerts.doneIdentifier])
+        }
     }
 
     private func lower() {
@@ -91,8 +108,11 @@ final class BreakScreen {
     }
 
     private func makeWindow(on screen: NSScreen) -> BreakWindow {
-        let window = BreakWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = BreakWindow(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
+                                 backing: .buffered, defer: false)
         window.setFrame(screen.frame, display: false)
+        window.hidesOnDeactivate = false
+        window.becomesKeyOnlyIfNeeded = false
         // Over every window, the menu bar and the Dock, on every Space and over full-screen apps.
         window.level = .screenSaver
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -107,7 +127,7 @@ final class BreakScreen {
         window.onSpace = { down in
             if down { model.beginHold() } else { model.endHold() }
         }
-        window.contentView = NSHostingView(rootView: BreakScreenView(model: model))
+        window.contentView = FirstClickHostingView(rootView: BreakScreenView(model: model))
         return window
     }
 
@@ -144,9 +164,10 @@ final class BreakScreen {
         observers.append(center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 let screen = BreakScreen.shared
-                guard screen.isShown, let app = AppModel.shared else { return }
+                guard let app = AppModel.shared else { return }
                 for window in screen.windows { window.orderOut(nil) }
                 screen.windows = []
+                // Also when nothing was covered: a break that began without a screen.
                 screen.update(for: app)
             }
         })
@@ -161,8 +182,9 @@ final class BreakScreen {
     }
 }
 
-/// A borderless window that takes the keyboard: the Space key holds Keep Working.
-private final class BreakWindow: NSWindow {
+/// A borderless panel that takes the keyboard without activating Theo: the Space key holds
+/// Keep Working.
+private final class BreakWindow: NSPanel {
     var onSpace: ((Bool) -> Void)?
 
     override var canBecomeKey: Bool { true }
@@ -180,6 +202,11 @@ private final class BreakWindow: NSWindow {
         }
         super.sendEvent(event)
     }
+}
+
+/// The first click on the cover already presses Keep Working (no click just to bring it in).
+private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// What every screen's cover shows, and the hold shared between them.

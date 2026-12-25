@@ -82,6 +82,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.keepWorkingMinutes) private var keepWorkingMinutes = HoldToKeepWorking.standardMinutes
     #else
     @AppStorage(Prefs.breakInMaria) private var breakInMaria = true
+    @AppStorage(Prefs.breaksFromOtherDevices) private var breaksFromOtherDevices = true
     #endif
     @AppStorage(Prefs.defaultEstimate) private var defaultEstimate = 0.25
     @AppStorage(Prefs.reviewPowerHours) private var reviewPowerHours = true
@@ -747,6 +748,8 @@ struct SettingsView: View {
             Toggle(isOn: $breakScreen) {
                 SettingLabel("Break Screen", symbol: "rectangle.inset.filled", color: .mint)
             }
+            // The stretch that runs gets its banner booked anew (with or without Skip Break).
+            .onChange(of: breakScreen) { app.saveFocus() }
             Picker(selection: $keepWorkingMinutes) {
                 ForEach(HoldToKeepWorking.choices, id: \.self) { minutes in
                     Text("\(minutes) min").tag(minutes)
@@ -757,10 +760,15 @@ struct SettingsView: View {
             .disabled(!breakScreen)
             #else
             if UIDevice.current.userInterfaceIdiom == .phone {
+                Toggle(isOn: $breaksFromOtherDevices) {
+                    SettingLabel("Breaks from Other Devices", symbol: "macbook.and.iphone", color: .mint)
+                }
+                .onChange(of: breaksFromOtherDevices) { FocusBreakShare.follow(app: app) }
                 Toggle(isOn: $breakInMaria) {
                     SettingLabel("Ultra-Rest in Maria", symbol: "figure.mind.and.body", color: .mint)
                 }
                 .disabled(!MariaLink.isInstalled)
+                .onChange(of: breakInMaria) { FocusBreakShare.follow(app: app) }
             }
             #endif
         } header: {
@@ -778,10 +786,11 @@ struct SettingsView: View {
         return base + " When a stretch ends, a sound plays and the break screen covers every screen until the break is over. To go on, hold Keep Working for 10 seconds."
         #else
         guard UIDevice.current.userInterfaceIdiom == .phone else { return base }
+        let others = " Breaks from Other Devices: this iPhone rings when your Mac\u{2019}s timer gives a break."
         guard MariaLink.isInstalled else {
-            return base + " With Maria on this iPhone, a break (also one of your Mac\u{2019}s timer) opens its short Ultra-Rest."
+            return base + others + " With Maria on this iPhone, a break opens its short Ultra-Rest."
         }
-        return base + " When a break starts, here or on your Mac, Theo opens Maria\u{2019}s short Ultra-Rest, or a banner asks you to tap for it."
+        return base + others + " Ultra-Rest in Maria: a break, here or on your Mac, opens Maria\u{2019}s short Ultra-Rest, or the banner asks you to tap for it."
         #endif
     }
 

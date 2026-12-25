@@ -37,12 +37,14 @@ enum FocusBreakShare {
         #endif
     }
 
-    /// When the session's break starts or started; nil when none is coming.
+    /// When the session's break starts or started; nil when none is coming. A running break
+    /// keeps its first start across Pause, Resume and +5 min (`FocusPhaseClock` keeps its full
+    /// length), so the iPhone doesn't take it for a new one.
     static func breakStart(of session: FocusSession?) -> Date? {
         guard let session, !session.isPaused else { return nil }
         switch session.phase {
         case .focus: return session.startedAt.addingTimeInterval(session.duration)
-        case .rest: return session.startedAt
+        case .rest: return session.startedAt.addingTimeInterval(session.duration - FocusPhaseClock.length(of: session))
         }
     }
 
@@ -129,29 +131,43 @@ enum FocusBreakShare {
         app.mirrorsFocus && UIDevice.current.userInterfaceIdiom == .phone
     }
 
-    /// Books, moves or takes back the banner for the newest word from another device.
+    /// Settings → Reminders & Focus → Focus Timer → Breaks from Other Devices (on unless off).
+    static var isOn: Bool {
+        UserDefaults.standard.object(forKey: Prefs.breaksFromOtherDevices) as? Bool ?? true
+    }
+
+    /// Books, moves or takes back the banner for the other devices' breaks (each device's
+    /// newest word counts, `FocusBreakPlan.decide`).
     static func follow(app: AppModel) {
         guard follows(app) else { return }
-        let others = (cloudBeacons() + taskBeacons(app.store)).filter { $0.device != deviceID }
-        guard let newest = FocusBeacon.newest(others) else { return }
-        let defaults = UserDefaults.standard
-        let alertedTime = defaults.double(forKey: alertedKey)
-        let alerted: Date? = alertedTime > 0 ? Date(timeIntervalSince1970: alertedTime) : nil
         let center = UNUserNotificationCenter.current()
+        guard isOn else {
+            center.removePendingNotificationRequests(withIdentifiers: [notificationID])
+            return
+        }
+        let beacons = cloudBeacons() + taskBeacons(app.store)
+        let defaults = UserDefaults.standard
+        let alerted = (defaults.array(forKey: alertedKey) as? [Double] ?? []).map(Date.init(timeIntervalSince1970:))
         let now = Date()
-        switch FocusBreakPlan.alert(for: newest, ownDevice: deviceID, now: now, alerted: alerted) {
+        let decision = FocusBreakPlan.decide(beacons, ownDevice: deviceID, now: now, alerted: alerted)
+        func remember(_ start: Date) {
+            let kept = FocusBreakPlan.remembering(start, in: alerted)
+            defaults.set(kept.map(\.timeIntervalSince1970), forKey: alertedKey)
+        }
+        switch decision.alert {
         case .none:
             center.removePendingNotificationRequests(withIdentifiers: [notificationID])
         case .at(let start):
-            defaults.set(start.timeIntervalSince1970, forKey: alertedKey)
-            book(newest, after: start.timeIntervalSince(now))
+            guard let beacon = decision.beacon else { return }
+            remember(start)
+            book(beacon, after: start.timeIntervalSince(now))
         case .now:
-            guard let start = newest.breakAt else { return }
-            defaults.set(start.timeIntervalSince1970, forKey: alertedKey)
+            guard let beacon = decision.beacon, let start = beacon.breakAt else { return }
+            remember(start)
             if UIApplication.shared.applicationState == .active && MariaLink.opensBreaks {
                 MariaLink.openUltraRest()
             } else {
-                book(newest, after: 1)
+                book(beacon, after: 1)
             }
         }
     }

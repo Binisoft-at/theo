@@ -27,7 +27,8 @@
   rings and opens Maria's short Ultra-Rest. iOS lets Theo open Maria by itself only while Theo is
   on screen; otherwise the banner says "Tap for Ultra-Rest in Maria". During a break the timer
   has an **Ultra-Rest in Maria** button too. The iPhone learns of the Mac's timer through your
-  iCloud, usually within seconds.
+  iCloud, usually within seconds. **Breaks from Other Devices** and **Ultra-Rest in Maria** in
+  Settings → Reminders & Focus → Focus Timer turn each part off on that iPhone.
 
 ## New in 1.26: Mail by topic
 

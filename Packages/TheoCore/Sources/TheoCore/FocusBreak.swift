@@ -81,15 +81,48 @@ public enum FocusBreakPlan {
     /// would only be in the way.
     public static let latestNotice: TimeInterval = 3 * 60
 
-    /// `alerted`: the break start this device already booked a banner for or announced.
-    public static func alert(for beacon: FocusBeacon?, ownDevice: String, now: Date, alerted: Date?) -> BreakAlert {
+    /// How many break starts a device remembers as said (`alerted`).
+    public static let rememberedAlerts = 6
+
+    /// `alerted`: the break starts this device already booked a banner for or announced.
+    public static func alert(for beacon: FocusBeacon?, ownDevice: String, now: Date, alerted: [Date]) -> BreakAlert {
         guard let beacon, beacon.device != ownDevice, let start = beacon.breakAt else { return .none }
         if start > now {
             return start.timeIntervalSince(now) <= furthestAhead ? .at(start) : .none
         }
         let end = start.addingTimeInterval(Double(max(beacon.breakMinutes, 1)) * 60)
-        guard now < end, now.timeIntervalSince(start) <= latestNotice, !sameMoment(alerted, start) else { return .none }
+        guard now < end, now.timeIntervalSince(start) <= latestNotice,
+              !alerted.contains(where: { sameMoment($0, start) }) else { return .none }
         return .now
+    }
+
+    /// What to do about several devices' words: each device's newest one counts, so an iPad's
+    /// "nothing coming" never takes back the Mac's break. A break to say now comes first, else
+    /// the soonest one ahead; nothing only when no device has a break coming.
+    public static func decide(_ beacons: [FocusBeacon], ownDevice: String, now: Date, alerted: [Date]) -> BreakDecision {
+        let latest = Dictionary(grouping: beacons.filter { $0.device != ownDevice }, by: \.device)
+            .values.compactMap { FocusBeacon.newest($0) }
+            .sorted { $0.device < $1.device }
+        var soonest: BreakDecision?
+        for beacon in latest {
+            switch alert(for: beacon, ownDevice: ownDevice, now: now, alerted: alerted) {
+            case .now:
+                return BreakDecision(alert: .now, beacon: beacon)
+            case .at(let date):
+                if case .at(let other)? = soonest?.alert, other <= date { continue }
+                soonest = BreakDecision(alert: .at(date), beacon: beacon)
+            case .none:
+                continue
+            }
+        }
+        return soonest ?? BreakDecision(alert: .none, beacon: nil)
+    }
+
+    /// `alerted` with `start` added, the oldest let go past `rememberedAlerts`.
+    public static func remembering(_ start: Date, in alerted: [Date]) -> [Date] {
+        var kept = alerted.filter { !sameMoment($0, start) }
+        kept.append(start)
+        return Array(kept.suffix(rememberedAlerts))
     }
 
     /// Two moments within a second of each other (both nil counts as the same).
@@ -99,6 +132,17 @@ public enum FocusBreakPlan {
         case let (a?, b?): return abs(a.timeIntervalSince(b)) < 1
         default: return false
         }
+    }
+}
+
+/// What a device does about the breaks of its owner's other devices, and whose break it is.
+public struct BreakDecision: Equatable, Sendable {
+    public var alert: BreakAlert
+    public var beacon: FocusBeacon?
+
+    public init(alert: BreakAlert, beacon: FocusBeacon?) {
+        self.alert = alert
+        self.beacon = beacon
     }
 }
 
