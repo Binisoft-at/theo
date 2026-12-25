@@ -15,6 +15,29 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.26: Mail by topic
+
+- **Important first**: Mail opens on **Important**, only what needs you: each mail with a short
+  summary, **why** it matters and the task Theo suggests. Under it, **More Suggestions** collects
+  the tasks Theo found in your other mail, so none of them hides on another page.
+- **A page per topic**: swipe left, or tap the names on top, for **Direct** (people writing to
+  you), **Planning**, **Finance**, **Orders**, **Info** and **Promotions**. Each name shows how
+  many mails it holds. On the Mac, click the names or press ⌥⌘← and ⌥⌘→ (with a keyboard on the
+  iPad too). Theo remembers the page you were on.
+- **Bundled by sender**: on each page all mail from one shop or service sits together, named the
+  way you'd say it ("PayPal 3", "Apple 2"), even when it writes from different addresses. Tap a
+  bundle to open it in place. Senders with something important come first; newsletters and the
+  like go last, a little quieter.
+- **Move to Topic**: touch and hold a mail (right-click on the Mac) → **Move to Topic**, or pick
+  the **Topic** in a mail's details. Theo keeps your choice and learns from it; **Undo** in the
+  message that follows takes it back.
+- **Groups are your own addresses**: make a group such as "Tutoring" from your tutoring Gmail and
+  tutoring@ of your own domain (Mail → ⋯ → Mail Groups, or Settings → Connections → Mail). Tap the
+  group above the pages and every page shows only the mail sent to those addresses. A mail's
+  details offer **Add … to a Group…** for the address it came to.
+- Mail that 1.25 sorted is read by Claude once more after the update, to find its topic and its
+  sender's name (a one-time cost; until then it sits on the page that fits it at first glance).
+
 ## New in 1.25: Theo reads your mail, and gives its take on your tasks
 
 - **Mail** (iPhone tab bar; ⇧⌘E in the iPad and Mac sidebar): connect Gmail, GMX, web.de or a
@@ -22,8 +45,9 @@
   reads, never sends, moves or deletes). Theo fetches the last week's mail and sorts it from
   every inbox into **Important**, **Normal** and **Other**. Each mail shows the address it came
   to. Important mails get a short summary and **why** they matter.
-- **Groups**: put addresses together, like "Nachhilfe", and the chip on top of the Mail page
-  shows only their mails. A whole domain works too ("@school.example.org").
+- **Groups**: put your own addresses together, like "Nachhilfe", and the chip on top of the Mail
+  page shows only the mail sent to them. A whole domain works too ("@example.org"). (Until 1.26 a
+  group held senders' addresses.)
 - **What Matters to Me**: tell Theo in your own words what to watch out for. **Rules** say
   which mails to ignore, always treat as important or never turn into tasks.
 - **Respond** opens the mail in the Gmail app or on the web, or your GMX, web.de or own

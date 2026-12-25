@@ -27,6 +27,31 @@ enum MailLook {
         return colors[((index % count) + count) % count]
     }
 
+    /// A sender's avatar colour: the same for the same sender on every device and every launch
+    /// (counted from its bundling key, as tags' colours are from their names), from the same calm
+    /// colours, never the warning orange or the delete red.
+    static func senderColor(_ key: String) -> Color {
+        let colors: [Color] = [.blue, .teal, .purple, .indigo, .mint, .pink, .brown, .cyan, .green]
+        var hash: UInt64 = 5381
+        for byte in key.utf8 { hash = (hash &* 33) &+ UInt64(byte) }
+        return colors[Int(hash % UInt64(colors.count))]
+    }
+
+    /// "PL" for Petra Lang, "P" for PayPal, "BS" for Bücherwurm Shop: the first letters of the
+    /// first two words. Empty when the name has no letters or digits.
+    static func initials(_ name: String) -> String {
+        let words = name.split { !$0.isLetter && !$0.isNumber }
+        return String(words.prefix(2).compactMap(\.first)).uppercased()
+    }
+
+    /// The first words of a mail's own text, on one line: what a mail Claude hasn't summarized
+    /// shows instead of the summary.
+    static func preview(_ text: String) -> String? {
+        let words = text.prefix(400).split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return nil }
+        return words.joined(separator: " ")
+    }
+
     /// When a mail came: the time today, "Yesterday", else the day ("23 Dec", with the year
     /// when it isn't this one).
     static func when(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
@@ -107,6 +132,156 @@ extension View {
     /// See `MailCardSurface`.
     func mailCard(padding: CGFloat = 14, tint: Color? = nil) -> some View {
         modifier(MailCardSurface(padding: padding, tint: tint))
+    }
+
+    /// Rows of mail on one card, the way Mail and Messages list them: the card's surface, the
+    /// rows' own padding, hairlines between them (`MailRowDivider`), and a pressed row's
+    /// highlight kept inside the rounded corners.
+    func mailRowsCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .background(MailLook.cardShape.fill(MailLook.cardFill))
+            .clipShape(MailLook.cardShape)
+            .overlay { MailLook.cardShape.strokeBorder(MailLook.cardEdge, lineWidth: 1) }
+    }
+}
+
+/// How large a sender's avatar is: 40 points on iPhone and iPad, growing with Dynamic Type up
+/// to 64; 32 on the Mac, times Theo's text size. The rows indent their bundled mails by it.
+struct MailAvatarSide: DynamicProperty {
+    #if os(macOS)
+    @Environment(\.textScale) private var textScale
+    var value: CGFloat { 32 * textScale }
+    #else
+    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = 40
+    var value: CGFloat { min(scaled, 64) }
+    #endif
+
+    /// The gap between the avatar and the words next to it.
+    static let gap: CGFloat = Space.m
+    /// A row's padding on the card's left and right.
+    static let rowPadding: CGFloat = 14
+}
+
+/// A sender's initials on a disc of its own colour ("PL" for Petra Lang, "P" for PayPal), like
+/// a contact's monogram. Decoration: the row says who it is.
+struct MailSenderAvatar: View {
+    let name: String
+    let key: String
+    let side: CGFloat
+    /// For mail that matters least (a bundle of Other mail): quieter.
+    var dimmed = false
+
+    @Environment(\.self) private var environment
+
+    var body: some View {
+        let color = MailLook.senderColor(key)
+        let initials = MailLook.initials(name)
+        ZStack {
+            Circle()
+                .fill(color.gradient)
+            if initials.isEmpty {
+                Image(systemName: "envelope.fill")
+                    .font(.system(size: side * 0.4, weight: .semibold))
+            } else {
+                Text(verbatim: initials)
+                    .font(.system(size: side * (initials.count > 1 ? 0.38 : 0.44), weight: .semibold, design: .rounded))
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+            }
+        }
+        .foregroundStyle(color.onFillForeground(in: environment))
+        .frame(width: side, height: side)
+        .saturation(dimmed ? 0.35 : 1)
+        .opacity(dimmed ? 0.75 : 1)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A row of mail that opens something when tapped: it lights up faintly under the finger (or
+/// the click) across the card's width, as a list row does.
+struct MailRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.secondary.opacity(configuration.isPressed ? 0.12 : 0))
+            .contentShape(Rectangle())
+            .animation(Motion.press, value: configuration.isPressed)
+    }
+}
+
+/// The hairline between two rows on a card, starting where the words start.
+struct MailRowDivider: View {
+    var inset: CGFloat = MailAvatarSide.rowPadding
+
+    var body: some View {
+        Divider()
+            .padding(.leading, inset)
+    }
+}
+
+/// "3": how many mails a bundle or a section holds, on a small grey capsule.
+struct MailCountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text(verbatim: String(count))
+            .theoFont(.caption, weight: .semibold)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 1)
+            .background(Capsule(style: .continuous).fill(Color.secondary.opacity(0.14)))
+    }
+}
+
+/// A page's own line on top: "Finance" and what's on it ("12 mails · 2 important").
+struct MailPageTitle: View {
+    let title: String
+    let symbol: String
+    var color: Color = Tint.mail
+    let detail: String
+
+    var body: some View {
+        // One line while it fits; at the largest text sizes the details go under the title.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                heading
+                if !detail.isEmpty {
+                    detailText("· " + detail)
+                }
+            }
+            .lineLimit(1)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    heading
+                }
+                if !detail.isEmpty {
+                    detailText(detail)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.xs)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private var heading: some View {
+        Image(systemName: symbol)
+            .foregroundStyle(color)
+            .imageScale(.medium)
+            .theoFont(.title3, weight: .semibold)
+        Text(title)
+            .theoFont(.title3, weight: .bold, design: .rounded)
+            .foregroundStyle(.primary)
+    }
+
+    private func detailText(_ text: String) -> some View {
+        Text(verbatim: text)
+            .theoFont(.subheadline)
+            .foregroundStyle(.secondary)
     }
 }
 

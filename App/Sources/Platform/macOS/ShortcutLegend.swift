@@ -33,6 +33,7 @@ struct ShortcutLegend: View {
                 LegendItem(action: "Favorites", keys: "⌃⌘1 – ⌃⌘9"),
                 LegendItem(action: "Overview · All Tasks", keys: "⇧⌘O  ⇧⌘A"),
                 LegendItem(action: "Mail · Buddy", keys: "⇧⌘E  ⇧⌘B"),
+                LegendItem(action: "Previous / next page (Mail)", keys: "⌥⌘←  ⌥⌘→"),
                 LegendItem(action: "Previous / next day (Today, Plan)", keys: "⌘←  ⌘→"),
                 LegendItem(action: "Back to today", keys: "⌘T"),
                 LegendItem(action: "Search", keys: "⌘F"),

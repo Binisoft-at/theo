@@ -144,6 +144,10 @@ jobs:
           sleep 14
           screencapture -x shots/mac-mail.png || true
           quit_theo
+          open "$APP" --args -TheoDemo -TheoScreen mail-finance
+          sleep 14
+          screencapture -x shots/mac-mail-finance.png || true
+          quit_theo
           open "$APP" --args -TheoDemo -TheoScreen buddy
           sleep 12
           screencapture -x shots/mac-buddy.png || true
@@ -360,10 +364,13 @@ jobs:
           shoot planfor-light -TheoScreen planfor
           UNTIL="review up" shoot review-light -TheoScreen review
           shoot overview-light -TheoScreen overview
-          # Mail and Buddy with the demo's mail and report (no network): the page, a mail's
-          # details, the page before any account, Buddy, and their two Settings sections.
+          # Mail and Buddy with the demo's mail and report (no network): the Important page, a
+          # mail's details, the Finance page (bundled by sender), the groups of the owner's own
+          # addresses, the page before any account, Buddy, and their two Settings sections.
           UNTIL="mail on screen" shoot mail-light -TheoScreen mail
           UNTIL="mail sheet up" shoot mail-detail-light -TheoScreen mail-detail
+          UNTIL="mail on screen" shoot mail-finance-light -TheoScreen mail-finance
+          UNTIL="mail sheet up" shoot mail-groups-light -TheoScreen mail-groups
           UNTIL="mail on screen" shoot mail-empty-light -TheoScreen mail-empty -TheoMailEmpty
           UNTIL="buddy on screen" shoot buddy-light -TheoScreen buddy
           UNTIL="settings section on screen" shoot settings-mail-light -TheoScreen settings-mail
@@ -462,6 +469,7 @@ jobs:
           shoot widgets-dark -TheoWidgetGallery
           shoot priority-dark -TheoScreen priority
           UNTIL="mail on screen" shoot mail-dark -TheoScreen mail
+          UNTIL="mail on screen" shoot mail-finance-dark -TheoScreen mail-finance
           UNTIL="buddy on screen" shoot buddy-dark -TheoScreen buddy
           UNTIL="tour up" shoot tour-priority-dark -TheoTour -TheoTourStep priority
           shoot snippets-dark -TheoSnippetGallery
@@ -586,6 +594,7 @@ jobs:
           AFTER=4 UNTIL="search for" pshoot ipad-search-sub-light -TheoScreen today -TheoSearch spinach
           pshoot ipad-plan-light -TheoScreen plan
           AFTER=4 UNTIL="mail on screen" pshoot ipad-mail-light -TheoScreen mail
+          AFTER=4 UNTIL="mail on screen" pshoot ipad-mail-finance-light -TheoScreen mail-finance
           AFTER=4 UNTIL="buddy on screen" pshoot ipad-buddy-light -TheoScreen buddy
           UNTIL="settings on screen" pshoot ipad-settings-light -TheoScreen settings
           # The navy canvas, the glass sidebar and the details sheet in dark mode, and the
