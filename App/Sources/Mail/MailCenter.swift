@@ -161,6 +161,7 @@ final class MailCenter {
     private static let seenKey = "mail.seenUntil"
     private static let modelsKey = "mail.models"
     private static let pageKey = "mail.page"
+    private static let topicAskedKey = "mail.topicAsked"
 
     // MARK: Internals
 
@@ -183,6 +184,10 @@ final class MailCenter {
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var built: [String: (revision: Int, result: MailSectionsResult)] = [:]
     @ObservationIgnored private var builtPages: [String: (revision: Int, result: MailPagesResult)] = [:]
+    @ObservationIgnored private var builtWindow: (revision: Int, keys: Set<String>)?
+    /// Mails this device already asked Claude about once more for their topic (sorted by 1.25):
+    /// never twice, whatever an older version on another device writes back.
+    @ObservationIgnored private var askedForTopic: Set<String> = []
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var loaded = false
     /// What asks for a fetch: the Mail page appearing, or launch, coming to the front and the
@@ -242,6 +247,7 @@ final class MailCenter {
         dismissed = Set(UserDefaults.standard.stringArray(forKey: Self.dismissedKey) ?? [])
         if let date = UserDefaults.standard.object(forKey: Self.seenKey) as? Date { seenUntil = date }
         if let raw = UserDefaults.standard.string(forKey: Self.pageKey), let page = MailPageID(rawValue: raw) { selectedPage = page }
+        askedForTopic = Set(UserDefaults.standard.stringArray(forKey: Self.topicAskedKey) ?? [])
         if let data = UserDefaults.standard.data(forKey: Self.modelsKey),
            let list = try? JSONDecoder().decode([ClaudeModel].self, from: data) {
             models = ClaudeModel.sorted(list)
@@ -305,9 +311,18 @@ final class MailCenter {
         let current = sections
         let cacheKey = selectedGroup?.id ?? ""
         if let hit = builtPages[cacheKey], hit.revision == revision { return hit.result }
-        let result = MailPagesResult.build(current)
+        let result = MailPagesResult.build(current, sortable: sortWindow)
         builtPages[cacheKey] = (revision: revision, result: result)
         return result
+    }
+
+    /// The mails Claude is ever asked about: the newest `analysisWindow`. An older one without an
+    /// analysis is never sorted, so it isn't "Not sorted yet" either.
+    var sortWindow: Set<String> {
+        if let hit = builtWindow, hit.revision == revision { return hit.keys }
+        let keys = Set(messages.prefix(Self.analysisWindow).map(\.key))
+        builtWindow = (revision: revision, keys: keys)
+        return keys
     }
 
     /// The page on screen: the chosen one, or Important when the chosen topic has no mail (for
@@ -357,7 +372,7 @@ final class MailCenter {
                                         accounts: settings.accounts, group: group)
         // Only the newest `analysisWindow` mails are ever sent to Claude: an older one without an
         // analysis would stay "Not Sorted Yet" until it leaves the cache.
-        let window = Set(messages.prefix(Self.analysisWindow).map(\.key))
+        let window = sortWindow
         result.unsorted.removeAll { !window.contains($0.message.key) }
         built[cacheKey] = (revision: revision, result: result)
         return result
@@ -599,6 +614,7 @@ final class MailCenter {
     /// run with `problem`.
     private func analyseNew(everything: Bool) async {
         let pending = MailBrain.pending(messages: Array(messages.prefix(Self.analysisWindow)), analyses: analyses, rules: allRules)
+            .filter(wantsAnalysis)
         guard !pending.isEmpty else { return }
         if everything { unreadablePause = false }
         if unreadablePause {
@@ -651,16 +667,18 @@ final class MailCenter {
             let next = queue.removeFirst()
             // Analyses that came from another device meanwhile aren't bought again (one that
             // still lacks a topic, as 1.25 wrote them, is still wanted).
-            let batch = next.filter { MailBrain.needsAnalysis(analyses[$0.key]) }
+            let batch = next.filter(wantsAnalysis)
             done += next.count - batch.count
             if batch.isEmpty {
                 phase = .analyzing(done: min(done, todo.count), total: todo.count)
                 continue
             }
+            let lackedTopic = batch.filter { analyses[$0.key]?.lacksTopic == true }.map(\.key)
             let outcome = await analyse(batch, client: client, model: model, openTasks: madeFromMail,
                                         knownSenders: knownSenders, full: everything)
             switch outcome {
             case .analysed(let result):
+                noteAskedForTopic(lackedTopic)
                 let answered = Set(result.analyses.map(\.key))
                 var fresh = result.analyses
                 var again: [MailMessage] = []
@@ -691,6 +709,23 @@ final class MailCenter {
             }
             phase = .analyzing(done: min(done, todo.count), total: todo.count)
         }
+    }
+
+    /// Whether the mail is (still) to be sent to Claude: no analysis yet, or one from 1.25 without
+    /// a topic that this device hasn't asked about before.
+    private func wantsAnalysis(_ m: MailMessage) -> Bool {
+        let analysis = analyses[m.key]
+        guard MailBrain.needsAnalysis(analysis) else { return false }
+        return !(analysis?.lacksTopic == true && askedForTopic.contains(m.key))
+    }
+
+    /// Remembers on this device the mails just asked about for their topic (only those still in
+    /// the cache are kept).
+    private func noteAskedForTopic(_ keys: [String]) {
+        guard !keys.isEmpty else { return }
+        let cached = Set(messages.map(\.key))
+        askedForTopic = askedForTopic.filter(cached.contains).union(keys)
+        if persists { UserDefaults.standard.set(askedForTopic.sorted(), forKey: Self.topicAskedKey) }
     }
 
     /// What a mail gets when Claude didn't answer for it (declined, cut off, unreadable): the
@@ -770,9 +805,9 @@ final class MailCenter {
                 // Dated after the version it replaces (a tombstone from a device whose clock is ahead).
                 analysis.updatedAt = Self.after(old.updatedAt, analysis.updatedAt)
             }
-            // A mail 1.25 sorted, sorted again only for its topic, isn't news: the sidebar (which
-            // counts by the sorting time) doesn't count it as new again.
-            analysis = analysis.keepingSortTime(of: byKey[analysis.key])
+            // A mail 1.25 sorted, asked about again only for its topic, takes only the topic and
+            // the sender's name: what the owner has seen stays, and it isn't news.
+            analysis = analysis.addingTopic(to: byKey[analysis.key])
             byKey[analysis.key] = analysis
         }
         allAnalyses = sync(Array(byKey.values), key: MailCloudKeys.analyses, prune: Self.prunedAnalyses)
@@ -891,8 +926,10 @@ final class MailCenter {
     }
 
     /// Moves the mail to another topic page: the owner's choice wins over Claude's from then on
-    /// (its category and task stay as they are), and Theo learns from it for similar mail.
-    /// Returns what takes it back (the toast's Undo); nil when the mail is on that topic already.
+    /// (its category and task stay as they are), and Theo learns from it for similar mail. Moved
+    /// back to where Claude put it, the owner's choice goes, and so does what the earlier move
+    /// taught. Returns what takes it back (the toast's Undo); nil when the mail is on that topic
+    /// already.
     @discardableResult
     func setTopic(_ topic: MailTopic, forKey key: String) -> (() -> Void)? {
         guard !inert else { return nil }
@@ -900,25 +937,41 @@ final class MailCenter {
         let previous = allDecisions.first { $0.key == key }
         // A deleted decision's old choices don't come back with the topic.
         let live: MailDecision? = previous?.deleted == false ? previous : nil
+        let previousTopic = live?.topic
+        let claudes = analyses[key]?.topic
+        let backToClaude = claudes == topic
         var decision = live ?? MailDecision(key: key, updatedAt: Date())
-        decision.topic = topic
-        decision.deleted = false
+        decision.topic = backToClaude ? nil : topic
+        decision.deleted = decision.choosesNothing
         decision.updatedAt = Self.after(previous?.updatedAt, Date())
         putDecision(decision)
-        // A topic move, not a category correction: no categories, so the "Theo noticed" patterns
+        // Only the newest move of a mail teaches: an earlier one ("info to finance") goes. A
+        // topic move, not a category correction: no categories, so the "Theo noticed" patterns
         // (which read the categories) leave it alone.
-        let item = message(key: key).map { m in
-            MailMemoryItem(kind: .correction, about: m, date: Date(), aiTopic: analyses[key]?.topic, ownerTopic: topic)
+        let earlier = allMemory.filter { item in
+            !item.deleted && item.mailKey == key && item.kind == .correction && item.ownerTopic != nil && item.ownerCategory == nil
         }
-        if let item { remember(item) }
-        let memoryID = item?.id
+        for item in earlier { forget(memoryID: item.id) }
+        var memoryID: String?
+        if !backToClaude, let m = message(key: key) {
+            let item = MailMemoryItem(kind: .correction, about: m, date: Date(), aiTopic: claudes, ownerTopic: topic)
+            remember(item)
+            memoryID = item.id
+        }
+        let restore = earlier.map(\.id)
         return { [weak self] in
             guard let self else { return }
-            let current = self.allDecisions.first { $0.key == key }
-            var restored = previous ?? MailDecision(key: key, updatedAt: Date(), deleted: true)
-            restored.updatedAt = Self.after(current?.updatedAt, Date())
+            // Only the topic goes back: what the owner did to the mail since (a dismissed
+            // suggestion, another category) stays.
+            let now = self.allDecisions.first { $0.key == key }
+            var restored = MailDecision(key: key, updatedAt: Date())
+            if let now, !now.deleted { restored = now }
+            restored.topic = previousTopic
+            restored.deleted = restored.choosesNothing
+            restored.updatedAt = Self.after(now?.updatedAt, Date())
             self.putDecision(restored)
             if let memoryID { self.forget(memoryID: memoryID) }
+            for id in restore { self.unforget(memoryID: id) }
         }
     }
 
@@ -1231,7 +1284,8 @@ final class MailCenter {
         // must not undelete it (its newer date would win on every device).
         if old?.deleted == true { return }
         let saved = MailGroup(id: group.id, name: group.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                              members: group.members, updatedAt: Self.after(old?.updatedAt, Date()))
+                              members: group.members, ownAddresses: group.ownAddresses,
+                              updatedAt: Self.after(old?.updatedAt, Date()))
         var next = settings
         if let index = next.groups.firstIndex(where: { $0.id == group.id }) {
             next.groups[index] = saved
@@ -1465,6 +1519,16 @@ final class MailCenter {
         guard let index = allMemory.firstIndex(where: { $0.id == memoryID }) else { return }
         var item = allMemory[index]
         item.deleted = true
+        item.updatedAt = Self.after(item.updatedAt, Date())
+        allMemory[index] = item
+        pushMemory()
+    }
+
+    /// Takes a forgetting back (an Undo).
+    private func unforget(memoryID: String) {
+        guard let index = allMemory.firstIndex(where: { $0.id == memoryID }), allMemory[index].deleted else { return }
+        var item = allMemory[index]
+        item.deleted = false
         item.updatedAt = Self.after(item.updatedAt, Date())
         allMemory[index] = item
         pushMemory()

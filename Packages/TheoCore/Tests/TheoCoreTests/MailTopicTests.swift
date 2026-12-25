@@ -187,6 +187,30 @@ struct MailOwnerGroupTests {
         #expect(!MailGroup(id: "e", name: "Empty", updatedAt: F.now).contains(message(), account: F.own))
     }
 
+    @Test func aGroupFrom125KeepsHoldingItsSenders() throws {
+        // 1.25 wrote groups without "own": their members are senders, and stay so.
+        let text = #"{"deleted":false,"id":"g","members":["parent@example.org","@school.example.com"],"name":"Nachhilfe","updatedAt":"2026-12-01T10:00:00.000Z"}"#
+        let old = try #require(MailSync.decode(MailGroup.self, from: text))
+        #expect(!old.ownAddresses)
+        #expect(old.contains(message(from: "parent@example.org"), account: F.own))
+        #expect(old.contains(message(from: "teacher@school.example.com"), account: F.own))
+        #expect(!old.contains(message(from: "x@example.com", to: ["parent@example.org"]), account: F.own))
+        // A new group says so, and an older version's copy without it doesn't win.
+        let mine = MailGroup(id: "g", name: "Nachhilfe", members: ["tutoring@example.org"], updatedAt: old.updatedAt)
+        #expect(mine.ownAddresses && MailSync.encode(mine).contains(#""own":true"#))
+        var stripped = mine
+        stripped.ownAddresses = false
+        #expect(MailSync.merge([stripped], [mine]).first?.ownAddresses == true)
+        #expect(MailSync.merge([mine], [stripped]).first?.ownAddresses == true)
+
+        // Claude hears of them as sender groups.
+        let settings = MailSettings(accounts: [F.own], groups: [old, MailGroup(id: "w", name: "Work", members: ["work@example.org"],
+                                                                                updatedAt: F.now)])
+        let block = MailBrain.memoryBlock(settings: settings, rules: [], memory: [], today: F.now, calendar: F.utc)
+        #expect(block.contains("address groups (mail to these addresses is about the group's matter):\n- Work: work@example.org"))
+        #expect(block.contains("sender groups (senders that belong together; the name says what about):\n- Nachhilfe: parent@example.org, @school.example.com"))
+    }
+
     @Test func yourAddressesAreTheAccountsThenWhatMailCameTo() {
         var gone = F.gmx
         gone.deleted = true
@@ -295,6 +319,17 @@ struct MailPagesTests {
         MailSections.build(messages: messages, analyses: Dictionary(uniqueKeysWithValues: analyses.map { ($0.key, $0) }),
                            decisions: Dictionary(uniqueKeysWithValues: decisions.map { ($0.key, $0) }), rules: rules,
                            accounts: [F.gmail], group: nil)
+    }
+
+    @Test func onlyMailThatWillBeSortedWaitsForIt() {
+        let new = F.mail("new", minutesAgo: 5), old = F.mail("old", minutesAgo: 9000)
+        // A rule put the old one in Other; only the newest mails ever go to Claude.
+        let rule = MailRule(id: "r", matcher: .sender(old.from?.address ?? ""), action: .other, createdAt: F.now, updatedAt: F.now)
+        let result = sections([new, old], analyses: [], rules: [rule])
+        #expect(MailPagesResult.build(result).unsortedCount == 2)
+        #expect(MailPagesResult.build(result, sortable: [new.key]).unsortedCount == 1)
+        #expect(MailDecision(key: "k", updatedAt: F.now).choosesNothing)
+        #expect(!MailDecision(key: "k", topic: .finance, updatedAt: F.now).choosesNothing)
     }
 
     @Test func topicPagesBundleMailBySender() throws {

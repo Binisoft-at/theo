@@ -30,6 +30,35 @@ struct MailSyncTests {
         #expect(MailSync.merge([x], [y]).count == 1)
     }
 
+    @Test func anOlderVersionsCopyWithoutTheNewFieldsNeverWins() {
+        // 1.25 writes back what it read, without topic and sender, at the same time.
+        let a = F.mail("a", minutesAgo: 5)
+        var rich = F.analysis(a, .normal, topic: .finance)
+        rich.sender = "Zahlfix"
+        let stripped = MailAnalysis(key: rich.key, category: rich.category, confidence: rich.confidence, summary: rich.summary,
+                                    reason: rich.reason, task: rich.task, analyzedAt: rich.analyzedAt, updatedAt: rich.updatedAt)
+        #expect(MailSync.merge([rich], [stripped]) == [rich])
+        #expect(MailSync.merge([stripped], [rich]) == [rich])
+        // This device writes it back, so a restart doesn't read the stripped copy.
+        #expect(MailSync.isAhead([rich], of: [stripped]))
+        #expect(!MailSync.isAhead([rich], of: [rich]) && !MailSync.isAhead([stripped], of: [rich]))
+        // A newer copy still wins, with or without them.
+        var newer = stripped
+        newer.updatedAt = rich.updatedAt.addingTimeInterval(1)
+        #expect(MailSync.merge([rich], [newer]) == [newer])
+        // Times differing below a millisecond count as the same, as the text keeps them.
+        var close = stripped
+        close.updatedAt = rich.updatedAt.addingTimeInterval(0.0002)
+        #expect(MailSync.merge([close], [rich]) == [rich])
+
+        let moved = MailDecision(key: "k", topic: .orders, updatedAt: F.now)
+        let plain = MailDecision(key: "k", updatedAt: F.now)
+        #expect(MailSync.merge([plain], [moved]) == [moved] && MailSync.isAhead([moved], of: [plain]))
+        let item = MailMemoryItem(id: "m", kind: .correction, date: F.now, aiTopic: .info, ownerTopic: .finance)
+        let bare = MailMemoryItem(id: "m", kind: .correction, date: F.now)
+        #expect(MailSync.merge([item], [bare]) == [item])
+    }
+
     @Test func aListWithTheSameIDTwiceKeepsOne() {
         let merged = MailSync.merge([rule("a", .ignore, at: 1), rule("a", .other, at: 2)], [])
         #expect(merged.count == 1 && merged[0].action == .other)

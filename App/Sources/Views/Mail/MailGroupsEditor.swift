@@ -36,8 +36,11 @@ struct MailGroupsEditor: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let offered = offeredAddress, !groups.isEmpty, !groups.contains(where: { Self.holds($0, offered) }) {
-                offerSection(offered, groups: groups)
+            // An address of the owner's goes only into a group of his addresses (not one of
+            // senders, from 1.25).
+            let addressGroups = groups.filter(\.ownAddresses)
+            if let offered = offeredAddress, !addressGroups.isEmpty, !addressGroups.contains(where: { Self.holds($0, offered) }) {
+                offerSection(offered, groups: addressGroups)
             }
             ForEach(groups) { group in
                 MailGroupSection(group: group, known: known, accounts: accounts)
@@ -58,7 +61,7 @@ struct MailGroupsEditor: View {
             guard let offered = offeredAddress, !tookOffer else { return }
             tookOffer = true
             // Already in a group: nothing to offer.
-            guard !app.mail.settings.liveGroups.contains(where: { Self.holds($0, offered) }) else { return }
+            guard !app.mail.settings.liveGroups.contains(where: { $0.ownAddresses && Self.holds($0, offered) }) else { return }
             if !newMembers.contains(offered) { newMembers.append(offered) }
         }
     }
@@ -223,11 +226,60 @@ private struct MailGroupSection: View {
     }
 
     var body: some View {
+        if group.ownAddresses {
+            addressSection
+        } else {
+            senderSection
+        }
+    }
+
+    /// A group made with 1.25: its members are senders, and it shows their mail, as it did then.
+    /// One button makes it a group of the owner's own addresses (starting empty).
+    private var senderSection: some View {
+        Section {
+            TextField("Name", text: $name)
+                .onSubmit(saveName)
+                .onDisappear(perform: saveName)
+            ForEach(group.members, id: \.self) { member in
+                MailMemberRow(member: member) { remove(member) }
+            }
+            MailMemberField(text: $newMember, invalid: invalid, add: addMember)
+            Button("Use My Addresses Instead") {
+                guard var changed = app.mail.settings.liveGroups.first(where: { $0.id == group.id }) else { return }
+                changed.members = []
+                changed.ownAddresses = true
+                changed.updatedAt = Date()
+                Motion.animate(Motion.list) { app.mail.saveGroup(changed) }
+            }
+            deleteButton
+        } header: {
+            Text(verbatim: group.name.isEmpty ? "Group" : group.name)
+        } footer: {
+            Text(verbatim: "Made with an earlier version of Theo: it shows the mail these senders send. "
+                 + "Use My Addresses Instead makes it a group of your own addresses, like the others.")
+                .theoFont(.footnote)
+        }
+    }
+
+    private var deleteButton: some View {
+        Button("Delete Group", role: .destructive) {
+            confirmsDelete = true
+        }
+        .confirmationDialog("Delete “" + group.name + "”?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+            Button("Delete Group", role: .destructive) {
+                Motion.animate(Motion.list) { app.mail.deleteGroup(id: group.id) }
+            }
+        } message: {
+            Text("The mail stays; only the group goes.")
+        }
+    }
+
+    private var addressSection: some View {
         let accountAddresses = Set(accounts.map(\.address))
         let main = known.filter { accountAddresses.contains($0) || group.members.contains($0) }
         let more = known.filter { !main.contains($0) }
         let typed = group.members.filter { !known.contains($0) }
-        Section {
+        return Section {
             TextField("Name", text: $name)
                 .onSubmit(saveName)
                 .onDisappear(perform: saveName)
@@ -248,16 +300,7 @@ private struct MailGroupSection: View {
                 MailMemberRow(member: member) { remove(member) }
             }
             MailMemberField(text: $newMember, invalid: invalid, add: addMember)
-            Button("Delete Group", role: .destructive) {
-                confirmsDelete = true
-            }
-            .confirmationDialog("Delete “" + group.name + "”?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-                Button("Delete Group", role: .destructive) {
-                    Motion.animate(Motion.list) { app.mail.deleteGroup(id: group.id) }
-                }
-            } message: {
-                Text("The mail stays; only the group goes.")
-            }
+            deleteButton
         } header: {
             Text(verbatim: group.name.isEmpty ? "Group" : group.name)
         } footer: {

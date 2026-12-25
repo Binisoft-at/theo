@@ -79,6 +79,12 @@ struct MailPage: View {
         }
         #endif
         .sensoryFeedback(.selection, trigger: shown)
+        // The chosen page went away (another group chosen, its last mail moved or ignored): the
+        // page shown becomes the choice, so it doesn't jump back by itself when such mail comes.
+        .onChange(of: ids) { old, new in
+            let chosen = app.mail.selectedPage
+            if old.contains(chosen) && !new.contains(chosen) { app.mail.selectPage(.important) }
+        }
         .onAppear { cameToFront() }
         // What was on the page when the owner left it no longer counts as new in the sidebar.
         .onDisappear { app.mail.markSeen() }

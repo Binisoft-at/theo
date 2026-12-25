@@ -8,21 +8,43 @@ public protocol MailSyncItem: Encodable, Equatable {
     var syncID: String { get }
     var updatedAt: Date { get }
     var deleted: Bool { get }
+    /// How many of the fields an older version doesn't know this copy has set. An older version
+    /// writes back what it read without them and at the same time: of two copies with the same
+    /// time, the one with more of them wins, so the older version can't wipe them.
+    var syncDetail: Int { get }
+}
+
+extension MailSyncItem {
+    public var syncDetail: Int { 0 }
 }
 
 extension MailAccount: MailSyncItem { public var syncID: String { id } }
-extension MailGroup: MailSyncItem { public var syncID: String { id } }
+extension MailGroup: MailSyncItem {
+    public var syncID: String { id }
+    public var syncDetail: Int { ownAddresses ? 1 : 0 }
+}
 extension MailRule: MailSyncItem { public var syncID: String { id } }
-extension MailMemoryItem: MailSyncItem { public var syncID: String { id } }
-extension MailDecision: MailSyncItem { public var syncID: String { key } }
-extension MailAnalysis: MailSyncItem { public var syncID: String { key } }
+extension MailMemoryItem: MailSyncItem {
+    public var syncID: String { id }
+    public var syncDetail: Int { (aiTopic != nil ? 1 : 0) + (ownerTopic != nil ? 1 : 0) }
+}
+extension MailDecision: MailSyncItem {
+    public var syncID: String { key }
+    public var syncDetail: Int { topic != nil ? 1 : 0 }
+}
+extension MailAnalysis: MailSyncItem {
+    public var syncID: String { key }
+    public var syncDetail: Int { (topicName != nil ? 1 : 0) + (sender != nil ? 1 : 0) }
+}
 extension MailQuestion: MailSyncItem { public var syncID: String { id } }
 
 /// Merging, pruning and the text form of the synced mail lists (iCloud's key-value store
 /// keeps each as one JSON string).
 public enum MailSync {
-    /// Both lists joined by id. Of two versions of an item the newer one wins; at the same time
-    /// a deletion wins, and otherwise the larger encoded form, so every device picks the same.
+    /// Both lists joined by id. Of two versions of an item the newer one wins (to the
+    /// millisecond, as the text keeps the time); at the same time a deletion wins, then the one
+    /// with more of the newer fields (`syncDetail`), and otherwise the larger encoded form, so
+    /// every device picks the same.
     /// The result is sorted by id: the same items always give the same text, so devices don't
     /// keep writing a list back and forth that only differs in order.
     public static func merge<T: MailSyncItem>(_ a: [T], _ b: [T]) -> [T] {
@@ -41,8 +63,10 @@ public enum MailSync {
         // The usual case: this device's copy and iCloud's are the same. Equal values encode
         // equally, so the tie-break below would keep x too, after encoding both.
         if x == y { return x }
-        if x.updatedAt != y.updatedAt { return x.updatedAt > y.updatedAt ? x : y }
+        let xTime = millis(x.updatedAt), yTime = millis(y.updatedAt)
+        if xTime != yTime { return xTime > yTime ? x : y }
         if x.deleted != y.deleted { return x.deleted ? x : y }
+        if x.syncDetail != y.syncDetail { return x.syncDetail > y.syncDetail ? x : y }
         return encode(y) > encode(x) ? y : x
     }
 
@@ -98,15 +122,19 @@ public enum MailSync {
     }
 
     /// Whether `merged` (this device's list joined with iCloud's and trimmed) holds something
-    /// iCloud's `remote` lacks: an item it doesn't have, a newer version of one, or a deletion
-    /// of one. Only then does this device need to write the list back. Dates count to the
-    /// millisecond, as the text keeps them; items trimmed away don't count.
+    /// iCloud's `remote` lacks: an item it doesn't have, a newer version of one, a deletion of
+    /// one, or fields an older version left out of it (`syncDetail`). Only then does this device
+    /// need to write the list back. Dates count to the millisecond, as the text keeps them; items
+    /// trimmed away don't count.
     public static func isAhead<T: MailSyncItem>(_ merged: [T], of remote: [T]) -> Bool {
         var theirs: [String: T] = [:]
         for item in remote { theirs[item.syncID] = item }
         return merged.contains { item in
             guard let other = theirs[item.syncID] else { return true }
-            return millis(item.updatedAt) > millis(other.updatedAt) || (item.deleted && !other.deleted)
+            let mine = millis(item.updatedAt), their = millis(other.updatedAt)
+            if mine != their { return mine > their }
+            return (item.deleted && !other.deleted)
+                || (item.deleted == other.deleted && item.syncDetail > other.syncDetail)
         }
     }
 

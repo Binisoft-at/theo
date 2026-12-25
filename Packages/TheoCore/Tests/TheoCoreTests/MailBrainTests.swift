@@ -331,16 +331,31 @@ struct MailBrainTests {
         #expect(MailBrain.needsAnalysis(nil) && MailBrain.needsAnalysis(gone) && MailBrain.needsAnalysis(analyses[a.key]))
         #expect(!MailBrain.needsAnalysis(analyses[b.key]) && !MailBrain.needsAnalysis(analyses[c.key]))
 
-        // Sorted again, the mail keeps the time it was first sorted, so it doesn't count as new.
-        var fresh = F.analysis(a, .important, topic: .finance)
+        // Sorted again for its topic, the mail keeps everything else as the owner has seen it:
+        // only the topic and the sender's name are new, and it doesn't count as newly sorted.
+        var fresh = F.analysis(a, .important, task: TaskSuggestion(title: "Pay"), topic: .finance)
+        fresh.sender = "Zahlfix"
         fresh.analyzedAt = F.now.addingTimeInterval(600)
+        fresh.updatedAt = fresh.analyzedAt
         var first = F.analysis(a, .other, topic: nil)
         first.analyzedAt = F.now.addingTimeInterval(-3600)
-        #expect(fresh.keepingSortTime(of: first).analyzedAt == first.analyzedAt)
-        #expect(fresh.keepingSortTime(of: first).category == .important && fresh.keepingSortTime(of: first).topic == .finance)
-        #expect(fresh.keepingSortTime(of: nil) == fresh)
-        #expect(fresh.keepingSortTime(of: F.analysis(a, .other)) == fresh)
-        #expect(fresh.keepingSortTime(of: MailAnalysis.notAnalysed(key: a.key, now: F.now)) == fresh)
+        first.updatedAt = first.analyzedAt
+        let added = fresh.addingTopic(to: first)
+        #expect(added.analyzedAt == first.analyzedAt && added.category == .other && added.task == nil)
+        #expect(added.summary == first.summary && added.topic == .finance && added.sender == "Zahlfix")
+        #expect(added.updatedAt == fresh.updatedAt && !added.lacksTopic)
+        #expect(fresh.addingTopic(to: nil) == fresh)
+        #expect(fresh.addingTopic(to: F.analysis(a, .other)) == fresh)
+        #expect(fresh.addingTopic(to: MailAnalysis.notAnalysed(key: a.key, now: F.now)) == fresh)
+    }
+
+    @Test func aTopicALaterVersionAddsIsKeptAndNotAskedAgain() throws {
+        let a = F.mail("a", minutesAgo: 5)
+        let text = MailSync.encode(F.analysis(a, .normal, topic: .finance)).replacingOccurrences(of: "\"finance\"", with: "\"travel\"")
+        let later = try #require(MailSync.decode(MailAnalysis.self, from: text))
+        #expect(later.topic == nil && later.topicName == "travel" && !later.lacksTopic)
+        #expect(!MailBrain.needsAnalysis(later))
+        #expect(MailSync.encode(later).contains("\"topic\":\"travel\""))
     }
 
     // MARK: - Reading answers

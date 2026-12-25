@@ -181,7 +181,9 @@ struct MailEntryRow: View {
     private var meta: some View {
         let mail = app.mail
         let showsAddress = mail.settings.liveAccounts.count > 1
+        // Only the newest mails are ever sorted: an older one isn't waiting for it.
         let unsorted = entry.analysis == nil && entry.decision?.category == nil && mail.needsSetup == nil
+            && mail.sortWindow.contains(entry.message.key)
         if showsAddress || unsorted {
             FlowLayout(spacing: 6, lineSpacing: 4) {
                 if showsAddress {

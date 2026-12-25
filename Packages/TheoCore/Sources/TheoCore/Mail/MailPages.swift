@@ -97,13 +97,14 @@ public struct MailPagesResult: Sendable, Equatable {
     /// normal, not yet sorted and other mail on its topic's page; ignored mail on none. On a page,
     /// a bundle holds one sender's entries, newest first; bundles with important mail come first
     /// (newest first), then the others by their newest mail, and bundles of only Other mail after
-    /// all of them. Ties go by key, so the order is always the same.
-    public static func build(_ sections: MailSectionsResult) -> MailPagesResult {
+    /// all of them. Ties go by key, so the order is always the same. `sortable`: the mails Claude
+    /// is ever asked about (the newest ones); only those count as waiting to be sorted.
+    public static func build(_ sections: MailSectionsResult, sortable: Set<String>? = nil) -> MailPagesResult {
         var result = MailPagesResult()
         result.important = sections.important
         result.ignored = sections.ignored
         let listed = sections.important + sections.normal + sections.unsorted + sections.other
-        result.unsortedCount = listed.filter { $0.analysis == nil }.count
+        result.unsortedCount = listed.filter { $0.analysis == nil && (sortable?.contains($0.message.key) ?? true) }.count
         result.moreSuggestions = (sections.normal + sections.unsorted + sections.other)
             .filter { $0.suggestion != nil }
             .sorted { MailSections.newestFirst($0.message, $1.message) }

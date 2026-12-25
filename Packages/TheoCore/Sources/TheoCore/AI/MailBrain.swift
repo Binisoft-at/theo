@@ -100,7 +100,8 @@ public enum MailBrain {
         mail again, and its reason says why ("Not mine": the owner is only informed; "Too vague": \
         name the concrete action); an edited task shows the titles, deadlines and Power Hours the \
         owner wants for similar mail; an added task is taken care of. Mail that came to one of the \
-        owner's address groups (its block says "Group:") is about that group's matter. When unsure, \
+        owner's address groups, or from one of his sender groups (its block says "Group:"), is \
+        about that group's matter. When unsure, \
         choose the less disruptive category (normal rather than important, other rather than normal) \
         and lower the confidence. confidence runs from 0 to 1: how sure you are that the owner would \
         agree.
@@ -175,13 +176,25 @@ public enum MailBrain {
         lines.append("The owner's instructions (what matters):")
         let instructions = settings.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
         lines.append(instructions.isEmpty ? "(none)" : instructions)
-        let groups = settings.liveGroups.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
-        if !groups.isEmpty {
+        let groups = settings.liveGroups
+            .filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let addressGroups = groups.filter(\.ownAddresses)
+        if !addressGroups.isEmpty {
             lines.append("")
             lines.append("The owner's address groups (mail to these addresses is about the group's matter):")
-            for group in groups.sorted(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) {
+            for group in addressGroups {
                 let members = group.members.isEmpty ? "(no addresses yet)" : group.members.joined(separator: ", ")
                 lines.append("- " + MailText.oneLine(group.name, limit: 60) + ": " + members)
+            }
+        }
+        // Groups made with 1.25 hold senders, as they did then.
+        let senderGroups = groups.filter { !$0.ownAddresses && !$0.members.isEmpty }
+        if !senderGroups.isEmpty {
+            lines.append("")
+            lines.append("The owner's sender groups (senders that belong together; the name says what about):")
+            for group in senderGroups {
+                lines.append("- " + MailText.oneLine(group.name, limit: 60) + ": " + group.members.joined(separator: ", "))
             }
         }
         let live = rules.filter { !$0.deleted }.sorted { $0.createdAt != $1.createdAt ? $0.createdAt < $1.createdAt : $0.id < $1.id }

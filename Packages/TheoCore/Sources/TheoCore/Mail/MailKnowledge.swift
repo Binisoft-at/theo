@@ -75,8 +75,16 @@ public struct MailAnalysis: Codable, Sendable, Equatable {
     /// Why it is in its category.
     public var reason: String
     public var task: TaskSuggestion?
-    /// What the mail is about; nil only in analyses written before topics existed (1.25).
-    public var topic: MailTopic?
+    /// What the mail is about, as stored: also a topic a later version added, which this one
+    /// doesn't know (and keeps when it writes the analysis back). nil only in analyses written
+    /// before topics existed (1.25).
+    public var topicName: String?
+    /// What the mail is about; nil in analyses written before topics existed (1.25) and for a
+    /// topic this version doesn't know.
+    public var topic: MailTopic? {
+        get { topicName.flatMap(MailTopic.init(rawValue:)) }
+        set { topicName = newValue?.rawValue }
+    }
     /// Who sent it, as the owner would name them: "Zahlfix", "Fruchtwerk", "Petra Lang". The
     /// same organisation gets the same name whatever address it writes from.
     public var sender: String?
@@ -93,7 +101,7 @@ public struct MailAnalysis: Codable, Sendable, Equatable {
         self.summary = summary
         self.reason = reason
         self.task = task
-        self.topic = topic
+        self.topicName = topic?.rawValue
         self.sender = sender
         self.analyzedAt = analyzedAt
         self.updatedAt = updatedAt ?? analyzedAt
@@ -106,20 +114,24 @@ public struct MailAnalysis: Codable, Sendable, Equatable {
     }
 
     /// An analysis made before topics existed, which Claude is asked about once more (the
-    /// "not analysed" stand-in never is).
-    public var lacksTopic: Bool { !deleted && topic == nil && confidence > 0 }
+    /// "not analysed" stand-in never is). One with a topic this version doesn't know has one.
+    public var lacksTopic: Bool { !deleted && topicName == nil && confidence > 0 }
 
-    /// This analysis, replacing `old`: when it only adds the topic to one written before topics
-    /// existed, it keeps the old sorting time, so mail the owner has already seen doesn't count
-    /// as newly sorted.
-    public func keepingSortTime(of old: MailAnalysis?) -> MailAnalysis {
-        guard let old, old.lacksTopic, old.analyzedAt < analyzedAt else { return self }
-        var copy = self
-        copy.analyzedAt = old.analyzedAt
+    /// This analysis, replacing `old`. When `old` was written before topics existed (and Claude
+    /// was asked again only for the topic), only the topic and the sender's name are taken from
+    /// this one: the category, summary, reason, suggestion and sorting time stay as the owner
+    /// has seen them, so an important mail stays important and nothing counts as new.
+    public func addingTopic(to old: MailAnalysis?) -> MailAnalysis {
+        guard let old, old.lacksTopic, !deleted, topicName != nil else { return self }
+        var copy = old
+        copy.topicName = topicName
+        copy.sender = sender ?? old.sender
+        copy.updatedAt = max(updatedAt, old.updatedAt)
         return copy
     }
 
-    // Synced: a topic a later version adds reads as none, rather than losing the analysis.
+    // Synced: a topic a later version adds is kept as text (and reads as none here), rather
+    // than losing the analysis.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         key = try c.decode(String.self, forKey: .key)
@@ -128,7 +140,7 @@ public struct MailAnalysis: Codable, Sendable, Equatable {
         summary = try c.decode(String.self, forKey: .summary)
         reason = try c.decode(String.self, forKey: .reason)
         task = try c.decodeIfPresent(TaskSuggestion.self, forKey: .task)
-        topic = MailTopic.lenient(c, .topic)
+        topicName = (try? c.decodeIfPresent(String.self, forKey: .topicName)) ?? nil
         sender = (try? c.decodeIfPresent(String.self, forKey: .sender)) ?? nil
         analyzedAt = try c.decode(Date.self, forKey: .analyzedAt)
         updatedAt = try c.decode(Date.self, forKey: .updatedAt)
@@ -136,7 +148,8 @@ public struct MailAnalysis: Codable, Sendable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case key, category, confidence, summary, reason, task, topic, sender, analyzedAt, updatedAt, deleted
+        case key, category, confidence, summary, reason, task, sender, analyzedAt, updatedAt, deleted
+        case topicName = "topic"
     }
 }
 
@@ -514,15 +527,21 @@ public struct MailGroup: Codable, Sendable, Identifiable, Equatable {
     public var id: String
     public var name: String
     /// Your addresses ("tutoring@example.org") and whole domains of yours ("@example.org"),
-    /// lowercased.
+    /// lowercased. In a group made before 1.26 (`ownAddresses` false): senders.
     public var members: [String]
+    /// A group of the owner's own addresses (made or changed since 1.26): it holds the mail sent
+    /// to them. false for a group made with 1.25, whose members are senders: it keeps holding the
+    /// mail they sent, as the owner set it up, until he changes it.
+    public var ownAddresses: Bool
     public var updatedAt: Date
     public var deleted: Bool
 
-    public init(id: String = UUID().uuidString, name: String, members: [String] = [], updatedAt: Date, deleted: Bool = false) {
+    public init(id: String = UUID().uuidString, name: String, members: [String] = [], ownAddresses: Bool = true,
+                updatedAt: Date, deleted: Bool = false) {
         self.id = id
         self.name = name
         self.members = members.compactMap(MailGroup.member)
+        self.ownAddresses = ownAddresses
         self.updatedAt = updatedAt
         self.deleted = deleted
     }
@@ -544,11 +563,17 @@ public struct MailGroup: Codable, Sendable, Identifiable, Equatable {
 
     /// Whether the mail came to one of the group's addresses: its account's own address is a member,
     /// or `receivedAt`, a To or a Cc address is a member (domains: the address's domain is within it).
-    /// Who sent it doesn't count.
+    /// Who sent it doesn't count. In a group made before 1.26: whether its sender (From or
+    /// Reply-To) is a member, as it was then.
     public func contains(_ m: MailMessage, account: MailAccount?) -> Bool {
         guard !members.isEmpty else { return false }
-        var addresses = [m.receivedAt.trimmingCharacters(in: .whitespaces).lowercased()] + (m.to + m.cc).map(\.address)
-        if let account { addresses.append(account.address) }
+        var addresses: [String]
+        if ownAddresses {
+            addresses = [m.receivedAt.trimmingCharacters(in: .whitespaces).lowercased()] + (m.to + m.cc).map(\.address)
+            if let account { addresses.append(account.address) }
+        } else {
+            addresses = [m.from, m.replyTo].compactMap { $0?.address }
+        }
         addresses = addresses.filter { !$0.isEmpty }
         for member in members {
             if member.hasPrefix("@") {
@@ -567,11 +592,16 @@ public struct MailGroup: Codable, Sendable, Identifiable, Equatable {
         id = try c.decode(String.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         members = ((try? c.decodeIfPresent([String].self, forKey: .members)) ?? nil) ?? []
+        // Groups 1.25 made don't say: theirs are senders.
+        ownAddresses = ((try? c.decodeIfPresent(Bool.self, forKey: .ownAddresses)) ?? nil) ?? false
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date(timeIntervalSince1970: 0)
         deleted = try c.decodeIfPresent(Bool.self, forKey: .deleted) ?? false
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, members, updatedAt, deleted }
+    enum CodingKeys: String, CodingKey {
+        case id, name, members, updatedAt, deleted
+        case ownAddresses = "own"
+    }
 }
 
 /// One thing the owner taught Theo: a correction, a decision about a suggestion, a note or an
@@ -741,6 +771,9 @@ public struct MailDecision: Codable, Sendable, Equatable {
         self.updatedAt = updatedAt
         self.deleted = deleted
     }
+
+    /// Nothing chosen (no category, topic or task): as good as no decision, kept as a tombstone.
+    public var choosesNothing: Bool { category == nil && topic == nil && task == nil && taskID == nil }
 
     // Synced: a topic a later version adds reads as none, rather than losing the decision.
     public init(from decoder: Decoder) throws {
