@@ -89,8 +89,12 @@ final class MailCenter {
     private(set) var models: [ClaudeModel] = []
     private(set) var usage = ClaudeUsage()
     private(set) var isDemo = false
-    /// The page's group filter (this device only); nil shows all.
+    /// The page's group filter (this device only); nil shows all. A group is a set of the
+    /// owner's own addresses: choosing it shows only mail that came to them.
     var selectedGroupID: String?
+    /// The Mail page's page (Important or a topic), remembered on this device (`selectPage`).
+    /// A topic page without mail shows Important instead (`shownPage`).
+    private(set) var selectedPage = MailPageID.important
     /// When the owner last looked at the Mail page (this device only): important mails sorted
     /// before then no longer count in the sidebar.
     private(set) var seenUntil = Date.distantPast
@@ -156,6 +160,7 @@ final class MailCenter {
     private static let dismissedKey = "mail.dismissedNotices"
     private static let seenKey = "mail.seenUntil"
     private static let modelsKey = "mail.models"
+    private static let pageKey = "mail.page"
 
     // MARK: Internals
 
@@ -177,6 +182,7 @@ final class MailCenter {
     /// Bumped with every change the sections are built from.
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var built: [String: (revision: Int, result: MailSectionsResult)] = [:]
+    @ObservationIgnored private var builtPages: [String: (revision: Int, result: MailPagesResult)] = [:]
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var loaded = false
     /// What asks for a fetch: the Mail page appearing, or launch, coming to the front and the
@@ -235,6 +241,7 @@ final class MailCenter {
         }
         dismissed = Set(UserDefaults.standard.stringArray(forKey: Self.dismissedKey) ?? [])
         if let date = UserDefaults.standard.object(forKey: Self.seenKey) as? Date { seenUntil = date }
+        if let raw = UserDefaults.standard.string(forKey: Self.pageKey), let page = MailPageID(rawValue: raw) { selectedPage = page }
         if let data = UserDefaults.standard.data(forKey: Self.modelsKey),
            let list = try? JSONDecoder().decode([ClaudeModel].self, from: data) {
             models = ClaudeModel.sorted(list)
@@ -284,8 +291,43 @@ final class MailCenter {
         // Every input is read here, also when the answer comes from the cache: that's what makes
         // the page draw again when one of them changes.
         _ = (messages, analyses, decisions, rules, settings)
-        let group = selectedGroupID.flatMap { id in settings.liveGroups.first { $0.id == id } }
-        return sections(for: group)
+        return sections(for: selectedGroup)
+    }
+
+    /// The chosen group, while it still exists (another device may have deleted it).
+    var selectedGroup: MailGroup? {
+        selectedGroupID.flatMap { id in settings.liveGroups.first { $0.id == id } }
+    }
+
+    /// The page's pages for the chosen group: Important, then one per topic with mail, each
+    /// bundled by sender. Built once per change, from `sections`.
+    var pages: MailPagesResult {
+        let current = sections
+        let cacheKey = selectedGroup?.id ?? ""
+        if let hit = builtPages[cacheKey], hit.revision == revision { return hit.result }
+        let result = MailPagesResult.build(current)
+        builtPages[cacheKey] = (revision: revision, result: result)
+        return result
+    }
+
+    /// The page on screen: the chosen one, or Important when the chosen topic has no mail (for
+    /// the chosen group) right now.
+    var shownPage: MailPageID {
+        let ids = pages.pageIDs
+        return ids.contains(selectedPage) ? selectedPage : .important
+    }
+
+    /// Chooses the page (a tab tapped, a swipe, ⌥⌘← or ⌥⌘→) and remembers it on this device.
+    func selectPage(_ page: MailPageID) {
+        guard page != selectedPage else { return }
+        selectedPage = page
+        if persists { UserDefaults.standard.set(page.rawValue, forKey: Self.pageKey) }
+    }
+
+    /// The owner's own addresses to put into groups: each account's, then the others mail came
+    /// to (aliases, forwarded addresses), most frequent first.
+    var ownerAddresses: [String] {
+        MailOwnerAddresses.known(accounts: settings.liveAccounts, messages: messages)
     }
 
     /// Important mails not dealt with yet, in every group (the sidebar's count): a suggestion
@@ -586,6 +628,9 @@ final class MailCenter {
             .filter { $0.mailKey != nil && $0.loggedFor == nil }
             .sorted { $0.createdAt != $1.createdAt ? $0.createdAt > $1.createdAt : $0.uuid.uuidString < $1.uuid.uuidString }
             .map(\.trimmedTitle)
+        // The sender names Claude gave so far, so the same shop or service keeps one name (and
+        // one bundle on its topic page). Also once per run, for the same cached context.
+        let knownSenders = MailSenders.knownNames(analyses: allAnalyses, messages: messages)
         var queue = MailBrain.batches(todo)
         var done = 0
         var askedAgain: Set<String> = []
@@ -604,14 +649,16 @@ final class MailCenter {
             if otherDeviceSorts(fullOnly: everything) { break }
             holdSorting(for: Self.leaseSeconds, full: everything)
             let next = queue.removeFirst()
-            // Analyses that came from another device meanwhile aren't bought again.
-            let batch = next.filter { analyses[$0.key].map(\.deleted) ?? true }
+            // Analyses that came from another device meanwhile aren't bought again (one that
+            // still lacks a topic, as 1.25 wrote them, is still wanted).
+            let batch = next.filter { MailBrain.needsAnalysis(analyses[$0.key]) }
             done += next.count - batch.count
             if batch.isEmpty {
                 phase = .analyzing(done: min(done, todo.count), total: todo.count)
                 continue
             }
-            let outcome = await analyse(batch, client: client, model: model, openTasks: madeFromMail, full: everything)
+            let outcome = await analyse(batch, client: client, model: model, openTasks: madeFromMail,
+                                        knownSenders: knownSenders, full: everything)
             switch outcome {
             case .analysed(let result):
                 let answered = Set(result.analyses.map(\.key))
@@ -623,7 +670,7 @@ final class MailCenter {
                         askedAgain.insert(m.key)
                         again.append(m)
                     } else {
-                        fresh.append(MailAnalysis.notAnalysed(key: m.key, now: Date()))
+                        fresh.append(standIn(for: m))
                     }
                 }
                 storeAnalyses(fresh)
@@ -646,9 +693,21 @@ final class MailCenter {
         }
     }
 
+    /// What a mail gets when Claude didn't answer for it (declined, cut off, unreadable): the
+    /// "not analysed" stand-in, never sent again. A mail sorted by 1.25 and only asked about again
+    /// for its topic keeps what Claude said then, with Theo's own first guess at the topic.
+    private func standIn(for m: MailMessage) -> MailAnalysis {
+        if var old = analyses[m.key], old.lacksTopic {
+            old.topic = MailTopic.guess(m)
+            old.updatedAt = Date()
+            return old
+        }
+        return MailAnalysis.notAnalysed(key: m.key, now: Date())
+    }
+
     /// `full`: a run the owner started (see `otherDeviceSorts`).
     private func analyse(_ batch: [MailMessage], client: ClaudeClient, model: ClaudeModel,
-                         openTasks: [String], full: Bool) async -> BatchOutcome {
+                         openTasks: [String], knownSenders: [(name: String, from: String)], full: Bool) async -> BatchOutcome {
         var tries = 0
         while true {
             tries += 1
@@ -659,13 +718,15 @@ final class MailCenter {
             // them), in this device's time zone, also on a device set to another calendar.
             let request = MailBrain.request(model: model, settings: settings, rules: allRules, memory: allMemory, mails: batch,
                                             today: Date(), calendar: MailLook.dayCalendar,
-                                            fallbacks: ClaudeClient.fallbacksAllowed(for: model.id), openTasks: openTasks)
+                                            fallbacks: ClaudeClient.fallbacksAllowed(for: model.id), openTasks: openTasks,
+                                            knownSenders: knownSenders)
             do {
                 let reply = try await client.send(request)
                 countUsage(reply)
                 if let failure = reply.failure { throw failure }
                 let seed = MailKey.hash(batch.map(\.key).joined(separator: "\n"))
-                let result = try MailBrain.parse(reply.text, keys: batch.map(\.key), now: Date(), idSeed: seed)
+                let result = try MailBrain.parse(reply.text, keys: batch.map(\.key), now: Date(), idSeed: seed,
+                                                 messages: batch)
                 unreadableInARow = 0
                 return .analysed(result)
             } catch let failure as ClaudeFailure {
@@ -673,16 +734,14 @@ final class MailCenter {
                 case .refusal:
                     // Most likely one mail of the batch: the others are asked about apart.
                     if batch.count > 1 { return .split }
-                    return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
-                                                      question: nil))
+                    return .analysed(MailBrain.Result(analyses: [standIn(for: batch[0])], question: nil))
                 case .truncated, .timedOut:
                     // Too much at once: in halves straight away, as asking the same again would
                     // pay for the same long answer. A single mail that took too long stops the
                     // run instead, so a stalled network never marks a mail as done.
                     if batch.count > 1 { return .split }
                     if failure == .timedOut { return .failed(failure) }
-                    return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
-                                                      question: nil))
+                    return .analysed(MailBrain.Result(analyses: [standIn(for: batch[0])], question: nil))
                 case .schemaFailed, .unparseable:
                     unreadableInARow += 1
                     if unreadableInARow >= Self.unreadableLimit {
@@ -692,8 +751,7 @@ final class MailCenter {
                     }
                     if tries < 2 { continue }
                     if batch.count > 1 { return .split }
-                    return .analysed(MailBrain.Result(analyses: [MailAnalysis.notAnalysed(key: batch[0].key, now: Date())],
-                                                      question: nil))
+                    return .analysed(MailBrain.Result(analyses: [standIn(for: batch[0])], question: nil))
                 default:
                     return .failed(failure)
                 }
@@ -708,8 +766,13 @@ final class MailCenter {
         var byKey: [String: MailAnalysis] = [:]
         for a in allAnalyses { byKey[a.key] = a }
         for var analysis in fresh {
-            // Dated after the version it replaces (a tombstone from a device whose clock is ahead).
-            if let old = byKey[analysis.key] { analysis.updatedAt = Self.after(old.updatedAt, analysis.updatedAt) }
+            if let old = byKey[analysis.key] {
+                // Dated after the version it replaces (a tombstone from a device whose clock is ahead).
+                analysis.updatedAt = Self.after(old.updatedAt, analysis.updatedAt)
+            }
+            // A mail 1.25 sorted, sorted again only for its topic, isn't news: the sidebar (which
+            // counts by the sorting time) doesn't count it as new again.
+            analysis = analysis.keepingSortTime(of: byKey[analysis.key])
             byKey[analysis.key] = analysis
         }
         allAnalyses = sync(Array(byKey.values), key: MailCloudKeys.analyses, prune: Self.prunedAnalyses)
@@ -824,6 +887,38 @@ final class MailCenter {
             let text = note?.trimmingCharacters(in: .whitespacesAndNewlines)
             remember(MailMemoryItem(kind: .correction, about: m, date: Date(), aiCategory: analyses[key]?.category,
                                     ownerCategory: category, text: (text?.isEmpty ?? true) ? nil : text))
+        }
+    }
+
+    /// Moves the mail to another topic page: the owner's choice wins over Claude's from then on
+    /// (its category and task stay as they are), and Theo learns from it for similar mail.
+    /// Returns what takes it back (the toast's Undo); nil when the mail is on that topic already.
+    @discardableResult
+    func setTopic(_ topic: MailTopic, forKey key: String) -> (() -> Void)? {
+        guard !inert else { return nil }
+        if let current = entry(key: key), current.topic == topic { return nil }
+        let previous = allDecisions.first { $0.key == key }
+        // A deleted decision's old choices don't come back with the topic.
+        let live: MailDecision? = previous?.deleted == false ? previous : nil
+        var decision = live ?? MailDecision(key: key, updatedAt: Date())
+        decision.topic = topic
+        decision.deleted = false
+        decision.updatedAt = Self.after(previous?.updatedAt, Date())
+        putDecision(decision)
+        // A topic move, not a category correction: no categories, so the "Theo noticed" patterns
+        // (which read the categories) leave it alone.
+        let item = message(key: key).map { m in
+            MailMemoryItem(kind: .correction, about: m, date: Date(), aiTopic: analyses[key]?.topic, ownerTopic: topic)
+        }
+        if let item { remember(item) }
+        let memoryID = item?.id
+        return { [weak self] in
+            guard let self else { return }
+            let current = self.allDecisions.first { $0.key == key }
+            var restored = previous ?? MailDecision(key: key, updatedAt: Date(), deleted: true)
+            restored.updatedAt = Self.after(current?.updatedAt, Date())
+            self.putDecision(restored)
+            if let memoryID { self.forget(memoryID: memoryID) }
         }
     }
 
@@ -1157,7 +1252,7 @@ final class MailCenter {
         pushSettings()
     }
 
-    /// "Add to group": a sender address or "@domain".
+    /// "Add to group": one of the owner's addresses, or "@domain".
     func addToGroup(groupID: String, member: String) {
         guard !inert, let normalized = MailGroup.member(member),
               var group = settings.groups.first(where: { $0.id == groupID && !$0.deleted }),

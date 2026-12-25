@@ -193,6 +193,9 @@ final class AppModel {
     var mailSuggestionKey: MailSheetKey?
     /// The Mail page's editors, also opened from Settings → Connections → Mail.
     var showMailGroups = false
+    /// An address of the owner's to put into a group: the groups editor offers it on top and
+    /// picks it for a new group (from a mail's details: "Add … to a Group…").
+    var mailGroupsAddress: String?
     var showMailRules = false
     var showMailInstructions = false
     /// The Settings group and section to open next (the Mail and Buddy pages' "Connect…"
@@ -1086,6 +1089,17 @@ final class AppModel {
             // The made-up mail (`MailDemo`); with -TheoMailEmpty (or "mail-empty") the page
             // shows its first-run card instead (`MailPage.showsEmptyDemo`).
             case "mail", "mail-empty": selection = .mail
+            case "mail-finance":
+                // The Finance page, its mail bundled by sender (the demo has Zahlfix's).
+                selection = .mail
+                mail.selectPage(.topic(.finance))
+            case "mail-groups":
+                // The groups editor over Mail: the owner's addresses to pick from.
+                selection = .mail
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.5))
+                    self.openMailGroups(adding: nil)
+                }
             case "mail-detail":
                 // The first important mail's details, once the demo mail is in.
                 selection = .mail

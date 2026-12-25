@@ -28,14 +28,16 @@ struct MailSheets: ViewModifier {
                     .frame(minWidth: 420, idealWidth: 480, minHeight: 380, idealHeight: 460)
                     #endif
             }
-            .sheet(isPresented: $app.showMailGroups) {
+            .sheet(isPresented: $app.showMailGroups, onDismiss: { app.mailGroupsAddress = nil }) {
                 NavigationStack {
-                    MailGroupsEditor()
+                    MailGroupsEditor(offered: app.mailGroupsAddress)
                 }
                 .tint(accent)
                 .theoStoredTextSize()
+                // The screenshots wait for this.
+                .onAppear { ShotLog.note("mail sheet up") }
                 #if os(macOS)
-                .frame(minWidth: 460, idealWidth: 520, minHeight: 480, idealHeight: 600)
+                .frame(minWidth: 460, idealWidth: 540, minHeight: 520, idealHeight: 660)
                 #endif
             }
             .sheet(isPresented: $app.showMailRules) {

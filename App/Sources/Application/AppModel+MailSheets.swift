@@ -44,6 +44,7 @@ extension AppModel {
         mailDetailKey = nil
         mailSuggestionKey = nil
         showMailGroups = false
+        mailGroupsAddress = nil
         showMailRules = false
         showMailInstructions = false
     }
@@ -51,6 +52,22 @@ extension AppModel {
     /// The mail's details.
     func openMailDetail(_ key: String) {
         mailDetailKey = MailSheetKey(key)
+    }
+
+    /// The groups editor, with `address` (one of the owner's) offered on top and picked for a
+    /// new group. From the details sheet it opens once that sheet is down: on iPhone and iPad a
+    /// sheet can't go up over another.
+    func openMailGroups(adding address: String?) {
+        mailGroupsAddress = address
+        guard mailDetailKey != nil else {
+            showMailGroups = true
+            return
+        }
+        mailDetailKey = nil
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(450))
+            self?.showMailGroups = true
+        }
     }
 
     /// The task added from a mail, shown where it lives; from the details sheet once that is

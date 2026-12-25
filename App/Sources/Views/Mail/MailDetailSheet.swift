@@ -2,8 +2,8 @@ import SwiftUI
 import TheoCore
 
 /// One mail in full: who sent it to which address, Theo's summary and why he sorted it so, the
-/// category to correct, a note that teaches him, the suggested task, the ways to respond and
-/// the mail's own text (selectable).
+/// category and the topic to correct, a note that teaches him, the suggested task, the ways to
+/// respond and the mail's own text (selectable).
 struct MailDetailSheet: View {
     let mailKey: String
 
@@ -77,9 +77,16 @@ struct MailDetailSheet: View {
             }
             .padding(.vertical, 2)
             LabeledContent("From") {
-                Text(verbatim: Self.sender(message))
-                    .multilineTextAlignment(.trailing)
-                    .textSelection(.enabled)
+                // Who it is the way the owner would say it ("PayPal"), then the address itself.
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(verbatim: MailEntryText.sender(entry))
+                        .fontWeight(.semibold)
+                    Text(verbatim: Self.sender(message))
+                        .theoFont(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.trailing)
+                .textSelection(.enabled)
             }
             LabeledContent("To") {
                 HStack(spacing: 6) {
@@ -96,12 +103,17 @@ struct MailDetailSheet: View {
         }
     }
 
-    /// The category to correct, and why Theo put it there.
+    /// The category and the topic to correct, and why Theo put it there.
     private func sortSection(_ entry: MailEntry) -> some View {
         Section {
             Picker("Sorted as", selection: categoryBinding(entry)) {
                 ForEach(Self.categories, id: \.self) { category in
                     Text(category.title).tag(category)
+                }
+            }
+            Picker("Topic", selection: topicBinding(entry)) {
+                ForEach(MailTopic.allCases) { topic in
+                    Text(topic.title).tag(topic)
                 }
             }
             if let reason = entry.analysis?.reason.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty {
@@ -118,8 +130,8 @@ struct MailDetailSheet: View {
             Text("Sorting")
         } footer: {
             Text(entry.analysis == nil
-                 ? "Theo hasn't read this mail yet. A category you pick here counts all the same."
-                 : "A category you pick here teaches Theo: he keeps it for this mail and learns from it for similar ones.")
+                 ? "Theo hasn't read this mail yet. A category or topic you pick here counts all the same."
+                 : "What you pick here teaches Theo: he keeps it for this mail and learns from it for similar ones.")
                 .theoFont(.footnote)
         }
     }
@@ -167,10 +179,12 @@ struct MailDetailSheet: View {
         }
     }
 
-    /// "Tell Theo…", the sender into a group, and rules for mail like this.
+    /// "Tell Theo…", the address it came to into a group, and rules for mail like this.
     private func teachSection(_ entry: MailEntry) -> some View {
         let groups = app.mail.settings.liveGroups
-        let sender = entry.message.sender?.address
+        // Groups are the owner's own addresses: the one this mail came to, when no group has it.
+        let address = entry.message.receivedAt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let grouped = groups.contains { $0.contains(entry.message, account: entry.account) }
         let matchers = MailMatcher.suggestions(for: entry.message)
         return Section {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -185,17 +199,15 @@ struct MailDetailSheet: View {
                     .theoFont(.footnote)
                     .foregroundStyle(Tint.doneInk)
             }
-            if let sender, !groups.isEmpty {
-                Menu {
-                    ForEach(groups) { group in
-                        Button {
-                            app.mail.addToGroup(groupID: group.id, member: sender)
-                        } label: {
-                            Text(verbatim: group.name)
-                        }
-                    }
+            if !address.isEmpty, !grouped, MailGroup.member(address) != nil {
+                Button {
+                    app.openMailGroups(adding: address)
                 } label: {
-                    Label("Add Sender to Group…", systemImage: "person.badge.plus")
+                    Label {
+                        Text(verbatim: "Add " + address + " to a Group…")
+                    } icon: {
+                        Image(systemName: "at.badge.plus")
+                    }
                 }
             }
             if !matchers.isEmpty {
@@ -251,6 +263,18 @@ struct MailDetailSheet: View {
                 guard category != entry.category else { return }
                 Motion.animate(Motion.list) {
                     app.mail.setCategory(category, for: mailKey, note: nil)
+                }
+            }
+        )
+    }
+
+    private func topicBinding(_ entry: MailEntry) -> Binding<MailTopic> {
+        Binding(
+            get: { entry.topic },
+            set: { topic in
+                guard topic != entry.topic else { return }
+                Motion.animate(Motion.list) {
+                    _ = app.mail.setTopic(topic, forKey: mailKey)
                 }
             }
         )
