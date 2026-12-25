@@ -77,6 +77,12 @@ struct SettingsView: View {
     @AppStorage(Prefs.newTaskPlacement) private var placementRaw = NewTaskPlacement.bottom.rawValue
     @AppStorage(Prefs.focusMinutes) private var focusMinutes = 50
     @AppStorage(Prefs.breakMinutes) private var breakMinutes = 10
+    #if os(macOS)
+    @AppStorage(Prefs.breakScreen) private var breakScreen = true
+    @AppStorage(Prefs.keepWorkingMinutes) private var keepWorkingMinutes = HoldToKeepWorking.standardMinutes
+    #else
+    @AppStorage(Prefs.breakInMaria) private var breakInMaria = true
+    #endif
     @AppStorage(Prefs.defaultEstimate) private var defaultEstimate = 0.25
     @AppStorage(Prefs.reviewPowerHours) private var reviewPowerHours = true
     @AppStorage(Prefs.reviewBreakdown) private var reviewBreakdown = true
@@ -737,12 +743,46 @@ struct SettingsView: View {
             } label: {
                 SettingLabel("Break", symbol: "cup.and.saucer.fill", color: .mint)
             }
+            #if os(macOS)
+            Toggle(isOn: $breakScreen) {
+                SettingLabel("Break Screen", symbol: "rectangle.inset.filled", color: .mint)
+            }
+            Picker(selection: $keepWorkingMinutes) {
+                ForEach(HoldToKeepWorking.choices, id: \.self) { minutes in
+                    Text("\(minutes) min").tag(minutes)
+                }
+            } label: {
+                SettingLabel("Keep Working", symbol: "hand.raised.fill", color: .mint)
+            }
+            .disabled(!breakScreen)
+            #else
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                Toggle(isOn: $breakInMaria) {
+                    SettingLabel("Ultra-Rest in Maria", symbol: "figure.mind.and.body", color: .mint)
+                }
+                .disabled(!MariaLink.isInstalled)
+            }
+            #endif
         } header: {
             Text("Focus Timer")
         } footer: {
-            Text("A Power Hour is 50 minutes of focused work. Focus time is booked on the task you start it from.")
+            Text(focusFooter)
                 .theoFont(.footnote)
         }
+    }
+
+    private var focusFooter: String {
+        let base = "A Power Hour is 50 minutes of focused work. Focus time is booked on the task you start it from."
+        #if os(macOS)
+        guard breakScreen else { return base + " Break Screen off: a banner says when the break starts." }
+        return base + " When a stretch ends, a sound plays and the break screen covers every screen until the break is over. To go on, hold Keep Working for 10 seconds."
+        #else
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return base }
+        guard MariaLink.isInstalled else {
+            return base + " With Maria on this iPhone, a break (also one of your Mac\u{2019}s timer) opens its short Ultra-Rest."
+        }
+        return base + " When a break starts, here or on your Mac, Theo opens Maria\u{2019}s short Ultra-Rest, or a banner asks you to tap for it."
+        #endif
     }
 
     private var syncSection: some View {

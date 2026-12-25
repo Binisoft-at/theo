@@ -783,6 +783,25 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         // The day's badge alone: only the number changes.
         let options: UNNotificationPresentationOptions = notification.request.identifier.hasPrefix(ReminderScheduler.badgePrefix)
             ? [.badge] : [.banner, .sound, .list, .badge]
+        #if os(iOS)
+        // Another device's break while Theo is on the iPhone's screen: Maria's Ultra-Rest opens
+        // at once, with the banner's sound, unless that break began a while ago.
+        let info = notification.request.content.userInfo
+        if info[FocusAlerts.userInfoKey] as? String == FocusAlerts.remoteKind {
+            let start = (info[FocusAlerts.breakAtKey] as? Double).map(Date.init(timeIntervalSince1970:)) ?? Date()
+            let done = MainThreadCompletion { completionHandler(options) }
+            let quiet = MainThreadCompletion { completionHandler([.sound, .list]) }
+            Task { @MainActor in
+                guard MariaLink.opensBreaks, Date().timeIntervalSince(start) < 120 else {
+                    done.call()
+                    return
+                }
+                MariaLink.openUltraRest()
+                quiet.call()
+            }
+            return
+        }
+        #endif
         MainThreadCompletion { completionHandler(options) }.call()
     }
 
@@ -793,6 +812,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let taskID = content.userInfo["task"] as? String
         let isSummary = content.userInfo["summary"] != nil
         let isFocus = content.userInfo[FocusAlerts.userInfoKey] != nil
+        let focusKind = content.userInfo[FocusAlerts.userInfoKey] as? String
         let title = content.title
         let delivered = response.notification.date
         let done = MainThreadCompletion(completionHandler)
@@ -803,7 +823,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 #if os(iOS)
                 if action != UNNotificationDefaultActionIdentifier { self.holdForSync() }
                 #endif
-                AppModel.shared?.handleFocusNotification(action: action)
+                AppModel.shared?.handleFocusNotification(action: action, kind: focusKind)
                 #if os(iOS)
                 // The Lock Screen's timer follows before Theo may be suspended again.
                 await FocusActivityBridge.settle()

@@ -377,13 +377,25 @@ struct TutorialTests {
         #expect(asks?.body.contains("bis 20.12.") == true)
     }
 
+    /// 1.27: one step on the break screen and Maria's Ultra-Rest.
+    @Test func whatsNewInVersion35() {
+        let steps = TutorialCatalog.steps(newerThan: 34)
+        #expect(TutorialCatalog.version == 35)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["break-screen"])
+        #expect(TutorialCatalog.chapter(for: "break-screen") == .powerHours)
+        let step = TutorialCatalog.steps.first { $0.id == "break-screen" }
+        #expect(step?.body.contains("Ultra-Rest") == true && step?.body.contains("Reminders & Focus \u{2192} Focus Timer") == true)
+        #expect(step?.macBody.contains("10 seconds") == true && step?.macBody.contains("Space key") == true)
+    }
+
     /// 1.26: one step on the Mail page's topic pages and groups of your own addresses.
     @Test func whatsNewInVersion34() {
         let steps = TutorialCatalog.steps(newerThan: 33)
-        #expect(TutorialCatalog.version == 34)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["mail-pages"])
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("mail-pages"))
         #expect(TutorialCatalog.chapter(for: "mail-pages") == .connections)
         let pages = TutorialCatalog.steps.first { $0.id == "mail-pages" }
         #expect(pages?.body.contains("Important") == true && pages?.body.contains("Finance") == true)

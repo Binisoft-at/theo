@@ -281,6 +281,13 @@ enum Prefs {
     /// Focus timer lengths in minutes (one Power Hour of focus, then a break, by default).
     static let focusMinutes = "focusMinutes"
     static let breakMinutes = "breakMinutes"
+    /// Mac: the break covers every screen (`BreakScreen`), on unless turned off. This Mac only.
+    static let breakScreen = "breakScreen"
+    /// Mac: minutes Keep Working adds on the break screen (`HoldToKeepWorking.choices`).
+    static let keepWorkingMinutes = "keepWorkingMinutes"
+    /// iPhone: a break (this iPhone's or another device's) opens Maria's Ultra-Rest. This
+    /// iPhone only, on unless turned off.
+    static let breakInMaria = "breakInMaria"
     /// Power Hours every new task starts with (0 = none).
     static let defaultEstimate = "defaultEstimate"
     /// Theo's text size (`TextSizeChoice`).

@@ -26,7 +26,8 @@ enum FocusLog {
         !Persistence.isDemo && Persistence.storeKind != .memory
     }
 
-    private static var deviceID: String {
+    /// Also who wrote a break (`FocusBreakShare`).
+    static var deviceID: String {
         let defaults = UserDefaults.standard
         if let id = defaults.string(forKey: deviceKey), !id.isEmpty { return id }
         let id = UUID().uuidString

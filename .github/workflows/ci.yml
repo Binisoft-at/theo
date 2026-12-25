@@ -194,6 +194,11 @@ jobs:
           sleep 14
           screencapture -x shots/mac-focus-running.png || true
           quit_theo
+          # The break screen over every screen (1.27).
+          open "$APP" --args -TheoDemo -TheoScreen today -TheoBreakScreen
+          sleep 14
+          screencapture -x shots/mac-break-screen.png || true
+          quit_theo
           # The insert motion on the Mac (see the iPhone recording above).
           open "$APP" --args -TheoDemo -TheoScreen today -TheoInsertDemo
           sleep 3

@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 34
+    public static let version = 35
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -334,6 +334,13 @@ public enum TutorialCatalog {
             title: "Focus from anywhere",
             body: "While the focus timer runs, the Lock Screen and the Dynamic Island show the time left, with Pause, +5 min and Done. Add Focus Timer to Control Center or the Action button (it shows a running timer, and a second press stops it), or say \u{201C}Start focus in Theo\u{201D}. The banner at the end of a stretch has buttons too.",
             macBody: "Say \u{201C}Start focus in Theo\u{201D} or use Shortcuts to start and stop the timer. The menu bar panel pauses, resumes, skips a break or stops it, and the banner at the end of a stretch has buttons too.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "break-screen", since: 35, symbol: "cup.and.saucer.fill",
+            title: "A real break",
+            body: "When a focus stretch ends, here or on your Mac, your iPhone rings and opens Maria\u{2019}s short Ultra-Rest: by itself while Theo is open, with a tap on the banner otherwise. During a break the timer has Ultra-Rest in Maria too. Settings \u{2192} Reminders & Focus \u{2192} Focus Timer turns it off.",
+            macBody: "When a focus stretch ends, a sound plays and Theo covers every screen for the break, and your iPhone opens Maria\u{2019}s Ultra-Rest. To go on, hold Keep Working (or the Space key) for 10 seconds: 10 more minutes, then the break comes again. Otherwise the screens come back when the break is over. Settings \u{2192} Reminders & Focus \u{2192} Focus Timer sets the minutes or turns the break screen off.",
             goal: .none
         ),
         TutorialStep(
@@ -881,6 +888,8 @@ public enum TutorialCatalog {
         "mail-sorted": .connections, "buddy-take": .planning,
         // Version 34.
         "mail-pages": .connections,
+        // Version 35.
+        "break-screen": .powerHours,
     ]
 }
 

@@ -312,6 +312,18 @@ struct FocusView: View {
                 .buttonStyle(.glass)
                 .transition(Self.popIn)
             }
+            #if os(iOS)
+            // The break in Maria, the owner's app for rest (a break opens it by itself too).
+            if isRest, MariaLink.isInstalled {
+                Button {
+                    MariaLink.openUltraRest()
+                } label: {
+                    Label("Ultra-Rest in Maria", systemImage: "figure.mind.and.body")
+                }
+                .buttonStyle(.glassProminent)
+                .transition(Self.popIn)
+            }
+            #endif
             if bookable {
                 FocusTaskMenu()
             }

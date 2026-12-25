@@ -3,6 +3,9 @@ import Foundation
 import SwiftUI
 import UserNotifications
 import TheoCore
+#if os(iOS)
+import UIKit
+#endif
 
 /// A running focus timer, Pomodoro style: a focus phase (one Power Hour, 50 minutes, by
 /// default), then a break.
@@ -51,6 +54,13 @@ enum FocusAlerts {
     static let stopAction = "theo.focus.stop"
     static let thread = "theo.focus"
     static let userInfoKey = "focus"
+    /// `userInfo[userInfoKey]`: "done" (this device's stretch is over), "break" (break's over),
+    /// "remote" (another device's stretch is over, `FocusBreakShare`).
+    static let doneKind = "done"
+    static let breakKind = "break"
+    static let remoteKind = "remote"
+    /// `userInfo`: when that break starts (seconds since 1970).
+    static let breakAtKey = "breakAt"
 }
 
 extension AppModel {
@@ -85,6 +95,12 @@ extension AppModel {
             UserDefaults.standard.removeObject(forKey: Self.focusKey)
         }
         scheduleFocusNotification(keeping: due)
+        // The other devices learn when the break comes (the iPhone rings for the Mac's).
+        FocusBreakShare.publish(for: self)
+        #if os(macOS)
+        // The break covers the screens (or stops covering them).
+        BreakScreen.shared.update(for: self)
+        #endif
         #if os(iOS)
         // The Lock Screen and the Dynamic Island follow, once this change is complete (Pause,
         // Resume and +5 min note the phase's full length right after saving).
@@ -200,8 +216,21 @@ extension AppModel {
     /// A focus banner: a tap opens the timer, Skip Break and Start Focus start the next focus
     /// stretch, Stop Focus stops (booking the time). A phase that ran out while Theo was asleep
     /// is caught up first, so the buttons act on the timer as it really is.
-    func handleFocusNotification(action: String) {
+    /// `kind`: `FocusAlerts`' kinds. On an iPhone with Maria, a tap on "Focus done" or on
+    /// another device's break opens Maria's Ultra-Rest instead of the timer.
+    func handleFocusNotification(action: String, kind: String? = nil) {
         tickFocus()
+        #if os(iOS)
+        if action == UNNotificationDefaultActionIdentifier,
+           kind == FocusAlerts.remoteKind || (kind == FocusAlerts.doneKind && focus?.phase == .rest) {
+            if MariaLink.opensBreaks {
+                MariaLink.openUltraRest()
+                return
+            }
+            // Another device's timer: nothing of it to show here.
+            if kind == FocusAlerts.remoteKind { return }
+        }
+        #endif
         switch action {
         case UNNotificationDefaultActionIdentifier:
             presentFocusFromOutside()
@@ -252,6 +281,24 @@ extension AppModel {
         saveFocus()
     }
 
+    /// Minutes Keep Working on the break screen adds (Settings → Reminders & Focus → Focus Timer).
+    var keepWorkingMinutes: Double {
+        Double(HoldToKeepWorking.minutes(stored: UserDefaults.standard.integer(forKey: Prefs.keepWorkingMinutes)))
+    }
+
+    /// The break screen's Keep Working (held down for 10 seconds): the stretch that just ended
+    /// goes on for `minutes` more, in the same round, and the break comes again after that.
+    func keepWorking(minutes: Double? = nil) {
+        guard var session = focus, session.phase == .rest else { return }
+        session.phase = .focus
+        session.rounds = max(0, session.rounds - 1)
+        session.startedAt = Date()
+        session.duration = (minutes ?? keepWorkingMinutes) * 60
+        session.pausedRemaining = nil
+        focus = session
+        saveFocus()
+    }
+
     /// Ends the break early and gets the next focus phase ready.
     func skipBreak() {
         guard focus?.phase == .rest else { return }
@@ -296,6 +343,14 @@ extension AppModel {
         // comes a few milliseconds after the end, the banner a little later): it stays.
         let due: String? = ranOut ? (session.phase == .rest ? Self.focusNotificationID : Self.breakNotificationID) : nil
         saveFocus(keepingDue: due)
+        #if os(iOS)
+        // The break begins while Theo is on the iPhone's screen: Maria's Ultra-Rest opens by
+        // itself (not for a break that began a while ago, caught up only now).
+        if ranOut, session.phase == .rest, now.timeIntervalSince(session.startedAt) < 30,
+           UIApplication.shared.applicationState == .active, MariaLink.opensBreaks {
+            MariaLink.openUltraRest()
+        }
+        #endif
     }
 
     /// Books focused time on the task and in that day's log. An ongoing task checked off during
@@ -348,15 +403,30 @@ extension AppModel {
         var requests: [UNNotificationRequest] = []
         switch session.phase {
         case .focus:
-            let content = UNMutableNotificationContent()
-            content.title = "Focus done"
-            content.body = "\(session.title): time for a \(Int(breakMinutes))-minute break."
-            content.sound = .default
-            content.categoryIdentifier = FocusAlerts.doneCategory
-            content.threadIdentifier = FocusAlerts.thread
-            content.userInfo = [FocusAlerts.userInfoKey: "done"]
-            requests.append(UNNotificationRequest(identifier: Self.focusNotificationID, content: content,
-                                                  trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false)))
+            #if os(macOS)
+            // The break screen says it, over every screen, with a sound: no banner (whose Skip
+            // Break would be a way around it).
+            let banner = !BreakScreen.isOn
+            #else
+            let banner = true
+            #endif
+            if banner {
+                let content = UNMutableNotificationContent()
+                content.title = "Focus done"
+                #if os(iOS)
+                content.body = MariaLink.opensBreaks
+                    ? "\(session.title): time for a break. Tap for Ultra-Rest in Maria."
+                    : "\(session.title): time for a \(Int(breakMinutes))-minute break."
+                #else
+                content.body = "\(session.title): time for a \(Int(breakMinutes))-minute break."
+                #endif
+                content.sound = .default
+                content.categoryIdentifier = FocusAlerts.doneCategory
+                content.threadIdentifier = FocusAlerts.thread
+                content.userInfo = [FocusAlerts.userInfoKey: FocusAlerts.doneKind]
+                requests.append(UNNotificationRequest(identifier: Self.focusNotificationID, content: content,
+                                                      trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false)))
+            }
             requests.append(breakOverRequest(after: left + breakMinutes * 60))
         case .rest:
             requests.append(breakOverRequest(after: left))
@@ -381,7 +451,7 @@ extension AppModel {
         content.sound = .default
         content.categoryIdentifier = FocusAlerts.breakCategory
         content.threadIdentifier = FocusAlerts.thread
-        content.userInfo = [FocusAlerts.userInfoKey: "break"]
+        content.userInfo = [FocusAlerts.userInfoKey: FocusAlerts.breakKind]
         return UNNotificationRequest(identifier: Self.breakNotificationID, content: content,
                                      trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false))
     }

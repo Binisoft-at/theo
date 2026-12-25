@@ -15,6 +15,20 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.27: A real break
+
+- **The break screen (Mac)**: when a focus stretch ends, a sound plays and Theo covers every
+  screen with the break and its countdown, instead of sliding into the break without a word.
+  The screens come back by themselves when the break is over.
+- **Going on is a choice**: to keep working, hold **Keep Working** (or the Space key) for 10
+  seconds. That gives 10 more minutes (5, 10, 15 or 25 in Settings → Reminders & Focus → Focus
+  Timer), then the break comes again. Break Screen there turns it off.
+- **Ultra-Rest in Maria (iPhone)**: when a break starts, on the iPhone or on your Mac, the iPhone
+  rings and opens Maria's short Ultra-Rest. iOS lets Theo open Maria by itself only while Theo is
+  on screen; otherwise the banner says "Tap for Ultra-Rest in Maria". During a break the timer
+  has an **Ultra-Rest in Maria** button too. The iPhone learns of the Mac's timer through your
+  iCloud, usually within seconds.
+
 ## New in 1.26: Mail by topic
 
 - **Important first**: Mail opens on **Important**, only what needs you: each mail with a short

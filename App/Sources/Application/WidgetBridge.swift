@@ -40,6 +40,10 @@ enum WidgetBridge {
         }
         #endif
         writer = WidgetSnapshotWriter(container: app.container)
+        #if os(iOS)
+        // The iPhone rings for a break of the Mac's timer (`FocusBreakShare`).
+        FocusBreakShare.start(app: app)
+        #endif
         // The focus timer's task checked off, renamed or deleted (in a list, a widget, a banner
         // or on another device): the Lock Screen and the Mac's menu bar follow.
         observers.append(StoreSettled.observe(.widgets, in: app.container) { [weak app] _ in

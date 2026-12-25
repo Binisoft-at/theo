@@ -285,6 +285,32 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
                 ShotLog.note("keyboard shortcuts window opened")
             }
         }
+        // Opened again during a break (or the Mac restarted in one): the break covers the
+        // screens again until it's over.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard let app = AppModel.shared else { return }
+            app.tickFocus()
+            BreakScreen.shared.update(for: app)
+        }
+        // Screenshots: the break screen, a little over two minutes into the break after a
+        // stretch on today's first task.
+        if arguments.contains("-TheoBreakScreen") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(5))
+                guard let app = AppModel.shared else { return }
+                let planned = app.store.liveTasks().filter { !$0.isDone && $0.isPlanned(for: app.dayStart) }
+                app.startFocus(on: planned.first, show: false)
+                guard var session = app.focus else { return }
+                session.phase = .rest
+                session.rounds = 1
+                session.duration = app.breakMinutes * 60
+                session.startedAt = Date().addingTimeInterval(-138)
+                session.pausedRemaining = nil
+                app.focus = session
+                BreakScreen.shared.update(for: app)
+            }
+        }
         // Screenshots: the focus timer opened without a task (today's top tasks to pick from),
         // or running on today's first task while Plan shows (the toolbar pill, the menu bar time).
         if arguments.contains("-TheoFocusPicker") || arguments.contains("-TheoFocusRunning") {
