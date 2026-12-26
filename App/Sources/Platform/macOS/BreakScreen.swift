@@ -72,9 +72,15 @@ final class BreakScreen {
             window.orderFrontRegardless()
         }
         main?.makeKey()
+        let shown = windows
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.6
-            for window in windows { window.animator().alphaValue = 1 }
+            for window in shown { window.animator().alphaValue = 1 }
+        }
+        // Fully there once the fade is over, whatever became of the animation.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            for window in shown where window.isVisible { window.alphaValue = 1 }
         }
         NSSound(named: "Glass")?.play()
         clearDoneBanner()
@@ -301,8 +307,9 @@ struct BreakScreenView: View {
 
     private var background: some View {
         ZStack {
-            Color(red: 0.03, green: 0.06, blue: 0.09).opacity(0.97)
-            RadialGradient(colors: [Tint.done.opacity(0.22), .clear], center: .center, startRadius: 40, endRadius: 720)
+            // Opaque: the screen is off for work during the break.
+            Color(red: 0.03, green: 0.06, blue: 0.09)
+            RadialGradient(colors: [Tint.done.opacity(0.20), .clear], center: .center, startRadius: 40, endRadius: 720)
         }
         .ignoresSafeArea()
     }
