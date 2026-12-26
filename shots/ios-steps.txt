@@ -1,0 +1,12 @@
+2026-12-26 01:16:14.040 Df Theo[14187:48c8a] (Foundation) TheoShot: today header width 370
+2026-12-26 01:16:14.151 Df Theo[14187:48c8a] (Foundation) TheoShot: today header width 370
+2026-12-26 01:16:14.254 Df Theo[14187:48c8a] (Foundation) TheoShot: today header width 370
+2026-12-26 01:16:17.538 Df Theo[14187:48c8a] (Foundation) TheoShot: line typed in
+2026-12-26 01:16:49.154 Df Theo[16237:4a0cd] (Foundation) TheoShot: mail on screen
+2026-12-26 01:17:01.351 Df Theo[17165:4aa5d] (Foundation) TheoShot: mail on screen
+2026-12-26 01:17:12.806 Df Theo[17562:4aee2] (Foundation) TheoShot: buddy on screen
+2026-12-26 01:17:24.500 Df Theo[18395:4b6e3] (Foundation) TheoShot: today header width 370
+2026-12-26 01:17:24.565 Df Theo[18395:4b6e3] (Foundation) TheoShot: today header width 370
+2026-12-26 01:17:24.630 Df Theo[18395:4b6e3] (Foundation) TheoShot: today header width 370
+2026-12-26 01:17:24.954 Df Theo[18395:4b6e3] (Foundation) TheoShot: tour up
+2026-12-26 01:17:25.308 Df Theo[18395:4b6e3] (Foundation) TheoShot: today header width 370

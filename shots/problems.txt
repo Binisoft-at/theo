@@ -1,0 +1,1 @@
+ipad-details-light: no 'details on screen' after 90 s

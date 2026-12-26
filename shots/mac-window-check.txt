@@ -1,0 +1,144 @@
+WINDOW column page asks for 68 points of height, offered 0
+WINDOW column sidebar asks for 40 points of height, offered 0
+WINDOW resized to 0,60 1024x674
+2026-12-26 00:42:35.206 Theo[39461:103908] TheoShot: today header width 444
+2026-12-26 00:42:37.599 Theo[39461:103908] TheoShot: today header width 427
+WINDOW attached: frame 0,60 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 932x158, min 932x158, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW fits (open): frame 0,60 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 932x158, min 932x158, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW fits (open): frame 0,60 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 932x158, min 932x158, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW screen 0,60 1024x677, at launch 0,60 1024x674, content min 932x158
+2026-12-26 00:42:42.301 Theo[39461:103908] TheoShot: today header width 335
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+2026-12-26 00:42:44.447 Theo[39461:103908] TheoShot: today header width 635
+WINDOW fits (open): frame 0,414 932x320, screen 0,60 1024x677 of [0,60 1024x677], content min 632x158, min 632x158, max anyxany, content needs 0x0, zoomed false, visible true, on this Space true, autosave "main-AppWindow-1"
+2026-12-26 00:42:44.779 Theo[39461:103908] TheoShot: today header width 727
+WINDOW resized to 0,60 1024x674
+WINDOW today without details: 0,60 1024x674, smallest 932x320, content min 632x158
+2026-12-26 00:42:47.624 Theo[39461:103908] TheoShot: today header width 695
+2026-12-26 00:42:47.738 Theo[39461:103908] TheoShot: today header width 481
+2026-12-26 00:42:47.851 Theo[39461:103908] TheoShot: today header width 427
+2026-12-26 00:42:49.063 Theo[39461:103908] TheoShot: today header width 335
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+2026-12-26 00:42:51.206 Theo[39461:103908] TheoShot: today header width 427
+WINDOW resized to 0,60 1024x674
+WINDOW today: 0,60 1024x674, smallest 932x320, content min 932x158
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+WINDOW resized to 0,60 1024x674
+WINDOW plan: 0,60 1024x674, smallest 932x320, content min 932x158
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 1005x320
+WINDOW resized to 0,60 1024x674
+WINDOW overview: 0,60 1024x674, smallest 1005x320, content min 1005x158
+2026-12-26 00:42:58.977 Theo[39461:103908] TheoShot: mail on screen
+WINDOW column page asks for 99 points of height, offered 0
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 860x320
+WINDOW resized to 0,60 1024x674
+WINDOW mail: 0,60 1024x674, smallest 860x320, content min 860x158
+2026-12-26 00:43:01.997 Theo[39461:103908] TheoShot: buddy on screen
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 971x320
+WINDOW resized to 0,60 1024x674
+WINDOW buddy: 0,60 1024x674, smallest 971x320, content min 971x158
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+WINDOW resized to 0,60 1024x674
+WINDOW all tasks: 0,60 1024x674, smallest 932x320, content min 932x158
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+WINDOW resized to 0,60 1024x674
+WINDOW upcoming: 0,60 1024x674, smallest 932x320, content min 932x158
+WINDOW column page asks for 128 points of height, offered 0
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 851x320
+WINDOW resized to 0,60 1024x674
+WINDOW matrix: 0,60 1024x674, smallest 851x320, content min 851x158
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+WINDOW resized to 0,60 1024x674
+WINDOW quick entry: 0,60 1024x674, smallest 932x320, content min 932x158
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+WINDOW resized to 0,60 1024x674
+WINDOW priority: 0,60 1024x674, smallest 932x320, content min 932x158
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 796x320
+WINDOW resized to 0,60 1024x674
+WINDOW history: 0,60 1024x674, smallest 796x320, content min 796x158
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 796x320
+WINDOW resized to 0,60 1024x674
+WINDOW recently deleted: 0,60 1024x674, smallest 796x320, content min 796x158
+2026-12-26 00:43:27.389 Theo[39461:103908] TheoShot: today header width 427
+WINDOW column details asks for 47 points of height, offered 0
+2026-12-26 00:43:29.965 Theo[39461:103908] TheoShot: today header width 335
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+2026-12-26 00:43:34.141 Theo[39461:103908] TheoShot: today header width 427
+WINDOW resized to 0,60 1024x674
+WINDOW today, a task's details: 0,60 1024x674, smallest 932x320, content min 932x158
+2026-12-26 00:43:37.063 Theo[39461:103908] TheoShot: details on screen
+WINDOW moved to 0,63 1024x674
+WINDOW task sheet: window 0,63 1024x674, sheet 277,51 470x634
+WINDOW moved to 0,51 1024x674
+WINDOW fit (move): 0,51 1024x674 to 0,60 1024x674, screen 0,60 1024x677
+WINDOW moved to 0,60 1024x674
+2026-12-26 00:43:42.924 Theo[39461:103908] TheoShot: today header width 651
+WINDOW moved to 0,63 1024x674
+WINDOW tour: window 0,63 1024x674, sheet 162,51 700x634
+WINDOW moved to 0,51 1024x674
+WINDOW after fit (move): frame 0,51 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 932x158, min 932x158, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+2026-12-26 00:43:48.142 Theo[39461:103908] TheoShot: review up
+WINDOW moved to 0,63 1024x674
+WINDOW day review: window 0,63 1024x674, sheet 252,51 520x634
+WINDOW moved to 0,42 1024x674
+WINDOW fit (move): 0,42 1024x674 to 0,60 1024x674, screen 0,60 1024x677
+WINDOW moved to 0,60 1024x674
+WINDOW moved to 0,63 1024x674
+WINDOW focus: window 0,63 1024x674, sheet 277,51 470x634
+WINDOW moved to 0,51 1024x674
+WINDOW after fit (move): frame 0,51 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 932x158, min 932x158, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW moved to 0,63 1024x674
+WINDOW new group: window 0,63 1024x674, sheet 277,20 470x665
+WINDOW moved to 0,11 1024x674
+WINDOW sheets closed: 0,11 1024x674
+WINDOW column sidebar asks for 43 points of height, offered 0
+WINDOW fit (move): 0,11 1024x674 to 0,60 1024x674, screen 0,60 1024x677
+WINDOW moved to 0,60 1024x674
+WINDOW huge text set: 0,60 1024x674
+2026-12-26 00:44:04.646 Theo[39461:103908] TheoShot: today header width 335
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+2026-12-26 00:44:06.827 Theo[39461:103908] TheoShot: today header width 427
+WINDOW resized to 0,60 1024x674
+WINDOW after fit (move): frame 0,60 1024x674, screen 0,60 1024x677 of [0,60 1024x677], content min 932x158, min 932x158, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW today, huge text: 0,60 1024x674, smallest 932x320, content min 932x158
+WINDOW resized to 0,414 520x320
+WINDOW resized to 0,414 932x320
+WINDOW resized to 0,60 1024x674
+WINDOW plan, huge text: 0,60 1024x674, smallest 932x320, content min 932x158
+2026-12-26 00:44:13.684 Theo[39461:103908] TheoShot: today header width 427
+WINDOW resized to 0,60 1024x677
+WINDOW made too tall: 0,60 1024x677
+WINDOW after the fitter: 0,60 1024x677, inside the screen: true
+WINDOW zoomed: 0,60 1024x677, inside the screen: true
+WINDOW zoomed back: 0,60 1024x677, inside the screen: true
+WINDOW moved to 0,-140 1024x677
+WINDOW moved down: 0,-140 1024x677
+WINDOW fit (move): 0,-140 1024x677 to 0,60 1024x677, screen 0,60 1024x677
+WINDOW moved to 0,60 1024x677
+WINDOW after a move: 0,60 1024x677, inside the screen: true
+WINDOW placed by the person on 0,0 1024x768
+WINDOW moved to 512,60 1024x677
+WINDOW after fit (move): frame 512,60 1024x677, screen 0,60 1024x677 of [0,60 1024x677], content min 932x158, min 932x158, max anyxany, content needs 0x0, zoomed false, visible true, on this Space true, autosave "main-AppWindow-1"
+WINDOW check (move): left where the person put it, 512,60 1024x677
+WINDOW placed half off the screen by the person: 512,60 1024x677, left there: true
+WINDOW moved to 984,60 1024x677
+WINDOW fit (move): 984,60 1024x677 to 0,60 1024x677, screen 0,60 1024x677
+WINDOW moved to 0,60 1024x677
+WINDOW title bar off every screen: 0,60 1024x677, inside the screen: true
+WINDOW check done
+WINDOW after fit (move): frame 0,60 1024x677, screen 0,60 1024x677 of [0,60 1024x677], content min 932x158, min 932x158, max anyxany, content needs 0x0, zoomed true, visible true, on this Space true, autosave "main-AppWindow-1"

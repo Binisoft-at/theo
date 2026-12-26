@@ -1,0 +1,1232 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-26 00:41:44.177 Df Theo[37973:1857e] (Foundation) <private>
+2026-12-26 00:41:44.684 Df Theo[37973:1857e] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-26 00:41:44.686 Df Theo[37973:185a6] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 00:41:44.686 Df Theo[37973:185a6] [com.apple.xpc:session] [0xba5575680] Session created.
+2026-12-26 00:41:44.686 Df Theo[37973:185a6] [com.apple.xpc:session] [0xba5575680] Session created from connection [0xba5032bc0]
+2026-12-26 00:41:44.686 Df Theo[37973:185a6] [com.apple.xpc:connection] [0xba5032bc0] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 00:41:44.686 Df Theo[37973:185a6] [com.apple.xpc:session] [0xba5575680] Session activated
+2026-12-26 00:41:44.687 Df Theo[37973:18584] [com.apple.UIIntelligenceSupport:xpc] Connection established with agent PID: 30322
+2026-12-26 00:41:45.884 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:45.918 Df Theo[37973:18584] [com.apple.synapse:DocumentWorkflows] User activity isn't from Mail
+2026-12-26 00:41:45.918 Df Theo[37973:18584] [com.apple.synapse:DocumentWorkflows] Can't handle user activity change
+2026-12-26 00:41:45.919 A  Theo[37973:18584] (CoreSpotlight) end-index-batch
+2026-12-26 00:41:45.920 A  Theo[37973:18584] (CoreSpotlight) index-items
+2026-12-26 00:41:45.920 Df Theo[37973:18584] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:41:45.920 Df Theo[37973:1858e] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:41:45.924 Df Theo[37973:18585] [com.apple.useractivity:main] ENCODE: Caching encoded userInfo to use until we are marked dirty again, returning encoded result <private> opts={ LSUserActivityContainsFileProviderURL = 0; LSUserActivityContainsUnsynchronizedCloudDocs = 0; UAUserActivityContainsCloudDocsKey = 0;}
+2026-12-26 00:41:45.969 A  Theo[37973:18585] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:41:45.990 Df Theo[37973:1857e] (Foundation) <private>
+2026-12-26 00:41:46.123 Df Theo[37973:1857e] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=0
+2026-12-26 00:41:46.535 Df Theo[37973:1857e] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Creating a user notification center
+2026-12-26 00:41:46.536 Df Theo[37973:18585] [com.apple.xpc:connection] [0xba5031180] activating connection: mach=true listener=false peer=false name=com.apple.usernotifications.listener
+2026-12-26 00:41:46.536 Df Theo[37973:1857e] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Removing 2 pending notification requests with identifiers (
+    "CAE2-DF87",
+    "4CA5-955B"
+)
+2026-12-26 00:41:46.617 Df Theo[37973:18585] [com.apple.xpc:connection] [0xba50312c0] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 00:41:46.618 Df Theo[37973:18585] [com.apple.xpc:connection] [0xba5031680] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 00:41:46.618 A  Theo[37973:18583] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.665 A  Theo[37973:18584] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.674 A  Theo[37973:18584] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.677 A  Theo[37973:18583] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.684 A  Theo[37973:18584] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.687 A  Theo[37973:18584] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.691 A  Theo[37973:18583] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.693 A  Theo[37973:18584] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.695 A  Theo[37973:18583] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.700 A  Theo[37973:18584] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.702 A  Theo[37973:18583] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.706 A  Theo[37973:18584] (Metal) Metal Compiling Shader
+2026-12-26 00:41:46.831 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:47.331 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:47.963 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:48.071 A  Theo[37973:18583] (CoreSpotlight) end-index-batch
+2026-12-26 00:41:48.071 A  Theo[37973:18583] (CoreSpotlight) index-items
+2026-12-26 00:41:48.072 Df Theo[37973:18583] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:41:48.072 Df Theo[37973:18583] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:41:48.222 Df Theo[37973:1857e] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Getting notification settings (async)
+2026-12-26 00:41:48.224 Df Theo[37973:18583] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Got notification settings [ hasResult: 1 hasCompletionHandler: 1 ]
+2026-12-26 00:41:49.568 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:50.128 A  Theo[37973:18585] (CoreSpotlight) end-index-batch
+2026-12-26 00:41:50.129 A  Theo[37973:18585] (CoreSpotlight) index-items
+2026-12-26 00:41:50.129 Df Theo[37973:18585] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:41:50.130 Df Theo[37973:18585] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:41:50.242 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:50.448 Df Theo[37973:1857e] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Adding notification request CAE2-DF87 to destinations: Default, contentDate: (null)
+2026-12-26 00:41:50.451 Df Theo[37973:18583] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Added notification request: [ hasError: 1 hasCompletionHandler: 1 ]
+2026-12-26 00:41:50.460 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:50.465 Df Theo[37973:1857e] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Adding notification request 4CA5-955B to destinations: Default, contentDate: (null)
+2026-12-26 00:41:50.466 Df Theo[37973:185e5] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Added notification request: [ hasError: 1 hasCompletionHandler: 1 ]
+2026-12-26 00:41:50.989 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:51.202 Df Theo[37973:1858e] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-26 00:41:51.464 Df Theo[37973:185e5] [com.apple.launchservices:default] LSExceptions shared instance invalidated for timeout.
+2026-12-26 00:41:51.474 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:52.493 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:53.508 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:54.541 Df Theo[37973:1857e] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:E30EE4A1-EE74-43F8-9937-65A68FF8C893] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:56.401 A  Theo[38322:1892f] (libsystem_info.dylib) Retrieve User by ID
+2026-12-26 00:41:56.402 Df Theo[38322:1892f] [com.apple.xpc:connection] [0x1016775c0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-26 00:41:56.402 Df Theo[38322:18939] [com.apple.xpc:connection] [0x101678e40] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-26 00:41:56.413 A  Theo[38322:1892f] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-26 00:41:56.668 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8640] activating connection: mach=true listener=false peer=false name=com.apple.remindd
+2026-12-26 00:41:56.669 Df Theo[38322:1892f] [com.apple.reminderkit:xpc] Created new REMXPCDaemonController {self: <REMXPCDaemonController: 0xa8ac08f00 serviceName:com.apple.remindd>}
+2026-12-26 00:41:56.672 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8780] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-26 00:41:56.673 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a88c0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-26 00:41:56.674 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8a00] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-26 00:41:56.678 Df Theo[38322:1892f] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-26 00:41:56.678 A  Theo[38322:1892f] (TCC) TCCAccessRequest() IPC
+2026-12-26 00:41:56.678 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8b40] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-26 00:41:56.681 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8b40] invalidated after the last release of the connection object
+2026-12-26 00:41:56.682 Df Theo[38322:1892f] [com.apple.SkyLight:default] server port 0x0000400f, session port 0x0000400f
+2026-12-26 00:41:56.688 Df Theo[38322:1892f] [com.apple.SkyLight:default] New connection 0x44963 main
+2026-12-26 00:41:56.691 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] CHECKIN: pid=38322
+2026-12-26 00:41:56.696 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=38322 asn=0x0-0x40040 foreground=1
+2026-12-26 00:41:56.697 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8b40] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-26 00:41:56.697 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8b40] Connection returned listener port: 0x4603
+2026-12-26 00:41:56.698 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-26 00:41:56.698 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] Registered, pid=38322 ASN=0x0,0x40040
+2026-12-26 00:41:56.698 Df Theo[38322:1893a] [com.apple.xpc:connection] [0xa8b328480] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0xa8b1a8b40.peer[127].0xa8b328480
+2026-12-26 00:41:56.698 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8c80] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-26 00:41:56.700 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8b40] Connection returned listener port: 0x4603
+2026-12-26 00:41:56.700 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] BringForward: pid=38322 asn=0x0-0x40040 bringForward=1 foreground=1 uiElement=0 launchedByLS=1 modifiersCount=1 allDisabled=1
+2026-12-26 00:41:56.700 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=38322 asn=0x0-0x40040 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=0 mouseDown=0/0 seed=0/0
+2026-12-26 00:41:56.700 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] BringForward: pid=38322 asn=0x0-0x40040
+2026-12-26 00:41:56.700 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] SetFrontProcess: asn=0x0-0x40040 options=0
+2026-12-26 00:41:56.700 Df Theo[38322:1893b] [com.apple.xpc:connection] [0xa8b1a8dc0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-26 00:41:56.706 Df Theo[38322:1892f] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-26 00:41:56.713 Df Theo[38322:1892f] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-26 00:41:56.714 Df Theo[38322:1892f] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-26 00:41:56.714 Df Theo[38322:1892f] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-26 00:41:56.714 Df Theo[38322:1892f] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-26 00:41:56.714 Df Theo[38322:1892f] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-26 00:41:56.714 Df Theo[38322:1892f] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-26 00:41:56.714 Df Theo[38322:1892f] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-26 00:41:56.719 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8b40] Connection returned listener port: 0x4603
+2026-12-26 00:41:56.722 Df Theo[38322:1892f] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-26 00:41:56.725 Df Theo[38322:1892f] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-26 00:41:56.729 Df Theo[38322:1892f] [com.apple.FrontBoard:Common] FBSWorkspace: endpoint monitoring is disabled.
+2026-12-26 00:41:56.729 Df Theo[38322:1892f] [com.apple.FrontBoard:Common] FBSWorkspace: default shell endpoint is disabled.
+2026-12-26 00:41:56.729 Df Theo[38322:1892f] [com.apple.runningboard:connection] Initializing connection
+2026-12-26 00:41:56.729 Df Theo[38322:1892f] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-26 00:41:56.729 Df Theo[38322:1893a] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-26 00:41:56.729 Df Theo[38322:1893a] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-26 00:41:56.729 Df Theo[38322:1893a] [com.apple.xpc:connection] [0xa8b1a9180] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-26 00:41:56.729 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8b40] Connection returned listener port: 0x4603
+2026-12-26 00:41:56.729 A  Theo[38322:18939] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:41:56.730 Df Theo[38322:1893a] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-26 00:41:56.730 Df Theo[38322:1893a] [com.apple.runningboard:connection] Identity resolved as app<application.at.binisoft.theo.3100403.3110092(501)>
+2026-12-26 00:41:56.731 A  Theo[38322:1893a] (AppIntents) appintents:register process
+2026-12-26 00:41:56.731 Df Theo[38322:1893a] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:41:56.731 Df Theo[38322:1893a] [com.apple.xpc:connection] [0xa8b1a92c0] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:41:56.732 Df Theo[38322:1893a] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:41:56.732 Df Theo[38322:1893a] [com.apple.xpc:connection] [0xa8b1a9400] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-26 00:41:56.733 Df Theo[38322:1893a] [com.apple.xpc:connection] [0xa8b1a9400] Connection returned listener port: 0x8103
+2026-12-26 00:41:56.734 Df Theo[38322:18939] [com.apple.xpc:connection] [0xa8b1a92c0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:41:56.734 Df Theo[38322:18939] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:41:56.734 Df Theo[38322:18939] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:41:56.734 A  Theo[38322:18939] (AppIntents) appintents:register process
+2026-12-26 00:41:56.734 Df Theo[38322:18939] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:41:56.734 Df Theo[38322:18939] [com.apple.xpc:connection] [0xa8b1a9680] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:41:56.734 E  Theo[38322:1893a] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:41:56.734 E  Theo[38322:1893a] [com.apple.AppKit:Application] Error registering app with intents framework: Error Domain=NSCocoaErrorDomain Code=4097 UserInfo={NSDebugDescription=<private>}
+2026-12-26 00:41:56.734 Df Theo[38322:18939] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:41:56.734 Df Theo[38322:18939] [com.apple.xpc:connection] [0xa8b1a9400] Connection returned listener port: 0x8103
+2026-12-26 00:41:56.735 Df Theo[38322:1893c] [com.apple.xpc:connection] [0xa8b1a9680] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:41:56.735 Df Theo[38322:1893c] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:41:56.736 Df Theo[38322:1893c] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:41:56.736 A  Theo[38322:1893c] (AppIntents) appintents:register process
+2026-12-26 00:41:56.736 Df Theo[38322:1893c] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:41:56.736 Df Theo[38322:1893c] [com.apple.xpc:connection] [0xa8b1a9900] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:41:56.736 E  Theo[38322:18939] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:41:56.736 E  Theo[38322:18939] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:41:56.736 Df Theo[38322:1893c] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:41:56.736 Df Theo[38322:1893c] [com.apple.xpc:connection] [0xa8b1a9400] Connection returned listener port: 0x8103
+2026-12-26 00:41:56.737 Df Theo[38322:1893a] [com.apple.xpc:connection] [0xa8b1a9900] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:41:56.737 Df Theo[38322:1893a] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:41:56.737 Df Theo[38322:1893a] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:41:56.737 A  Theo[38322:1893a] (AppIntents) appintents:register process
+2026-12-26 00:41:56.737 Df Theo[38322:1893a] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:41:56.737 Df Theo[38322:1893a] [com.apple.xpc:connection] [0xa8b1a9b80] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:41:56.737 E  Theo[38322:1893c] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:41:56.737 E  Theo[38322:1893c] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:41:56.737 Df Theo[38322:1893a] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:41:56.737 Df Theo[38322:1893a] [com.apple.xpc:connection] [0xa8b1a9400] Connection returned listener port: 0x8103
+2026-12-26 00:41:56.738 Df Theo[38322:18939] [com.apple.xpc:connection] [0xa8b1a9b80] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:41:56.738 Df Theo[38322:18939] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:41:56.738 E  Theo[38322:18939] [com.apple.appintents:Connection] Will NOT re-try to establish the connection
+2026-12-26 00:41:56.738 E  Theo[38322:1893a] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:41:56.738 E  Theo[38322:1893a] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:41:56.739 A  Theo[38322:1893c] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:41:56.740 Df Theo[38322:1892f] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-26 00:41:56.741 Df Theo[38322:1892f] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 00:41:56.741 Df Theo[38322:1892f] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 00:41:56.741 Df Theo[38322:1892f] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 00:41:56.748 Df Theo[38322:1893c] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-26 00:41:56.788 A  Theo[38322:1892f] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-26 00:41:56.807 A  Theo[38322:1893b] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:41:56.877 A  Theo[38322:1892f] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-26 00:41:56.879 Df Theo[38322:1892f] (libMobileGestalt.dylib) couldn't load support library
+2026-12-26 00:41:56.879 Df Theo[38322:1892f] (libMobileGestalt.dylib) called dummy function!
+2026-12-26 00:41:56.880 Df Theo[38322:1892f] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.gms.availability.notification
+2026-12-26 00:41:56.880 Df Theo[38322:1892f] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.os-eligibility-domain.change.greymatter
+2026-12-26 00:41:56.880 Df Theo[38322:1892f] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.language.changed
+2026-12-26 00:41:56.880 Df Theo[38322:1892f] [com.apple.WritingTools:Default] isAvailable value changed: isMDMAllowed = true, gmAvailable (current) = false
+2026-12-26 00:41:56.882 A  Theo[38322:1892f] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:41:56.891 Df Theo[38322:1892f] [com.apple.AppKit:Appearance] NSApp cache appearance:
+-NSRequiresAquaSystemAppearance: 0
+-appearance: (null)
+-effectiveAppearance: <NSCompositeAppearance: 0xa8b0b0e60
+ (
+    "<NSAquaAppearance: 0xa8b0b12c0>",
+    "<NSSystemAppearance: 0xa8b0b1040>"
+)>
+2026-12-26 00:41:56.900 A  Theo[38322:1892f] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:41:56.900 A  Theo[38322:1892f] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:41:56.924 Df Theo[38322:1893c] [com.apple.xpc:connection] [0xa8b1aa080] activating connection: mach=true listener=false peer=false name=com.apple.dock.fullscreen
+2026-12-26 00:41:56.927 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa1c0] activating connection: mach=true listener=false peer=false name=com.apple.fonts
+2026-12-26 00:41:56.944 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa300] activating connection: mach=true listener=false peer=false name=com.apple.appkit.restoration_storage
+2026-12-26 00:41:56.945 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa440] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-26 00:41:56.947 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1a8b40] Connection returned listener port: 0x4603
+2026-12-26 00:41:56.948 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] SignalReady: pid=38322 asn=0x0-0x40040
+2026-12-26 00:41:56.949 Df Theo[38322:1892f] [com.apple.processmanager:front-35286506] SIGNAL: pid=38322 asn=0x0x-0x40040
+2026-12-26 00:41:56.951 A  Theo[38322:1892f] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-26 00:41:56.966 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa800] activating connection: mach=false listener=false peer=false name=com.apple.ViewBridgeAuxiliary
+2026-12-26 00:41:56.983 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa6c0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:41:56.984 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa580] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-26 00:41:56.984 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa580] Connection returned listener port: 0xbf03
+2026-12-26 00:41:56.985 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa800] invalidated after the last release of the connection object
+2026-12-26 00:41:56.987 Df Theo[38322:1892f] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-26 00:41:56.987 Df Theo[38322:1892f] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-26 00:41:56.988 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa800] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-26 00:41:56.988 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa800] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-26 00:41:56.989 Df Theo[38322:1892f] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-26 00:41:56.996 Df Theo[38322:18939] [com.apple.corespotlight:index] (<private>) deleteSearchableItemsWithDomainIdentifiers, protectionClass:(null), domainIdentifiers number:1
+2026-12-26 00:41:56.996 A  Theo[38322:18939] (CoreSpotlight) delete-domains
+2026-12-26 00:41:56.996 Df Theo[38322:18939] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:41:56.996 Df Theo[38322:18939] (CoreSpotlight) sConnectionName: com.apple.spotlight.IndexAgent
+2026-12-26 00:41:56.996 Df Theo[38322:18939] (CoreSpotlight) Start service name com.apple.spotlight.IndexAgent
+2026-12-26 00:41:56.996 Df Theo[38322:18939] [com.apple.xpc:connection] [0xa8b1aa800] activating connection: mach=true listener=false peer=false name=com.apple.spotlight.IndexAgent
+2026-12-26 00:41:56.996 Df Theo[38322:1892f] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.controlcenter.statusitems
+2026-12-26 00:41:56.996 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aa940] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:41:56.996 Df Theo[38322:1892f] [com.apple.FrontBoard:Common] FBSWorkspace registering source: <private>
+2026-12-26 00:41:56.998 Df Theo[38322:1892f] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <private>
+2026-12-26 00:41:56.998 Df Theo[38322:1892f] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0xa8b7f46e0 <private>> attempting immediate handshake from activate
+2026-12-26 00:41:56.998 Df Theo[38322:1892f] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0xa8b7f46e0 <private>> sent handshake
+2026-12-26 00:41:56.999 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemSceneHostSettings__ on FBSSceneSettings
+2026-12-26 00:41:57.000 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemSceneClientSettings__ on FBSSceneClientSettings
+2026-12-26 00:41:57.001 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-26 00:41:57.003 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-26 00:41:57.004 Df Theo[38322:1892f] [com.apple.FrontBoard:Common] Requesting scene <FBSScene: 0xa8b7f48c0; com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86> from com.apple.controlcenter.statusitems
+2026-12-26 00:41:57.005 A  Theo[38322:18939] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:41:57.006 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-26 00:41:57.007 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSHostedViewSceneSettings__ on FBSSceneSettings
+2026-12-26 00:41:57.007 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSClientHostedViewSceneSettings__ on FBSSceneClientSettings
+2026-12-26 00:41:57.007 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemAuxiliaryViewSceneSettings__ on FBSSceneSettings
+2026-12-26 00:41:57.007 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSClientStatusItemAuxiliaryViewSceneSettings__ on FBSSceneClientSettings
+2026-12-26 00:41:57.008 Df Theo[38322:1892f] [com.apple.FrontBoard:Common] Requesting scene <FBSScene: 0xa8b7f4aa0; com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView> from com.apple.controlcenter.statusitems
+2026-12-26 00:41:57.009 Df Theo[38322:1893b] [com.apple.FrontBoard:Common] Request for <FBSScene: 0xa8b7f48c0; com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86> complete!
+2026-12-26 00:41:57.011 Df Theo[38322:18939] [com.apple.FrontBoard:Common] Request for <FBSScene: 0xa8b7f4aa0; com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView> complete!
+2026-12-26 00:41:57.012 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:57.012 Df Theo[38322:18939] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0xa8b7f46e0 <private>> Reconnecting scene com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86
+2026-12-26 00:41:57.012 Df Theo[38322:18939] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0xa8b7f46e0 <private>> Reconnecting scene com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView
+2026-12-26 00:41:57.018 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:57.032 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:57.034 Df Theo[38322:1893c] [com.apple.xpc:connection] [0xa8b1aabc0] activating connection: mach=true listener=false peer=false name=com.apple.usernoted.push
+2026-12-26 00:41:57.064 Df Theo[38322:1892f] [com.apple.libxpc.SMAppService:all] Service <private> status: 3
+2026-12-26 00:41:57.070 Df Theo[38322:1892f] [com.apple.libxpc.SMAppService:all] Service <private> status: 3
+2026-12-26 00:41:57.099 Df Theo[38322:1893c] [com.apple.BoardServices:XPCErrors] [C:2] Alloc <private>
+2026-12-26 00:41:57.099 Df Theo[38322:1893c] [com.apple.xpc:connection] [0xa8b1aad00] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:41:57.110 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:57.110 Df Theo[38322:1892f] [com.apple.AppKit:Screen] NSApplication._react(to:) dock
+2026-12-26 00:41:57.110 Df Theo[38322:1892f] [com.apple.AppKit:Screen] NSApplication._react(to:) reactions=83
+2026-12-26 00:41:57.156 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:57.157 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:57.158 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:41:57.163 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView] Received action(s) in scene-update: NSSceneFenceAction
+2026-12-26 00:41:57.262 A  Theo[38322:1893a] (CoreSpotlight) end-index-batch
+2026-12-26 00:41:57.262 Df Theo[38322:1893a] [com.apple.corespotlight:index] *warn* MailCS ======%%% _setMailMessageAttributes skip:1
+2026-12-26 00:41:57.262 A  Theo[38322:1893a] (CoreSpotlight) index-items
+2026-12-26 00:41:57.262 Df Theo[38322:1893a] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:41:57.263 Df Theo[38322:1893a] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:41:57.294 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8b1aaf80] activating connection: mach=false listener=false peer=false name=com.apple.hiservices-xpcservice
+2026-12-26 00:41:57.661 A  Theo[38322:1892f] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:41:58.015 Df Theo[38322:1892f] [com.apple.synapse:DocumentWorkflows] Load document workflows observer for bundle: <private>
+2026-12-26 00:41:58.015 Df Theo[38322:1892f] [com.apple.synapse:DocumentWorkflows] user activity did become current
+2026-12-26 00:41:58.016 Df Theo[38322:1893b] [com.apple.xpc:connection] [0xa8bb0d7c0] activating connection: mach=true listener=false peer=false name=com.apple.synapse.backlink-service
+2026-12-26 00:41:58.016 Df Theo[38322:1893c] [com.apple.xpc:connection] [0xa8bc61380] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.lsuseractivitymanager.xpc
+2026-12-26 00:41:58.428 E  Theo[38322:18939] (Metal) unable to find air64_v27 slice or a compatible one in binary archive '<private>' 
+ available slices: <private>
+2026-12-26 00:41:59.933 Df Theo[38322:1892f] (Foundation) <private>
+2026-12-26 00:42:00.510 Df Theo[38322:1892f] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-26 00:42:00.513 Df Theo[38322:18939] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 00:42:00.513 Df Theo[38322:18939] [com.apple.xpc:session] [0xa8d4091d0] Session created.
+2026-12-26 00:42:00.513 Df Theo[38322:18939] [com.apple.xpc:session] [0xa8d4091d0] Session created from connection [0xa8cf4e940]
+2026-12-26 00:42:00.513 Df Theo[38322:18939] [com.apple.xpc:connection] [0xa8cf4e940] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 00:42:00.513 Df Theo[38322:18939] [com.apple.xpc:session] [0xa8d4091d0] Session activated
+2026-12-26 00:42:00.516 Df Theo[38322:18939] [com.apple.UIIntelligenceSupport:xpc] Connection established with agent PID: 30322
+2026-12-26 00:42:01.554 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:01.612 Df Theo[38322:18939] [com.apple.synapse:DocumentWorkflows] User activity isn't from Mail
+2026-12-26 00:42:01.612 Df Theo[38322:18939] [com.apple.synapse:DocumentWorkflows] Can't handle user activity change
+2026-12-26 00:42:01.613 A  Theo[38322:1893b] (CoreSpotlight) end-index-batch
+2026-12-26 00:42:01.613 A  Theo[38322:1893b] (CoreSpotlight) index-items
+2026-12-26 00:42:01.613 Df Theo[38322:1893b] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:01.614 Df Theo[38322:1893c] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:01.655 A  Theo[38322:1893b] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:42:01.754 Df Theo[38322:1892f] (Foundation) <private>
+2026-12-26 00:42:01.821 Df Theo[38322:1893a] [com.apple.useractivity:main] ENCODE: Caching encoded userInfo to use until we are marked dirty again, returning encoded result <private> opts={ LSUserActivityContainsFileProviderURL = 0; LSUserActivityContainsUnsynchronizedCloudDocs = 0; UAUserActivityContainsCloudDocsKey = 0;}
+2026-12-26 00:42:01.921 Df Theo[38322:1892f] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=0
+2026-12-26 00:42:02.462 Df Theo[38322:1892f] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Creating a user notification center
+2026-12-26 00:42:02.463 Df Theo[38322:1892f] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Removing 2 pending notification requests with identifiers (
+    "CAE2-DF87",
+    "4CA5-955B"
+)
+2026-12-26 00:42:02.463 Df Theo[38322:1893c] [com.apple.xpc:connection] [0xa8cf4cf00] activating connection: mach=true listener=false peer=false name=com.apple.usernotifications.listener
+2026-12-26 00:42:02.533 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:02.587 Df Theo[38322:1892f] [com.apple.audio.caulk:alloc] Registered notify signal com.apple.caulk.alloc.rtdump (0)
+2026-12-26 00:42:02.592 Df Theo[38322:1892f] [com.apple.coreaudio:AMCP] System_Input_Processing_Notification_Handler.mm:456   System_Input_Processing_Notification_Handler::is_vi_available(): Voice isolation DSP is available for client with bundle id at.binisoft.theo (AVFoundation is available, application is not in client deny list, application is not FaceTime variant)
+2026-12-26 00:42:02.604 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8cf4d900] activating connection: mach=true listener=false peer=false name=com.apple.cmio.registerassistantservice.system-extensions
+2026-12-26 00:42:02.618 Df Theo[38322:1892f] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOInitializeListenersForBundleID: for <private> -> <private>
+2026-12-26 00:42:02.622 Df Theo[38322:1892f] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> vpio_preferenceChangedListener: new value ((null)) for key AUVoiceIOClients/at-binisoft-theo/AUVoiceIOChatFlavor, translatedBundleID at.binisoft.theo, bundleIDs {(
+    "at.binisoft.theo"
+)}
+2026-12-26 00:42:02.622 Df Theo[38322:1892f] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> vpio_preferenceChangedListener: new value ((null)) for key AUVoiceIOClients/at-binisoft-theo/AUVoiceIOIsAutoChatFlavorEnabled, translatedBundleID at.binisoft.theo, bundleIDs {(
+    "at.binisoft.theo"
+)}
+2026-12-26 00:42:02.623 Df Theo[38322:1892f] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOGetSupportedChatFlavorsForBundleID: Default supported chat flavors: <private>-><private> get supported chat flavors: <private>
+2026-12-26 00:42:02.623 Df Theo[38322:1892f] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOGetSupportedChatFlavorsForBundleID: <private>-><private> get supported chat flavors: <private>
+2026-12-26 00:42:02.623 Df Theo[38322:1892f] (CoreAudio)             HALSystem.cpp:134    Enabling HAL Voice Isolation support
+2026-12-26 00:42:02.624 Df Theo[38322:1892f] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOSetHiddenChatFlavorsForBundleID: <private>-><private> setting to: <private>
+2026-12-26 00:42:02.627 A  Theo[38322:1892f] (TCC) TCCAccessRequest() IPC
+2026-12-26 00:42:02.627 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8cf4da40] activating connection: mach=true listener=false peer=false name=com.apple.tccd
+2026-12-26 00:42:02.644 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8cf4da40] invalidated after the last release of the connection object
+2026-12-26 00:42:02.644 Df Theo[38322:1892f] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOSetSupportedChatFlavorsForBundleID: <private>-><private> setting to: <private>
+2026-12-26 00:42:02.676 Df Theo[38322:1892f] (CoreAudio)   HALPlugInManagement.cpp:440    HALPlugInManagement::RegisterPlugIns: skipping in-process plug-ins
+2026-12-26 00:42:02.676 E  Theo[38322:1892f] [com.apple.CFBundle:plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0xa8c6fb4a0> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-26 00:42:02.726 Df Theo[38322:1892f] [com.apple.cameracapture:] <<<< AVAUVoiceIOChatFlavor >>>> AVAUVoiceIOGetPreferredChatFlavorForBundleID: <private>-><private> get value: 0
+2026-12-26 00:42:02.738 Df Theo[38322:1892f] [com.apple.coreaudio:AudioConverter]        ACv2Workarounds.mm:51    at.binisoft.theo: fix84702776_86723525_86479548_89800354_SinglePacketDesc: false
+2026-12-26 00:42:02.742 Df Theo[38322:1892f] [com.apple.audio.caulk:alloc] Registered notify signal com.apple.caulk.alloc.audiodump (0)
+2026-12-26 00:42:02.742 Df Theo[38322:1892f] [com.apple.coreaudio:AudioConverter]        AudioConverter.cpp:1077  Created a new in process converter -> 0xa899e5cb0, from  2 ch,  48000 Hz, lpcm (0x0000000E) 24-bit big-endian signed integer to  2 ch,  48000 Hz, Float32, deinterleaved
+2026-12-26 00:42:02.744 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:488   AudioQueueObject: aq@0xa88e02800: New output; format  2 ch,  48000 Hz, lpcm (0x0000000E) 24-bit big-endian signed integer (passthrough? no)
+2026-12-26 00:42:02.749 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]            HeadTracker.mm:110   HeadTrackerSession 0xa88e57480 created for movie spatialization.
+2026-12-26 00:42:02.749 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]            HeadTracker.mm:110   HeadTrackerSession 0xa88e564e0 created for music spatialization.
+2026-12-26 00:42:02.754 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]            AQMEIO_HAL.cpp:2226  [AddSpatialPropertiesListener] objectID=81
+2026-12-26 00:42:02.754 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]            AQMEIO_HAL.cpp:2248  aqmeio@0xa89f13018: [AddSpatialPropertiesListener] Installed listener 0xa8c3d1500
+2026-12-26 00:42:02.756 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]           AQMixEngine.cpp:735   AQMEDevice (0xa8d02bad8) has neither a defaultOutStreamClient nor a defaultInStreamClient
+2026-12-26 00:42:02.759 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8cf4da40] activating connection: mach=true listener=false peer=false name=com.apple.audio.AudioComponentRegistrar
+2026-12-26 00:42:02.804 Df Theo[38322:1892f] [com.apple.coreaudio:EnhanceDialogueProcessor] EnhanceDialogueProcessor.cpp:244   EnhanceDialogueProcessor() - Product does not support Enhance Dialogue
+2026-12-26 00:42:02.804 Df Theo[38322:1892f] [com.apple.coreaudio:EnhanceDialogueProcessor] EnhanceDialogueProcessor.cpp:244   EnhanceDialogueProcessor() - Product does not support Enhance Dialogue
+2026-12-26 00:42:02.805 Df Theo[38322:1892f] [com.apple.coreaudio:AudioConverter]        AudioConverter.cpp:1077  Created a new in process converter -> 0xa8949a580, from  2 ch,  48000 Hz, Float32, deinterleaved to  2 ch,  48000 Hz, Float32, interleaved
+2026-12-26 00:42:02.807 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:3258  CheckSpatialization: aq@0xa88e02800 CheckSpatialization mAutomaticSpatialization=1, mSpatializationEnabled=0 mContentRequiresAUSpatialMixer=0 mHasMetadata=0 mIsOffline=0 STSLabel valid:0 is stereo: 1
+2026-12-26 00:42:02.807 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:10040 SetLoudnessFromLM: -> aq@0xa88e02800:
+2026-12-26 00:42:02.807 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:10158 SetLoudnessFromLM: is CoreAudioServices/LoudnessManager enabled? yes
+2026-12-26 00:42:02.807 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:10161 SetLoudnessFromLM: is CoreAudioServices/LoudnessManagerV2 enabled? yes
+2026-12-26 00:42:02.807 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:10164 SetLoudnessFromLM: is CoreAudioServices/lm-disable-hardware-check on? no
+2026-12-26 00:42:02.810 E  Theo[38322:1892f] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1261  GetHardwarePlatformKey: cannot get acoustic ID
+2026-12-26 00:42:02.810 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1387  GetHardwarePlatformKey: GetHardwarePlatformKey(): hardware platform key is Mac
+2026-12-26 00:42:02.810 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:10167 SetLoudnessFromLM: is hardware supported? no
+2026-12-26 00:42:02.810 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:10177 SetLoudnessFromLM: hardware not supported, Loudness Manager disabled
+2026-12-26 00:42:02.810 Df Theo[38322:1892f] [com.apple.coreaudio:AudioConverter]        AudioConverter.cpp:1077  Created a new in process converter -> 0xa8949a520, from  2 ch,  48000 Hz, lpcm (0x0000000E) 24-bit big-endian signed integer to  2 ch,  48000 Hz, Float32, deinterleaved
+2026-12-26 00:42:02.818 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]        MEMixerChannel.cpp:3300  mFormatID='lpcm', mNumChannels=2, mBestAvailableContentType=0, mContentspatializable=0, mSpatializationStatus=3, err=0
+2026-12-26 00:42:02.865 Df Theo[38322:1892f] [com.apple.coreaudio:SpatialMgr] SpatializationManager.cpp:1425  Could not load preset file /-aumx-3dem-appl.aupreset (Could not construct)
+2026-12-26 00:42:02.869 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]            AQMEIO_HAL.cpp:1563  User-selected BT device category is 0
+2026-12-26 00:42:02.869 Df Theo[38322:1892f] [com.apple.coreaudio:SpatialMgr] SpatializationManager.cpp:184   Spatial info for binding = Default-Output: {
+	App = Theo
+	Route = neither built-in speakers nor headphones
+	contentType = 'moov'
+	isRunning = 1
+	overrideSpatialMode = 0
+	preferencesVersion = 1
+
+	Spatial preferences: {
+		prefersHeadTrackedSpatialization = 0
+		prefersLossyAudioSources = 0
+		maxSpatializableChannels = 0
+		alwaysSpatialize = 0
+		spatialAudioSourceCount = 1
+		spatialAudioSources = [ '?src' ]
+	}
+}
+2026-12-26 00:42:02.869 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:5770  ApplyParameters: aq@0xa88e02800 volume 1.000 1.000 1.000 1.000 1.000 1.000, 1.000
+2026-12-26 00:42:02.871 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:245   AQME Default-Output: client starting: <AudioQueueObject@0xa88e02800; ; [38322]; play>; running count now 1
+2026-12-26 00:42:02.871 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]            AQMEIO_HAL.cpp:2857  FetchAndLogFrameSize starting IO deviceID=81, frame size is 512
+2026-12-26 00:42:02.951 Df Theo[38322:1892f] [com.apple.coreaudio:as_client]   AVAudioSession_MacOS.mm:1021  initForMacOS
+2026-12-26 00:42:02.955 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8cf4dcc0] activating connection: mach=true listener=false peer=false name=com.apple.audio.AudioSession
+2026-12-26 00:42:03.020 Df Theo[38322:1892f] [com.apple.coreaudio:as_client]     SessionCore_Create.mm:99    Created session 0xa89e9a840 with ID: 0xfd000
+2026-12-26 00:42:03.022 E  Theo[38322:1892f] [com.apple.libsqlite3:logging-persist] cannot open file at line 51044 of [f0ca7bba1c]
+2026-12-26 00:42:03.022 E  Theo[38322:1892f] [com.apple.libsqlite3:logging-persist] os_unix.c:51044: (2) open(/private/var/db/DetachedSignatures) - No such file or directory
+2026-12-26 00:42:03.023 E  Theo[38322:1892f] [com.apple.audioanalytics:carc] Failed to read entitlements for process.
+2026-12-26 00:42:03.024 Df Theo[38322:1892f] [com.apple.xpc:connection] [0xa8cf4de00] activating connection: mach=true listener=false peer=false name=com.apple.audioanalyticsd
+2026-12-26 00:42:03.024 E  Theo[38322:1892f] [com.apple.audioanalytics:carc] Reporter disconnected. { function=sendMessage, reporterID=164591736717313 }
+2026-12-26 00:42:03.024 Df Theo[38322:1892f] [com.apple.coreaudio:as_client] SessionCore_macOS_Legacy.mm:131   --> setPlayState Started  Output {AVIODevice, 0xa}
+2026-12-26 00:42:03.033 Df Theo[38322:1892f] [com.apple.coreaudio:as_client] SessionCore_macOS_Legacy.mm:124   Sent updated IOState to server: [0, 1]. BT device UIDS: {(
+)}
+2026-12-26 00:42:03.033 Df Theo[38322:1892f] [com.apple.coreaudio:as_client] SessionCore_macOS_Legacy.mm:167   <-- setPlayState Server update was required.
+2026-12-26 00:42:03.033 Df Theo[38322:1892f] [com.apple.coreaudio:aqme]            AQMEIO_HAL.cpp:2826  aqmeio@0xa89f13018, device 81 (AVIODevice), AudioDeviceStart (err 0)
+2026-12-26 00:42:03.039 Df Theo[38322:1892f] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Removing 1 delivered notifications with identifiers (
+    "CAE2-DF87"
+)
+2026-12-26 00:42:03.039 Df Theo[38322:1892f] (Foundation) <private>
+2026-12-26 00:42:03.049 Df Theo[38322:18bed] [com.apple.coreaudio:default] AQSTL aq(0xa88e02800) start time resolved to: 6200 ioTS st: 6200 ht: 1335.639585
+2026-12-26 00:42:04.075 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:04.103 A  Theo[38322:1893a] (CoreSpotlight) end-index-batch
+2026-12-26 00:42:04.103 A  Theo[38322:1893a] (CoreSpotlight) index-items
+2026-12-26 00:42:04.103 Df Theo[38322:1893a] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:04.104 Df Theo[38322:1892f] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Getting notification settings (async)
+2026-12-26 00:42:04.104 Df Theo[38322:18965] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:04.105 Df Theo[38322:1893c] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Got notification settings [ hasResult: 1 hasCompletionHandler: 1 ]
+2026-12-26 00:42:04.113 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:04.119 Df Theo[38322:1892f] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Adding notification request CAE2-DF87 to destinations: Default, contentDate: (null)
+2026-12-26 00:42:04.120 Df Theo[38322:1893a] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Added notification request: [ hasError: 1 hasCompletionHandler: 1 ]
+2026-12-26 00:42:04.120 Df Theo[38322:1892f] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Adding notification request 4CA5-955B to destinations: Default, contentDate: (null)
+2026-12-26 00:42:04.120 Df Theo[38322:1893a] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Added notification request: [ hasError: 1 hasCompletionHandler: 1 ]
+2026-12-26 00:42:04.756 Df Theo[38322:18965] [com.apple.coreaudio:aqme]            AQMEIO_HAL.cpp:2857  FetchAndLogFrameSize GetCurrentIOBufferFrameSize deviceID=81, frame size is 512
+2026-12-26 00:42:04.766 Df Theo[38322:18965] [com.apple.coreaudio:aqme]        MEMixerChannel.cpp:3300  mFormatID='lpcm', mNumChannels=2, mBestAvailableContentType=0, mContentspatializable=0, mSpatializationStatus=0, err=0
+2026-12-26 00:42:04.766 Df Theo[38322:18965] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:459   AQME Default-Output: client stopping: <AudioQueueObject@0xa88e02800; ; [38322]; play>; running count now 0
+2026-12-26 00:42:04.842 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:2875  CanScheduleDisposal: aq@0xa88e02800: can schedule disposal: 0
+2026-12-26 00:42:04.842 Df Theo[38322:1892f] [com.apple.coreaudio:AQ]      AudioQueueObject.cpp:618   ~AudioQueueObject: aq@0xa88e02800: Deleting
+2026-12-26 00:42:05.125 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:06.174 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:06.857 Df Theo[38322:18bed] [com.apple.coreaudio:aqme] aqmeio@0xa89f13018 Stop id=81
+2026-12-26 00:42:06.857 Df Theo[38322:18c06] [com.apple.coreaudio:as_client] SessionCore_macOS_Legacy.mm:131   --> setPlayState Stopped  Output {AVIODevice, 0xa}
+2026-12-26 00:42:06.859 Df Theo[38322:18c06] [com.apple.coreaudio:as_client] SessionCore_macOS_Legacy.mm:124   Sent updated IOState to server: [0, 0]. BT device UIDS: {(
+)}
+2026-12-26 00:42:06.859 Df Theo[38322:18c06] [com.apple.coreaudio:as_client] SessionCore_macOS_Legacy.mm:167   <-- setPlayState Server update was required.
+2026-12-26 00:42:07.203 Df Theo[38322:1892f] [com.apple.UserNotifications:Connections] [at.binisoft.theo] Removing 1 delivered notifications with identifiers (
+    "CAE2-DF87"
+)
+2026-12-26 00:42:07.209 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:07.217 Df Theo[38322:1893c] [com.apple.launchservices:default] LSExceptions shared instance invalidated for timeout.
+2026-12-26 00:42:07.387 Df Theo[38322:1893c] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-26 00:42:08.224 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:09.693 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:10.759 Df Theo[38322:1892f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:B8451BC3-DA45-4C8A-9D2D-EC62F3E0DA86] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:12.705 A  Theo[38962:1900f] (libsystem_info.dylib) Retrieve User by ID
+2026-12-26 00:42:12.706 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x104fbfb80] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-26 00:42:12.706 Df Theo[38962:19017] [com.apple.xpc:connection] [0x104fc1330] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-26 00:42:12.717 A  Theo[38962:1900f] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-26 00:42:13.058 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8640] activating connection: mach=true listener=false peer=false name=com.apple.remindd
+2026-12-26 00:42:13.059 Df Theo[38962:1900f] [com.apple.reminderkit:xpc] Created new REMXPCDaemonController {self: <REMXPCDaemonController: 0x960c09200 serviceName:com.apple.remindd>}
+2026-12-26 00:42:13.068 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8780] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-26 00:42:13.068 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a88c0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-26 00:42:13.069 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8a00] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-26 00:42:13.074 Df Theo[38962:1900f] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-26 00:42:13.074 A  Theo[38962:1900f] (TCC) TCCAccessRequest() IPC
+2026-12-26 00:42:13.074 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8b40] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-26 00:42:13.079 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8b40] invalidated after the last release of the connection object
+2026-12-26 00:42:13.080 Df Theo[38962:1900f] [com.apple.SkyLight:default] server port 0x0000400b, session port 0x0000400b
+2026-12-26 00:42:13.093 Df Theo[38962:1900f] [com.apple.SkyLight:default] New connection 0x421e3 main
+2026-12-26 00:42:13.097 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] CHECKIN: pid=38962
+2026-12-26 00:42:13.104 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=38962 asn=0x0-0x41041 foreground=1
+2026-12-26 00:42:13.105 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8b40] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-26 00:42:13.105 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8b40] Connection returned listener port: 0x4e03
+2026-12-26 00:42:13.108 Df Theo[38962:19017] [com.apple.xpc:connection] [0x961310480] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x9611a8b40.peer[127].0x961310480
+2026-12-26 00:42:13.110 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-26 00:42:13.110 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] Registered, pid=38962 ASN=0x0,0x41041
+2026-12-26 00:42:13.110 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8c80] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-26 00:42:13.112 Df Theo[38962:19017] [com.apple.xpc:connection] [0x9611a8dc0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-26 00:42:13.113 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8b40] Connection returned listener port: 0x4e03
+2026-12-26 00:42:13.114 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] BringForward: pid=38962 asn=0x0-0x41041 bringForward=1 foreground=1 uiElement=0 launchedByLS=1 modifiersCount=1 allDisabled=1
+2026-12-26 00:42:13.114 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=38962 asn=0x0-0x41041 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=0 mouseDown=0/0 seed=0/0
+2026-12-26 00:42:13.114 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] BringForward: pid=38962 asn=0x0-0x41041
+2026-12-26 00:42:13.114 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] SetFrontProcess: asn=0x0-0x41041 options=0
+2026-12-26 00:42:13.123 Df Theo[38962:1900f] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-26 00:42:13.132 Df Theo[38962:1900f] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-26 00:42:13.133 Df Theo[38962:1900f] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-26 00:42:13.133 Df Theo[38962:1900f] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-26 00:42:13.133 Df Theo[38962:1900f] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-26 00:42:13.133 Df Theo[38962:1900f] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-26 00:42:13.133 Df Theo[38962:1900f] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-26 00:42:13.133 Df Theo[38962:1900f] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-26 00:42:13.141 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8b40] Connection returned listener port: 0x4e03
+2026-12-26 00:42:13.146 Df Theo[38962:1900f] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-26 00:42:13.149 Df Theo[38962:1900f] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-26 00:42:13.152 Df Theo[38962:1900f] [com.apple.FrontBoard:Common] FBSWorkspace: endpoint monitoring is disabled.
+2026-12-26 00:42:13.152 Df Theo[38962:1900f] [com.apple.FrontBoard:Common] FBSWorkspace: default shell endpoint is disabled.
+2026-12-26 00:42:13.152 Df Theo[38962:1900f] [com.apple.runningboard:connection] Initializing connection
+2026-12-26 00:42:13.153 Df Theo[38962:1900f] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-26 00:42:13.153 Df Theo[38962:19018] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-26 00:42:13.153 Df Theo[38962:19018] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-26 00:42:13.153 Df Theo[38962:19018] [com.apple.xpc:connection] [0x9611a9180] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-26 00:42:13.153 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8b40] Connection returned listener port: 0x4e03
+2026-12-26 00:42:13.154 A  Theo[38962:19017] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:42:13.155 Df Theo[38962:19018] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-26 00:42:13.155 Df Theo[38962:19018] [com.apple.runningboard:connection] Identity resolved as app<application.at.binisoft.theo.3100403.3110092(501)>
+2026-12-26 00:42:13.156 A  Theo[38962:19017] (AppIntents) appintents:register process
+2026-12-26 00:42:13.156 Df Theo[38962:19017] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:13.156 Df Theo[38962:19017] [com.apple.xpc:connection] [0x9611a9400] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:42:13.157 Df Theo[38962:19017] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:42:13.157 Df Theo[38962:19017] [com.apple.xpc:connection] [0x9611a92c0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-26 00:42:13.158 Df Theo[38962:19017] [com.apple.xpc:connection] [0x9611a92c0] Connection returned listener port: 0x8003
+2026-12-26 00:42:13.178 A  Theo[38962:19018] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:13.178 Df Theo[38962:1900f] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-26 00:42:13.179 Df Theo[38962:1900f] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 00:42:13.179 Df Theo[38962:1900f] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 00:42:13.179 Df Theo[38962:1900f] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 00:42:13.185 Df Theo[38962:1902d] [com.apple.xpc:connection] [0x9611a9400] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:42:13.186 Df Theo[38962:1902d] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:42:13.186 E  Theo[38962:19017] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:13.186 E  Theo[38962:19017] [com.apple.AppKit:Application] Error registering app with intents framework: Error Domain=NSCocoaErrorDomain Code=4097 UserInfo={NSDebugDescription=<private>}
+2026-12-26 00:42:13.187 Df Theo[38962:19017] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:13.187 A  Theo[38962:19017] (AppIntents) appintents:register process
+2026-12-26 00:42:13.187 Df Theo[38962:19017] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:13.187 Df Theo[38962:19017] [com.apple.xpc:connection] [0x9611a9680] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:42:13.187 Df Theo[38962:19017] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:42:13.187 Df Theo[38962:19017] [com.apple.xpc:connection] [0x9611a92c0] Connection returned listener port: 0x8003
+2026-12-26 00:42:13.194 Df Theo[38962:19028] [com.apple.xpc:connection] [0x9611a9680] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:42:13.194 Df Theo[38962:19028] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:42:13.194 Df Theo[38962:19028] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:13.194 A  Theo[38962:19028] (AppIntents) appintents:register process
+2026-12-26 00:42:13.194 Df Theo[38962:19028] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:13.194 Df Theo[38962:19028] [com.apple.xpc:connection] [0x9611a9900] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:42:13.194 E  Theo[38962:19017] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:13.194 E  Theo[38962:19017] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:13.194 Df Theo[38962:19028] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:42:13.194 Df Theo[38962:19028] [com.apple.xpc:connection] [0x9611a92c0] Connection returned listener port: 0x8003
+2026-12-26 00:42:13.194 Df Theo[38962:1902d] [com.apple.xpc:connection] [0x9611a9900] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:42:13.194 Df Theo[38962:1902d] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:42:13.194 Df Theo[38962:1902d] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:13.194 A  Theo[38962:1902d] (AppIntents) appintents:register process
+2026-12-26 00:42:13.194 Df Theo[38962:1902d] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:13.194 Df Theo[38962:1902d] [com.apple.xpc:connection] [0x9611a9b80] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:42:13.195 E  Theo[38962:19028] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:13.195 E  Theo[38962:19028] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:13.195 Df Theo[38962:1902d] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:42:13.195 Df Theo[38962:1902d] [com.apple.xpc:connection] [0x9611a92c0] Connection returned listener port: 0x8003
+2026-12-26 00:42:13.195 Df Theo[38962:19017] [com.apple.xpc:connection] [0x9611a9b80] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:42:13.195 Df Theo[38962:19017] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:42:13.195 E  Theo[38962:19017] [com.apple.appintents:Connection] Will NOT re-try to establish the connection
+2026-12-26 00:42:13.195 E  Theo[38962:1902d] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:13.195 E  Theo[38962:1902d] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:13.216 A  Theo[38962:19017] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:42:13.253 A  Theo[38962:1900f] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-26 00:42:13.398 A  Theo[38962:1900f] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-26 00:42:13.402 Df Theo[38962:1900f] (libMobileGestalt.dylib) couldn't load support library
+2026-12-26 00:42:13.402 Df Theo[38962:1900f] (libMobileGestalt.dylib) called dummy function!
+2026-12-26 00:42:13.403 Df Theo[38962:1900f] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.gms.availability.notification
+2026-12-26 00:42:13.403 Df Theo[38962:1900f] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.os-eligibility-domain.change.greymatter
+2026-12-26 00:42:13.403 Df Theo[38962:1900f] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.language.changed
+2026-12-26 00:42:13.403 Df Theo[38962:1900f] [com.apple.WritingTools:Default] isAvailable value changed: isMDMAllowed = true, gmAvailable (current) = false
+2026-12-26 00:42:13.408 A  Theo[38962:1900f] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:13.425 Df Theo[38962:1900f] [com.apple.AppKit:Appearance] NSApp cache appearance:
+-NSRequiresAquaSystemAppearance: 0
+-appearance: (null)
+-effectiveAppearance: <NSCompositeAppearance: 0x9610b12c0
+ (
+    "<NSAquaAppearance: 0x9610b1360>",
+    "<NSSystemAppearance: 0x9610b1180>"
+)>
+2026-12-26 00:42:13.436 A  Theo[38962:1900f] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:13.436 A  Theo[38962:1900f] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:13.477 Df Theo[38962:19017] [com.apple.xpc:connection] [0x9611aa080] activating connection: mach=true listener=false peer=false name=com.apple.dock.fullscreen
+2026-12-26 00:42:13.481 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa1c0] activating connection: mach=true listener=false peer=false name=com.apple.fonts
+2026-12-26 00:42:13.497 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa300] activating connection: mach=true listener=false peer=false name=com.apple.appkit.restoration_storage
+2026-12-26 00:42:13.498 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa440] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-26 00:42:13.499 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611a8b40] Connection returned listener port: 0x4e03
+2026-12-26 00:42:13.499 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] SignalReady: pid=38962 asn=0x0-0x41041
+2026-12-26 00:42:13.500 Df Theo[38962:1900f] [com.apple.processmanager:front-35286506] SIGNAL: pid=38962 asn=0x0x-0x41041
+2026-12-26 00:42:13.502 A  Theo[38962:1900f] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-26 00:42:13.524 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa800] activating connection: mach=false listener=false peer=false name=com.apple.ViewBridgeAuxiliary
+2026-12-26 00:42:13.543 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa6c0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:42:13.543 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa580] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-26 00:42:13.543 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa580] Connection returned listener port: 0xb603
+2026-12-26 00:42:13.544 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa800] invalidated after the last release of the connection object
+2026-12-26 00:42:13.546 Df Theo[38962:1900f] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-26 00:42:13.552 Df Theo[38962:1900f] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-26 00:42:13.552 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa800] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-26 00:42:13.552 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa800] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-26 00:42:13.555 Df Theo[38962:1900f] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-26 00:42:13.565 Df Theo[38962:1902d] [com.apple.corespotlight:index] (<private>) deleteSearchableItemsWithDomainIdentifiers, protectionClass:(null), domainIdentifiers number:1
+2026-12-26 00:42:13.565 A  Theo[38962:1902d] (CoreSpotlight) delete-domains
+2026-12-26 00:42:13.565 Df Theo[38962:1902d] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:13.565 Df Theo[38962:1902d] (CoreSpotlight) sConnectionName: com.apple.spotlight.IndexAgent
+2026-12-26 00:42:13.565 Df Theo[38962:1902d] (CoreSpotlight) Start service name com.apple.spotlight.IndexAgent
+2026-12-26 00:42:13.565 Df Theo[38962:1902d] [com.apple.xpc:connection] [0x9611aa800] activating connection: mach=true listener=false peer=false name=com.apple.spotlight.IndexAgent
+2026-12-26 00:42:13.566 Df Theo[38962:1900f] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.controlcenter.statusitems
+2026-12-26 00:42:13.566 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aa940] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:42:13.566 Df Theo[38962:1900f] [com.apple.FrontBoard:Common] FBSWorkspace registering source: <private>
+2026-12-26 00:42:13.568 Df Theo[38962:1900f] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <private>
+2026-12-26 00:42:13.568 Df Theo[38962:1900f] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x9618d88c0 <private>> attempting immediate handshake from activate
+2026-12-26 00:42:13.568 Df Theo[38962:1900f] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x9618d88c0 <private>> sent handshake
+2026-12-26 00:42:13.569 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemSceneHostSettings__ on FBSSceneSettings
+2026-12-26 00:42:13.570 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemSceneClientSettings__ on FBSSceneClientSettings
+2026-12-26 00:42:13.571 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-26 00:42:13.572 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-26 00:42:13.573 Df Theo[38962:1900f] [com.apple.FrontBoard:Common] Requesting scene <FBSScene: 0x9618d8c80; com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828> from com.apple.controlcenter.statusitems
+2026-12-26 00:42:13.573 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-26 00:42:13.575 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSHostedViewSceneSettings__ on FBSSceneSettings
+2026-12-26 00:42:13.575 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSClientHostedViewSceneSettings__ on FBSSceneClientSettings
+2026-12-26 00:42:13.575 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemAuxiliaryViewSceneSettings__ on FBSSceneSettings
+2026-12-26 00:42:13.575 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSClientStatusItemAuxiliaryViewSceneSettings__ on FBSSceneClientSettings
+2026-12-26 00:42:13.576 Df Theo[38962:1900f] [com.apple.FrontBoard:Common] Requesting scene <FBSScene: 0x9618d8a00; com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView> from com.apple.controlcenter.statusitems
+2026-12-26 00:42:13.577 A  Theo[38962:19018] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:42:13.579 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:13.579 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView] Dropping transition context because the scene is reconnecting
+2026-12-26 00:42:13.581 Df Theo[38962:19018] [com.apple.FrontBoard:Common] Request for <FBSScene: 0x9618d8c80; com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828> complete!
+2026-12-26 00:42:13.581 Df Theo[38962:19018] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x9618d88c0 <private>> Reconnecting scene com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828
+2026-12-26 00:42:13.582 Df Theo[38962:1904d] [com.apple.FrontBoard:Common] Request for <FBSScene: 0x9618d8a00; com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView> complete!
+2026-12-26 00:42:13.582 Df Theo[38962:1904d] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x9618d88c0 <private>> Reconnecting scene com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView
+2026-12-26 00:42:13.587 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:13.600 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:13.602 Df Theo[38962:19028] [com.apple.xpc:connection] [0x9611aabc0] activating connection: mach=true listener=false peer=false name=com.apple.usernoted.push
+2026-12-26 00:42:13.626 Df Theo[38962:1900f] [com.apple.libxpc.SMAppService:all] Service <private> status: 3
+2026-12-26 00:42:13.636 Df Theo[38962:1900f] [com.apple.libxpc.SMAppService:all] Service <private> status: 3
+2026-12-26 00:42:13.667 Df Theo[38962:19028] [com.apple.BoardServices:XPCErrors] [C:2] Alloc <private>
+2026-12-26 00:42:13.667 Df Theo[38962:19028] [com.apple.xpc:connection] [0x9611aad00] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:42:13.680 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:13.745 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView] Received action(s) in scene-update: NSSceneFenceAction
+2026-12-26 00:42:13.748 E  Theo[38962:1900f] [com.apple.AppKit:WarnOnce] It's not legal to call -layoutSubtreeIfNeeded on a view which is already being laid out.  If you are implementing the view's -layout method, you can call -[super layout] instead.  Break on void _NSDetectedLayoutRecursion(void) to debug.  This will be logged only once.  This may break in the future.
+2026-12-26 00:42:13.748 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:13.758 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:13.862 A  Theo[38962:19018] (CoreSpotlight) end-index-batch
+2026-12-26 00:42:13.862 Df Theo[38962:19018] [com.apple.corespotlight:index] *warn* MailCS ======%%% _setMailMessageAttributes skip:1
+2026-12-26 00:42:13.862 A  Theo[38962:19018] (CoreSpotlight) index-items
+2026-12-26 00:42:13.863 Df Theo[38962:1904d] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:13.864 Df Theo[38962:1904d] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:13.867 Df Theo[38962:1900f] [com.apple.xpc:connection] [0x9611aae40] activating connection: mach=false listener=false peer=false name=com.apple.hiservices-xpcservice
+2026-12-26 00:42:14.083 Df Theo[38962:1900f] [com.apple.AppKit:Screen] NSApplication._react(to:) dock
+2026-12-26 00:42:14.083 Df Theo[38962:1900f] [com.apple.AppKit:Screen] NSApplication._react(to:) reactions=83
+2026-12-26 00:42:14.091 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:14.220 A  Theo[38962:1900f] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:14.700 Df Theo[38962:1900f] [com.apple.synapse:DocumentWorkflows] Load document workflows observer for bundle: <private>
+2026-12-26 00:42:14.700 Df Theo[38962:1900f] [com.apple.synapse:DocumentWorkflows] user activity did become current
+2026-12-26 00:42:14.700 Df Theo[38962:1904d] [com.apple.xpc:connection] [0x961d1d380] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.lsuseractivitymanager.xpc
+2026-12-26 00:42:14.701 Df Theo[38962:19028] [com.apple.xpc:connection] [0x961be1900] activating connection: mach=true listener=false peer=false name=com.apple.synapse.backlink-service
+2026-12-26 00:42:15.070 E  Theo[38962:19017] (Metal) unable to find air64_v27 slice or a compatible one in binary archive '<private>' 
+ available slices: <private>
+2026-12-26 00:42:16.282 Df Theo[38962:1900f] (Foundation) <private>
+2026-12-26 00:42:16.849 Df Theo[38962:1900f] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-26 00:42:16.853 Df Theo[38962:19028] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 00:42:16.853 Df Theo[38962:19028] [com.apple.xpc:session] [0x9635859f0] Session created.
+2026-12-26 00:42:16.853 Df Theo[38962:19028] [com.apple.xpc:session] [0x9635859f0] Session created from connection [0x9630bebc0]
+2026-12-26 00:42:16.853 Df Theo[38962:19028] [com.apple.xpc:connection] [0x9630bebc0] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 00:42:16.854 Df Theo[38962:19028] [com.apple.xpc:session] [0x9635859f0] Session activated
+2026-12-26 00:42:16.856 Df Theo[38962:19017] [com.apple.UIIntelligenceSupport:xpc] Connection established with agent PID: 30322
+2026-12-26 00:42:18.220 Df Theo[38962:1900f] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:A6993371-653A-42D8-B8D9-11D5C50F6828] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:18.274 Df Theo[38962:19017] [com.apple.synapse:DocumentWorkflows] User activity isn't from Mail
+2026-12-26 00:42:18.274 Df Theo[38962:19017] [com.apple.synapse:DocumentWorkflows] Can't handle user activity change
+2026-12-26 00:42:18.275 A  Theo[38962:190bd] (CoreSpotlight) end-index-batch
+2026-12-26 00:42:18.275 A  Theo[38962:190bd] (CoreSpotlight) index-items
+2026-12-26 00:42:18.275 Df Theo[38962:190bd] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:18.276 Df Theo[38962:19028] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:18.313 A  Theo[38962:19028] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:42:18.392 Df Theo[38962:1900f] (Foundation) <private>
+2026-12-26 00:42:18.457 Df Theo[38962:19018] [com.apple.useractivity:main] ENCODE: Caching encoded userInfo to use until we are marked dirty again, returning encoded result <private> opts={ LSUserActivityContainsFileProviderURL = 0; LSUserActivityContainsUnsynchronizedCloudDocs = 0; UAUserActivityContainsCloudDocsKey = 0;}
+2026-12-26 00:42:18.473 Df Theo[38962:1900f] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=0
+2026-12-26 00:42:18.752 Df Theo[38962:190bd] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-26 00:42:20.556 Df Theo[38962:190be] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-26 00:42:25.658 Df Theo[38962:1901a] [com.apple.launchservices:default] LSExceptions shared instance invalidated for timeout.
+2026-12-26 00:42:31.053 A  Theo[39461:195e4] (libsystem_info.dylib) Retrieve User by ID
+2026-12-26 00:42:31.054 Df Theo[39461:195e4] [com.apple.xpc:connection] [0x105263b80] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-26 00:42:31.054 Df Theo[39461:195ec] [com.apple.xpc:connection] [0x105265330] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-26 00:42:31.069 A  Theo[39461:195e4] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-26 00:42:31.420 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8640] activating connection: mach=true listener=false peer=false name=com.apple.remindd
+2026-12-26 00:42:31.420 Df Theo[39461:195e4] [com.apple.reminderkit:xpc] Created new REMXPCDaemonController {self: <REMXPCDaemonController: 0xa74c09840 serviceName:com.apple.remindd>}
+2026-12-26 00:42:31.429 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8780] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-26 00:42:31.430 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a88c0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-26 00:42:31.434 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8a00] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-26 00:42:31.442 Df Theo[39461:195e4] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-26 00:42:31.444 A  Theo[39461:195e4] (TCC) TCCAccessRequest() IPC
+2026-12-26 00:42:31.444 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8b40] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-26 00:42:31.451 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8b40] invalidated after the last release of the connection object
+2026-12-26 00:42:31.452 Df Theo[39461:195e4] [com.apple.SkyLight:default] server port 0x00004013, session port 0x00004013
+2026-12-26 00:42:31.465 Df Theo[39461:195e4] [com.apple.SkyLight:default] New connection 0x513db main
+2026-12-26 00:42:31.469 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] CHECKIN: pid=39461
+2026-12-26 00:42:31.474 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=39461 asn=0x0-0x43043 foreground=1
+2026-12-26 00:42:31.474 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8b40] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-26 00:42:31.474 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8b40] Connection returned listener port: 0x5103
+2026-12-26 00:42:31.477 Df Theo[39461:195ed] [com.apple.xpc:connection] [0xa752f0480] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0xa751a8b40.peer[127].0xa752f0480
+2026-12-26 00:42:31.477 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-26 00:42:31.477 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] Registered, pid=39461 ASN=0x0,0x43043
+2026-12-26 00:42:31.477 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8c80] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-26 00:42:31.481 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8b40] Connection returned listener port: 0x5103
+2026-12-26 00:42:31.481 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] BringForward: pid=39461 asn=0x0-0x43043 bringForward=1 foreground=1 uiElement=0 launchedByLS=1 modifiersCount=1 allDisabled=1
+2026-12-26 00:42:31.481 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=39461 asn=0x0-0x43043 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=0 mouseDown=0/0 seed=0/0
+2026-12-26 00:42:31.481 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] BringForward: pid=39461 asn=0x0-0x43043
+2026-12-26 00:42:31.481 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] SetFrontProcess: asn=0x0-0x43043 options=0
+2026-12-26 00:42:31.490 Df Theo[39461:195e4] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-26 00:42:31.496 Df Theo[39461:195e4] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-26 00:42:31.498 Df Theo[39461:195e4] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-26 00:42:31.498 Df Theo[39461:195e4] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-26 00:42:31.498 Df Theo[39461:195e4] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-26 00:42:31.498 Df Theo[39461:195e4] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-26 00:42:31.498 Df Theo[39461:195e4] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-26 00:42:31.498 Df Theo[39461:195e4] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-26 00:42:31.501 Df Theo[39461:195ed] [com.apple.xpc:connection] [0xa751a8f00] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-26 00:42:31.509 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8b40] Connection returned listener port: 0x5103
+2026-12-26 00:42:31.515 Df Theo[39461:195e4] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-26 00:42:31.520 Df Theo[39461:195e4] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-26 00:42:31.523 Df Theo[39461:195e4] [com.apple.FrontBoard:Common] FBSWorkspace: endpoint monitoring is disabled.
+2026-12-26 00:42:31.523 Df Theo[39461:195e4] [com.apple.FrontBoard:Common] FBSWorkspace: default shell endpoint is disabled.
+2026-12-26 00:42:31.523 Df Theo[39461:195e4] [com.apple.runningboard:connection] Initializing connection
+2026-12-26 00:42:31.523 Df Theo[39461:195e4] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-26 00:42:31.523 Df Theo[39461:195ec] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-26 00:42:31.523 Df Theo[39461:195ec] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-26 00:42:31.523 Df Theo[39461:195ec] [com.apple.xpc:connection] [0xa751a9180] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-26 00:42:31.524 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8b40] Connection returned listener port: 0x5103
+2026-12-26 00:42:31.524 A  Theo[39461:195ee] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:42:31.525 Df Theo[39461:195ec] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-26 00:42:31.525 Df Theo[39461:195ec] [com.apple.runningboard:connection] Identity resolved as app<application.at.binisoft.theo.3100403.3110092(501)>
+2026-12-26 00:42:31.525 A  Theo[39461:195ec] (AppIntents) appintents:register process
+2026-12-26 00:42:31.526 Df Theo[39461:195ec] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:31.526 Df Theo[39461:195ec] [com.apple.xpc:connection] [0xa751a92c0] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:42:31.527 Df Theo[39461:195ec] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:42:31.527 Df Theo[39461:195ec] [com.apple.xpc:connection] [0xa751a9400] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-26 00:42:31.529 Df Theo[39461:195ec] [com.apple.xpc:connection] [0xa751a9400] Connection returned listener port: 0xa903
+2026-12-26 00:42:31.535 Df Theo[39461:195ef] [com.apple.xpc:connection] [0xa751a92c0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:42:31.535 Df Theo[39461:195ef] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:42:31.536 Df Theo[39461:195ef] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:31.536 A  Theo[39461:195ef] (AppIntents) appintents:register process
+2026-12-26 00:42:31.537 Df Theo[39461:195ef] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:31.537 Df Theo[39461:195ef] [com.apple.xpc:connection] [0xa751a9680] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:42:31.550 A  Theo[39461:195ee] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:31.550 Df Theo[39461:195e4] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-26 00:42:31.551 E  Theo[39461:195ec] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:31.551 Df Theo[39461:195e4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 00:42:31.551 E  Theo[39461:195ec] [com.apple.AppKit:Application] Error registering app with intents framework: Error Domain=NSCocoaErrorDomain Code=4097 UserInfo={NSDebugDescription=<private>}
+2026-12-26 00:42:31.551 Df Theo[39461:195e4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 00:42:31.551 Df Theo[39461:195e4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 00:42:31.551 Df Theo[39461:195ef] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:42:31.551 Df Theo[39461:195ef] [com.apple.xpc:connection] [0xa751a9400] Connection returned listener port: 0xa903
+2026-12-26 00:42:31.552 Df Theo[39461:195ee] [com.apple.xpc:connection] [0xa751a9680] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:42:31.552 Df Theo[39461:195ee] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:42:31.552 Df Theo[39461:195ee] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:31.552 A  Theo[39461:195ee] (AppIntents) appintents:register process
+2026-12-26 00:42:31.552 Df Theo[39461:195ee] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:31.552 Df Theo[39461:195ee] [com.apple.xpc:connection] [0xa751a9900] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:42:31.553 E  Theo[39461:195ef] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:31.553 E  Theo[39461:195ef] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:31.553 Df Theo[39461:195ee] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:42:31.553 Df Theo[39461:195ee] [com.apple.xpc:connection] [0xa751a9400] Connection returned listener port: 0xa903
+2026-12-26 00:42:31.553 Df Theo[39461:195ec] [com.apple.xpc:connection] [0xa751a9900] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:42:31.553 Df Theo[39461:195ec] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:42:31.553 Df Theo[39461:195ec] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:31.553 A  Theo[39461:195ec] (AppIntents) appintents:register process
+2026-12-26 00:42:31.553 Df Theo[39461:195ec] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-26 00:42:31.553 Df Theo[39461:195ec] [com.apple.xpc:connection] [0xa751a9b80] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-26 00:42:31.553 E  Theo[39461:195ee] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:31.553 E  Theo[39461:195ee] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:31.553 Df Theo[39461:195ec] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-26 00:42:31.553 Df Theo[39461:195ec] [com.apple.xpc:connection] [0xa751a9400] Connection returned listener port: 0xa903
+2026-12-26 00:42:31.555 Df Theo[39461:195ef] [com.apple.xpc:connection] [0xa751a9b80] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-26 00:42:31.555 Df Theo[39461:195ef] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-26 00:42:31.555 E  Theo[39461:195ef] [com.apple.appintents:Connection] Will NOT re-try to establish the connection
+2026-12-26 00:42:31.555 E  Theo[39461:195ec] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:31.555 E  Theo[39461:195ec] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-26 00:42:31.582 A  Theo[39461:195ee] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:42:31.623 A  Theo[39461:195e4] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-26 00:42:31.750 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-26 00:42:31.755 Df Theo[39461:195e4] (libMobileGestalt.dylib) couldn't load support library
+2026-12-26 00:42:31.755 Df Theo[39461:195e4] (libMobileGestalt.dylib) called dummy function!
+2026-12-26 00:42:31.757 Df Theo[39461:195e4] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.gms.availability.notification
+2026-12-26 00:42:31.757 Df Theo[39461:195e4] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.os-eligibility-domain.change.greymatter
+2026-12-26 00:42:31.757 Df Theo[39461:195e4] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.language.changed
+2026-12-26 00:42:31.757 Df Theo[39461:195e4] [com.apple.WritingTools:Default] isAvailable value changed: isMDMAllowed = true, gmAvailable (current) = false
+2026-12-26 00:42:31.761 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:31.783 Df Theo[39461:195e4] [com.apple.AppKit:Appearance] NSApp cache appearance:
+-NSRequiresAquaSystemAppearance: 0
+-appearance: (null)
+-effectiveAppearance: <NSCompositeAppearance: 0xa750b1720
+ (
+    "<NSAquaAppearance: 0xa750b1680>",
+    "<NSSystemAppearance: 0xa750b0e60>"
+)>
+2026-12-26 00:42:31.793 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:31.794 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:31.816 Df Theo[39461:195ec] [com.apple.xpc:connection] [0xa751aa080] activating connection: mach=true listener=false peer=false name=com.apple.dock.fullscreen
+2026-12-26 00:42:31.823 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa1c0] activating connection: mach=true listener=false peer=false name=com.apple.fonts
+2026-12-26 00:42:31.853 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa300] activating connection: mach=true listener=false peer=false name=com.apple.appkit.restoration_storage
+2026-12-26 00:42:31.854 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa440] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-26 00:42:31.854 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751a8b40] Connection returned listener port: 0x5103
+2026-12-26 00:42:31.855 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] SignalReady: pid=39461 asn=0x0-0x43043
+2026-12-26 00:42:31.856 Df Theo[39461:195e4] [com.apple.processmanager:front-35286506] SIGNAL: pid=39461 asn=0x0x-0x43043
+2026-12-26 00:42:31.866 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-26 00:42:31.890 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa6c0] activating connection: mach=false listener=false peer=false name=com.apple.ViewBridgeAuxiliary
+2026-12-26 00:42:31.908 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa580] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:42:31.908 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa800] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-26 00:42:31.908 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa800] Connection returned listener port: 0xba03
+2026-12-26 00:42:31.909 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa6c0] invalidated after the last release of the connection object
+2026-12-26 00:42:31.910 Df Theo[39461:195e4] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-26 00:42:31.913 Df Theo[39461:195e4] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-26 00:42:31.913 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa6c0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-26 00:42:31.914 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa6c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-26 00:42:31.915 Df Theo[39461:195e4] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-26 00:42:31.922 Df Theo[39461:19634] [com.apple.corespotlight:index] (<private>) deleteSearchableItemsWithDomainIdentifiers, protectionClass:(null), domainIdentifiers number:1
+2026-12-26 00:42:31.922 A  Theo[39461:19634] (CoreSpotlight) delete-domains
+2026-12-26 00:42:31.922 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:31.922 Df Theo[39461:19634] (CoreSpotlight) sConnectionName: com.apple.spotlight.IndexAgent
+2026-12-26 00:42:31.922 Df Theo[39461:19634] (CoreSpotlight) Start service name com.apple.spotlight.IndexAgent
+2026-12-26 00:42:31.922 Df Theo[39461:19634] [com.apple.xpc:connection] [0xa751aa6c0] activating connection: mach=true listener=false peer=false name=com.apple.spotlight.IndexAgent
+2026-12-26 00:42:31.923 Df Theo[39461:195e4] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.controlcenter.statusitems
+2026-12-26 00:42:31.923 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aa940] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:42:31.923 Df Theo[39461:195e4] [com.apple.FrontBoard:Common] FBSWorkspace registering source: <private>
+2026-12-26 00:42:31.924 Df Theo[39461:195e4] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <private>
+2026-12-26 00:42:31.924 Df Theo[39461:195e4] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0xa7590c780 <private>> attempting immediate handshake from activate
+2026-12-26 00:42:31.924 Df Theo[39461:195e4] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0xa7590c780 <private>> sent handshake
+2026-12-26 00:42:31.925 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemSceneHostSettings__ on FBSSceneSettings
+2026-12-26 00:42:31.929 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemSceneClientSettings__ on FBSSceneClientSettings
+2026-12-26 00:42:31.932 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-26 00:42:31.934 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-26 00:42:31.935 Df Theo[39461:195e4] [com.apple.FrontBoard:Common] Requesting scene <FBSScene: 0xa7590caa0; com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC> from com.apple.controlcenter.statusitems
+2026-12-26 00:42:31.941 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-26 00:42:31.944 A  Theo[39461:19634] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:42:31.945 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSHostedViewSceneSettings__ on FBSSceneSettings
+2026-12-26 00:42:31.946 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSClientHostedViewSceneSettings__ on FBSSceneClientSettings
+2026-12-26 00:42:31.947 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemAuxiliaryViewSceneSettings__ on FBSSceneSettings
+2026-12-26 00:42:31.947 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSClientStatusItemAuxiliaryViewSceneSettings__ on FBSSceneClientSettings
+2026-12-26 00:42:31.947 Df Theo[39461:195e4] [com.apple.FrontBoard:Common] Requesting scene <FBSScene: 0xa7590ca00; com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView> from com.apple.controlcenter.statusitems
+2026-12-26 00:42:31.948 Df Theo[39461:195ec] [com.apple.FrontBoard:Common] Request for <FBSScene: 0xa7590caa0; com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC> complete!
+2026-12-26 00:42:31.950 Df Theo[39461:195ec] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0xa7590c780 <private>> Reconnecting scene com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC
+2026-12-26 00:42:31.950 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:31.950 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView] Dropping transition context because the scene is reconnecting
+2026-12-26 00:42:31.952 Df Theo[39461:19634] [com.apple.FrontBoard:Common] Request for <FBSScene: 0xa7590ca00; com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView> complete!
+2026-12-26 00:42:31.952 Df Theo[39461:19634] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0xa7590c780 <private>> Reconnecting scene com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView
+2026-12-26 00:42:31.959 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:31.969 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:31.970 Df Theo[39461:19634] [com.apple.xpc:connection] [0xa751aabc0] activating connection: mach=true listener=false peer=false name=com.apple.usernoted.push
+2026-12-26 00:42:31.989 Df Theo[39461:195e4] [com.apple.libxpc.SMAppService:all] Service <private> status: 3
+2026-12-26 00:42:31.999 Df Theo[39461:195e4] [com.apple.libxpc.SMAppService:all] Service <private> status: 3
+2026-12-26 00:42:32.035 Df Theo[39461:19634] [com.apple.BoardServices:XPCErrors] [C:2] Alloc <private>
+2026-12-26 00:42:32.035 Df Theo[39461:19634] [com.apple.xpc:connection] [0xa751aad00] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:42:32.048 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:32.112 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:32.113 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:32.130 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:32.131 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:32.132 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView] Received action(s) in scene-update: NSSceneFenceAction
+2026-12-26 00:42:32.183 Df Theo[39461:195ec] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-26 00:42:32.229 A  Theo[39461:195ed] (CoreSpotlight) end-index-batch
+2026-12-26 00:42:32.230 Df Theo[39461:195ed] [com.apple.corespotlight:index] *warn* MailCS ======%%% _setMailMessageAttributes skip:1
+2026-12-26 00:42:32.230 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa751aae40] activating connection: mach=false listener=false peer=false name=com.apple.hiservices-xpcservice
+2026-12-26 00:42:32.231 A  Theo[39461:195ed] (CoreSpotlight) index-items
+2026-12-26 00:42:32.231 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:32.232 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:32.387 Df Theo[39461:195e4] [com.apple.AppKit:Screen] NSApplication._react(to:) dock
+2026-12-26 00:42:32.387 Df Theo[39461:195e4] [com.apple.AppKit:Screen] NSApplication._react(to:) reactions=83
+2026-12-26 00:42:32.393 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:32.596 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:42:33.102 Df Theo[39461:195e4] [com.apple.synapse:DocumentWorkflows] Load document workflows observer for bundle: <private>
+2026-12-26 00:42:33.103 Df Theo[39461:195e4] [com.apple.synapse:DocumentWorkflows] user activity did become current
+2026-12-26 00:42:33.103 Df Theo[39461:1964c] [com.apple.xpc:connection] [0xa75d55380] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.lsuseractivitymanager.xpc
+2026-12-26 00:42:33.103 Df Theo[39461:195ef] [com.apple.xpc:connection] [0xa75bed900] activating connection: mach=true listener=false peer=false name=com.apple.synapse.backlink-service
+2026-12-26 00:42:33.553 E  Theo[39461:195ef] (Metal) unable to find air64_v27 slice or a compatible one in binary archive '<private>' 
+ available slices: <private>
+2026-12-26 00:42:35.206 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:35.788 Df Theo[39461:195e4] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-26 00:42:35.792 Df Theo[39461:195ef] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 00:42:35.792 Df Theo[39461:195ef] [com.apple.xpc:session] [0xa7778d540] Session created.
+2026-12-26 00:42:35.792 Df Theo[39461:195ef] [com.apple.xpc:session] [0xa7778d540] Session created from connection [0xa7720abc0]
+2026-12-26 00:42:35.792 Df Theo[39461:195ef] [com.apple.xpc:connection] [0xa7720abc0] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 00:42:35.792 Df Theo[39461:195ef] [com.apple.xpc:session] [0xa7778d540] Session activated
+2026-12-26 00:42:35.797 Df Theo[39461:195ec] [com.apple.UIIntelligenceSupport:xpc] Connection established with agent PID: 30322
+2026-12-26 00:42:37.328 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:37.418 A  Theo[39461:19645] (CoreSpotlight) end-index-batch
+2026-12-26 00:42:37.420 A  Theo[39461:19645] (CoreSpotlight) index-items
+2026-12-26 00:42:37.420 Df Theo[39461:19645] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:37.420 Df Theo[39461:195ec] [com.apple.synapse:DocumentWorkflows] User activity isn't from Mail
+2026-12-26 00:42:37.420 Df Theo[39461:195ec] [com.apple.synapse:DocumentWorkflows] Can't handle user activity change
+2026-12-26 00:42:37.421 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:37.433 Df Theo[39461:195e4] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=0
+2026-12-26 00:42:37.487 A  Theo[39461:195ec] (RunningBoardServices) didChangeInheritances
+2026-12-26 00:42:37.599 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:37.712 Df Theo[39461:195ee] [com.apple.useractivity:main] ENCODE: Caching encoded userInfo to use until we are marked dirty again, returning encoded result <private> opts={ LSUserActivityContainsFileProviderURL = 0; LSUserActivityContainsUnsynchronizedCloudDocs = 0; UAUserActivityContainsCloudDocsKey = 0;}
+2026-12-26 00:42:38.786 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:42.164 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:42.301 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:42.578 Df Theo[39461:19645] [com.apple.launchservices:default] LSExceptions shared instance invalidated for timeout.
+2026-12-26 00:42:43.144 Df Theo[39461:195ee] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-26 00:42:43.474 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:44.447 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:44.646 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:44.778 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:45.731 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:46.665 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:47.498 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:47.624 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:47.738 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:47.851 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:49.063 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:50.227 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:51.134 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:51.206 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:51.817 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:52.173 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:52.856 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:53.115 A  Theo[39461:19634] (CoreSpotlight) end-index-batch
+2026-12-26 00:42:53.115 A  Theo[39461:19634] (CoreSpotlight) index-items
+2026-12-26 00:42:53.116 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:53.116 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:54.156 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:54.448 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:54.667 F  Theo[39461:195e4] [com.apple.SwiftUI:Invalid Configuration] ScrollTargetVisibilityChange tried to update multiple times per frame.
+2026-12-26 00:42:54.667 A  Theo[39461:195e4] (libsystem_trace.dylib) Activity for state dumps
+2026-12-26 00:42:54.989 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:55.291 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:55.301 Sd Theo[39461:0] (CDEC092C-F409-3277-A8D6-1AFC9BE13C4D) com.apple.appkit:StatusBar
+{
+    0 =     {
+        activeState = 1;
+        appearance = NSAppearanceNameAqua;
+        autosaveName = "Item-0";
+        auxiliaryViews =         {
+            NSStatusItemView = "2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView";
+        };
+        class = NSSceneStatusItem;
+        isVisible = 1;
+        sceneIdentifier = "2724E188-9966-460D-A231-BEE47CD214DC";
+        windowNumber = 100000000;
+        windowWidth = 32;
+    };
+}
+2026-12-26 00:42:55.301 Sd Theo[39461:0] (2165D5C7-7720-3470-9123-84B087379900) UAUserActivity
+UAUserActivityManager supportsActivityContinuation=YES isEnabled=YES serverPid=0 PROJECT:UserActivity-551 becomeCurrentUUID=D4F93670-F863-477B-8C51-FCB474D35C1A
+2026-12-26 00:42:55.863 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:55.873 E  Theo[39461:195ee] (Metal) unable to find air64_v27 slice or a compatible one in binary archive '<private>' 
+ available slices: <private>
+2026-12-26 00:42:55.879 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa766d1040] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 00:42:55.880 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa766d0000] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 00:42:55.880 A  Theo[39461:19634] (Metal) Metal Compiling Shader
+2026-12-26 00:42:55.952 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:42:55.977 A  Theo[39461:195ef] (Metal) Metal Compiling Shader
+2026-12-26 00:42:55.992 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:42:55.995 A  Theo[39461:195ef] (Metal) Metal Compiling Shader
+2026-12-26 00:42:55.996 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:42:55.998 A  Theo[39461:195ef] (Metal) Metal Compiling Shader
+2026-12-26 00:42:56.000 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:42:56.002 A  Theo[39461:195ef] (Metal) Metal Compiling Shader
+2026-12-26 00:42:56.008 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:42:56.010 A  Theo[39461:195ef] (Metal) Metal Compiling Shader
+2026-12-26 00:42:56.022 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:42:56.092 A  Theo[39461:195ee] (CoreSpotlight) end-index-batch
+2026-12-26 00:42:56.093 A  Theo[39461:195ee] (CoreSpotlight) index-items
+2026-12-26 00:42:56.093 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:56.094 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:56.871 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:57.039 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:58.017 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:58.243 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:58.977 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:42:59.349 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:42:59.597 A  Theo[39461:195ef] (CoreSpotlight) end-index-batch
+2026-12-26 00:42:59.598 A  Theo[39461:195ef] (CoreSpotlight) index-items
+2026-12-26 00:42:59.598 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:42:59.603 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:00.310 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:00.596 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:01.350 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:01.665 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:01.997 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:43:02.181 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:02.592 A  Theo[39461:195ee] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:02.593 A  Theo[39461:195ee] (CoreSpotlight) index-items
+2026-12-26 00:43:02.593 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:02.594 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:03.167 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:03.389 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:04.192 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:04.389 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:05.424 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:05.453 A  Theo[39461:195ed] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:05.453 A  Theo[39461:195ed] (CoreSpotlight) index-items
+2026-12-26 00:43:05.454 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:05.455 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:06.650 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:06.957 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:06.962 Df Theo[39461:19634] [com.apple.useractivity:main] ENCODE: Caching encoded userInfo to use until we are marked dirty again, returning encoded result <private> opts={ LSUserActivityContainsFileProviderURL = 0; LSUserActivityContainsUnsynchronizedCloudDocs = 0; UAUserActivityContainsCloudDocsKey = 0;}
+2026-12-26 00:43:07.611 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:08.467 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:08.541 A  Theo[39461:19634] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:08.542 A  Theo[39461:19634] (CoreSpotlight) index-items
+2026-12-26 00:43:08.542 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:08.543 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:09.479 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:09.921 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:10.490 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:10.766 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:12.093 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:12.129 A  Theo[39461:19634] (Metal) Metal Compiling Shader
+2026-12-26 00:43:12.147 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:12.182 A  Theo[39461:195ed] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:12.182 A  Theo[39461:195ed] (CoreSpotlight) index-items
+2026-12-26 00:43:12.182 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:12.183 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:12.892 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:12.914 A  Theo[39461:195ef] (Metal) Metal Compiling Shader
+2026-12-26 00:43:12.940 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:13.460 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:14.376 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:15.344 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:15.462 A  Theo[39461:195ee] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:15.463 A  Theo[39461:195ee] (CoreSpotlight) index-items
+2026-12-26 00:43:15.463 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:15.465 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:15.950 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:16.265 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:17.070 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:17.386 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:18.300 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:18.348 A  Theo[39461:195ef] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:18.348 A  Theo[39461:195ef] (CoreSpotlight) index-items
+2026-12-26 00:43:18.348 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:18.349 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:19.217 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:19.587 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:20.230 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:20.645 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:21.176 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:21.260 A  Theo[39461:195ef] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:21.260 A  Theo[39461:195ef] (CoreSpotlight) index-items
+2026-12-26 00:43:21.260 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:21.261 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:22.065 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:22.209 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:23.258 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:23.523 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:23.712 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:43:24.396 A  Theo[39461:195ed] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:24.396 A  Theo[39461:195ed] (CoreSpotlight) index-items
+2026-12-26 00:43:24.396 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:24.397 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:25.321 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:25.541 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:26.204 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:26.386 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:27.389 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:43:28.032 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:28.072 A  Theo[39461:195ee] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:28.073 A  Theo[39461:195ee] (CoreSpotlight) index-items
+2026-12-26 00:43:28.073 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:28.074 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:29.343 Df Theo[39461:195e4] [com.apple.synapse:DocumentWorkflows] user activity did become current
+2026-12-26 00:43:29.765 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:29.804 Df Theo[39461:195ee] [com.apple.synapse:DocumentWorkflows] User activity isn't from Mail
+2026-12-26 00:43:29.804 Df Theo[39461:195ee] [com.apple.synapse:DocumentWorkflows] Can't handle user activity change
+2026-12-26 00:43:29.965 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:43:31.858 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:33.929 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:34.141 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:43:35.547 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:36.587 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:37.063 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:43:37.474 Df Theo[39461:195e4] [com.apple.inputmethodkitClient:Client] +[IMKClient subclass]: chose IMKClient_Modern
+2026-12-26 00:43:37.476 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:37.477 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd2d00] activating connection: mach=true listener=false peer=false name=com.apple.pbs.fetch_services
+2026-12-26 00:43:37.479 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd2d00] invalidated after the last release of the connection object
+2026-12-26 00:43:37.479 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:43:37.494 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:37.506 Df Theo[39461:195ef] [com.apple.inputAnalytics.client:IASignalAnalytics] channel:<private> signal:<private> sessionID:<private> timestamp:<private> payload:<private>
+2026-12-26 00:43:37.506 Df Theo[39461:195ef] [com.apple.xpc:connection] [0xa77fd2f80] activating connection: mach=true listener=false peer=false name=com.apple.inputanalyticsd
+2026-12-26 00:43:37.507 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:37.524 Df Theo[39461:195e4] [com.apple.BoardServices:XPCErrors] [C:3] Alloc com.apple.backboard.hid-services.xpc
+2026-12-26 00:43:37.524 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd3200] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:43:37.526 Df Theo[39461:19634] [com.apple.xpc:connection] [0xa77fd3340] activating connection: mach=false listener=false peer=false name=com.apple.TextInputUI.xpc.CursorUIViewService
+2026-12-26 00:43:37.528 E  Theo[39461:195ef] [com.apple.BaseBoard:Common] Unable to obtain a task name port right for pid 160: (os/kern) failure (0x5)
+2026-12-26 00:43:37.529 Df Theo[39461:195ef] [com.apple.xpc:connection] [0xa77fd3340] invalidated after the last release of the connection object
+2026-12-26 00:43:37.535 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:37.731 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:37.749 Df Theo[39461:19634] [com.apple.xpc:connection] [0xa77fd2a80] activating connection: mach=false listener=false peer=false name=com.apple.SafariPlatformSupport.Helper
+2026-12-26 00:43:37.787 Df Theo[39461:195ef] [com.apple.xpc:connection] [0xa77fd2e40] activating connection: mach=false listener=false peer=false name=com.apple.SafariPlatformSupport.Helper
+2026-12-26 00:43:38.112 Df Theo[39461:19634] [com.apple.xpc:connection] [0xa77fd2a80] invalidated after the last release of the connection object
+2026-12-26 00:43:38.112 Df Theo[39461:19634] [com.apple.xpc:connection] [0xa77fd2e40] invalidated after the last release of the connection object
+2026-12-26 00:43:38.865 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd3480] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:43:38.865 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd2e40] activating connection: mach=false listener=false peer=false name=com.apple.ViewBridgeAuxiliary
+2026-12-26 00:43:38.865 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd2a80] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:43:38.865 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd2e40] invalidated after the last release of the connection object
+2026-12-26 00:43:38.866 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd30c0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:43:38.866 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd2e40] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:43:38.866 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd3340] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:43:38.866 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd35c0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:43:39.118 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:39.119 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:39.175 A  Theo[39461:19634] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:39.178 A  Theo[39461:19634] (CoreSpotlight) index-items
+2026-12-26 00:43:39.179 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:39.185 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:39.333 Df Theo[39461:19634] [com.apple.inputAnalytics.client:IASignalAnalytics] channel:<private> signal:<private> sessionID:<private> timestamp:<private> payload:<private>
+2026-12-26 00:43:39.415 Df Theo[39461:19634] [com.apple.inputAnalytics.client:IASignalAnalytics] channel:<private> signal:<private> sessionID:<private> timestamp:<private> payload:<private>
+2026-12-26 00:43:39.417 Df Theo[39461:19634] [com.apple.inputAnalytics.client:IASignalAnalytics] channel:<private> signal:<private> sessionID:<private> timestamp:<private> payload:<private>
+2026-12-26 00:43:40.398 Df Theo[39461:195e4] [com.apple.launchservices:needs-reg] bundle 0x15a4 incomplete, flags = 0x2, retries = 45
+2026-12-26 00:43:40.400 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-26 00:43:40.401 Df Theo[39461:195e4] [com.apple.launchservices:needs-reg] bundle 0x15a4 incomplete, flags = 0x2, retries = 45
+2026-12-26 00:43:40.401 A  Theo[39461:195e4] (CoreServicesInternal) CFURLCreateBookmarkData
+2026-12-26 00:43:40.405 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:43:40.406 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd3700] activating connection: mach=true listener=false peer=false name=com.apple.lsd.modifydb
+2026-12-26 00:43:40.446 Df Theo[39461:19634] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-26 00:43:40.460 Df Theo[39461:195e4] [com.apple.launchservices:registration] LSFORBN: Caller wants reinitialization, updated store from generation 1450519 to 1450808
+2026-12-26 00:43:40.462 A  Theo[39461:19634] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:40.472 A  Theo[39461:19634] (CoreSpotlight) index-items
+2026-12-26 00:43:40.475 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:40.479 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:41.124 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController activate:]_block_invoke: Create CursorUIViewService: TUINSRemoteViewController
+2026-12-26 00:43:41.131 Df Theo[39461:195e4] [com.apple.BoardServices:XPCErrors] [C:4] Alloc com.apple.backboard.hid-services.xpc
+2026-12-26 00:43:41.131 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd3ac0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:43:41.132 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd2e40] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-26 00:43:41.132 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd30c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-26 00:43:41.134 Df Theo[39461:19634] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-26 00:43:42.493 A  Theo[39461:195e4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-26 00:43:42.566 A  Theo[39461:195e4] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-26 00:43:42.924 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:43:42.990 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:44.590 A  Theo[39461:195ed] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:44.591 A  Theo[39461:195ed] (CoreSpotlight) index-items
+2026-12-26 00:43:44.591 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:44.593 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:45.891 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:47.609 A  Theo[39461:195e4] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-26 00:43:47.909 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:47.959 A  Theo[39461:195ef] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:47.959 A  Theo[39461:195ef] (CoreSpotlight) index-items
+2026-12-26 00:43:47.960 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:47.960 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:47.974 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:48.142 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:43:48.648 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.909 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.917 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.923 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.935 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.942 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.944 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.949 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.953 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.957 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.965 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.969 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.985 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:48.989 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:49.023 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:49.027 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:49.043 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:49.045 A  Theo[39461:195ed] (Metal) Metal Compiling Shader
+2026-12-26 00:43:49.051 A  Theo[39461:195ee] (Metal) Metal Compiling Shader
+2026-12-26 00:43:49.426 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa75bef0c0] activating connection: mach=true listener=false peer=false name=mul-xpc (Apple)_OpenStep
+2026-12-26 00:43:49.427 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa75beed00] activating connection: mach=true listener=false peer=false name=com.apple.naturallanguaged
+2026-12-26 00:43:51.102 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:51.134 Df Theo[39461:195ee] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-26 00:43:51.186 A  Theo[39461:195ed] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:51.186 A  Theo[39461:195ed] (CoreSpotlight) index-items
+2026-12-26 00:43:51.187 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:51.188 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:52.089 A  Theo[39461:19634] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:52.089 A  Theo[39461:19634] (CoreSpotlight) index-items
+2026-12-26 00:43:52.090 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:52.090 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:52.298 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:53.720 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:55.421 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:55.461 A  Theo[39461:195ed] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:55.462 A  Theo[39461:195ed] (CoreSpotlight) index-items
+2026-12-26 00:43:55.463 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:55.465 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:55.987 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:57.243 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:43:57.283 A  Theo[39461:19634] (CoreSpotlight) end-index-batch
+2026-12-26 00:43:57.283 A  Theo[39461:19634] (CoreSpotlight) index-items
+2026-12-26 00:43:57.283 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:57.284 Df Theo[39461:195ed] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:43:57.738 E  Theo[39461:195e4] [com.apple.kvs:Connection] Unable to find entitlement for KVS store
+2026-12-26 00:43:57.738 F  Theo[39461:195e4] [com.apple.kvs:Connection] BUG IN CLIENT OF KVS: Trying to initialize NSUbiquitousKeyValueStore without a store identifier. Please specify your store identifier in the 'com.apple.developer.ubiquity-kvstore-identifier' entitlement.
+2026-12-26 00:43:57.738 A  Theo[39461:195e4] (libsystem_trace.dylib) Activity for state dumps
+2026-12-26 00:43:58.420 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:58.426 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:58.431 Df Theo[39461:195ed] [com.apple.inputAnalytics.client:IASignalAnalytics] channel:<private> signal:<private> sessionID:<private> timestamp:<private> payload:<private>
+2026-12-26 00:43:58.681 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:58.850 Df Theo[39461:195ed] [com.apple.xpc:connection] [0xa75bef480] activating connection: mach=false listener=false peer=false name=com.apple.TextInputUI.xpc.CursorUIViewService
+2026-12-26 00:43:58.852 Df Theo[39461:195ed] [com.apple.xpc:connection] [0xa75bef480] invalidated after the last release of the connection object
+2026-12-26 00:43:58.856 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:43:58.967 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:44:00.359 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:44:00.361 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:00.391 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd30c0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:44:00.391 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd1540] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 00:44:00.395 A  Theo[39461:195ee] (CoreSpotlight) end-index-batch
+2026-12-26 00:44:00.395 A  Theo[39461:195ee] (CoreSpotlight) index-items
+2026-12-26 00:44:00.395 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:44:00.396 Df Theo[39461:195ee] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:44:00.405 Sd Theo[39461:0] (CDEC092C-F409-3277-A8D6-1AFC9BE13C4D) com.apple.appkit:StatusBar
+{
+    0 =     {
+        activeState = 1;
+        appearance = NSAppearanceNameAqua;
+        autosaveName = "Item-0";
+        auxiliaryViews =         {
+            NSStatusItemView = "2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView";
+        };
+        class = NSSceneStatusItem;
+        isVisible = 1;
+        sceneIdentifier = "2724E188-9966-460D-A231-BEE47CD214DC";
+        windowNumber = 100000000;
+        windowWidth = 32;
+    };
+}
+2026-12-26 00:44:00.410 Sd Theo[39461:0] (2165D5C7-7720-3470-9123-84B087379900) UAUserActivity
+UAUserActivityManager supportsActivityContinuation=YES isEnabled=YES serverPid=0 PROJECT:UserActivity-551 becomeCurrentUUID=A60F6316-6A77-40F6-8963-D75752B84300
+2026-12-26 00:44:00.486 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController scheduleUpdateCursorLocation]
+2026-12-26 00:44:00.510 Df Theo[39461:195ed] [com.apple.inputAnalytics.client:IASignalAnalytics] channel:<private> signal:<private> sessionID:<private> timestamp:<private> payload:<private>
+2026-12-26 00:44:00.511 Df Theo[39461:195ed] [com.apple.inputAnalytics.client:IASignalAnalytics] channel:<private> signal:<private> sessionID:<private> timestamp:<private> payload:<private>
+2026-12-26 00:44:00.517 Df Theo[39461:195ed] [com.apple.inputAnalytics.client:IASignalAnalytics] channel:<private> signal:<private> sessionID:<private> timestamp:<private> payload:<private>
+2026-12-26 00:44:02.779 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:02.822 A  Theo[39461:195ef] (CoreSpotlight) end-index-batch
+2026-12-26 00:44:02.828 A  Theo[39461:195ef] (CoreSpotlight) index-items
+2026-12-26 00:44:02.828 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:44:02.829 Df Theo[39461:19634] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:44:04.051 Df Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] -[TUINSCursorUIController activate:]_block_invoke: Create CursorUIViewService: TUINSRemoteViewController
+2026-12-26 00:44:04.052 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd2a80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-26 00:44:04.052 Df Theo[39461:195e4] [com.apple.xpc:connection] [0xa77fd3480] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-26 00:44:04.052 E  Theo[39461:195e4] [com.apple.TextInputUI:CursorUI] ViewBridge to RemoteViewService Terminated: Error Domain=com.apple.ViewBridge Code=18 UserInfo={com.apple.ViewBridge.error.hint=this process disconnected remote view controller -- benign unless unexpected, com.apple.ViewBridge.error.description=NSViewBridgeErrorCanceled}
+2026-12-26 00:44:04.402 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:04.646 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:44:05.603 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:06.729 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:06.827 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:44:07.559 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:08.550 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:09.588 Df Theo[39461:195e4] [com.apple.synapse:DocumentWorkflows] user activity did become current
+2026-12-26 00:44:09.963 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:10.049 Df Theo[39461:1ac54] [com.apple.synapse:DocumentWorkflows] User activity isn't from Mail
+2026-12-26 00:44:10.049 Df Theo[39461:1ac54] [com.apple.synapse:DocumentWorkflows] Can't handle user activity change
+2026-12-26 00:44:10.334 Df Theo[39461:19634] [com.apple.useractivity:main] ENCODE: Caching encoded userInfo to use until we are marked dirty again, returning encoded result <private> opts={ LSUserActivityContainsFileProviderURL = 0; LSUserActivityContainsUnsynchronizedCloudDocs = 0; UAUserActivityContainsCloudDocsKey = 0;}
+2026-12-26 00:44:10.779 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:11.036 A  Theo[39461:1ac54] (CoreSpotlight) end-index-batch
+2026-12-26 00:44:11.036 A  Theo[39461:1ac54] (CoreSpotlight) index-items
+2026-12-26 00:44:11.037 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:44:11.038 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:44:11.267 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:11.495 F  Theo[39461:195e4] [com.apple.SwiftUI:Invalid Configuration] ScrollTargetVisibilityChange tried to update multiple times per frame.
+2026-12-26 00:44:11.495 A  Theo[39461:195e4] (libsystem_trace.dylib) Activity for state dumps
+2026-12-26 00:44:11.965 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:12.360 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:12.373 Sd Theo[39461:0] (CDEC092C-F409-3277-A8D6-1AFC9BE13C4D) com.apple.appkit:StatusBar
+{
+    0 =     {
+        activeState = 1;
+        appearance = NSAppearanceNameAqua;
+        autosaveName = "Item-0";
+        auxiliaryViews =         {
+            NSStatusItemView = "2724E188-9966-460D-A231-BEE47CD214DC-Aux[1]-NSStatusItemView";
+        };
+        class = NSSceneStatusItem;
+        isVisible = 1;
+        sceneIdentifier = "2724E188-9966-460D-A231-BEE47CD214DC";
+        windowNumber = 100000000;
+        windowWidth = 32;
+    };
+}
+2026-12-26 00:44:12.373 Sd Theo[39461:0] (2165D5C7-7720-3470-9123-84B087379900) UAUserActivity
+UAUserActivityManager supportsActivityContinuation=YES isEnabled=YES serverPid=0 PROJECT:UserActivity-551 becomeCurrentUUID=DAE64FC9-F96A-4112-9E11-E67F5E68A505
+2026-12-26 00:44:13.684 Df Theo[39461:195e4] (Foundation) <private>
+2026-12-26 00:44:14.219 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:14.258 A  Theo[39461:195ef] (CoreSpotlight) end-index-batch
+2026-12-26 00:44:14.258 A  Theo[39461:195ef] (CoreSpotlight) index-items
+2026-12-26 00:44:14.258 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:44:14.259 Df Theo[39461:195ef] [com.apple.corespotlight:index] CSInlineDonation:<private>: Skipping donation (feature flag disabled)
+2026-12-26 00:44:15.076 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:15.083 A  Theo[39461:19634] (Metal) Metal Compiling Shader
+2026-12-26 00:44:15.099 A  Theo[39461:195ef] (Metal) Metal Compiling Shader
+2026-12-26 00:44:15.732 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:21.182 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:21.865 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:22.355 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:24.876 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:26.675 Df Theo[39461:195e4] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:2724E188-9966-460D-A231-BEE47CD214DC] Sending action(s) in update: NSSceneFenceAction
+2026-12-26 00:44:40.038 Df Theo[39461:1ac54] [com.apple.useractivity:main] ENCODE: Caching encoded userInfo to use until we are marked dirty again, returning encoded result <private> opts={ LSUserActivityContainsFileProviderURL = 0; LSUserActivityContainsUnsynchronizedCloudDocs = 0; UAUserActivityContainsCloudDocsKey = 0;}

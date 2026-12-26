@@ -1,0 +1,2 @@
+2026-12-26 00:37:32.280 Theo[30310:78904] TheoShot: today header width 444
+2026-12-26 00:37:35.199 Theo[30310:78904] TheoShot: today header width 427

@@ -1,0 +1,175 @@
+Filtering the log data using "process == "Theo""
+Timestamp               Ty Process[PID:TID]
+2026-12-26 01:00:50.929 Df Theo[68972:2cc06] [com.apple.xpc:connection] [0x1057c8600] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-26 01:00:51.243 Df Theo[68972:2cc06] [com.apple.xpc:connection] [0x105d7c3c0] activating connection: mach=true listener=false peer=false name=com.apple.remindd
+2026-12-26 01:00:51.243 Df Theo[68972:2cc06] [com.apple.reminderkit:xpc] Created new REMXPCDaemonController {self: <REMXPCDaemonController: 0x105d05040 serviceName:com.apple.remindd>}
+2026-12-26 01:00:51.278 Df Theo[68972:2cc06] [com.apple.runningboard:connection] Initializing connection
+2026-12-26 01:00:51.278 Df Theo[68972:2cc06] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-26 01:00:51.278 Df Theo[68972:2cc87] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-26 01:00:51.278 Df Theo[68972:2cc87] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-26 01:00:51.278 Df Theo[68972:2cc87] [com.apple.xpc:connection] [0x105d7c500] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-26 01:00:51.280 A  Theo[68972:2cc7e] (RunningBoardServices) didChangeInheritances
+2026-12-26 01:00:51.282 Df Theo[68972:2cc87] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-26 01:00:51.282 Df Theo[68972:2cc87] [com.apple.runningboard:connection] Identity resolved as app<at.binisoft.theo((null))>
+2026-12-26 01:00:51.283 A  Theo[68972:2cc87] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-26 01:00:51.285 Df Theo[68972:2cc06] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-26 01:00:51.290 Df Theo[68972:2cc7e] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-26 01:00:51.290 Df Theo[68972:2cc7e] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-26 01:00:51.290 Df Theo[68972:2cc8a] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-26 01:00:51.290 Df Theo[68972:2cc7e] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x105d98e60>
+2026-12-26 01:00:51.291 Df Theo[68972:2cc8a] [com.apple.xpc:connection] [0x105d7ca00] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 01:00:51.292 Df Theo[68972:2cc7e] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x105d98e60>
+2026-12-26 01:00:51.293 Df Theo[68972:2cc7e] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x105d055c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 2463 (elapsed = 0).
+2026-12-26 01:00:51.293 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-26 01:00:51.295 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneOcclusionSettings> on FBSSceneSettings
+2026-12-26 01:00:51.296 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneInterfaceProtectionSettings> on FBSSceneSettings
+2026-12-26 01:00:51.296 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-26 01:00:51.296 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-26 01:00:51.296 Df Theo[68972:2cc06] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-26 01:00:51.297 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 01:00:51.297 Df Theo[68972:2cc06] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-26 01:00:51.298 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIHomeAffordanceHostSceneSettings> on FBSSceneSettings
+2026-12-26 01:00:51.298 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-26 01:00:51.298 Df Theo[68972:2cc06] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-26 01:00:51.298 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-26 01:00:51.299 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-26 01:00:51.299 Df Theo[68972:2cc06] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-26 01:00:51.299 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-26 01:00:51.300 Df Theo[68972:2cc06] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x105e8fa60; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-26 01:00:51.300 Df Theo[68972:2cc06] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x105d2d540 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-26 01:00:51.300 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-26 01:00:51.300 Df Theo[68972:2cc06] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x105d2d540 com.apple.frontboard.systemappservices> sent handshake
+2026-12-26 01:00:51.301 Df Theo[68972:2cc06] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x105e8ff80>
+2026-12-26 01:00:51.301 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationSettingsExtension on FBSSceneSettings
+2026-12-26 01:00:51.301 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 01:00:51.302 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-26 01:00:51.302 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-26 01:00:51.302 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-26 01:00:51.304 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-26 01:00:51.304 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-26 01:00:51.304 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-26 01:00:51.305 Df Theo[68972:2cc06] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x105d7cc80> for initial
+2026-12-26 01:00:51.305 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-26 01:00:51.305 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-26 01:00:51.305 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-26 01:00:51.305 Df Theo[68972:2cc7e] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneZoomTransitionSettings> on FBSSceneSettings
+2026-12-26 01:00:51.305 Df Theo[68972:2cc06] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x105d7cc80> for CADisplay KVO
+2026-12-26 01:00:51.306 Df Theo[68972:2ccbf] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-26 01:00:51.307 Df Theo[68972:2ccbf] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-26 01:00:51.308 Df Theo[68972:2cc06] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 1, category name = (null)
+2026-12-26 01:00:51.309 Df Theo[68972:2cc06] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-26 01:00:51.309 Df Theo[68972:2ccbf] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneSettings setting counterpart class: UIApplicationSceneSettings
+2026-12-26 01:00:51.309 Df Theo[68972:2ccbf] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneClientSettings setting counterpart class: UIApplicationSceneClientSettings
+2026-12-26 01:00:51.309 Df Theo[68972:2ccbf] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-26 01:00:51.316 Df Theo[68972:2cc06] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-26 01:00:51.316 Df Theo[68972:2cc06] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 01:00:51.317 Df Theo[68972:2cc06] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 01:00:51.317 Df Theo[68972:2cc06] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 01:00:51.320 Df Theo[68972:2cc06] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-26 01:00:51.325 Df Theo[68972:2ccbe] [com.apple.xpc:connection] [0x105f7c180] activating connection: mach=true listener=false peer=false name=com.apple.usernotifications.remotenotificationservice
+2026-12-26 01:00:51.326 Df Theo[68972:2cc06] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-26 01:00:51.328 Df Theo[68972:2cc06] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-26 01:00:51.328 Df Theo[68972:2cc06] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-26 01:00:51.329 Df Theo[68972:2cc06] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-26 01:00:51.334 Df Theo[68972:2cc06] [com.apple.xpc:connection] [0x105d7d2c0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-26 01:00:51.430 A  Theo[68972:2cc06] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-26 01:00:51.509 Df Theo[68972:2cc06] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-26 01:00:51.509 Df Theo[68972:2cc06] [com.apple.xpc:connection] [0x105d7d540] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 01:00:51.512 Df Theo[68972:2ccc0] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-26 01:00:51.512 Df Theo[68972:2cc06] [com.apple.app_launch_measurement:ApplicationLaunch] alm_acquire_pageins_recording_assertion: acquired pageins recording assertion!
+2026-12-26 01:00:51.521 Df Theo[68972:2cc06] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: Persistent SceneSession Map Update, expirationHandler: <__NSGlobalBlock__: 0x1e7aac398>
+2026-12-26 01:00:51.522 Df Theo[68972:2cc06] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x105d98e60>
+2026-12-26 01:00:51.522 Df Theo[68972:2cc06] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x105d98e60>
+2026-12-26 01:00:51.522 Df Theo[68972:2cc06] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x10942f400>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 2464 (elapsed = 0).
+2026-12-26 01:00:51.523 Df Theo[68972:2cc06] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 2048 -> 2080; animating application lifecycle event: 1
+2026-12-26 01:00:51.523 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:51.525 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:51.527 Df Theo[68972:2cc06] [com.apple.UIKit:HomeAffordanceObservation] Initializing: <_UIHomeAffordanceSceneNotifier: 0x1094381c0>; with scene: <UIWindowScene: 0x1057b5d70>
+2026-12-26 01:00:51.527 Df Theo[68972:2cc06] [com.apple.BacklightServices:scenes] 0x109905a70 setDelegate:<0x109904ed0 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:at.binisoft.theo-default
+2026-12-26 01:00:51.528 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:51.528 Df Theo[68972:2cc06] [com.apple.UIKit:EventDeferring] [0x109438230] Initialized with scene: <UIWindowScene: 0x1057b5d70>; behavior: <_UIEventDeferringBehavior_iOS: 0x109852880>; availableForProcess: 1, systemShellManagesKeyboardFocus: 1
+2026-12-26 01:00:51.531 Df Theo[68972:2ccc0] [com.apple.BackBoard:EventDelivery] BKSHIDEventObserver - connection activation
+2026-12-26 01:00:51.531 Df Theo[68972:2cc06] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x105c69920; process scope; status: target> was:none
+2026-12-26 01:00:51.531 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-26 01:00:51.532 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x1057b5d70; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Aat.binisoft.theo-default
+2026-12-26 01:00:51.532 Df Theo[68972:2cc06] [com.apple.UIKit:EventDeferring] [0x109438230] Scene target of event deferring environments did update: scene: 0x1057b5d70; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-26 01:00:51.532 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x1057b5d70; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Aat.binisoft.theo-default
+2026-12-26 01:00:51.532 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Stack[KeyWindow] 0x109905e30: Taking no further action for migration from LastOneWins -> SystemShellManaged as there are no scenes
+2026-12-26 01:00:51.532 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-26 01:00:51.532 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Key window needs update: 0; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x1057b5d70; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x0; reason: UIWindowScene: 0x1057b5d70: Window scene became target of keyboard environment
+2026-12-26 01:00:51.533 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:51.534 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:51.536 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:51.607 Df Theo[68972:2cc06] [com.apple.UIKit:Orientation] <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97) Scene updated orientation preferences: none -> ( Pu Ll Lr )
+2026-12-26 01:00:51.615 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-26 01:00:51.615 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] UIWindowScene: 0x1057b5d70: Window became key in scene: UIWindow: 0x105fdc400; contextId: 0x6DAA29F8: reason: UIWindowScene: 0x1057b5d70: Window requested to become key in scene: 0x105fdc400
+2026-12-26 01:00:51.615 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Key window needs update: 1; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x1057b5d70; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x105fdc400; reason: UIWindowScene: 0x1057b5d70: Window requested to become key in scene: 0x105fdc400
+2026-12-26 01:00:51.615 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x105fdc400; contextId: 0x6DAA29F8; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Aat.binisoft.theo-default
+2026-12-26 01:00:51.615 Df Theo[68972:2cc06] [com.apple.UIKit:EventDeferring] [0x109438230] Begin local event deferring requested for token: 0x105c68e40; environments: 1; reason: UIWindowScene: 0x1057b5d70: Begin event deferring in keyboardFocus for window: 0x105fdc400
+2026-12-26 01:00:51.616 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:51.617 Df Theo[68972:2cc06] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:at.binisoft.theo-default  persistentID: DA429A39-94B8-4627-916E-F1CD684D0A97
+2026-12-26 01:00:51.617 Df Theo[68972:2cc06] [com.apple.UIKit:Application] Ignoring already applied deactivation reason: 5; deactivation reasons: 2080
+2026-12-26 01:00:51.617 Df Theo[68972:2cc06] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2080 -> 6176; animating application lifecycle event: 1
+2026-12-26 01:00:51.617 Df Theo[68972:2cc06] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6176 -> 4128; animating application lifecycle event: 1
+2026-12-26 01:00:51.617 Df Theo[68972:2cc06] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-26 01:00:51.618 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:51.618 Df Theo[68972:2ccc0] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x105c69920; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Aat.binisoft.theo-default; status: ancestor> was:target
+2026-12-26 01:00:51.618 Df Theo[68972:2cc8a] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 01:00:51.621 Df Theo[68972:2cc8a] [com.apple.xpc:session] [0x105d99ae0] Session created.
+2026-12-26 01:00:51.621 Df Theo[68972:2cc8a] [com.apple.xpc:session] [0x105d99ae0] Session created from connection [0x1099488c0]
+2026-12-26 01:00:51.621 Df Theo[68972:2cc8a] [com.apple.xpc:connection] [0x1099488c0] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 01:00:51.622 A  Theo[68972:2cc06] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-26 01:00:51.623 Df Theo[68972:2cc8a] [com.apple.xpc:session] [0x105d99ae0] Session activated
+2026-12-26 01:00:51.871 Df Theo[68972:2cc8a] [com.apple.xpc:connection] [0x109949540] activating connection: mach=true listener=false peer=false name=com.apple.fontservicesd
+2026-12-26 01:00:51.922 Df Theo[68972:2cc06] [com.apple.synapse:DocumentWorkflows] Load document workflows observer for bundle: at.binisoft.theo
+2026-12-26 01:00:51.923 Df Theo[68972:2cc06] [com.apple.synapse:DocumentWorkflows] user activity did become current
+2026-12-26 01:00:51.924 Df Theo[68972:2ccbc] [com.apple.xpc:connection] [0x109b61680] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.lsuseractivitymanager.xpc
+2026-12-26 01:00:51.924 Df Theo[68972:2ccbc] [com.apple.xpc:connection] [0x109b61680] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-26 01:00:51.924 Df Theo[68972:2ccbc] [com.apple.xpc:connection] [0x109b61680] invalidated after a failed init
+2026-12-26 01:00:51.925 Df Theo[68972:2cc8a] [com.apple.xpc:connection] [0x105d7fac0] activating connection: mach=true listener=false peer=false name=com.apple.synapse.backlink-service
+2026-12-26 01:00:52.028 Df Theo[68972:2cc7e] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 2
+2026-12-26 01:00:52.028 Df Theo[68972:2cc7e] [com.apple.UIKit:BackgroundTask] Ending task with identifier 2 and description: <_UIBackgroundTaskInfo: 0x10942f400>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 2464 (elapsed = 0), _expireHandler: <__NSGlobalBlock__: 0x1e7aac398>
+2026-12-26 01:00:52.028 Df Theo[68972:2cc7e] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x105d98e60> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x10942f400>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 2464 (elapsed = 0))
+2026-12-26 01:00:52.273 Df Theo[68972:2cc06] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-26 01:00:52.290 Df Theo[68972:2cc06] (Foundation) TheoShot: mail on screen
+2026-12-26 01:00:52.324 Df Theo[68972:2ccbc] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-26 01:00:52.324 Df Theo[68972:2ccbc] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x105d055c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 2463 (elapsed = 1), _expireHandler: (null)
+2026-12-26 01:00:52.324 Df Theo[68972:2ccbc] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x105d98e60> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x105d055c0>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 2463 (elapsed = 1))
+2026-12-26 01:00:52.324 Df Theo[68972:2ccbc] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x105d98e60> for task identifier: 1
+2026-12-26 01:00:52.430 A  Theo[68972:2ccbc] (RunningBoardServices) didChangeInheritances
+2026-12-26 01:00:52.850 Df Theo[68972:2cc06] [com.apple.xpc:connection] [0x1194bbc00] activating connection: mach=true listener=false peer=false name=com.apple.IOSurface.Remote
+2026-12-26 01:00:52.865 Df Theo[68972:2cc06] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [60F3AC92-1947-4318-9624-6D4889E63AE2] (reporting strategy default)>
+2026-12-26 01:00:52.865 Df Theo[68972:2cc06] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [DF092779-7DBA-4C25-AFDA-42C108883F1B] (reporting strategy default)>
+2026-12-26 01:00:52.865 Df Theo[68972:2cc06] [com.apple.network:activity] Set activity <nw_activity 50:1 [60F3AC92-1947-4318-9624-6D4889E63AE2] (reporting strategy default)> as the global parent
+2026-12-26 01:00:52.865 Df Theo[68972:2cc06] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-26 01:00:52.867 Df Theo[68972:2cc06] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:at.binisoft.theo-default  persistentID: DA429A39-94B8-4627-916E-F1CD684D0A97
+2026-12-26 01:00:52.867 A  Theo[68972:2ccbc] (RunningBoardServices) didChangeInheritances
+2026-12-26 01:00:52.867 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:52.873 A  Theo[68972:2ccbc] (RunningBoardServices) didChangeInheritances
+2026-12-26 01:00:52.904 Df Theo[68972:2cc06] [com.apple.BackgroundTasks:Framework] Handling app launch
+2026-12-26 01:00:52.910 Df Theo[68972:2cc06] [com.apple.UIKit:EventDeferring] [0x109438230] Scene target of event deferring environments did update: scene: 0x1057b5d70; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-26 01:00:52.910 Df Theo[68972:2cc06] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x1057b5d70; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Aat.binisoft.theo-default
+2026-12-26 01:00:52.911 Df Theo[68972:2cc06] [com.apple.Accessibility:AXCommon] Read Per-App on Init: Smart invert = (null)
+2026-12-26 01:00:52.915 Df Theo[68972:2ccc0] [com.apple.useractivity:main] ENCODE: Caching encoded userInfo to use until we are marked dirty again, returning encoded result $4d50030581a470616765a46d61696c opts={ LSUserActivityContainsFileProviderURL = 0; LSUserActivityContainsUnsynchronizedCloudDocs = 0; UAUserActivityContainsCloudDocsKey = 0;}
+2026-12-26 01:00:52.919 Df Theo[68972:2cc06] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97)
+2026-12-26 01:00:52.922 Df Theo[68972:2cc06] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:at.binisoft.theo-default  persistentID: DA429A39-94B8-4627-916E-F1CD684D0A97
+2026-12-26 01:00:52.922 Df Theo[68972:2cc06] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4128 -> 32; animating application lifecycle event: 1
+2026-12-26 01:00:52.923 Df Theo[68972:2cc06] [com.apple.KeyboardArbiter:Client] Send setDeactivating: N (-DeactivationReason:SuspendedEventsOnly)
+2026-12-26 01:00:52.925 Df Theo[68972:2cc06] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 32 -> 0; animating application lifecycle event: 0
+2026-12-26 01:00:52.927 Df Theo[68972:2cc06] [com.apple.synapse:DocumentWorkflows] application did become active: NSConcreteNotification 0x119453680 {name = UIApplicationDidBecomeActiveNotification; object = <_TtC7SwiftUIP33_ACC2C5639A7D76F611E170E831FCA49118SwiftUIApplication: 0x1057cf360>}
+2026-12-26 01:00:52.929 Df Theo[68972:2cc8a] [com.apple.synapse:DocumentWorkflows] User activity isn't from Mail
+2026-12-26 01:00:52.931 Df Theo[68972:2cc8a] [com.apple.synapse:DocumentWorkflows] Can't handle user activity change
+2026-12-26 01:00:52.976 A  Theo[68972:2cc8a] (RunningBoardServices) didChangeInheritances
+2026-12-26 01:00:53.315 Df Theo[68972:2cc06] [com.apple.KeyboardArbiter:Client] startConnection
+2026-12-26 01:00:53.315 Df Theo[68972:2cc06] [com.apple.xpc:connection] [0x10a93d180] activating connection: mach=true listener=false peer=false name=com.apple.UIKit.KeyboardManagement.hosted
+2026-12-26 01:00:53.319 Df Theo[68972:2cc06] [com.apple.KeyboardArbiter:Client] handleKeyboardChange: set currentKeyboard:N (wasKeyboard:N)
+2026-12-26 01:00:53.330 Df Theo[68972:2cc06] [com.apple.UIKit:KeyboardSceneDelegate] forceReloadInputViews
+2026-12-26 01:00:53.331 Df Theo[68972:2cc06] [com.apple.UIKit:KeyboardSceneDelegate] Reloading input views for key-window scene responder: <(null): 0x0; > force:Y
+2026-12-26 01:00:53.333 Df Theo[68972:2cc06] [com.apple.UIKit:KeyboardArbiterClientLog] isWritingToolsHandlingKeyboardTracking:Y (WT ready:Y, Arbiter ready:Y)
+2026-12-26 01:00:53.380 Df Theo[68972:2cc06] [com.apple.network:activity] <nw_activity 50:1 [60F3AC92-1947-4318-9624-6D4889E63AE2] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 4247ms
+2026-12-26 01:00:53.380 Df Theo[68972:2cc06] [com.apple.network:activity] <nw_activity 50:2 [DF092779-7DBA-4C25-AFDA-42C108883F1B] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 4247ms
+2026-12-26 01:00:53.380 Df Theo[68972:2cc06] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [60F3AC92-1947-4318-9624-6D4889E63AE2] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-26 01:00:53.380 Df Theo[68972:2cc06] [com.apple.network:activity] Unset the global parent activity
+2026-12-26 01:00:53.381 Df Theo[68972:2cc06] [com.apple.app_launch_measurement:ApplicationLaunch] alm_release_pageins_recording_assertion: releasing pageins recording assertion
+2026-12-26 01:00:54.493 Df Theo[68972:2cc06] [com.apple.UIKit:Orientation] <UIWindowScene: 0x1057b5d70> (DA429A39-94B8-4627-916E-F1CD684D0A97) Scene updated orientation preferences: ( Pu Ll Lr ) -> ( Pu )
+2026-12-26 01:00:54.588 Df Theo[68972:2cc06] (Foundation) TheoShot: mail sheet up

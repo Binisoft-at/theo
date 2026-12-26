@@ -1,0 +1,20 @@
+2026-12-26 01:33:29.855 Df Theo[39785:5a1ed] (Foundation) TheoShot: today header width 721
+2026-12-26 01:33:37.331 Df Theo[39785:5a1ed] (Foundation) TheoShot: settings presented
+2026-12-26 01:33:37.933 Df Theo[39785:5a1ed] (Foundation) TheoShot: settings up
+2026-12-26 01:33:44.940 Df Theo[39785:5a1ed] (Foundation) TheoShot: settings on screen
+2026-12-26 01:34:10.768 Df Theo[41187:5afc9] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-26 01:34:11.349 Df Theo[41187:5afc9] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-26 01:34:12.964 Df Theo[41187:5afc9] (Foundation) TheoShot: today header width 721
+2026-12-26 01:34:38.029 Df Theo[42153:5b95a] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-26 01:34:38.575 Df Theo[42153:5b95a] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-26 01:34:40.355 Df Theo[42153:5b95a] (Foundation) TheoShot: today header width 721
+2026-12-26 01:34:43.149 Df Theo[42153:5b95a] (Foundation) TheoShot: details for Finish Q4 roadmap draft, sheet
+2026-12-26 01:34:43.534 Df Theo[42153:5b95a] (Foundation) TheoShot: details on screen
+2026-12-26 01:35:20.518 Df Theo[43565:5c81b] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-26 01:35:21.141 Df Theo[43565:5c81b] (Foundation) TheoShot: list width 662 (frame 662, insets 370 | 0)
+2026-12-26 01:35:22.139 Df Theo[43565:5c81b] (Foundation) TheoShot: today header width 622
+2026-12-26 01:35:45.461 Df Theo[44100:5ce3b] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-26 01:35:46.000 Df Theo[44100:5ce3b] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-26 01:35:47.455 Df Theo[44100:5ce3b] (Foundation) TheoShot: today header width 721
+2026-12-26 01:35:50.841 Df Theo[44100:5ce3b] (Foundation) TheoShot: landscape asked
+2026-12-26 01:35:50.841 Df Theo[44100:5ce3b] (Foundation) TheoShot: landscape refused: The current windowing mode does not allow for programmatic changes to interface orientation.
