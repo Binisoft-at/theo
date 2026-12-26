@@ -1,0 +1,4 @@
+Created this run's development certificate (2BD325CA70E7F7BF9D2443380012A481); signing identities now:
+  1) AEDB08DA4200035B08EDBAE8E49358B0FEF4B0A0 "<this run's certificate> (8683MQKCTN)"
+     1 valid identities found
+
