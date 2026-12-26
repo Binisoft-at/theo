@@ -1,0 +1,200 @@
+✔ Test lastLineOfSeveral() passed after 0.435 seconds.
+✔ Test completeReplacesTheWordAndAddsASpace() passed after 0.435 seconds.
+✔ Test plainTextIsNotASubtask() passed after 0.434 seconds.
+✔ Test aPageOfModelsIsRead() passed after 0.435 seconds.
+✔ Test moneyIsFinance() passed after 0.435 seconds.
+✔ Test returnAtTheEndOrInTheMiddleIsReturn() passed after 0.434 seconds.
+✔ Test pathsStopAtLoopsAndMissingParents() passed after 0.434 seconds.
+✔ Test slashInANameWithoutParents() passed after 0.434 seconds.
+✔ Test nestingNeverSkipsALevel() passed after 0.434 seconds.
+✔ Test trailingSlashIsTheGroupItself() passed after 0.434 seconds.
+✔ Test existingRulesAndDismissedNoticesAreSkipped() passed after 0.434 seconds.
+✔ Test accentsDontMatter(word:) with 3 test cases passed after 0.434 seconds.
+✔ Test discardedSuggestionsSuggestNoTasks() passed after 0.434 seconds.
+✔ Test blankLinesAndBareMarkersAreDropped() passed after 0.435 seconds.
+✔ Test theOtherAdmin() passed after 0.434 seconds.
+✔ Test noticesComeMostCorrectionsFirst() passed after 0.434 seconds.
+✔ Test twoAreNotAPatternAndOneMailCountsOnce() passed after 0.434 seconds.
+✔ Test aChangeOfMindStopsTheNotice() passed after 0.434 seconds.
+✔ Test ignoredMailSuggestsIgnoring() passed after 0.434 seconds.
+✔ Test severalSendersOfADomainSuggestADomainRule() passed after 0.434 seconds.
+✔ Test aTimeThatCanStillRemindIsKept() passed after 0.434 seconds.
+✔ Test afterMidnightTodayIsStillTheLogicalDay() passed after 0.434 seconds.
+✔ Test threeCorrectionsForOneSenderSuggestARule() passed after 0.434 seconds.
+✔ Test unknownPathStaysInTitle() passed after 0.434 seconds.
+✔ Test plainUniqueNameStillWorks() passed after 0.434 seconds.
+✔ Test pathFindsTheSubgroup(word:) with 4 test cases passed after 0.434 seconds.
+✔ Test planAgeCountsWholeDaysSinceTheRunBegan() passed after 0.434 seconds.
+✔ Test midnightTodayBecomesTheNextFullHour() passed after 0.434 seconds.
+✔ Test topLevelWinsTheSameName() passed after 0.434 seconds.
+✔ Test otherDaysGetNineInTheMorning() passed after 0.434 seconds.
+✔ Test onlyFutureFireDates() passed after 0.434 seconds.
+✔ Test nudgesFollowTheTime() passed after 0.434 seconds.
+✔ Test describesOffsets() passed after 0.434 seconds.
+✔ Test rawRoundTrips() passed after 0.434 seconds.
+✔ Test aTaskAddedSinceTheDiscardsStopsTheNotice() passed after 0.434 seconds.
+✔ Test defaultIsAtTheTime() passed after 0.434 seconds.
+✔ Test planAgeTextNamesTheDay() passed after 0.434 seconds.
+✔ Test namesInFrontOfABareAddress() passed after 0.434 seconds.
+✔ Test aDayBeforeIsTheSameTimeTheDayBefore() passed after 0.434 seconds.
+✔ Test headerFieldsAreUnfolded() passed after 0.434 seconds.
+✔ Test aCharacterSplitAcrossWords() passed after 0.434 seconds.
+✔ Test spaceBetweenWords() passed after 0.434 seconds.
+✔ Test rawEightBitHeaders() passed after 0.434 seconds.
+✔ Test encodedAndSloppyNames() passed after 0.434 seconds.
+✔ Test encodedWords() passed after 0.433 seconds.
+✔ Test malformedWordsStayAsWritten() passed after 0.434 seconds.
+✔ Test impossibleDates() passed after 0.434 seconds.
+✔ Test addressLists() passed after 0.433 seconds.
+✔ Test groupsAndEmptyLists() passed after 0.433 seconds.
+✔ Test sortsByPriorityThenDeadline() passed after 0.433 seconds.
+✔ Test standardDates() passed after 0.434 seconds.
+✔ Test searchLooksAtTitleAndNotes() passed after 0.433 seconds.
+✔ Test equalTitlesKeepOneOrder() passed after 0.433 seconds.
+✔ Test eightBitIsReadLineByLine() passed after 0.433 seconds.
+✔ Test filtersNarrowDown() passed after 0.433 seconds.
+✔ Test aWeekIsTodayAndTheSixDaysAfter() passed after 0.433 seconds.
+✔ Test standardShowsOpenTasks() passed after 0.433 seconds.
+✔ Test roundTripsAndToleratesOldData() passed after 0.433 seconds.
+✔ Test anotherDevicesComingBreakIsBookedForItsStart() passed after 0.433 seconds.
+✔ Test checksSkipFieldsTheyDontUse() passed after 0.433 seconds.
+✔ Test anotherDevicesNothingNeverTakesBackTheMacsBreak() passed after 0.433 seconds.
+✔ Test keepWorkingLengthsComeFromTheChoices() passed after 0.433 seconds.
+✔ Test ownPausedOrStoppedTimersAskForNothing() passed after 0.433 seconds.
+✔ Test saidBreaksAreRememberedAFew() passed after 0.433 seconds.
+✔ Test theBreakClockReadsLikeAClock() passed after 0.433 seconds.
+✔ Test aBreakLearnedLateIsSaidOnceAndOnlyEarlyOn() passed after 0.433 seconds.
+✔ Test aBreakToSayNowComesBeforeOneAhead() passed after 0.433 seconds.
+✔ Test holdingCountsUpToTenSeconds() passed after 0.433 seconds.
+✔ Test theSamePlanIsNotWrittenAgain() passed after 0.433 seconds.
+✔ Test theNewestWordWins() passed after 0.433 seconds.
+✔ Test theLastTextBlockAndTheUsageAreRead() passed after 0.433 seconds.
+✔ Test sloppyDates() passed after 0.434 seconds.
+✔ Test removeTakesOnlyThatTag() passed after 0.433 seconds.
+✔ Test emptyNamesChangeNothing() passed after 0.433 seconds.
+✔ Test aBeaconSurvivesItsTrip() passed after 0.433 seconds.
+✔ Test mariasUltraRestLink() passed after 0.433 seconds.
+✔ Test renameCleansTheNewName() passed after 0.433 seconds.
+✔ Test aNameAlreadyThereMerges() passed after 0.433 seconds.
+✔ Test dateWithTimeBecomesDeadline() passed after 0.430 seconds.
+✔ Test numericHashtagIsNotATag() passed after 0.430 seconds.
+✔ Test groupMatchesByPrefixIgnoringSpaces() passed after 0.430 seconds.
+✔ Test priorityMarks(mark:expected:) with 5 test cases passed after 0.429 seconds.
+✔ Test dateOnlyTextIsKeptAsTitle() passed after 0.428 seconds.
+✔ Test unknownGroupStaysInTitle() passed after 0.429 seconds.
+✔ Test bodiesThatArentMessagesThrow() passed after 0.428 seconds.
+✔ Test disabledOptionsKeepRawText() passed after 0.428 seconds.
+✔ Test twelveHourTimes() passed after 0.434 seconds.
+✔ Test dateWithoutTimeIsStartOfDay() passed after 0.430 seconds.
+✔ Test tagsAreCleanedAndDeduplicated() passed after 0.429 seconds.
+✔ Test plainTextStaysUntouched() passed after 0.429 seconds.
+✔ Test averageCountsDaysOff() passed after 0.123 seconds.
+✔ Test shareOfTasksDone() passed after 0.122 seconds.
+✔ Test overplannedComparesWithAUsualDay() passed after 0.122 seconds.
+✔ Test comparesWithTheAverage() passed after 0.123 seconds.
+✔ Test usualDayNeedsEnoughDays() passed after 0.122 seconds.
+✔ Test signedDeltas() passed after 0.123 seconds.
+✔ Test reviewAndTodayShowTheSameUsualDay() passed after 0.122 seconds.
+✔ Test planProgressLeavesUnplannedWorkOutOfTheShare() passed after 0.122 seconds.
+✔ Test usualDayLeavesOutDaysWithoutAnythingDone() passed after 0.123 seconds.
+✔ Suite "NotesImport" passed after 0.463 seconds.
+✔ Suite "Checklist" passed after 0.463 seconds.
+✔ Suite "theo:// links" passed after 0.463 seconds.
+✔ Suite "Power Hours" passed after 0.463 seconds.
+✔ Suite "A Notes list pasted" passed after 0.463 seconds.
+✔ Suite "DayBoundary" passed after 0.463 seconds.
+✔ Suite "IMAP commands" passed after 0.463 seconds.
+✔ Suite "Recurrence" passed after 0.463 seconds.
+✔ Suite "A day with its deadline time" passed after 0.463 seconds.
+✔ Suite "Dates with month names" passed after 0.463 seconds.
+✔ Suite "Move to…: a typed name finds the group that has it" passed after 0.463 seconds.
+✔ Suite "Matrix" passed after 0.463 seconds.
+✔ Suite "Buddy brain" passed after 0.463 seconds.
+✔ Suite "Reminders typed with the task" passed after 0.463 seconds.
+✔ Suite "Only the date's own connectors leave the title" passed after 0.463 seconds.
+✔ Suite "Mail links" passed after 0.463 seconds.
+✔ Suite "Search" passed after 0.463 seconds.
+✔ Suite "Text dropped on the sidebar" passed after 0.463 seconds.
+✔ Suite "Double Tap on the watch's Today" passed after 0.463 seconds.
+✔ Suite "Indentation: pasting and importing nest alike" passed after 0.463 seconds.
+✔ Suite "First delivery and settling" passed after 0.463 seconds.
+✔ Suite "Mail topics in stored data" passed after 0.463 seconds.
+✔ Suite "Custom reminders: minutes, hours, days, weeks" passed after 0.463 seconds.
+✔ Suite "Date lines in a note" passed after 0.463 seconds.
+✔ Suite "Mac window stays on its screen" passed after 0.463 seconds.
+✔ Suite "Counts with their noun" passed after 0.463 seconds.
+✔ Suite "Mail groups of your own addresses" passed after 0.463 seconds.
+✔ Suite "More / Fewer Power Hours" passed after 0.463 seconds.
+✔ Suite "Ranked order" passed after 0.463 seconds.
+✔ Suite "Token completion: groups and tags" passed after 0.463 seconds.
+✔ Suite "Mail model" passed after 0.463 seconds.
+✔ Suite "Calendar appointments" passed after 0.463 seconds.
+✔ Suite "WITL: Power Hours done during tutoring" passed after 0.463 seconds.
+✔ Suite "IMAP parsing" passed after 0.463 seconds.
+✔ Suite "Today's title for other days" passed after 0.463 seconds.
+✔ Suite "Sync status" passed after 0.463 seconds.
+✔ Suite "Power Hours that stay beside their number" passed after 0.463 seconds.
+✔ Suite "The watch's Undo row" passed after 0.463 seconds.
+✔ Suite "What Import reads" passed after 0.463 seconds.
+✔ Suite "The focus timer's time left, as VoiceOver says it" passed after 0.463 seconds.
+✔ Suite "Mail sync" passed after 0.463 seconds.
+✔ Suite "Tutorial" passed after 0.463 seconds.
+✔ Suite "Mail brain" passed after 0.463 seconds.
+✔ Suite "Mail rules" passed after 0.463 seconds.
+✔ Suite "Focus totals across devices" passed after 0.463 seconds.
+✔ Suite "Power Hours as VoiceOver says them" passed after 0.463 seconds.
+✔ Suite "CSV" passed after 0.463 seconds.
+✔ Suite "Tags" passed after 0.463 seconds.
+✔ Suite "Mail demo" passed after 0.463 seconds.
+✔ Suite "Reminder hygiene" passed after 0.463 seconds.
+✔ Suite "Watch face push from the iPhone" passed after 0.463 seconds.
+✔ Suite "Mail pages" passed after 0.463 seconds.
+✔ Suite "Claude errors" passed after 0.463 seconds.
+✔ Suite "Ongoing tasks and import notes" passed after 0.463 seconds.
+✔ Suite "Mail sections" passed after 0.463 seconds.
+✔ Suite "Account switch" passed after 0.463 seconds.
+✔ Suite "Tasks with a time in the calendar" passed after 0.463 seconds.
+✔ Suite "The iPhone's snapshot on the watch face" passed after 0.463 seconds.
+✔ Suite "Equal places" passed after 0.463 seconds.
+✔ Suite "Stand" passed after 0.463 seconds.
+✔ Suite "Copy and paste" passed after 0.463 seconds.
+✔ Suite "Backups" passed after 0.463 seconds.
+✔ Suite "IMAP reader" passed after 0.463 seconds.
+✔ Suite "Token completion: ranking" passed after 0.463 seconds.
+✔ Suite "Days in a pasted list" passed after 0.463 seconds.
+✔ Suite "MIME bodies" passed after 0.463 seconds.
+✔ Suite "Focus timer on the Lock Screen" passed after 0.463 seconds.
+✔ Suite "Repeat rules" passed after 0.463 seconds.
+✔ Suite "Plan and deadline words" passed after 0.463 seconds.
+✔ Suite "A day picked in Shortcuts" passed after 0.463 seconds.
+✔ Suite "Day close" passed after 0.463 seconds.
+✔ Suite "Mail senders" passed after 0.463 seconds.
+✔ Suite "Ticks from the Mac's widgets wait for iCloud" passed after 0.463 seconds.
+✔ Suite "Plan for…: a typed day" passed after 0.463 seconds.
+✔ Suite "Exact dates and nested import" passed after 0.463 seconds.
+✔ Suite "Thalia exchange" passed after 0.463 seconds.
+✔ Suite "Claude replies" passed after 0.463 seconds.
+✔ Suite "Group ranking: suggestions and filing agree" passed after 0.462 seconds.
+✔ Suite "Task IDs" passed after 0.462 seconds.
+✔ Suite "Group traits" passed after 0.462 seconds.
+✔ Suite "Claude requests" passed after 0.462 seconds.
+✔ Suite "Bare hours and parts of the day" passed after 0.462 seconds.
+✔ Suite "Checklist nesting on a page that shows only some lines" passed after 0.462 seconds.
+✔ Suite "Focus filter groups" passed after 0.462 seconds.
+✔ Suite "Where a subtask sits (the quick look from Today and Plan)" passed after 0.462 seconds.
+✔ Suite "Mail topics" passed after 0.462 seconds.
+✔ Suite "Token completion: the word being typed" passed after 0.462 seconds.
+✔ Suite "Capture parsing" passed after 0.462 seconds.
+✔ Suite "Claude model list" passed after 0.462 seconds.
+✔ Suite "Composer" passed after 0.462 seconds.
+✔ Suite "Group paths in quick entry" passed after 0.462 seconds.
+✔ Suite "Theo noticed" passed after 0.462 seconds.
+✔ Suite "Deadline time and plan age" passed after 0.462 seconds.
+✔ Suite "Reminders" passed after 0.462 seconds.
+✔ Suite "MIME headers" passed after 0.462 seconds.
+✔ Suite "Task queries" passed after 0.462 seconds.
+✔ Suite "Focus break" passed after 0.462 seconds.
+✔ Suite "Tag rename" passed after 0.462 seconds.
+✔ Suite "QuickParser" passed after 0.462 seconds.
+✔ Suite "Day review" passed after 0.462 seconds.
+✔ Test run with 803 tests in 100 suites passed after 0.466 seconds.
