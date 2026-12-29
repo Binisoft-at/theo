@@ -101,7 +101,10 @@ struct TestNotesView: View {
     private var composer: some View {
         @Bindable var store = store
         return Section {
-            TextField("What did you notice?", text: $store.draft.text, axis: .vertical)
+            // No label beside it (the Mac's forms would put one there and push the text right).
+            TextField("Note", text: $store.draft.text, prompt: Text("What did you notice?"), axis: .vertical)
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
                 .lineLimit(3...12)
                 .focused($writing)
             pictures
@@ -127,8 +130,13 @@ struct TestNotesView: View {
         } header: {
             Text(store.draft.editingID == nil ? "New Note" : "Change Note")
         } footer: {
+            #if os(macOS)
+            Text(verbatim: context + "\n" + "Glass may look plain in the picture of the window. For an exact one: \u{21E7}\u{2318}4, Space, click the window, then drag the picture in.")
+                .theoFont(.footnote)
+            #else
             Text(verbatim: context)
                 .theoFont(.footnote)
+            #endif
         }
     }
 
