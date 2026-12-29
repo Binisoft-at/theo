@@ -1,0 +1,39 @@
+2026-12-29 18:27:25.981 Df Theo[13440:4ab46] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-29 18:27:26.585 Df Theo[13440:4ab46] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-29 18:27:27.954 Df Theo[13440:4ab46] (Foundation) TheoShot: today header width 721
+2026-12-29 18:27:31.794 Df Theo[13440:4ab46] (Foundation) TheoShot: toast up
+2026-12-29 18:27:44.009 Df Theo[14507:4b598] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-29 18:27:44.331 Df Theo[14507:4b598] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-29 18:27:45.574 Df Theo[14507:4b598] (Foundation) TheoShot: today header width 721
+2026-12-29 18:27:56.793 Df Theo[14507:4b598] (Foundation) TheoShot: search for re
+2026-12-29 18:27:57.591 Df Theo[14507:4b598] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-29 18:28:12.619 Df Theo[15376:4bf48] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-29 18:28:12.906 Df Theo[15376:4bf48] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-29 18:28:13.798 Df Theo[15376:4bf48] (Foundation) TheoShot: today header width 721
+2026-12-29 18:28:16.216 Df Theo[15376:4bf48] (Foundation) TheoShot: search for spinach
+2026-12-29 18:28:17.010 Df Theo[15376:4bf48] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-29 18:28:56.531 Df Theo[17385:4d2bd] (Foundation) TheoShot: mail on screen
+2026-12-29 18:29:22.887 Df Theo[18961:4e1d2] (Foundation) TheoShot: mail on screen
+2026-12-29 18:29:44.911 Df Theo[20089:4ec58] (Foundation) TheoShot: buddy on screen
+2026-12-29 18:29:59.143 Df Theo[20946:4f566] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-29 18:29:59.378 Df Theo[20946:4f566] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-29 18:30:00.238 Df Theo[20946:4f566] (Foundation) TheoShot: today header width 721
+2026-12-29 18:30:02.904 Df Theo[20946:4f566] (Foundation) TheoShot: settings presented
+2026-12-29 18:30:03.123 Df Theo[20946:4f566] (Foundation) TheoShot: settings up
+2026-12-29 18:30:03.388 Df Theo[20946:4f566] (Foundation) TheoShot: settings on screen
+2026-12-29 18:30:18.928 Df Theo[21488:4fb50] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-29 18:30:19.258 Df Theo[21488:4fb50] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-29 18:30:20.242 Df Theo[21488:4fb50] (Foundation) TheoShot: today header width 721
+2026-12-29 18:30:37.944 Df Theo[22848:50873] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-29 18:30:38.242 Df Theo[22848:50873] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-29 18:30:39.249 Df Theo[22848:50873] (Foundation) TheoShot: today header width 721
+2026-12-29 18:30:41.769 Df Theo[22848:50873] (Foundation) TheoShot: details for Finish Q4 roadmap draft, sheet
+2026-12-29 18:30:42.013 Df Theo[22848:50873] (Foundation) TheoShot: details on screen
+2026-12-29 18:31:02.326 Df Theo[23998:51417] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-29 18:31:02.642 Df Theo[23998:51417] (Foundation) TheoShot: list width 662 (frame 662, insets 370 | 0)
+2026-12-29 18:31:03.533 Df Theo[23998:51417] (Foundation) TheoShot: today header width 622
+2026-12-29 18:31:21.088 Df Theo[25128:51ef5] (Foundation) TheoShot: list width 140 (frame 140, insets 0 | 0)
+2026-12-29 18:31:21.433 Df Theo[25128:51ef5] (Foundation) TheoShot: list width 762 (frame 762, insets 270 | 0)
+2026-12-29 18:31:22.371 Df Theo[25128:51ef5] (Foundation) TheoShot: today header width 721
+2026-12-29 18:31:24.646 Df Theo[25128:51ef5] (Foundation) TheoShot: landscape asked
+2026-12-29 18:31:24.647 Df Theo[25128:51ef5] (Foundation) TheoShot: landscape refused: The current windowing mode does not allow for programmatic changes to interface orientation.
