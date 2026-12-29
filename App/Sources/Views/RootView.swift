@@ -351,6 +351,10 @@ struct RootView: View {
             app.container.mainContext.undoManager = manager
         }
         .task {
+            #if os(iOS)
+            // The round Test Notes button, above everything once the window is up.
+            TestNotesBubble.shared.start()
+            #endif
             // The Focus that's on now (a scene's first phase sends no change).
             Task { await TheoFocusFilter.reconcile(app) }
             try? await Task.sleep(for: .milliseconds(600))

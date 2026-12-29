@@ -94,6 +94,19 @@ struct TheoApp: App {
         .defaultLaunchBehavior(.suppressed)
         .defaultPosition(.topTrailing)
 
+        // Help → Add Test Note… (⇧⌘K): what the owner notices while testing, with pictures.
+        Window(TestNotesWindow.title, id: TestNotesWindow.id) {
+            TestNotesView(store: TestNotesStore.shared)
+                .frame(minWidth: 460, idealWidth: 540, minHeight: 480, idealHeight: 720)
+                .environment(app)
+                .theoBodyFont()
+                .theoStoredTextSize()
+                .modifier(LiveTheoLook())
+        }
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        .defaultPosition(.trailing)
+
         Settings {
             SettingsView()
                 .environment(app)
@@ -584,6 +597,16 @@ struct TheoCommands: Commands {
                 if let open = MainWindow.opener { open(id: "shortcuts") }
             }
                 .keyboardShortcut("/")
+            Divider()
+            // What the owner notices while testing, with a picture of the window in front.
+            Button("Add Test Note…") { TestNotesWindow.addNote() }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+            Button("Test Notes") { TestNotesWindow.open() }
+            #else
+            Divider()
+            // iPad with a keyboard: as the round button, over any sheet.
+            Button("Add Test Note…") { TestNotesPresenter.open() }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
             #endif
         }
 

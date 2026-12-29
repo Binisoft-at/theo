@@ -15,6 +15,26 @@
 | Checked items move down | Checked tasks sink to the bottom after a short beat, like Notes |
 | Duplicate the note, delete what's done | **One tap.** At the start of a new day (4:00 by default) finished tasks move to **History**, and whatever is still open waits at the top of Today with **Bring Over** |
 
+## New in 1.28: Test notes
+
+- **Write it down while you test**: on iPhone and iPad a small round button sits at the edge of
+  the screen, above everything (sheets too). A tap starts a note with a picture of the screen;
+  add more pictures from Photos or paste one. Drag the button anywhere along either side; hold it
+  for New Note, All Notes or Hide Button. After a screenshot it glows for a few seconds, and a tap
+  then adds the picture of that moment. On the Mac: **Help → Add Test Note…** (⇧⌘K) or the menu
+  bar panel, with a picture of the window in front; screenshots can be dragged in or pasted.
+- **Each note knows where it was**: the page or sheet, the device, the system and Theo's version
+  go with it by themselves. Notes stay on the device that wrote them until they're handed over.
+- **Hand them over**: **Send to Claude** puts the text and every screenshot into a private
+  GitHub repository of yours and leaves a comment on its inbox pull request, which Claude's
+  session follows, so the notes arrive in the chat by themselves. **Copy as Text** is for
+  pasting into the chat; **Share as File…** (Mac: **Save as File…**) makes a ZIP with the text
+  and every screenshot to attach. New notes go first; sent ones are marked and can be deleted.
+- **Setting up Send to Claude, once**: the repository's name and a GitHub token for just that
+  repository (Contents and Pull requests: Read and write). **Make a Token on GitHub** opens
+  GitHub's page filled in. Both stay in the keychain and reach the other devices through iCloud
+  Keychain. Settings → Backups & Help → Test Notes hides the round button.
+
 ## New in 1.27: A real break
 
 - **The break screen (Mac)**: when a focus stretch ends, a sound plays and Theo covers every

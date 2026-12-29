@@ -260,6 +260,7 @@ struct SettingsView: View {
             backupSection
             dataSection
             helpSection
+            TestNotesSettingsSection()
             #if os(macOS)
             // On iPhone and iPad the version is under the four groups.
             versionSection

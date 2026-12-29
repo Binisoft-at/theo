@@ -93,6 +93,14 @@ struct MenuBarView: View {
                     MainWindow.reopen()
                 }
                 Spacer()
+                // A test note with a picture of the window that was in front.
+                Button {
+                    TestNotesWindow.addNote()
+                } label: {
+                    Label("Test Note", systemImage: "text.bubble")
+                }
+                .foregroundStyle(.secondary)
+                .help("Add Test Note (⇧⌘K)")
                 // The menu bar style, the Quick Add key and Open at Login are set there.
                 Button("Settings…") {
                     // Theo to the front first: from the menu bar, Settings would otherwise open

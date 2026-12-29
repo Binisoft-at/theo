@@ -291,6 +291,8 @@ enum Prefs {
     /// iPhone: rings when another device's focus timer (the Mac's) gives a break. This iPhone
     /// only, on unless turned off.
     static let breaksFromOtherDevices = "breaksFromOtherDevices"
+    /// iPhone and iPad: the round Test Notes button at the edge of the screen (on unless off).
+    static let testNotesButton = "testNotesButton"
     /// Power Hours every new task starts with (0 = none).
     static let defaultEstimate = "defaultEstimate"
     /// Theo's text size (`TextSizeChoice`).

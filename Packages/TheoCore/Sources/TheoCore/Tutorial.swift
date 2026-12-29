@@ -139,7 +139,7 @@ public struct TutorialTracker: Sendable {
 /// The interactive tour. Add new steps at the end of their topic with `since` set to a new
 /// `version`; people who already took the tour then get just those steps as "What's new".
 public enum TutorialCatalog {
-    public static let version = 35
+    public static let version = 36
 
     public static let welcome = TutorialStep(
         id: "welcome", since: 1, symbol: "hand.wave",
@@ -341,6 +341,13 @@ public enum TutorialCatalog {
             title: "A real break",
             body: "When a focus stretch ends, here or on your Mac, your iPhone rings and opens Maria\u{2019}s short Ultra-Rest: by itself while Theo is open, with a tap on the banner otherwise. During a break the timer has Ultra-Rest in Maria too. Settings \u{2192} Reminders & Focus \u{2192} Focus Timer turns it off.",
             macBody: "When a focus stretch ends, a sound plays and Theo covers every screen for the break, and your iPhone opens Maria\u{2019}s Ultra-Rest. To go on, hold Keep Working (or the Space key) for 10 seconds: 10 more minutes, then the break comes again. Otherwise the screens come back when the break is over. Settings \u{2192} Reminders & Focus \u{2192} Focus Timer sets the minutes or turns the break screen off.",
+            goal: .none
+        ),
+        TutorialStep(
+            id: "test-notes", since: 36, symbol: "text.bubble.fill",
+            title: "Notes while you test",
+            body: "Notice something while testing? Tap the small round button at the edge of the screen: a note starts with a picture of the screen, and you can add more pictures. Drag the button anywhere; after a screenshot it glows, and a tap adds that picture. Test Notes then sends everything to Claude, copies the text for the chat or shares it as a file. Settings \u{2192} Backups & Help \u{2192} Test Notes hides the button.",
+            macBody: "Notice something while testing? Help \u{2192} Add Test Note\u{2026} (\u{21E7}\u{2318}K) or the menu bar panel starts a note with a picture of the window in front; drag in screenshots or paste them. Test Notes then sends everything to Claude, copies the text for the chat or saves it as a file to drag into the chat.",
             goal: .none
         ),
         TutorialStep(
@@ -890,6 +897,8 @@ public enum TutorialCatalog {
         "mail-pages": .connections,
         // Version 35.
         "break-screen": .powerHours,
+        // Version 36.
+        "test-notes": .devices,
     ]
 }
 

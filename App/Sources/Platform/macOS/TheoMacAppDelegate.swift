@@ -293,6 +293,8 @@ final class TheoMacAppDelegate: NSObject, NSApplicationDelegate {
             app.tickFocus()
             BreakScreen.shared.update(for: app)
         }
+        // Screenshots: Test Notes with a note begun on Today and two made-up ones.
+        if arguments.contains("-TheoTestNotes") { TestNotesWindow.showForScreenshots() }
         // Screenshots: the break screen, a little over two minutes into the break after a
         // stretch on today's first task.
         if arguments.contains("-TheoBreakScreen") {

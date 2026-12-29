@@ -377,13 +377,25 @@ struct TutorialTests {
         #expect(asks?.body.contains("bis 20.12.") == true)
     }
 
+    /// 1.28: one step on test notes (the round button, ⇧⌘K, Send to Claude).
+    @Test func whatsNewInVersion36() {
+        let steps = TutorialCatalog.steps(newerThan: 35)
+        #expect(TutorialCatalog.version == 36)
+        #expect(steps.first?.id == "whats-new")
+        #expect(steps.last?.id == "finish")
+        #expect(steps.dropFirst().dropLast().map(\.id) == ["test-notes"])
+        #expect(TutorialCatalog.chapter(for: "test-notes") == .devices)
+        let step = TutorialCatalog.steps.first { $0.id == "test-notes" }
+        #expect(step?.body.contains("round button") == true && step?.body.contains("Backups & Help \u{2192} Test Notes") == true)
+        #expect(step?.macBody.contains("\u{21E7}\u{2318}K") == true && step?.macBody.contains("Claude") == true)
+    }
+
     /// 1.27: one step on the break screen and Maria's Ultra-Rest.
     @Test func whatsNewInVersion35() {
         let steps = TutorialCatalog.steps(newerThan: 34)
-        #expect(TutorialCatalog.version == 35)
         #expect(steps.first?.id == "whats-new")
         #expect(steps.last?.id == "finish")
-        #expect(steps.dropFirst().dropLast().map(\.id) == ["break-screen"])
+        #expect(steps.dropFirst().dropLast().map(\.id).contains("break-screen"))
         #expect(TutorialCatalog.chapter(for: "break-screen") == .powerHours)
         let step = TutorialCatalog.steps.first { $0.id == "break-screen" }
         #expect(step?.body.contains("Ultra-Rest") == true && step?.body.contains("Reminders & Focus \u{2192} Focus Timer") == true)
