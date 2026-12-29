@@ -89,14 +89,24 @@ public enum TestNoteReport {
         "Theo-Test-Notes-" + stamp(now, timeZone)
     }
 
-    /// The inbox folder for one handing over: "2026-12-29-1530-iphone-a1b2" (the last part
-    /// tells two sends in the same minute apart).
-    public static func folderName(now: Date, place: String, suffix: String, timeZone: TimeZone = .current) -> String {
-        let device = place.lowercased().filter { $0.isLetter || $0.isNumber }
-        let tail = suffix.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(6)
-        return [stamp(now, timeZone), device.isEmpty ? "device" : device, String(tail)]
-            .filter { !$0.isEmpty }
-            .joined(separator: "-")
+    /// The folder for one handing over, inside Theo's own (`theo/`): "2026-12-29-153000", as
+    /// every Binisoft app names them.
+    public static func folderName(now: Date, timeZone: TimeZone = .current) -> String {
+        formatter("yyyy-MM-dd-HHmmss", timeZone).string(from: now)
+    }
+
+    /// log.txt beside the notes: what sent them, and how many. Counts only, no words of the notes.
+    public static func log(notes: [TestNote], app: String = GitHubInbox.app, version: String, device: String,
+                           now: Date, timeZone: TimeZone = .current) -> String {
+        let pictures = notes.reduce(0) { $0 + $1.images.count }
+        return [
+            "app=\(app)",
+            "version=\(version)",
+            "device=\(device)",
+            "notes=\(notes.count)",
+            "screenshots=\(pictures)",
+            "sent=" + formatter("yyyy-MM-dd'T'HH:mm:ssxxx", timeZone).string(from: now),
+        ].joined(separator: "\n") + "\n"
     }
 
     // MARK: - Parts
@@ -133,16 +143,19 @@ public enum TestNoteReport {
     }
 }
 
-/// The owner's private GitHub repository the notes go to: each handing over is a folder in
-/// its `inbox` branch, and a comment on the open pull request from that branch tells Claude's
-/// session (which follows the pull request) that they're there.
+/// The owner's private GitHub repository the notes go to, the same for every Binisoft app: each
+/// handing over is a folder `theo/<time>/` in Theo's branch `inbox-theo`, and a comment on the
+/// open pull request from that branch tells Claude's session for Theo (which follows that pull
+/// request) that they're there.
 public struct GitHubInbox: Equatable, Sendable {
     public var owner: String
     public var name: String
 
-    public static let branch = "inbox"
+    /// This app's name in the shared repository: its folder, its branch's ending, its marker.
+    public static let app = "theo"
+    public static let branch = "inbox-theo"
     /// Every comment Theo writes starts with this, so it's told apart from the owner's own.
-    public static let marker = "<!-- theo-test-notes -->"
+    public static let marker = "<!-- binisoft-test-notes v1 app=theo -->"
     /// GitHub takes comments up to 65,536 characters; the rest of a longer text is in notes.md.
     public static let commentLimit = 60_000
     static let api = "https://api.github.com"
@@ -180,13 +193,19 @@ public struct GitHubInbox: Equatable, Sendable {
 
     public var webURL: URL { URL(string: "https://github.com/\(slug)")! }
 
-    /// GitHub's page for a new fine-grained token, filled in: Theo's name for it, the owner it's
-    /// for and the two permissions it needs (the repository is picked on the page).
+    /// Where a file of one handing over goes: "theo/2026-12-29-153000/notes.md".
+    public static func path(folder: String, file: String) -> String {
+        "\(app)/\(folder)/\(file)"
+    }
+
+    /// GitHub's page for a new fine-grained token, filled in: its name, the owner it's for and
+    /// the two permissions it needs (the repository is picked on the page). One token serves
+    /// every Binisoft app.
     public var tokenPageURL: URL {
         var components = URLComponents(string: "https://github.com/settings/personal-access-tokens/new")!
         components.queryItems = [
-            URLQueryItem(name: "name", value: "Theo test notes"),
-            URLQueryItem(name: "description", value: "Theo sends test notes to \(slug)."),
+            URLQueryItem(name: "name", value: "Binisoft test notes"),
+            URLQueryItem(name: "description", value: "Binisoft apps send test notes to \(slug)."),
             URLQueryItem(name: "target_name", value: owner),
             URLQueryItem(name: "expires_in", value: "365"),
             URLQueryItem(name: "contents", value: "write"),
@@ -240,14 +259,14 @@ public struct GitHubInbox: Equatable, Sendable {
         return list.compactMap { $0["number"] as? Int }.first
     }
 
-    /// The comment: Theo's marker, the notes' text (cut short past GitHub's limit) and where the
-    /// files are.
+    /// The comment: Theo's marker, the notes' text (cut short past GitHub's limit, "@" kept from
+    /// calling anyone) and where the files are.
     public static func commentBody(text: String, folder: String) -> Data {
-        var notes = text
+        var notes = text.replacingOccurrences(of: "@", with: "@\u{200B}")
         if notes.count > commentLimit {
             notes = String(notes.prefix(commentLimit)) + "\n\n… (the rest is in notes.md)"
         }
-        let body = "\(marker)\n\(notes)\n\nFiles: `inbox/\(folder)/` in the `\(branch)` branch."
+        let body = "\(marker)\n\(notes)\n\nFiles: `\(app)/\(folder)/` in the `\(branch)` branch."
         return (try? JSONSerialization.data(withJSONObject: ["body": body], options: [.sortedKeys])) ?? Data()
     }
 
@@ -305,7 +324,7 @@ public enum GitHubFailure: Error, Equatable, Sendable {
         case .notFound:
             return "GitHub doesn't know this repository, or the token can't see it. Check the name and the token's repository."
         case .branchMissing:
-            return "The repository has no inbox branch yet. Ask Claude in the chat to set the inbox up."
+            return "The repository has no inbox-theo branch yet. Ask Claude in Theo\u{2019}s chat to set it up."
         case .notPrivate:
             return "This repository is public: anyone could read the notes and screenshots there. Use a private one."
         case .rateLimited:
@@ -317,5 +336,31 @@ public enum GitHubFailure: Error, Equatable, Sendable {
         case .network(let message):
             return "No connection to GitHub: \(message)"
         }
+    }
+}
+
+/// Send to Claude's repository and token, shared by every Binisoft app: one keychain item whose
+/// value is this JSON, `{"repository":"owner/name","token":"…"}`.
+public struct TestNotesConnection: Codable, Equatable, Sendable {
+    public var repository: String
+    public var token: String
+
+    public init(repository: String, token: String) {
+        self.repository = repository
+        self.token = token
+    }
+
+    /// Nil unless both are there.
+    public init?(json: Data) {
+        guard let read = try? JSONDecoder().decode(Self.self, from: json),
+              !read.repository.trimmingCharacters(in: .whitespaces).isEmpty,
+              !read.token.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        self = read
+    }
+
+    public var json: Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return try? encoder.encode(self)
     }
 }

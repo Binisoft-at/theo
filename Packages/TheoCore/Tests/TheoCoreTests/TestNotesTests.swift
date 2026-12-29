@@ -56,7 +56,11 @@ struct TestNotesTests {
         #expect(TestNoteReport.imageName(note: 2, image: 1) == "note-02-1.jpg")
         #expect(TestNoteReport.imageName(note: 12, image: 3, fileExtension: "png") == "note-12-3.png")
         #expect(TestNoteReport.archiveName(now: now, timeZone: zone) == "Theo-Test-Notes-2026-12-29-1530")
-        #expect(TestNoteReport.folderName(now: now, place: "iPhone", suffix: "A1B2C3D4", timeZone: zone) == "2026-12-29-1530-iphone-a1b2c3")
+        #expect(TestNoteReport.folderName(now: now, timeZone: zone) == "2026-12-29-153000")
+        #expect(GitHubInbox.path(folder: "2026-12-29-153000", file: "notes.md") == "theo/2026-12-29-153000/notes.md")
+        let log = TestNoteReport.log(notes: [TestNote(createdAt: now, text: "x", screen: "Today", device: "d", version: "v", images: ["a.jpg", "b.jpg"])],
+                                     version: "1.28 (190)", device: "iPhone · iOS 26.2", now: now, timeZone: zone)
+        #expect(log == "app=theo\nversion=1.28 (190)\ndevice=iPhone · iOS 26.2\nnotes=1\nscreenshots=2\nsent=2026-12-29T15:30:00+01:00\n")
     }
 
     @Test func theRepositoryIsReadFromItsNameOrAddress() {
@@ -73,7 +77,7 @@ struct TestNotesTests {
         let inbox = GitHubInbox(owner: "someone", name: "notes")
         #expect(inbox.contentsURL(path: "inbox/2026 x/note-01-1.jpg").absoluteString
                 == "https://api.github.com/repos/someone/notes/contents/inbox/2026%20x/note-01-1.jpg")
-        #expect(inbox.inboxPullsURL.absoluteString == "https://api.github.com/repos/someone/notes/pulls?state=open&head=someone:inbox")
+        #expect(inbox.inboxPullsURL.absoluteString == "https://api.github.com/repos/someone/notes/pulls?state=open&head=someone:inbox-theo")
         #expect(inbox.commentsURL(pullRequest: 3).absoluteString == "https://api.github.com/repos/someone/notes/issues/3/comments")
         let body = try JSONSerialization.jsonObject(with: GitHubInbox.contentsBody(message: "m", data: Data("hi".utf8), branch: "inbox")) as? [String: String]
         #expect(body == ["message": "m", "content": "aGk=", "branch": "inbox"])
@@ -90,13 +94,25 @@ struct TestNotesTests {
     @Test func theCommentCarriesTheMarkerAndStaysUnderTheLimit() throws {
         let body = try JSONSerialization.jsonObject(with: GitHubInbox.commentBody(text: "1. Today\n   Hello", folder: "f")) as? [String: String]
         let text = try #require(body?["body"])
-        #expect(text.hasPrefix(GitHubInbox.marker + "\n1. Today"))
-        #expect(text.hasSuffix("Files: `inbox/f/` in the `inbox` branch."))
+        #expect(text.hasPrefix("<!-- binisoft-test-notes v1 app=theo -->\n1. Today"))
+        #expect(text.hasSuffix("Files: `theo/f/` in the `inbox-theo` branch."))
+        let mention = try JSONSerialization.jsonObject(with: GitHubInbox.commentBody(text: "ask @someone", folder: "f")) as? [String: String]
+        #expect(mention?["body"]?.contains("@someone") == false)
+        #expect(mention?["body"]?.contains("@\u{200B}someone") == true)
         let long = String(repeating: "a", count: GitHubInbox.commentLimit + 500)
         let cut = try JSONSerialization.jsonObject(with: GitHubInbox.commentBody(text: long, folder: "f")) as? [String: String]
         let cutText = try #require(cut?["body"])
         #expect(cutText.count < 65_536)
         #expect(cutText.contains("the rest is in notes.md"))
+    }
+
+    @Test func theConnectionIsTheJSONEveryAppReads() throws {
+        let connection = TestNotesConnection(repository: "Some-Org/test-notes", token: "github_pat_x")
+        let json = try #require(connection.json)
+        #expect(String(decoding: json, as: UTF8.self) == #"{"repository":"Some-Org/test-notes","token":"github_pat_x"}"#)
+        #expect(TestNotesConnection(json: json) == connection)
+        #expect(TestNotesConnection(json: Data(#"{"repository":"a/b","token":""}"#.utf8)) == nil)
+        #expect(TestNotesConnection(json: Data("nope".utf8)) == nil)
     }
 
     @Test func answersAreReadForTheOwner() {

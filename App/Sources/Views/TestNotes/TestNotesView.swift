@@ -92,7 +92,7 @@ struct TestNotesView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("They go from the keychain on every device. The notes stay.")
+            Text("The repository and token go from the keychain on every device, for every Binisoft app: they share them. The notes stay.")
         }
     }
 
@@ -418,7 +418,7 @@ struct TestNotesView: View {
                 }
                 .buttonStyle(.borderless)
             } else {
-                TextField("Repository", text: $repository, prompt: Text(verbatim: "owner/test-notes"))
+                TextField("Repository", text: $repository, prompt: Text(verbatim: "Binisoft-at/test-notes"))
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
@@ -461,7 +461,7 @@ struct TestNotesView: View {
         } header: {
             Text("Send to Claude")
         } footer: {
-            Text("Once: a private GitHub repository of yours with an open pull request from its inbox branch (Claude sets that up), and a token for just that repository with Contents and Pull requests set to Read and write. Make a Token on GitHub fills in the rest; pick the repository there. Both stay in the keychain and reach your other devices through iCloud Keychain.")
+            Text("Once for every Binisoft app: a private GitHub repository (Claude sets up Theo\u{2019}s inbox-theo branch and pull request in it) and a token for just that repository with Contents and Pull requests set to Read and write. Make a Token on GitHub fills in the rest; pick the repository there. Both stay in the keychain, shared with the other Binisoft apps and your other devices through iCloud Keychain. Remove disconnects every app. Theo sends only to a private repository.")
                 .theoFont(.footnote)
         }
     }

@@ -24,7 +24,8 @@ final class TestNotesStore {
     /// The note being written (or changed), kept while the sheet or window is closed.
     var draft = TestNoteDraft()
     private(set) var sending: SendState = .idle
-    /// The private GitHub inbox, from the keychain (iCloud Keychain brings it to the other devices).
+    /// The private GitHub repository, from the keychain item every Binisoft app shares (iCloud
+    /// Keychain brings it to the other devices).
     private(set) var inbox: GitHubInbox?
     private(set) var tokenHint: String?
     /// The saved note in the writing field as it was opened, to tell whether it was changed.
@@ -57,9 +58,10 @@ final class TestNotesStore {
     private let folder: URL
     private var indexURL: URL { folder.appending(path: "notes.json") }
 
-    private static var keychainService: String { (Bundle.main.bundleIdentifier ?? "theo") + ".testnotes" }
-    private static let repoAccount = "github-repository"
-    private static let tokenAccount = "github-token"
+    /// Where an early 1.28 kept them, for Theo alone: moved into the shared item.
+    private static var oldKeychainService: String { (Bundle.main.bundleIdentifier ?? "theo") + ".testnotes" }
+    private static let oldRepoAccount = "github-repository"
+    private static let oldTokenAccount = "github-token"
 
     private init() {
         let fileManager = FileManager.default
@@ -289,7 +291,7 @@ final class TestNotesStore {
         keepDraft()
         let chosen = toHandOver
         guard !chosen.isEmpty else { return }
-        guard let inbox, let token = MailKeychain.get(service: Self.keychainService, account: Self.tokenAccount) else {
+        guard let inbox, let token = TestNotesKeychain.read()?.token else {
             sending = .failed(GitHubFailure.notSetUp.message)
             return
         }
@@ -304,23 +306,24 @@ final class TestNotesStore {
             job = earlier
         } else {
             let now = Date()
-            job = UnfinishedSend(noteIDs: ids,
-                                 folder: TestNoteReport.folderName(now: now, place: place, suffix: UUID().uuidString),
+            job = UnfinishedSend(noteIDs: ids, folder: TestNoteReport.folderName(now: now),
                                  text: reportText(chosen, now: now), date: now)
         }
         var files: [(name: String, data: Data)] = [("notes.md", Data(job.text.utf8))]
+        let log = TestNoteReport.log(notes: chosen, version: version, device: "\(place) · \(system)", now: job.date)
         for (note, names) in zip(chosen, TestNoteReport.imageNames(chosen)) {
             for (stored, shown) in zip(note.images, names) {
                 if let data = imageData(stored) { files.append((shown, data)) }
             }
         }
+        files.append(("log.txt", Data(log.utf8)))
         let client = GitHubClient(token: token)
         do {
             guard try await client.isPrivate(inbox) else { throw GitHubFailure.notPrivate }
             if !job.filesDone {
                 for (index, file) in files.enumerated() where !job.uploaded.contains(file.name) {
                     sending = .sending(files.count == 1 ? "Sending…" : "Sending \(index + 1) of \(files.count)…")
-                    try await client.put(inbox, path: "inbox/\(job.folder)/\(file.name)", data: file.data,
+                    try await client.put(inbox, path: GitHubInbox.path(folder: job.folder, file: file.name), data: file.data,
                                          branch: GitHubInbox.branch, message: "Test notes from the \(place): \(file.name)")
                     job.uploaded.insert(file.name)
                     unfinished = job
@@ -348,33 +351,47 @@ final class TestNotesStore {
         if !sending.isSending { sending = .idle }
     }
 
-    /// The repository and the token, both into the keychain; false with the reason when the
-    /// repository's name isn't one.
+    /// The repository and the token into the keychain item every Binisoft app shares; nil, or
+    /// the reason it didn't work. An empty token keeps the saved one.
     func saveSetup(repository: String, token: String) -> String? {
         guard let parsed = GitHubInbox(repository) else {
             return "That isn't a repository. Write it as owner/name, as in the repository's address."
         }
         let trimmedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        MailKeychain.set(parsed.slug, service: Self.keychainService, account: Self.repoAccount)
-        if !trimmedToken.isEmpty {
-            MailKeychain.set(trimmedToken, service: Self.keychainService, account: Self.tokenAccount)
+        guard let useToken = trimmedToken.isEmpty ? TestNotesKeychain.read()?.token : trimmedToken else {
+            return "Paste the token too."
+        }
+        guard TestNotesKeychain.write(TestNotesConnection(repository: parsed.slug, token: useToken)) else {
+            return "The keychain didn't take it. Try again, or restart Theo."
         }
         reloadSetup()
-        return tokenHint == nil ? "Paste the token too." : nil
+        return nil
     }
 
+    /// Disconnects every Binisoft app: they share the one item.
     func removeSetup() {
-        MailKeychain.delete(service: Self.keychainService, account: Self.repoAccount)
-        MailKeychain.delete(service: Self.keychainService, account: Self.tokenAccount)
+        TestNotesKeychain.delete()
         reloadSetup()
         sending = .idle
     }
 
-    /// From the keychain again (it may have come through iCloud Keychain since).
+    /// From the keychain again (another app or device may have set it up since). An early 1.28's
+    /// items of Theo's own move into the shared one.
     func reloadSetup() {
         guard !Persistence.isDemo else { return }
-        inbox = MailKeychain.get(service: Self.keychainService, account: Self.repoAccount).flatMap(GitHubInbox.init)
-        tokenHint = MailKeychain.get(service: Self.keychainService, account: Self.tokenAccount).map(MailKeychain.hint(for:))
+        var connection = TestNotesKeychain.read()
+        if connection == nil,
+           let repository = MailKeychain.get(service: Self.oldKeychainService, account: Self.oldRepoAccount),
+           let token = MailKeychain.get(service: Self.oldKeychainService, account: Self.oldTokenAccount) {
+            let moved = TestNotesConnection(repository: repository, token: token)
+            if TestNotesKeychain.write(moved) {
+                MailKeychain.delete(service: Self.oldKeychainService, account: Self.oldRepoAccount)
+                MailKeychain.delete(service: Self.oldKeychainService, account: Self.oldTokenAccount)
+            }
+            connection = moved
+        }
+        inbox = connection.flatMap { GitHubInbox($0.repository) }
+        tokenHint = connection.map { MailKeychain.hint(for: $0.token) }
     }
 
     // MARK: - Storage

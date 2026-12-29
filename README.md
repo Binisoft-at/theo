@@ -32,10 +32,12 @@
   pasting into the chat; **Share as File…** (Mac: **Save as File…**) makes a ZIP with the text
   and every screenshot to attach. A note still being written goes along. New notes go first;
   sent ones are marked and can be deleted. The notes stay out of iCloud and computer backups.
-- **Setting up Send to Claude, once**: the repository's name and a GitHub token for just that
-  repository (Contents and Pull requests: Read and write). **Make a Token on GitHub** opens
-  GitHub's page filled in. Both stay in the keychain and reach the other devices through iCloud
-  Keychain. Settings → Backups & Help → Test Notes hides the round button.
+- **Setting up Send to Claude, once for every Binisoft app**: one private repository for all
+  apps (each has its own folder and branch there; Theo's are `theo/` and `inbox-theo`) and one
+  GitHub token for just that repository (Contents and Pull requests: Read and write). **Make a
+  Token on GitHub** opens GitHub's page filled in. Both stay in one keychain item the Binisoft
+  apps share, synced to the other devices through iCloud Keychain; removing it in one app removes
+  it in all. Settings → Backups & Help → Test Notes hides the round button.
 
 ## New in 1.27: A real break
 
