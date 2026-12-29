@@ -111,6 +111,11 @@ struct TestNotesTests {
         #expect(GitHubInbox.failure(status: 502, body: Data()) == .server(502))
         #expect(GitHubInbox.pullNumber(from: Data("[{\"number\":7},{\"number\":9}]".utf8)) == 7)
         #expect(GitHubInbox.pullNumber(from: Data("[]".utf8)) == nil)
+        #expect(GitHubInbox.isPrivate(from: Data("{\"private\":true,\"name\":\"n\"}".utf8)) == true)
+        #expect(GitHubInbox.isPrivate(from: Data("{\"private\":false}".utf8)) == false)
+        #expect(GitHubInbox.isPrivate(from: Data("[]".utf8)) == nil)
+        #expect(GitHubInbox(owner: "o", name: "n").repositoryURL.absoluteString == "https://api.github.com/repos/o/n")
+        #expect(GitHubFailure.notPrivate.message.contains("public"))
         #expect(!GitHubFailure.noPermission.message.isEmpty)
     }
 }

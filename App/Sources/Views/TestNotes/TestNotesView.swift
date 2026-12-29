@@ -67,7 +67,7 @@ struct TestNotesView: View {
                 }
             }
         }
-        .onDrop(of: [.image, .fileURL], isTargeted: nil, perform: takeDrop)
+        .onDrop(of: [.image, .fileURL], isTargeted: nil) { providers in takeDrop(providers) }
         #if os(macOS)
         .fileImporter(isPresented: $choosesFiles, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
@@ -281,7 +281,7 @@ struct TestNotesView: View {
             } label: {
                 ActionLabel("Copy as Text", symbol: "doc.on.doc")
             }
-            .disabled(store.notes.isEmpty)
+            .disabled(store.notes.isEmpty && !store.draftHasChanges)
             Button(action: handOverFile) {
                 #if os(iOS)
                 ActionLabel("Share as File…", symbol: "square.and.arrow.up")
@@ -289,7 +289,7 @@ struct TestNotesView: View {
                 ActionLabel("Save as File…", symbol: "square.and.arrow.down")
                 #endif
             }
-            .disabled(store.notes.isEmpty)
+            .disabled(store.notes.isEmpty && !store.draftHasChanges)
             if let status = statusText {
                 Text(verbatim: status.text)
                     .theoFont(.footnote)
@@ -328,8 +328,10 @@ struct TestNotesView: View {
 
     private var handOverFooter: String {
         let chosen = store.toHandOver
-        let which: String
-        if chosen.isEmpty {
+        var which: String
+        if store.draftHasChanges && store.draft.editingID == nil {
+            which = store.newCount == 0 ? "The note being written goes. " : "The note being written and the new ones go. "
+        } else if chosen.isEmpty {
             which = ""
         } else if store.newCount > 0 {
             which = store.newCount == 1 ? "The new note goes. " : "The \(store.newCount) new notes go. "

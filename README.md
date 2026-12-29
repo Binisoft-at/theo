@@ -26,10 +26,12 @@
 - **Each note knows where it was**: the page or sheet, the device, the system and Theo's version
   go with it by themselves. Notes stay on the device that wrote them until they're handed over.
 - **Hand them over**: **Send to Claude** puts the text and every screenshot into a private
-  GitHub repository of yours and leaves a comment on its inbox pull request, which Claude's
-  session follows, so the notes arrive in the chat by themselves. **Copy as Text** is for
+  GitHub repository of yours (Theo checks that it's private and refuses a public one) and leaves
+  a comment on its inbox pull request, which Claude's session follows, so the notes arrive in the
+  chat by themselves. If it stops part way, Send again carries on where it stopped. **Copy as Text** is for
   pasting into the chat; **Share as File…** (Mac: **Save as File…**) makes a ZIP with the text
-  and every screenshot to attach. New notes go first; sent ones are marked and can be deleted.
+  and every screenshot to attach. A note still being written goes along. New notes go first;
+  sent ones are marked and can be deleted. The notes stay out of iCloud and computer backups.
 - **Setting up Send to Claude, once**: the repository's name and a GitHub token for just that
   repository (Contents and Pull requests: Read and write). **Make a Token on GitHub** opens
   GitHub's page filled in. Both stay in the keychain and reach the other devices through iCloud

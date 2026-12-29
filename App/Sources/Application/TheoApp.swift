@@ -448,6 +448,10 @@ struct TheoCommands: Commands {
         if typing, let task = target.commandTasks.first, target.selectedRowIDs != [task.rowID] {
             target.selectedRowIDs = [task.rowID]
         }
+        #else
+        // Test Notes (a sheet UIKit shows over everything): ⌘Return there adds the note and
+        // never finishes the task behind it.
+        guard !TestNotesPresenter.isShowing else { return }
         #endif
         // A priority, deadline or plan from the menu re-ranks the line: it glides there.
         Motion.animate(Motion.list) { action(target) }

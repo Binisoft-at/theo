@@ -7,10 +7,12 @@ import UIKit
 /// from the round button, Settings or ⇧⌘K on an iPad keyboard.
 @MainActor
 enum TestNotesPresenter {
-    /// The window Theo's pages are in, not the round button's.
+    /// The window Theo's pages are in, not the round button's; with two Theo windows side by
+    /// side on an iPad, the one being used.
     static var mainWindow: UIWindow? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        let active = scenes.filter { $0.activationState == .foregroundActive }
+        let scene = active.first { $0.keyWindow != nil } ?? active.first ?? scenes.first
         let windows = scene?.windows.filter { !($0 is TestNotesBubbleWindow) && $0.rootViewController != nil } ?? []
         return windows.first { $0.isKeyWindow } ?? windows.first { $0.windowLevel == .normal } ?? windows.first
     }
@@ -23,16 +25,33 @@ enum TestNotesPresenter {
         return top
     }
 
+    /// Whether Test Notes is open, under another sheet (the photo picker, the share sheet) or not.
+    static var isShowing: Bool {
+        var shown = mainWindow?.rootViewController?.presentedViewController
+        while let controller = shown {
+            if controller is TestNotesHost { return true }
+            shown = controller.presentedViewController
+        }
+        return false
+    }
+
     /// Test Notes, with a new note holding a picture of the screen (or the screenshot given)
-    /// unless `picture` is false.
-    static func open(picture: Bool = true, screenshot: Data? = nil) {
-        guard let window = mainWindow, let top = topController(in: window), !(top is TestNotesHost) else { return }
+    /// unless `picture` is false. False when it's open already (a screenshot given then joins
+    /// the note being written) or nothing can show it.
+    @discardableResult
+    static func open(picture: Bool = true, screenshot: Data? = nil) -> Bool {
         let store = TestNotesStore.shared
+        if isShowing {
+            if let screenshot { store.begin(screen: "", screenshot: screenshot) }
+            return false
+        }
+        guard let window = mainWindow, let top = topController(in: window) else { return false }
         if picture || screenshot != nil {
             let shot = screenshot ?? ScreenGrab.capture(window)
             store.begin(screen: AppModel.shared?.testNoteScreen ?? "Theo", screenshot: shot)
         }
         top.present(TestNotesHost(store: store), animated: true)
+        return true
     }
 
     /// The share sheet with the notes' file; `completion` hears whether it went somewhere.
@@ -69,6 +88,17 @@ final class TestNotesHost: UIHostingController<AnyView> {
     @MainActor required dynamic init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) is not used")
     }
+
+    // The round button steps aside while Test Notes is open.
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        TestNotesBubble.shared.update()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        TestNotesBubble.shared.update()
+    }
 }
 
 private final class SheetCloser {
@@ -94,7 +124,7 @@ private struct TestNotesLook: ViewModifier {
 /// The small round button for test notes, at the edge of the screen above everything (sheets
 /// too), in a window of its own so pictures of the screen leave it out. Tap: a new note with a
 /// picture of the screen. Drag: anywhere along either side. Hold: New Note, All Notes, Hide
-/// Button. A screenshot taken in Theo makes it glow for a few seconds; a tap then uses the
+/// Button. Hidden while Test Notes is open. A screenshot taken in Theo makes it glow for a few seconds; a tap then uses the
 /// picture from that moment. Settings → Backups & Help → Test Notes turns it off.
 @MainActor
 final class TestNotesBubble {
@@ -152,7 +182,8 @@ final class TestNotesBubble {
 
     /// Shown or hidden as the setting says, in the scene in front.
     func update() {
-        guard isOn, isAllowed, let main = TestNotesPresenter.mainWindow, let scene = main.windowScene else {
+        guard isOn, isAllowed, let main = TestNotesPresenter.mainWindow, let scene = main.windowScene,
+              !TestNotesPresenter.isShowing else {
             window?.isHidden = true
             return
         }
@@ -209,12 +240,30 @@ final class TestNotesBubble {
 
     func tapped() {
         if let picture = screenshotPicture, Date().timeIntervalSince(picture.at) < 10 {
-            screenshotPicture = nil
-            state.glows = false
-            TestNotesPresenter.open(screenshot: picture.data)
+            if TestNotesPresenter.open(screenshot: picture.data) || TestNotesPresenter.isShowing {
+                screenshotPicture = nil
+                state.glows = false
+            }
         } else {
             TestNotesPresenter.open()
         }
+    }
+
+    /// Hold: what else the button does, as a list over Theo (the button's own window is too
+    /// small for a menu).
+    func showChoices() {
+        guard let main = TestNotesPresenter.mainWindow, let top = TestNotesPresenter.topController(in: main),
+              !TestNotesPresenter.isShowing else { return }
+        let sheet = UIAlertController(title: "Test Notes", message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "New Note", style: .default) { _ in TestNotesPresenter.open() })
+        sheet.addAction(UIAlertAction(title: "All Notes", style: .default) { _ in TestNotesPresenter.open(picture: false) })
+        sheet.addAction(UIAlertAction(title: "Hide Button", style: .destructive) { _ in TestNotesBubble.shared.hide() })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = main
+            popover.sourceRect = window?.frame ?? CGRect(x: main.bounds.midX, y: main.bounds.midY, width: 0, height: 0)
+        }
+        top.present(sheet, animated: true)
     }
 
     func hide() {
@@ -239,8 +288,11 @@ final class TestNotesBubble {
     }
 }
 
-/// The round button's window: as big as the button, so touches beside it reach Theo.
-final class TestNotesBubbleWindow: UIWindow {}
+/// The round button's window: as big as the button, so touches beside it reach Theo. Never the
+/// key window, so the keyboard and keyboard shortcuts stay with Theo's own.
+final class TestNotesBubbleWindow: UIWindow {
+    override var canBecomeKey: Bool { false }
+}
 
 @MainActor
 @Observable
@@ -248,8 +300,8 @@ private final class BubbleState {
     var glows = false
 }
 
-/// The button: tap, drag and hold (a menu).
-private final class BubbleController: UIViewController, UIContextMenuInteractionDelegate {
+/// The button: tap, drag and hold (a list of choices).
+private final class BubbleController: UIViewController {
     private let state: BubbleState
     private weak var bubble: TestNotesBubble?
 
@@ -269,6 +321,8 @@ private final class BubbleController: UIViewController, UIContextMenuInteraction
         view.backgroundColor = .clear
         let face = UIHostingController(rootView: BubbleFace(state: state, store: TestNotesStore.shared))
         face.view.backgroundColor = .clear
+        // Touches are the gestures' below, not the glass's.
+        face.view.isUserInteractionEnabled = false
         addChild(face)
         face.view.frame = view.bounds
         face.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -277,7 +331,7 @@ private final class BubbleController: UIViewController, UIContextMenuInteraction
 
         view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
         view.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(pan(_:))))
-        view.addInteraction(UIContextMenuInteraction(delegate: self))
+        view.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(hold(_:))))
         view.isAccessibilityElement = true
         view.accessibilityLabel = "Test Notes"
         view.accessibilityHint = "Starts a test note with a picture of the screen."
@@ -286,6 +340,12 @@ private final class BubbleController: UIViewController, UIContextMenuInteraction
 
     @objc private func tap() {
         bubble?.tapped()
+    }
+
+    @objc private func hold(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        bubble?.showChoices()
     }
 
     @objc private func pan(_ gesture: UIPanGestureRecognizer) {
@@ -298,23 +358,6 @@ private final class BubbleController: UIViewController, UIContextMenuInteraction
             bubble?.drag(to: point, ended: true)
         default:
             break
-        }
-    }
-
-    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
-        UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
-            UIMenu(children: [
-                UIAction(title: "New Note", image: UIImage(systemName: "square.and.pencil")) { _ in
-                    TestNotesPresenter.open()
-                },
-                UIAction(title: "All Notes", image: UIImage(systemName: "list.bullet")) { _ in
-                    TestNotesPresenter.open(picture: false)
-                },
-                UIAction(title: "Hide Button", image: UIImage(systemName: "eye.slash"),
-                         attributes: []) { _ in
-                    TestNotesBubble.shared.hide()
-                },
-            ])
         }
     }
 }
@@ -337,7 +380,7 @@ private struct BubbleFace: View {
                         Circle().fill(.tint)
                     }
                 }
-                .glassEffect(.regular.interactive(), in: .circle)
+                .glassEffect(.regular, in: .circle)
                 .scaleEffect(state.glows ? 1.08 : 1)
                 .animation(.spring(duration: 0.35), value: state.glows)
             if store.newCount > 0 {

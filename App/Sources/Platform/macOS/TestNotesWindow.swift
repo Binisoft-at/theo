@@ -19,10 +19,12 @@ enum TestNotesWindow {
 
     static func open() {
         NSApp.activate()
-        if let window = NSApp.windows.first(where: isTestNotesWindow) {
+        // A closed window can linger in the list: only one on screen (or in the Dock) is reused.
+        if let window = NSApp.windows.first(where: { ($0.isVisible || $0.isMiniaturized) && isTestNotesWindow($0) }) {
+            window.deminiaturize(nil)
             window.makeKeyAndOrderFront(nil)
-        } else {
-            MainWindow.opener?(id: id)
+        } else if let open = MainWindow.opener {
+            open(id: id)
         }
     }
 
@@ -30,8 +32,8 @@ enum TestNotesWindow {
     /// panel or the menu bar's.
     static func captureFrontWindow() -> Data? {
         let candidates = [NSApp.keyWindow, NSApp.mainWindow].compactMap { $0 } + MainWindow.windows
-        let window = candidates.first { $0.isVisible && !($0 is NSPanel) && !isTestNotesWindow($0) }
-        return window.flatMap(ScreenGrab.capture)
+        guard let window = candidates.first(where: { $0.isVisible && !($0 is NSPanel) && !isTestNotesWindow($0) }) else { return nil }
+        return ScreenGrab.capture(window)
     }
 
     static func isTestNotesWindow(_ window: NSWindow) -> Bool {

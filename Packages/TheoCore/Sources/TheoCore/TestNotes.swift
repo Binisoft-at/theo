@@ -195,6 +195,15 @@ public struct GitHubInbox: Equatable, Sendable {
         return components.url!
     }
 
+    /// The repository itself: Theo sends only once GitHub says it's private.
+    public var repositoryURL: URL { URL(string: "\(Self.api)/repos/\(slug)")! }
+
+    /// Whether GitHub's answer about the repository says it's private (nil: unreadable).
+    public static func isPrivate(from data: Data) -> Bool? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return object["private"] as? Bool
+    }
+
     /// A file's address in the repository; each part of the path encoded on its own.
     public func contentsURL(path: String) -> URL {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
@@ -278,6 +287,7 @@ public enum GitHubFailure: Error, Equatable, Sendable {
     case noPermission
     case notFound
     case branchMissing
+    case notPrivate
     case rateLimited
     case refused(String)
     case server(Int)
@@ -295,7 +305,9 @@ public enum GitHubFailure: Error, Equatable, Sendable {
         case .notFound:
             return "GitHub doesn't know this repository, or the token can't see it. Check the name and the token's repository."
         case .branchMissing:
-            return "The repository has no inbox branch."
+            return "The repository has no inbox branch yet. Ask Claude in the chat to set the inbox up."
+        case .notPrivate:
+            return "This repository is public: anyone could read the notes and screenshots there. Use a private one."
         case .rateLimited:
             return "GitHub asks to wait a little. Try again in a few minutes."
         case .refused(let message):
